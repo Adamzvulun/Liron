@@ -30,56 +30,57 @@ const UNREAD =
   /^Your room couldn’t be read, so these are the starting walls and floor\. Check your connection\./;
 
 test.describe('trying a ware before buying it (#1280)', () => {
-  test('a player who can’t pay tries one on and comes back, by keyboard and by press', async ({
-    page,
-    isMobile,
-  }) => {
-    await signedIn(page, [], [], null, [], { gold: 10 });
-    await page.goto('/market');
-    await expect(button(page, 'Buy Red tarboosh for 60 gold')).toBeDisabled();
-    const opener = button(page, 'Try it on: Red tarboosh');
-    await expect(opener).toHaveText('Try it on');
-    const dialog = page.getByRole('dialog', { name: 'Red tarboosh' });
-    const closed = async () => {
-      await expect(dialog).toHaveCount(0);
-      await expect(opener).toBeFocused();
-      await expect(page).toHaveURL(/\/market$/);
-    };
+  test(
+    'a player who can’t pay tries one on and comes back, by keyboard and by press',
+    { tag: '@phone' },
+    async ({ page, isMobile }) => {
+      await signedIn(page, [], [], null, [], { gold: 10 });
+      await page.goto('/market');
+      await expect(button(page, 'Buy Red tarboosh for 60 gold')).toBeDisabled();
+      const opener = button(page, 'Try it on: Red tarboosh');
+      await expect(opener).toHaveText('Try it on');
+      const dialog = page.getByRole('dialog', { name: 'Red tarboosh' });
+      const closed = async () => {
+        await expect(dialog).toHaveCount(0);
+        await expect(opener).toBeFocused();
+        await expect(page).toHaveURL(/\/market$/);
+      };
 
-    await opener.focus();
-    await page.keyboard.press('Enter');
-    await expect(back(dialog)).toBeFocused();
-    await expect(dialog.getByText('Trying on', { exact: true })).toBeVisible();
-    await expect(dialog.getByText(PROMISE)).toBeVisible();
-    await expect(dialog).toHaveAccessibleDescription(PROMISE);
-    const picture = dialog.getByRole('img', { name: 'Your traveler wearing: Red tarboosh' });
-    await expect(picture.locator('[data-wear="tarboosh"]').first()).toBeAttached();
-    // One button, and nothing to buy with.
-    await expect(dialog.getByRole('button')).toHaveCount(1);
-    for (const key of ['Tab', 'Shift+Tab']) {
-      await page.keyboard.press(key);
+      await opener.focus();
+      await page.keyboard.press('Enter');
       await expect(back(dialog)).toBeFocused();
-    }
-    await page.keyboard.press('Escape');
-    await closed();
+      await expect(dialog.getByText('Trying on', { exact: true })).toBeVisible();
+      await expect(dialog.getByText(PROMISE)).toBeVisible();
+      await expect(dialog).toHaveAccessibleDescription(PROMISE);
+      const picture = dialog.getByRole('img', { name: 'Your traveler wearing: Red tarboosh' });
+      await expect(picture.locator('[data-wear="tarboosh"]').first()).toBeAttached();
+      // One button, and nothing to buy with.
+      await expect(dialog.getByRole('button')).toHaveCount(1);
+      for (const key of ['Tab', 'Shift+Tab']) {
+        await page.keyboard.press(key);
+        await expect(back(dialog)).toBeFocused();
+      }
+      await page.keyboard.press('Escape');
+      await closed();
 
-    // Again, and out by the button.
-    await page.keyboard.press('Enter');
-    await expect(back(dialog)).toBeFocused();
-    await pressUntilClosed(dialog, () => page.keyboard.press('Enter'));
-    await closed();
+      // Again, and out by the button.
+      await page.keyboard.press('Enter');
+      await expect(back(dialog)).toBeFocused();
+      await pressUntilClosed(dialog, () => page.keyboard.press('Enter'));
+      await closed();
 
-    // By finger on a phone, mouse on a computer. A press beside the panel does nothing.
-    const press = (on: Locator) => (isMobile ? on.tap() : on.click());
-    await opener.blur();
-    await press(opener);
-    await expect(back(dialog)).toBeFocused();
-    if (isMobile) await page.touchscreen.tap(4, 4);
-    else await page.mouse.click(4, 4);
-    await expect(dialog).toBeVisible();
-    await pressUntilClosed(dialog, () => press(back(dialog)));
-    await closed();
-  });
+      // By finger on a phone, mouse on a computer. A press beside the panel does nothing.
+      const press = (on: Locator) => (isMobile ? on.tap() : on.click());
+      await opener.blur();
+      await press(opener);
+      await expect(back(dialog)).toBeFocused();
+      if (isMobile) await page.touchscreen.tap(4, 4);
+      else await page.mouse.click(4, 4);
+      await expect(dialog).toBeVisible();
+      await pressUntilClosed(dialog, () => press(back(dialog)));
+      await closed();
+    },
+  );
 
   test('each ware opens its own picture, and nothing is bought, saved or changed', async ({
     page,
@@ -278,41 +279,29 @@ test.describe('trying a ware before buying it (#1280)', () => {
     },
   );
 
-  for (const [moved, name] of (
-    [
-      ['', 'a late answer keeps the keyboard that was on Try again (#1365)'],
-      ['link', 'a late answer doesn’t pull back a focus that moved on (#1365)'],
-      ['blank', 'a late answer doesn’t pull back after a click on blank space (#1365)'],
-    ] as const
-  ).slice(0, 1)) {
-    test(name, async ({ page }) => {
-      await page.clock.install();
-      await signedIn(page, [], [], null, [], { gold: 10 });
-      let arrive = () => {};
-      const held = new Promise<void>((done) => (arrive = done));
-      await page.route(MY_HOME, async (route) => {
-        if (route.request().method() !== 'POST') return route.fallback();
-        await held;
-        await route.fallback();
-      });
-      await page.goto('/market');
-      await expect(button(page, 'See it at home: Chair')).toBeVisible();
-      await page.clock.fastForward(10_000);
-      // Reached, not pressed.
-      const again = button(page, 'Try again');
-      await again.focus();
-      const next = button(page, 'Buy Red tarboosh for 60 gold');
-      const elsewhere = page.getByRole('link', { name: 'Back to the square' });
-      if (moved === 'link') await elsewhere.focus();
-      if (moved === 'blank') await page.locator('.panel__note').first().click();
-      arrive();
-      await expect(again).toHaveCount(0);
-      await expect(next).toBeVisible();
-      const price = ware(page, 'Chair').locator('[data-price]');
-      if (moved === 'blank') await expect(page.locator('body')).toBeFocused();
-      else await expect(moved ? elsewhere : price).toBeFocused();
+  test('a late answer keeps the keyboard that was on Try again (#1365)', async ({ page }) => {
+    await page.clock.install();
+    await signedIn(page, [], [], null, [], { gold: 10 });
+    let arrive = () => {};
+    const held = new Promise<void>((done) => (arrive = done));
+    await page.route(MY_HOME, async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      await held;
+      await route.fallback();
     });
-  }
+    await page.goto('/market');
+    await expect(button(page, 'See it at home: Chair')).toBeVisible();
+    await page.clock.fastForward(10_000);
+    // Reached, not pressed.
+    const again = button(page, 'Try again');
+    await again.focus();
+    const next = button(page, 'Buy Red tarboosh for 60 gold');
+    arrive();
+    await expect(again).toHaveCount(0);
+    await expect(next).toBeVisible();
+    const price = ware(page, 'Chair').locator('[data-price]');
+    await expect(price).toBeFocused();
+  });
 
   test(
     'a failed picture’s words and Try again are clear on a small phone with large text (#1365)',

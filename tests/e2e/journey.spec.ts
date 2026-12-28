@@ -268,33 +268,33 @@ test.describe('visit again, and back to the same place (#1532)', () => {
 test.describe('loading and failed (#1532)', () => {
   const progress = '**/rest/v1/subject_progress?*';
 
-  for (const [hall, state] of [[TOWER, towerAt(14)]] as const)
-    test(`${hall.title}: a slow line shows the lamps, a failed one a way to try again`, async ({
-      page,
-    }) => {
-      await signedIn(page, [], [], state, WORDS);
-      await page.goto(hall.path);
-      await barChapter(page).click();
-      await pastDoubleTap(page);
-      let answer = () => {};
-      const held = new Promise<void>((resolve) => (answer = resolve));
-      let down = true;
-      await page.route(progress, async (route) => {
-        await held;
-        await (down ? route.fulfill({ status: 500, json: { message: 'no' } }) : route.fallback());
-      });
-      await roadLine(page).click();
-      await expect(page.getByText('Lighting the lamps…')).toBeVisible();
-      await expect(page.getByRole('button', { name: hall.wayBack, exact: true })).toBeVisible();
-      answer();
-      await expectFailedCard(page, hall.failed);
-      down = false;
-      await pastDoubleTap(page);
-      await tryAgain(page).click();
-      await arrived(page, hall);
-      await page.goBack();
-      await expect(barChapter(page)).toBeVisible();
+  test('Signal Tower: a slow line shows the lamps, a failed one a way to try again', async ({
+    page,
+  }) => {
+    const [hall, state] = [TOWER, towerAt(14)] as const;
+    await signedIn(page, [], [], state, WORDS);
+    await page.goto(hall.path);
+    await barChapter(page).click();
+    await pastDoubleTap(page);
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    let down = true;
+    await page.route(progress, async (route) => {
+      await held;
+      await (down ? route.fulfill({ status: 500, json: { message: 'no' } }) : route.fallback());
     });
+    await roadLine(page).click();
+    await expect(page.getByText('Lighting the lamps…')).toBeVisible();
+    await expect(page.getByRole('button', { name: hall.wayBack, exact: true })).toBeVisible();
+    answer();
+    await expectFailedCard(page, hall.failed);
+    down = false;
+    await pastDoubleTap(page);
+    await tryAgain(page).click();
+    await arrived(page, hall);
+    await page.goBack();
+    await expect(barChapter(page)).toBeVisible();
+  });
 });
 
 test.describe('by keyboard, small, large and in other colors (#1532)', () => {
@@ -361,29 +361,26 @@ test.describe('by keyboard, small, large and in other colors (#1532)', () => {
     expect(out.cut).toEqual([]);
   }
 
-  for (const text of [32])
-    for (const [hall, state, ten] of [[TOWER, towerAt(14), 'Chapter 1: Embers']] as const)
-      test(
-        `320 px, text ${text}px, ${hall.title}: it all fits, your step in sight`,
-        { tag: '@phone' },
-        async ({ page }) => {
-          const cdp = await page.context().newCDPSession(page);
-          await cdp.send('Page.setFontSizes', { fontSizes: { standard: text } });
-          await page.setViewportSize({ width: 320, height: 640 });
-          await open(page, hall, state);
-          await expect(here(page).getByText('You are here')).toBeInViewport();
-          await press(page, chapter(page, ten));
-          await fits(page);
-          // At double size the number stands over its step.
-          await expect(here(page)).toHaveCSS(
-            'list-style-position',
-            text === 32 ? 'inside' : 'outside',
-          );
-          const go = here(page).getByRole('button', { name: 'Go', exact: true });
-          await go.scrollIntoViewIfNeeded();
-          await expect(go).toBeInViewport({ ratio: 1 });
-        },
-      );
+  test(
+    `320 px, text 32px, Signal Tower: it all fits, your step in sight`,
+    { tag: '@phone' },
+    async ({ page }) => {
+      const [hall, state, ten] = [TOWER, towerAt(14), 'Chapter 1: Embers'] as const;
+      const text = 32;
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Page.setFontSizes', { fontSizes: { standard: text } });
+      await page.setViewportSize({ width: 320, height: 640 });
+      await open(page, hall, state);
+      await expect(here(page).getByText('You are here')).toBeInViewport();
+      await press(page, chapter(page, ten));
+      await fits(page);
+      // At double size the number stands over its step.
+      await expect(here(page)).toHaveCSS('list-style-position', text === 32 ? 'inside' : 'outside');
+      const go = here(page).getByRole('button', { name: 'Go', exact: true });
+      await go.scrollIntoViewIfNeeded();
+      await expect(go).toBeInViewport({ ratio: 1 });
+    },
+  );
 
   // As accessibility.spec.ts (ADR 0051): on a release and locally.
   test('an accessibility scan of the journey, closed and opened', async ({ page }) => {

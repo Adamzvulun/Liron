@@ -199,33 +199,28 @@ test.describe('the time left until new wares (#1545)', () => {
     await wareOf(page, name).getByRole('button', { name: 'Basma' }).click();
   };
 
-  for (const [day, which] of (
-    [
-      ['2026-12-21', 'leaves the stall'],
-      ['2026-12-22', 'stays on it'],
-    ] as const
-  ).slice(0, 1)) {
-    test(`a gift on its way at midnight is still answered: its ware ${which}`, async ({ page }) => {
-      const server = await market(page, { fellowship: BASMA });
-      let answer = () => {};
-      const held = new Promise<void>((done) => (answer = done));
-      await page.route('**/rest/v1/rpc/give_item', async (route) => {
-        await held;
-        await route.fallback();
-      });
-      await beforeMidnight(page, '23:59:58');
-      await give(page, 'Red tarboosh');
-      server.day = day;
-      const asked = server.asked;
-      await page.clock.runFor('00:03');
-      await page.clock.runFor('00:02');
-      await expect.poll(() => server.asked).toBeGreaterThan(asked);
-      // Time for the page to have shown them; the app’s clock stands still meanwhile.
-      await page.waitForTimeout(1000);
-      answer();
-      await expect(page.getByText('Red tarboosh is on its way to Basma.')).toBeVisible();
+  test('a gift on its way at midnight is still answered: its ware leaves the stall', async ({
+    page,
+  }) => {
+    const server = await market(page, { fellowship: BASMA });
+    let answer = () => {};
+    const held = new Promise<void>((done) => (answer = done));
+    await page.route('**/rest/v1/rpc/give_item', async (route) => {
+      await held;
+      await route.fallback();
     });
-  }
+    await beforeMidnight(page, '23:59:58');
+    await give(page, 'Red tarboosh');
+    server.day = '2026-12-21';
+    const asked = server.asked;
+    await page.clock.runFor('00:03');
+    await page.clock.runFor('00:02');
+    await expect.poll(() => server.asked).toBeGreaterThan(asked);
+    // Time for the page to have shown them; the app’s clock stands still meanwhile.
+    await page.waitForTimeout(1000);
+    answer();
+    await expect(page.getByText('Red tarboosh is on its way to Basma.')).toBeVisible();
+  });
 
   test('a tap as midnight clears the old words buys nothing', async ({ page }) => {
     await market(page);
@@ -280,4 +275,83 @@ test.describe('the time left until new wares (#1545)', () => {
       }
     },
   );
+
+  test('a stall read by a refused buy is no longer one that couldn’t be', async ({ page }) => {
+    const server = await market(page);
+    await page.route('**/rest/v1/rpc/buy_item', (route) =>
+      route.fulfill({ status: 400, json: { message: 'not for sale today' } }),
+    );
+    await beforeMidnight(page);
+    server.down = true;
+    await page.clock.resume();
+    const unread = page.getByText('The stall couldn’t be read again.');
+    await expect(unread).toBeVisible({ timeout: 30_000 });
+    // Past the last read of its own.
+    await page.clock.runFor('04:00');
+    await expect(unread).toBeVisible();
+    server.down = false;
+    server.day = '2026-12-21';
+    await buy(page, 'Red tarboosh').click();
+    await expect(page.getByText('That’s gone; the stall has new wares today.')).toBeVisible();
+    await expect(buy(page, 'Straw sun hat')).toBeVisible();
+    await expect(unread).toHaveCount(0);
+  });
+
+  test('a phone a little ahead of the server still gets the new wares', async ({ page }) => {
+    const server = await market(page);
+    await beforeMidnight(page);
+    const before = server.asked;
+    await page.clock.resume();
+    // It asks at its own midnight, and the server is still on the old day.
+    await expect.poll(() => server.asked, { timeout: 30_000 }).toBeGreaterThan(before);
+    server.day = '2026-12-21';
+    await page.clock.runFor('05:00');
+    await expect(buy(page, 'Straw sun hat')).toBeVisible();
+  });
+
+  test('yesterday’s gift words and friends list go with the new day', async ({ page }) => {
+    const server = await market(page, { fellowship: BASMA });
+    await beforeMidnight(page, '23:59:30');
+    await give(page, 'Red tarboosh');
+    const sent = page.getByText('Red tarboosh is on its way to Basma.');
+    await expect(sent).toBeVisible();
+    await page.clock.runFor('00:01');
+    await wareOf(page, 'Indigo dye').getByRole('button', { name: 'Give to a friend' }).click();
+    const list = page.getByRole('group', { name: 'Give Indigo dye to a friend' });
+    await expect(list).toBeFocused();
+    // The same wares, a day later.
+    server.day = '2026-12-22';
+    await page.clock.runFor('00:40');
+    await page.clock.resume();
+    await expect.poll(() => server.asked).toBeGreaterThan(1);
+    await expect(sent).toHaveCount(0);
+    await expect(list).toHaveCount(0);
+    await expect(buy(page, 'Red tarboosh')).toBeVisible();
+    // The keyboard stays by its ware, on the list’s way back in.
+    await expect(
+      wareOf(page, 'Indigo dye').getByRole('button', { name: 'Give to a friend' }),
+    ).toBeFocused();
+  });
+
+  test('“couldn’t reach” doesn’t stay over the new wares', async ({ page }) => {
+    const server = await market(page);
+    await page.route('**/rest/v1/rpc/buy_item', (route) => route.abort('internetdisconnected'));
+    await beforeMidnight(page);
+    server.down = true;
+    // In two steps: a read set off at midnight is a timer of its own.
+    await page.clock.runFor('00:12');
+    await page.clock.runFor('00:03');
+    await expect(page.getByText('The stall couldn’t be read again.')).toBeVisible();
+    // Past the moment in which a tap on moved wares is ignored.
+    await page.clock.runFor('00:01');
+    await buy(page, 'Red tarboosh').click();
+    const unreached = page.getByText('We couldn’t reach the Market.');
+    await expect(unreached).toBeVisible();
+    server.down = false;
+    server.day = '2026-12-21';
+    await page.clock.resume();
+    await expect(buy(page, 'Straw sun hat')).toBeVisible({ timeout: 30_000 });
+    await expect(unreached).toHaveCount(0);
+    expect(await onTheBody(page), 'focus was lost').toBe(false);
+  });
 });

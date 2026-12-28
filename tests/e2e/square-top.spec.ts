@@ -116,131 +116,128 @@ async function rich(page: Page, listed = true) {
 
 // ---------------------------------------------------------------- the top (rule 4)
 
-for (const [width, height] of [[320, 568]] as const) {
-  test(
-    `at ${width}x${height} a full purse and a long name leave every top button whole`,
-    { tag: '@phone' },
-    async ({ page }) => {
-      test.skip(!onPhone(), 'a phone');
-      await page.setViewportSize({ width, height });
-      await rich(page);
-      await page.goto('/');
-      await settled(page);
-      await expect(keeper(page)).toBeVisible();
-      await whole(page, gear(page), 44);
-      await whole(page, keeper(page), 44);
-      await whole(page, goal(page), 24);
+test(
+  `at 320x568 a full purse and a long name leave every top button whole`,
+  { tag: '@phone' },
+  async ({ page }) => {
+    const [width, height] = [320, 568];
+    test.skip(!onPhone(), 'a phone');
+    await page.setViewportSize({ width, height });
+    await rich(page);
+    await page.goto('/');
+    await settled(page);
+    await expect(keeper(page)).toBeVisible();
+    // Short on screen, exact when read out.
+    await expect(page.getByLabel(/^Gold: 999,?999$/)).toBeVisible();
+    await whole(page, gear(page), 44);
+    await whole(page, keeper(page), 44);
+    await whole(page, goal(page), 24);
 
-      // Two rows: the plate with the gear beside it, then the purse across the screen.
-      const [p, g, ...row] = await topBoards(page);
-      const mid = (b?: Box) => (b ? b.y + b.height / 2 : NaN);
-      expect(Math.abs(mid(g) - mid(p)), 'the gear is on the plate’s row').toBeLessThan(8);
-      for (const c of row) {
-        expect(Math.abs(mid(c) - mid(row[0])), 'the purse is one row').toBeLessThan(5);
-        expect(c.y, 'the purse is under the plate').toBeGreaterThanOrEqual((p?.bottom ?? 0) - 1);
-        expect(c.right).toBeLessThanOrEqual(width - 4);
-      }
-      expect(Math.max(...row.map((c) => c.bottom)), 'the top is short').toBeLessThanOrEqual(104);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    // Two rows: the plate with the gear beside it, then the purse across the screen.
+    const [p, g, ...row] = await topBoards(page);
+    const mid = (b?: Box) => (b ? b.y + b.height / 2 : NaN);
+    expect(Math.abs(mid(g) - mid(p)), 'the gear is on the plate’s row').toBeLessThan(8);
+    for (const c of row) {
+      expect(Math.abs(mid(c) - mid(row[0])), 'the purse is one row').toBeLessThan(5);
+      expect(c.y, 'the purse is under the plate').toBeGreaterThanOrEqual((p?.bottom ?? 0) - 1);
+      expect(c.right).toBeLessThanOrEqual(width - 4);
+    }
+    expect(Math.max(...row.map((c) => c.bottom)), 'the top is short').toBeLessThanOrEqual(104);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
 
-      // Each one does its work, and the square comes back.
-      await goal(page).click();
-      const panel = page.getByRole('group', { name: 'Daily goal' });
-      await expect(panel).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(panel).toHaveCount(0);
-      await gear(page).click();
-      await expect(page).toHaveURL(/\/settings$/);
-      await page.getByRole('link', { name: 'Back to the square' }).click();
-      await settled(page);
-      await whole(page, gear(page), 44);
-    },
-  );
-}
+    // Each one does its work, and the square comes back.
+    await goal(page).click();
+    const panel = page.getByRole('group', { name: 'Daily goal' });
+    await expect(panel).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await gear(page).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await page.getByRole('link', { name: 'Back to the square' }).click();
+    await settled(page);
+    await whole(page, gear(page), 44);
+  },
+);
 
 // ---------------------------------------------------------------- nothing moves (rules 4, 5)
 
-for (const gold of [999999]) {
-  test(
-    `the square holds still while a purse of ${gold} gold arrives (#1130)`,
-    { tag: '@phone' },
-    async ({ page }) => {
-      test.skip(!onPhone() && gold === 31, 'on a computer the long purse covers the short one');
-      await page.setViewportSize(
-        onPhone() ? { width: 360, height: 640 } : { width: 1280, height: 720 },
-      );
-      await player(page, {}, gold === 31 ? {} : RICH);
-      const { held, release } = hold();
-      await page.route(/\/rest\/v1\/(wallets|rpc\/today_status)/, async (route) => {
-        await held;
-        await route.fallback();
-      });
-      await page.goto('/');
-      await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
-      await expect(page.locator('.city__plaque')).toHaveCount(6);
-      await page.evaluate(() => document.fonts.ready);
-      await expect(page.getByLabel(/^Gold: \d/)).toHaveCount(0);
-      const before = await standing(page);
-      release();
-      await settled(page);
-      expect(await standing(page)).toEqual(before);
-    },
-  );
-}
+test(
+  'the square holds still while a purse of 999999 gold arrives (#1130)',
+  { tag: '@phone' },
+  async ({ page }) => {
+    await page.setViewportSize(
+      onPhone() ? { width: 360, height: 640 } : { width: 1280, height: 720 },
+    );
+    await player(page, {}, RICH);
+    const { held, release } = hold();
+    await page.route(/\/rest\/v1\/(wallets|rpc\/today_status)/, async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto('/');
+    await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
+    await expect(page.locator('.city__plaque')).toHaveCount(6);
+    await page.evaluate(() => document.fonts.ready);
+    await expect(page.getByLabel(/^Gold: \d/)).toHaveCount(0);
+    const before = await standing(page);
+    release();
+    await settled(page);
+    expect(await standing(page)).toEqual(before);
+  },
+);
 
 const NEWS = 'Waymark is closed tonight from nine to ten for repairs.';
 /** The longest the keeper can write. */
 const LETTER = 'Your streak is safe, and the lamps will be lit again. '.repeat(6).slice(0, 280);
 
-for (const [width, height, top] of [[360, 640, 98]] as const) {
-  test(
-    `at ${width}x${height} a late message moves nothing and covers no sign`,
-    { tag: '@phone' },
-    async ({ page }) => {
-      test.skip(onPhone() !== width < 900, 'each size on its own device');
-      await page.setViewportSize({ width, height });
-      await player(page);
-      const { held, release } = hold();
-      await announce(page, LETTER, held);
-      await page.goto('/');
-      await settled(page);
-      await expect(message(page)).toHaveCount(0);
-      const before = await standing(page);
-      const boards = await topBoards(page);
-      // Its status region stands before the words: one born with them is often not read out.
-      const region = page.locator('p.announce__text[role="status"]');
-      await expect(region).toHaveText('');
-      await region.evaluate((el) => el.setAttribute('data-was-empty', ''));
-      release();
-      await expect(message(page).getByRole('status')).toContainText(LETTER.slice(0, 40));
-      await expect(message(page).getByRole('status')).toHaveAttribute('data-was-empty', '');
-      if (width < height) {
-        const purse = await box(page.locator('.hud__purse'));
-        expect((await box(message(page))).y - (purse.y + purse.height)).toBeGreaterThan(0);
+test(
+  `at 360x640 a late message moves nothing and covers no sign`,
+  { tag: '@phone' },
+  async ({ page }) => {
+    const [width, height, top] = [360, 640, 98];
+    test.skip(onPhone() !== width < 900, 'each size on its own device');
+    await page.setViewportSize({ width, height });
+    await player(page);
+    const { held, release } = hold();
+    await announce(page, LETTER, held);
+    await page.goto('/');
+    await settled(page);
+    await expect(message(page)).toHaveCount(0);
+    const before = await standing(page);
+    const boards = await topBoards(page);
+    // Its status region stands before the words: one born with them is often not read out.
+    const region = page.locator('p.announce__text[role="status"]');
+    await expect(region).toHaveText('');
+    await region.evaluate((el) => el.setAttribute('data-was-empty', ''));
+    release();
+    await expect(message(page).getByRole('status')).toContainText(LETTER.slice(0, 40));
+    await expect(message(page).getByRole('status')).toHaveAttribute('data-was-empty', '');
+    if (width < height) {
+      const purse = await box(page.locator('.hud__purse'));
+      expect((await box(message(page))).y - (purse.y + purse.height)).toBeGreaterThan(0);
+    }
+    expect(await standing(page)).toEqual(before);
+    expect(await topBoards(page)).toEqual(boards);
+    const m = await box(message(page));
+    expect(Math.abs(m.y - top), `it stands ${m.y} from the top`).toBeLessThanOrEqual(6);
+    for (const b of boards) expect(meet(m, b), 'the message is on the top bar').toBe(false);
+    // Every sign that shows, at every place the view can stand.
+    const across = await page
+      .locator('.city__view')
+      .evaluate((el) => el.scrollWidth - el.clientWidth);
+    for (const part of [0, 0.25, 0.5, 0.75, 1]) {
+      await page.locator('.city__view').evaluate((el, x) => (el.scrollLeft = x), across * part);
+      // A sign hides or shows a frame after the scroll.
+      await page.evaluate(
+        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+      );
+      for (const sign of await page.locator('.city__plaque').all()) {
+        if (!(await sign.isVisible())) continue;
+        expect.soft(meet(m, await box(sign)), `on ${await sign.textContent()}`).toBe(false);
       }
-      expect(await standing(page)).toEqual(before);
-      expect(await topBoards(page)).toEqual(boards);
-      const m = await box(message(page));
-      expect(Math.abs(m.y - top), `it stands ${m.y} from the top`).toBeLessThanOrEqual(6);
-      for (const b of boards) expect(meet(m, b), 'the message is on the top bar').toBe(false);
-      // Every sign that shows, at every place the view can stand.
-      const across = await page
-        .locator('.city__view')
-        .evaluate((el) => el.scrollWidth - el.clientWidth);
-      for (const part of [0, 0.25, 0.5, 0.75, 1]) {
-        await page.locator('.city__view').evaluate((el, x) => (el.scrollLeft = x), across * part);
-        // A sign hides or shows a frame after the scroll.
-        await page.evaluate(
-          () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-        );
-        for (const sign of await page.locator('.city__plaque').all()) {
-          if (!(await sign.isVisible())) continue;
-          expect.soft(meet(m, await box(sign)), `on ${await sign.textContent()}`).toBe(false);
-        }
-      }
-    },
-  );
-}
+    }
+  },
+);
 
 /** The message's words: how wide, and which of them a line breaks in two. */
 const words = (page: Page) =>
@@ -259,53 +256,57 @@ const words = (page: Page) =>
 
 // On a very low window the opened card can't hold 280 letters: there it has to scroll.
 // 195×332 and 422×195 are phones at 200% zoom.
-test('a long message opens with More whole, closes, and stays closed', async ({ page }) => {
-  const [width, height] = onPhone() ? [360, 640] : [1280, 720];
-  await page.setViewportSize({ width, height });
-  await player(page);
-  await announce(page, LETTER);
-  await page.goto('/');
-  await settled(page);
-  const more = message(page).getByRole('button', { name: /^More\b/ });
-  await expect(more).toHaveAttribute('aria-expanded', 'false');
-  await whole(page, more, 44);
-  const before = await standing(page);
-  const small = await box(message(page));
-  await more.click();
-  const close = message(page).getByRole('button', { name: /^Close\b/ });
-  await expect(close).toHaveAttribute('aria-expanded', 'true');
-  const open = await box(message(page));
-  expect(open.height).toBeGreaterThan(small.height);
-  expect(open.y).toBeGreaterThanOrEqual(0);
-  expect(open.bottom, 'it stays in the window').toBeLessThanOrEqual(height);
-  await whole(page, close, 44);
-  expect(open.bottom, 'it stops at the bar').toBeLessThanOrEqual((await box(bar(page))).y + 1);
-  await expect(message(page)).toContainText(LETTER.trim());
-  const read = await words(page);
-  expect(read.width, 'px for the words').toBeGreaterThanOrEqual(90);
-  expect(read.broken).toEqual([]);
-  // Scrolled to its end, the last words stand inside the card.
-  const beyond = await message(page).evaluate((card) => {
-    card.scrollTop = card.scrollHeight;
-    const words = card.querySelector('p')?.firstChild as Text;
-    const last = document.createRange();
-    last.setStart(words, words.data.trimEnd().lastIndexOf(' ') + 1);
-    last.setEnd(words, words.data.trimEnd().length);
-    return last.getBoundingClientRect().bottom - card.getBoundingClientRect().bottom;
-  });
-  expect(beyond, 'px of the last words below the card').toBeLessThanOrEqual(0);
-  expect(await standing(page)).toEqual(before);
-  // At the end of the words the button is still there.
-  await whole(page, close, 44);
-  // Close takes no press in its first 400 ms.
-  await page.waitForTimeout(450);
-  await close.click();
-  await expect(message(page)).toHaveCount(0);
-  expect(await standing(page)).toEqual(before);
-  await page.reload();
-  await settled(page);
-  await expect(message(page)).toHaveCount(0);
-});
+test(
+  'a long message opens with More whole, closes, and stays closed',
+  { tag: '@phone' },
+  async ({ page }) => {
+    const [width, height] = onPhone() ? [360, 640] : [1280, 720];
+    await page.setViewportSize({ width, height });
+    await player(page);
+    await announce(page, LETTER);
+    await page.goto('/');
+    await settled(page);
+    const more = message(page).getByRole('button', { name: /^More\b/ });
+    await expect(more).toHaveAttribute('aria-expanded', 'false');
+    await whole(page, more, 44);
+    const before = await standing(page);
+    const small = await box(message(page));
+    await more.click();
+    const close = message(page).getByRole('button', { name: /^Close\b/ });
+    await expect(close).toHaveAttribute('aria-expanded', 'true');
+    const open = await box(message(page));
+    expect(open.height).toBeGreaterThan(small.height);
+    expect(open.y).toBeGreaterThanOrEqual(0);
+    expect(open.bottom, 'it stays in the window').toBeLessThanOrEqual(height);
+    await whole(page, close, 44);
+    expect(open.bottom, 'it stops at the bar').toBeLessThanOrEqual((await box(bar(page))).y + 1);
+    await expect(message(page)).toContainText(LETTER.trim());
+    const read = await words(page);
+    expect(read.width, 'px for the words').toBeGreaterThanOrEqual(90);
+    expect(read.broken).toEqual([]);
+    // Scrolled to its end, the last words stand inside the card.
+    const beyond = await message(page).evaluate((card) => {
+      card.scrollTop = card.scrollHeight;
+      const words = card.querySelector('p')?.firstChild as Text;
+      const last = document.createRange();
+      last.setStart(words, words.data.trimEnd().lastIndexOf(' ') + 1);
+      last.setEnd(words, words.data.trimEnd().length);
+      return last.getBoundingClientRect().bottom - card.getBoundingClientRect().bottom;
+    });
+    expect(beyond, 'px of the last words below the card').toBeLessThanOrEqual(0);
+    expect(await standing(page)).toEqual(before);
+    // At the end of the words the button is still there.
+    await whole(page, close, 44);
+    // Close takes no press in its first 400 ms.
+    await page.waitForTimeout(450);
+    await close.click();
+    await expect(message(page)).toHaveCount(0);
+    expect(await standing(page)).toEqual(before);
+    await page.reload();
+    await settled(page);
+    await expect(message(page)).toHaveCount(0);
+  },
+);
 
 test('the message opens and closes with two presses of Enter', async ({ page }) => {
   await player(page);
@@ -322,79 +323,78 @@ test('the message opens and closes with two presses of Enter', async ({ page }) 
   await expect(message(page)).toHaveCount(0);
 });
 
-for (const [width, height] of [[320, 568]] as const) {
-  test(
-    `at ${width}x${height} the dock is five pictures over five one-line names`,
-    { tag: '@phone' },
-    async ({ page }) => {
-      test.skip(!onPhone(), 'a phone has the dock');
-      await page.setViewportSize({ width, height });
-      // With the Notice Board new, its mark must not push the name onto a second line.
-      await player(page, {}, { guideSeen: ['welcome'] });
-      await page.goto('/');
-      await expect(card(page)).toBeVisible();
-      await press(card(page).getByRole('button', { name: 'Got it' }));
-      await settled(page);
-      await expect(dock(page).getByRole('link')).toHaveCount(5);
-      const items = await dock(page)
-        .getByRole('link')
-        .evaluateAll((links) =>
-          links.map((link) => {
-            const words: {
-              text: string;
-              size: number;
-              rows: number;
-              top: number;
-              fits: boolean;
-            }[] = [];
-            const texts = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
-            const at = link.getBoundingClientRect();
-            for (let t = texts.nextNode(); t; t = texts.nextNode()) {
-              const el = t.parentElement as HTMLElement;
-              if (!t.textContent?.trim() || el.closest('.visually-hidden, .city__new')) continue;
-              const range = document.createRange();
-              range.selectNodeContents(t);
-              const rects = [...range.getClientRects()];
-              words.push({
-                text: t.textContent.trim(),
-                size: parseFloat(getComputedStyle(el).fontSize),
-                rows: rects.length,
-                top: rects[0]?.top ?? 0,
-                fits: rects.every((r) => r.left >= at.left - 0.5 && r.right <= at.right + 0.5),
-              });
-            }
-            const icon = link.querySelector('svg, img')?.getBoundingClientRect();
-            return { words, icon: icon && { size: icon.width, bottom: icon.bottom } };
-          }),
-        );
-      expect(items.map((i) => i.words.map((w) => w.text).join(' | '))).toEqual([
-        'Tower',
-        'Khan',
-        'Quests',
-        'House',
-        'Market',
-      ]);
-      for (const { words, icon } of items) {
-        const [w] = words;
-        expect(w).toMatchObject({ size: 13, rows: 1, fits: true });
-        expect(icon, `${w?.text} has a picture`).toBeTruthy();
-        expect(icon?.bottom ?? 999, 'the picture is over the name').toBeLessThanOrEqual(
-          (w?.top ?? 0) + 2,
-        );
-      }
-      const links = dock(page).getByRole('link');
-      await expect(links.nth(0)).toHaveAccessibleName(/^Tower\b.*Signal Tower/);
-      await expect(links.nth(1)).toHaveAccessibleName(/^Khan, the Caravanserai\b/);
-      await expect(links.nth(2)).toHaveAccessibleName(/^Quests\b/);
-      await expect(links.nth(3)).toHaveAccessibleName(/^House\b/);
-      await expect(links.nth(4)).toHaveAccessibleName(/^Market\b/);
-      await links.nth(1).click();
-      await expect(page).toHaveURL(/\/caravanserai$/);
-      await page.goBack();
-      await expect(dock(page).getByRole('link')).toHaveCount(5);
-    },
-  );
-}
+test(
+  `at 320x568 the dock is five pictures over five one-line names`,
+  { tag: '@phone' },
+  async ({ page }) => {
+    const [width, height] = [320, 568];
+    test.skip(!onPhone(), 'a phone has the dock');
+    await page.setViewportSize({ width, height });
+    // With the Notice Board new, its mark must not push the name onto a second line.
+    await player(page, {}, { guideSeen: ['welcome'] });
+    await page.goto('/');
+    await expect(card(page)).toBeVisible();
+    await press(card(page).getByRole('button', { name: 'Got it' }));
+    await settled(page);
+    await expect(dock(page).getByRole('link')).toHaveCount(5);
+    const items = await dock(page)
+      .getByRole('link')
+      .evaluateAll((links) =>
+        links.map((link) => {
+          const words: {
+            text: string;
+            size: number;
+            rows: number;
+            top: number;
+            fits: boolean;
+          }[] = [];
+          const texts = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
+          const at = link.getBoundingClientRect();
+          for (let t = texts.nextNode(); t; t = texts.nextNode()) {
+            const el = t.parentElement as HTMLElement;
+            if (!t.textContent?.trim() || el.closest('.visually-hidden, .city__new')) continue;
+            const range = document.createRange();
+            range.selectNodeContents(t);
+            const rects = [...range.getClientRects()];
+            words.push({
+              text: t.textContent.trim(),
+              size: parseFloat(getComputedStyle(el).fontSize),
+              rows: rects.length,
+              top: rects[0]?.top ?? 0,
+              fits: rects.every((r) => r.left >= at.left - 0.5 && r.right <= at.right + 0.5),
+            });
+          }
+          const icon = link.querySelector('svg, img')?.getBoundingClientRect();
+          return { words, icon: icon && { size: icon.width, bottom: icon.bottom } };
+        }),
+      );
+    expect(items.map((i) => i.words.map((w) => w.text).join(' | '))).toEqual([
+      'Tower',
+      'Khan',
+      'Quests',
+      'House',
+      'Market',
+    ]);
+    for (const { words, icon } of items) {
+      const [w] = words;
+      expect(w).toMatchObject({ size: 13, rows: 1, fits: true });
+      expect(icon, `${w?.text} has a picture`).toBeTruthy();
+      expect(icon?.bottom ?? 999, 'the picture is over the name').toBeLessThanOrEqual(
+        (w?.top ?? 0) + 2,
+      );
+    }
+    const links = dock(page).getByRole('link');
+    await expect(links.nth(0)).toHaveAccessibleName(/^Tower\b.*Signal Tower/);
+    await expect(links.nth(1)).toHaveAccessibleName(/^Khan, the Caravanserai\b/);
+    await expect(links.nth(2)).toHaveAccessibleName(/^Quests\b/);
+    await expect(links.nth(3)).toHaveAccessibleName(/^House\b/);
+    await expect(links.nth(4)).toHaveAccessibleName(/^Market\b/);
+    await links.nth(1).click();
+    await expect(page).toHaveURL(/\/caravanserai$/);
+    await page.goBack();
+    await expect(dock(page).getByRole('link')).toHaveCount(5);
+  },
+);
 
 // ---------------------------------------------------------------- a waiting chest (#1403)
 
@@ -518,109 +518,101 @@ test(
 
 // ---------------------------------------------------------------- ring, tap and digits (#1454)
 
-const PHONES = [
-  [320, 568],
-  [390, 844],
-] as const;
+test(
+  `at 320x568 Tab shows each dock item’s focus ring whole`,
+  { tag: '@phone' },
+  async ({ page }) => {
+    const [width, height] = [320, 568];
+    test.skip(!onPhone(), 'a phone has the dock');
+    await page.setViewportSize({ width, height });
+    await player(page, {}, { chests: [CHEST] });
+    await arrive(page, () => page.goto('/'));
+    await numberShows(page, '1');
 
-for (const [width, height] of PHONES.slice(0, 1)) {
-  test(
-    `at ${width}x${height} Tab shows each dock item’s focus ring whole`,
-    { tag: '@phone' },
-    async ({ page }) => {
-      test.skip(!onPhone(), 'a phone has the dock');
-      await page.setViewportSize({ width, height });
-      await player(page, {}, { chests: [CHEST] });
-      await arrive(page, () => page.goto('/'));
-      await numberShows(page, '1');
+    // Each item with room for its ring, over it too: first with no focus on any. Small pictures,
+    // as a whole one of the bar takes seconds to compare.
+    const top = Math.floor((await box(dock(page))).y) - 8;
+    const links = dock(page).getByRole('link');
+    const cuts = [];
+    for (const link of await links.all()) {
+      const b = await box(link);
+      const x = Math.max(0, Math.floor(b.x) - 8);
+      const right = Math.min(width, Math.ceil(b.right) + 8);
+      const clip = { x, y: top, width: right - x, height: height - top };
+      cuts.push({ clip, before: await pixels(dock(page), clip) });
+    }
+    expect(cuts).toHaveLength(5);
+    const first = links.first();
+    await page.getByRole('heading', { name: 'Waymark', level: 1 }).focus();
+    for (let i = 0; i < 30 && !(await first.evaluate((a) => a === document.activeElement)); i++)
+      await page.keyboard.press('Tab');
 
-      // Each item with room for its ring, over it too: first with no focus on any. Small pictures,
-      // as a whole one of the bar takes seconds to compare.
-      const top = Math.floor((await box(dock(page))).y) - 8;
-      const links = dock(page).getByRole('link');
-      const cuts = [];
-      for (const link of await links.all()) {
-        const b = await box(link);
-        const x = Math.max(0, Math.floor(b.x) - 8);
-        const right = Math.min(width, Math.ceil(b.right) + 8);
-        const clip = { x, y: top, width: right - x, height: height - top };
-        cuts.push({ clip, before: await pixels(dock(page), clip) });
-      }
-      expect(cuts).toHaveLength(5);
-      const first = links.first();
-      await page.getByRole('heading', { name: 'Waymark', level: 1 }).focus();
-      for (let i = 0; i < 30 && !(await first.evaluate((a) => a === document.activeElement)); i++)
-        await page.keyboard.press('Tab');
-
-      for (const [i, { clip, before }] of cuts.entries()) {
-        const link = links.nth(i);
-        if (i) await page.keyboard.press('Tab');
-        await expect(link).toBeFocused();
-        const after = await pixels(dock(page), clip);
-        const scale = after.width / clip.width;
-        // The number and the New mark may lie on a short stretch of it.
-        const marks = await Promise.all(
-          (await page.locator('.city__dock :is(.city__count, .city__new)').all()).map(box),
+    for (const [i, { clip, before }] of cuts.entries()) {
+      const link = links.nth(i);
+      if (i) await page.keyboard.press('Tab');
+      await expect(link).toBeFocused();
+      const after = await pixels(dock(page), clip);
+      const scale = after.width / clip.width;
+      // The number and the New mark may lie on a short stretch of it.
+      const marks = await Promise.all(
+        (await page.locator('.city__dock :is(.city__count, .city__new)').all()).map(box),
+      );
+      const changed = (x: number, y: number) => {
+        const at = 4 * (y * after.width + x);
+        return (
+          [0, 1, 2].reduce(
+            (sum, c) => sum + Math.abs((after.data[at + c] ?? 0) - (before.data[at + c] ?? 0)),
+            0,
+          ) > 60
         );
-        const changed = (x: number, y: number) => {
-          const at = 4 * (y * after.width + x);
-          return (
-            [0, 1, 2].reduce(
-              (sum, c) => sum + Math.abs((after.data[at + c] ?? 0) - (before.data[at + c] ?? 0)),
-              0,
-            ) > 60
-          );
-        };
-        let [left, top, right, bottom] = [Infinity, Infinity, -1, -1];
-        for (let y = 0; y < after.height; y++)
-          for (let x = 0; x < after.width; x++)
-            if (changed(x, y)) {
-              [left, top] = [Math.min(left, x), Math.min(top, y)];
-              [right, bottom] = [Math.max(right, x), Math.max(bottom, y)];
-            }
-        const name = await link.getAttribute('aria-label');
-        expect((right - left) / scale, `${name}: focus draws a ring`).toBeGreaterThan(30);
-
-        // Each side away from its corners: how many px of ring stand at its thinnest, inward
-        // from the outermost pixel that focus changed.
-        const thin: Record<string, number> = {};
-        for (const side of ['top', 'bottom', 'left', 'right'] as const) {
-          const across = side === 'top' || side === 'bottom';
-          const [from, to] = across ? [left, right] : [top, bottom];
-          const edge = { top, bottom, left, right }[side];
-          const inward = side === 'top' || side === 'left' ? 1 : -1;
-          let least = Infinity;
-          let read = 0;
-          for (let a = Math.ceil(from + (to - from) * 0.2); a <= from + (to - from) * 0.8; a += 1) {
-            const point = (deep: number) =>
-              across ? [a, edge + inward * deep] : [edge + inward * deep, a];
-            const [px = 0, py = 0] = point(2);
-            const [cx, cy] = [px / scale + clip.x, py / scale + clip.y];
-            if (
-              marks.some(
-                (m) => cx > m.x - 2 && cx < m.right + 2 && cy > m.y - 2 && cy < m.bottom + 2,
-              )
-            )
-              continue;
-            const lit = (deep: number) => {
-              const [x = 0, y = 0] = point(deep);
-              return changed(x, y);
-            };
-            // One soft pixel may stand before the ring.
-            let deep = lit(0) ? 0 : 1;
-            let thick = 0;
-            while (thick < 20 && lit(deep++)) thick += 1;
-            least = Math.min(least, thick / scale);
-            read += 1;
+      };
+      let [left, top, right, bottom] = [Infinity, Infinity, -1, -1];
+      for (let y = 0; y < after.height; y++)
+        for (let x = 0; x < after.width; x++)
+          if (changed(x, y)) {
+            [left, top] = [Math.min(left, x), Math.min(top, y)];
+            [right, bottom] = [Math.max(right, x), Math.max(bottom, y)];
           }
-          expect(read, `${name}: ${side} has a stretch clear of the marks`).toBeGreaterThan(10);
-          if (least < 1.75) thin[side] = Math.round(least * 10) / 10;
+      const name = await link.getAttribute('aria-label');
+      expect((right - left) / scale, `${name}: focus draws a ring`).toBeGreaterThan(30);
+
+      // Each side away from its corners: how many px of ring stand at its thinnest, inward
+      // from the outermost pixel that focus changed.
+      const thin: Record<string, number> = {};
+      for (const side of ['top', 'bottom', 'left', 'right'] as const) {
+        const across = side === 'top' || side === 'bottom';
+        const [from, to] = across ? [left, right] : [top, bottom];
+        const edge = { top, bottom, left, right }[side];
+        const inward = side === 'top' || side === 'left' ? 1 : -1;
+        let least = Infinity;
+        let read = 0;
+        for (let a = Math.ceil(from + (to - from) * 0.2); a <= from + (to - from) * 0.8; a += 1) {
+          const point = (deep: number) =>
+            across ? [a, edge + inward * deep] : [edge + inward * deep, a];
+          const [px = 0, py = 0] = point(2);
+          const [cx, cy] = [px / scale + clip.x, py / scale + clip.y];
+          if (
+            marks.some((m) => cx > m.x - 2 && cx < m.right + 2 && cy > m.y - 2 && cy < m.bottom + 2)
+          )
+            continue;
+          const lit = (deep: number) => {
+            const [x = 0, y = 0] = point(deep);
+            return changed(x, y);
+          };
+          // One soft pixel may stand before the ring.
+          let deep = lit(0) ? 0 : 1;
+          let thick = 0;
+          while (thick < 20 && lit(deep++)) thick += 1;
+          least = Math.min(least, thick / scale);
+          read += 1;
         }
-        expect.soft(thin, `${name}: px of ring left on its cut sides`).toEqual({});
+        expect(read, `${name}: ${side} has a stretch clear of the marks`).toBeGreaterThan(10);
+        if (least < 1.75) thin[side] = Math.round(least * 10) / 10;
       }
-    },
-  );
-}
+      expect.soft(thin, `${name}: px of ring left on its cut sides`).toEqual({});
+    }
+  },
+);
 
 // ---------------------------------------------------------------- the camera, upright (rule 7)
 
@@ -660,63 +652,62 @@ const panTo = async (page: Page, left: number) => {
 const middleAt = (page: Page, x: number) =>
   expect.poll(async () => Math.abs((await camera(page)).middle - x)).toBeLessThan(5);
 
-for (const [width, height] of [[412, 839]] as const) {
-  test(
-    `at ${width}x${height} the camera stands back: every sign whole, no edge of the picture`,
-    { tag: '@phone' },
-    async ({ page }) => {
-      test.skip(!onPhone(), 'only an upright view pans');
-      const pictures: string[] = [];
-      page.on('request', (r) => {
-        const file = /square-(tall|1920|2560)/.exec(r.url())?.[1];
-        if (file) pictures.push(file);
-      });
-      await page.setViewportSize({ width, height });
-      await player(page);
-      await page.goto('/');
-      await settled(page);
-      const opened = await camera(page);
-      expect(opened.across).toBeCloseTo(SHOWN, -1);
-      expect(opened.band).toBeLessThan(1);
-      expect(opened.down).toBe(0);
-      // A tablet is wide enough to stop short of START.
-      await middleAt(page, Math.min(START, 1920 - opened.across / 2));
-      const view = await box(page.locator('.city__view'));
+test(
+  `at 412x839 the camera stands back: every sign whole, no edge of the picture`,
+  { tag: '@phone' },
+  async ({ page }) => {
+    const [width, height] = [412, 839];
+    test.skip(!onPhone(), 'only an upright view pans');
+    const pictures: string[] = [];
+    page.on('request', (r) => {
+      const file = /square-(tall|1920|2560)/.exec(r.url())?.[1];
+      if (file) pictures.push(file);
+    });
+    await page.setViewportSize({ width, height });
+    await player(page);
+    await page.goto('/');
+    await settled(page);
+    const opened = await camera(page);
+    expect(opened.across).toBeCloseTo(SHOWN, -1);
+    expect(opened.band).toBeLessThan(1);
+    expect(opened.down).toBe(0);
+    // A tablet is wide enough to stop short of START.
+    await middleAt(page, Math.min(START, 1920 - opened.across / 2));
+    const view = await box(page.locator('.city__view'));
+    const boards = await topBoards(page);
+    for (const sign of await page.locator('.city__plaque').all()) {
+      const name = (await sign.textContent()) ?? '';
+      await expect(sign, name).toBeVisible();
+      await expect(sign.locator('.city__board'), name).toBeVisible();
+      const s = await box(sign);
+      expect.soft(s.x, `${name} is cut`).toBeGreaterThanOrEqual(view.x - 1);
+      expect.soft(s.right, `${name} is cut`).toBeLessThanOrEqual(view.right + 1);
+      expect
+        .soft(
+          boards.some((b) => meet(s, b)),
+          `${name} is under the top`,
+        )
+        .toBe(false);
+    }
+    // The far west and the far east of the pan.
+    for (const left of [0, 9999]) {
+      await panTo(page, left);
+      expect((await camera(page)).band, `at ${left}`).toBeLessThan(1);
       const boards = await topBoards(page);
       for (const sign of await page.locator('.city__plaque').all()) {
-        const name = (await sign.textContent()) ?? '';
-        await expect(sign, name).toBeVisible();
-        await expect(sign.locator('.city__board'), name).toBeVisible();
+        if (!(await sign.isVisible())) continue;
         const s = await box(sign);
-        expect.soft(s.x, `${name} is cut`).toBeGreaterThanOrEqual(view.x - 1);
-        expect.soft(s.right, `${name} is cut`).toBeLessThanOrEqual(view.right + 1);
         expect
           .soft(
             boards.some((b) => meet(s, b)),
-            `${name} is under the top`,
+            `${await sign.textContent()} is under the top at ${left}`,
           )
           .toBe(false);
       }
-      // The far west and the far east of the pan.
-      for (const left of [0, 9999]) {
-        await panTo(page, left);
-        expect((await camera(page)).band, `at ${left}`).toBeLessThan(1);
-        const boards = await topBoards(page);
-        for (const sign of await page.locator('.city__plaque').all()) {
-          if (!(await sign.isVisible())) continue;
-          const s = await box(sign);
-          expect
-            .soft(
-              boards.some((b) => meet(s, b)),
-              `${await sign.textContent()} is under the top at ${left}`,
-            )
-            .toBe(false);
-        }
-      }
-      expect(pictures).toEqual(['tall']);
-    },
-  );
-}
+    }
+    expect(pictures).toEqual(['tall']);
+  },
+);
 
 // ---------------------------------------------------------------- Nour's card (rule 8)
 
@@ -735,53 +726,52 @@ const parts = async (page: Page) => ({
   button: await box(card(page).getByRole('button', { name: /^(Next|Got it)$/ })),
 });
 
-for (const [width, height] of [[412, 839]] as const) {
-  test(
-    `at ${width}x${height} Nour stands in the bar’s place, and the message waits`,
-    { tag: '@phone' },
-    async ({ page }) => {
-      test.skip(!onPhone(), 'upright');
-      await page.setViewportSize({ width, height });
-      await firstStep(page);
-      await announce(page, NEWS);
-      await page.goto('/');
-      await says(page, /I’m Nour/);
-      await settled(page, false);
-      const before = await standing(page);
-      await expect(message(page)).toHaveCount(0);
-      await press(card(page).getByRole('button', { name: 'Show me around' }));
-      await says(page, /what to do next/);
-      // She talks of the bar: her card stands on it.
-      await expect(bar(page)).toBeVisible();
-      await expect(message(page)).toHaveCount(0);
-      expect(Math.abs((await box(bar(page))).y - (await box(card(page))).bottom)).toBeLessThan(10);
+test(
+  `at 412x839 Nour stands in the bar’s place, and the message waits`,
+  { tag: '@phone' },
+  async ({ page }) => {
+    const [width, height] = [412, 839];
+    test.skip(!onPhone(), 'upright');
+    await page.setViewportSize({ width, height });
+    await firstStep(page);
+    await announce(page, NEWS);
+    await page.goto('/');
+    await says(page, /I’m Nour/);
+    await settled(page, false);
+    const before = await standing(page);
+    await expect(message(page)).toHaveCount(0);
+    await press(card(page).getByRole('button', { name: 'Show me around' }));
+    await says(page, /what to do next/);
+    // She talks of the bar: her card stands on it.
+    await expect(bar(page)).toBeVisible();
+    await expect(message(page)).toHaveCount(0);
+    expect(Math.abs((await box(bar(page))).y - (await box(card(page))).bottom)).toBeLessThan(10);
 
-      for (const line of [/your level, your gold and gems/, /Every building is a place/]) {
-        await press(card(page).getByRole('button', { name: 'Next' }));
-        await says(page, line);
-        await expect(bar(page)).toBeHidden();
-        await expect(message(page)).toHaveCount(0);
-        const { c, name, words, button } = await parts(page);
-        expect(c.y, 'the card is at the foot').toBeGreaterThan(height / 2);
-        expect(c.bottom).toBeLessThanOrEqual((await box(dock(page))).y + 1);
-        // The name and the button on the first line, the words under them.
-        expect(name.y).toBeLessThan(button.bottom);
-        expect(name.bottom).toBeGreaterThan(button.y);
-        expect(words.y).toBeGreaterThanOrEqual(button.bottom - 2);
-        for (const b of await topBoards(page)) expect(meet(c, b)).toBe(false);
-        // At 320 the layout lets her cover a sign ("Not at zero").
-        if (width > 320) {
-          for (const sign of await page.locator('.city__plaque').all()) {
-            if (await sign.isVisible()) expect.soft(meet(c, await box(sign))).toBe(false);
-          }
+    for (const line of [/your level, your gold and gems/, /Every building is a place/]) {
+      await press(card(page).getByRole('button', { name: 'Next' }));
+      await says(page, line);
+      await expect(bar(page)).toBeHidden();
+      await expect(message(page)).toHaveCount(0);
+      const { c, name, words, button } = await parts(page);
+      expect(c.y, 'the card is at the foot').toBeGreaterThan(height / 2);
+      expect(c.bottom).toBeLessThanOrEqual((await box(dock(page))).y + 1);
+      // The name and the button on the first line, the words under them.
+      expect(name.y).toBeLessThan(button.bottom);
+      expect(name.bottom).toBeGreaterThan(button.y);
+      expect(words.y).toBeGreaterThanOrEqual(button.bottom - 2);
+      for (const b of await topBoards(page)) expect(meet(c, b)).toBe(false);
+      // At 320 the layout lets her cover a sign ("Not at zero").
+      if (width > 320) {
+        for (const sign of await page.locator('.city__plaque').all()) {
+          if (await sign.isVisible()) expect.soft(meet(c, await box(sign))).toBe(false);
         }
-        expect(await standing(page), 'the square holds still').toEqual(before);
       }
-      await press(card(page).getByRole('button', { name: 'Got it' }));
-      await expect(card(page)).toHaveCount(0);
-      await expect(bar(page)).toBeVisible();
-      await expect(message(page)).toContainText(NEWS);
-      expect(await standing(page)).toEqual(before);
-    },
-  );
-}
+      expect(await standing(page), 'the square holds still').toEqual(before);
+    }
+    await press(card(page).getByRole('button', { name: 'Got it' }));
+    await expect(card(page)).toHaveCount(0);
+    await expect(bar(page)).toBeVisible();
+    await expect(message(page)).toContainText(NEWS);
+    expect(await standing(page)).toEqual(before);
+  },
+);

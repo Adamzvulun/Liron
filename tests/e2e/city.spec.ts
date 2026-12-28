@@ -122,25 +122,23 @@ test.describe('the message to all players (#853)', () => {
 test.describe('what is asked for ahead (#137)', () => {
   const bar = (page: Page) => page.getByRole('navigation', { name: 'Next on your road' });
 
-  for (const kind of ['css', 'js'].slice(0, 1)) {
-    test(`a release that took a hall’s ${kind} before it was asked for early still reloads once (#990)`, async ({
-      page,
-    }) => {
-      expectCrash();
-      await signedIn(page);
-      await page.goto('/');
-      await expect(bar(page)).toBeVisible();
-      // Under a new address too, as a release takes the file whatever follows its name.
-      const seen = await removedByRelease(page, new RegExp(`/assets/TowerHall-.*\\.${kind}`));
-      seen.loads = 1; // the load above
-      const door = page.locator('a.city__place[href="/signal-tower"]');
-      await door.focus();
-      await expect.poll(() => seen.missed).toBeGreaterThan(0);
-      await page.waitForTimeout(500); // the second early try
-      expect(seen.loads).toBe(1);
-      await page.keyboard.press('Enter');
-      await expect(page.getByText('Chapter 1: Embers', { exact: true })).toBeVisible();
-      expect(seen.loads).toBe(2);
-    });
-  }
+  test('a release that took a hall’s css before it was asked for early still reloads once (#990)', async ({
+    page,
+  }) => {
+    expectCrash();
+    await signedIn(page);
+    await page.goto('/');
+    await expect(bar(page)).toBeVisible();
+    // Under a new address too, as a release takes the file whatever follows its name.
+    const seen = await removedByRelease(page, new RegExp(`/assets/TowerHall-.*\\.css`));
+    seen.loads = 1; // the load above
+    const door = page.locator('a.city__place[href="/signal-tower"]');
+    await door.focus();
+    await expect.poll(() => seen.missed).toBeGreaterThan(0);
+    await page.waitForTimeout(500); // the second early try
+    expect(seen.loads).toBe(1);
+    await page.keyboard.press('Enter');
+    await expect(page.getByText('Chapter 1: Embers', { exact: true })).toBeVisible();
+    expect(seen.loads).toBe(2);
+  });
 });

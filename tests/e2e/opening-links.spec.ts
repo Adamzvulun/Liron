@@ -169,43 +169,38 @@ test.describe('every link shows the drawing, then the page', () => {
 
   // The drawing is one for every link: plain with the link that asks for a password, held with a
   // place’s answer.
-  for (const link of LINKS.filter((l) => l.name === 'a reset link')) {
-    test(`${link.name}`, async ({ page }) => {
-      await (link.signedOut ? stranger : member)(page);
-      await watch(page);
-      await openBehindIt(page, link.path);
-      await expect(page.locator('html')).not.toHaveAttribute('data-opening', 'square');
-      await nothingBetween(page, link.content(page));
-    });
-  }
+  const reset = LINKS.find((l) => l.name === 'a reset link') as (typeof LINKS)[number];
+  test(reset.name, async ({ page }) => {
+    await (reset.signedOut ? stranger : member)(page);
+    await watch(page);
+    await openBehindIt(page, reset.path);
+    await expect(page.locator('html')).not.toHaveAttribute('data-opening', 'square');
+    await nothingBetween(page, reset.content(page));
+  });
 
-  for (const link of LINKS.filter((l) => l.name === 'the Market')) {
-    for (const [what, held] of [['answer', link.answer]] as const) {
-      if (!held) continue;
-      test(`${link.name}, its ${what} held back: the drawing stays until it has come`, async ({
-        page,
-      }) => {
-        const [url, words] = held;
-        await (link.signedOut ? stranger : member)(page);
-        await watch(page);
-        await page.clock.install();
-        const late = await hold(page, url);
-        await page.goto(link.path, { waitUntil: 'domcontentloaded' });
-        await late.asked();
-        // The app has come to its own wait, under the drawing.
-        if (words) await expect(page.locator('#root')).toContainText(words);
-        await isUp(page);
-        // It waits for as long as it takes, unlike for the square's picture (1.5 s).
-        // Two seconds more, without sitting them out: the page's timers run on by as much, and so
-        // does each of the drawing's style animations, from where it is.
-        await page.clock.runFor(2_000);
-        await skipTo(page, 2_000, true);
-        await isUp(page);
-        await late.arrive();
-        await nothingBetween(page, link.content(page));
-      });
-    }
-  }
+  const market = LINKS.find((l) => l.name === 'the Market') as (typeof LINKS)[number];
+  test('the Market, its answer held back: the drawing stays until it has come', async ({
+    page,
+  }) => {
+    const [url, words] = market.answer as [string, string];
+    await (market.signedOut ? stranger : member)(page);
+    await watch(page);
+    await page.clock.install();
+    const late = await hold(page, url);
+    await page.goto(market.path, { waitUntil: 'domcontentloaded' });
+    await late.asked();
+    // The app has come to its own wait, under the drawing.
+    if (words) await expect(page.locator('#root')).toContainText(words);
+    await isUp(page);
+    // It waits for as long as it takes, unlike for the square's picture (1.5 s).
+    // Two seconds more, without sitting them out: the page's timers run on by as much, and so
+    // does each of the drawing's style animations, from where it is.
+    await page.clock.runFor(2_000);
+    await skipTo(page, 2_000, true);
+    await isUp(page);
+    await late.arrive();
+    await nothingBetween(page, market.content(page));
+  });
 
   // The service can answer, and auth-js clear the address, before the app's first screen (#1780):
   // here React is kept from starting until it has.

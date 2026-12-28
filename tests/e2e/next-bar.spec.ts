@@ -174,34 +174,33 @@ test('on a computer, Quests opens and closes from the keyboard, and Go follows i
 
 // #1342: the list can open while the roads still load. Their arrival redrew each row, and the
 // focus fell to the page before any turn. `last`: that guild was practiced, so the rows swap too.
-for (const last of ['arabic']) {
-  test(`a row keeps its focus as the roads arrive, then turning moves it to Go (${last} last)`, async ({
-    page,
-  }) => {
-    test.skip(onPhone(), 'the sizes are set here; one run is enough');
-    await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: [last] });
-    let arrive = () => {};
-    const held = new Promise<void>((done) => (arrive = done));
-    await page.route('**/rest/v1/subject_progress*', async (route) => {
-      await held;
-      await route.fallback();
-    });
-    await page.goto('/');
-    await questsButton(page).click();
-    const row = panel(page).getByRole('link', { name: /Signal Tower/ });
-    await row.focus();
-    arrive();
-    await expect(goIn(page)).toBeVisible();
-    await expect(row).toBeFocused();
-    await expect(
-      panel(page)
-        .getByRole('link')
-        .nth(last === 'arabic' ? 1 : 0),
-    ).toBeFocused();
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect(goIn(page)).toBeFocused();
+test('a row keeps its focus as the roads arrive, then turning moves it to Go (arabic last)', async ({
+  page,
+}) => {
+  const last = 'arabic';
+  test.skip(onPhone(), 'the sizes are set here; one run is enough');
+  await player(page, { morse: { unlocked: 6, runs: 3 }, practiced: [last] });
+  let arrive = () => {};
+  const held = new Promise<void>((done) => (arrive = done));
+  await page.route('**/rest/v1/subject_progress*', async (route) => {
+    await held;
+    await route.fallback();
   });
-}
+  await page.goto('/');
+  await questsButton(page).click();
+  const row = panel(page).getByRole('link', { name: /Signal Tower/ });
+  await row.focus();
+  arrive();
+  await expect(goIn(page)).toBeVisible();
+  await expect(row).toBeFocused();
+  await expect(
+    panel(page)
+      .getByRole('link')
+      .nth(last === 'arabic' ? 1 : 0),
+  ).toBeFocused();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(goIn(page)).toBeFocused();
+});
 
 // Eight names of ordinary length: a friend stands in each of the square's spots.
 const NAMES = [
@@ -218,57 +217,56 @@ const eightFriends = () =>
   NAMES.map((name, i) => friendCard(`00000000-0000-0000-0000-0000000000f${i}`, name));
 
 // A phone on its side gets the computer's layout, with no dock: every sign must stay in reach.
-for (const [width, height] of [[640, 360]] as const) {
-  test(`on a sideways phone or a small window, ${width}x${height}, every sign on screen is the place’s own`, async ({
+test('on a sideways phone or a small window, 640x360, every sign on screen is the place’s own', async ({
+  page,
+}) => {
+  const [width, height] = [640, 360];
+  test.skip(onPhone(), 'the size is set here; one run is enough');
+  await page.setViewportSize({ width, height });
+  await player(
     page,
-  }) => {
-    test.skip(onPhone(), 'the size is set here; one run is enough');
-    await page.setViewportSize({ width, height });
-    await player(
-      page,
-      { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] },
-      { fellowship: { friends: eightFriends() } },
-    );
-    await page.goto('/');
-    await expect(goIn(page)).toBeVisible();
-    await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
-    await page.evaluate(() => document.fonts.ready);
-    const signs = await page.evaluate(() =>
-      [...document.querySelectorAll('.city__plaque')].map((sign) => {
-        const r = sign.getBoundingClientRect();
-        const x = r.left + r.width / 2;
-        const y = r.top + r.height / 2;
-        const on = x >= 0 && x <= innerWidth && y >= 0 && y <= innerHeight;
-        const top = on ? document.elementFromPoint(x, y) : null;
-        const hit = !!sign.closest('a')?.contains(top);
-        return { name: sign.textContent, on, hit };
-      }),
-    );
-    expect(signs.filter((s) => s.on && !s.hit).map((s) => s.name)).toEqual([]);
-    const under = await box(bar(page));
-    for (const sign of await page.locator('.city__plaque').all()) {
-      const s = await box(sign);
-      const covered = s.x < under.right && s.right > under.x && s.bottom > under.y;
-      expect(covered, `the bar covers ${await sign.textContent()}`).toBe(false);
-    }
-    expect(signs.filter((s) => s.on)).toHaveLength(6);
-    await thumbSized(goIn(page));
-    await thumbSized(questsButton(page));
-    const at = await box(bar(page));
-    expect(at.x).toBeGreaterThanOrEqual(0);
-    expect(at.right).toBeLessThanOrEqual(width);
-    expect(at.bottom).toBeLessThanOrEqual(height);
-    // The panel scrolls inside the window, and closes.
-    await questsButton(page).click();
-    const open = await box(page.locator('.square-quests__panel'));
-    expect(open.y).toBeGreaterThanOrEqual(0);
-    expect(open.bottom).toBeLessThanOrEqual(at.y);
-    await panel(page).getByRole('link').last().scrollIntoViewIfNeeded();
-    await expect(panel(page).getByRole('link').last()).toBeInViewport();
-    await questsButton(page).click();
-    await expect(panel(page)).toBeHidden();
-  });
-}
+    { morse: { unlocked: 6, runs: 3 }, practiced: ['morse'] },
+    { fellowship: { friends: eightFriends() } },
+  );
+  await page.goto('/');
+  await expect(goIn(page)).toBeVisible();
+  await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
+  await page.evaluate(() => document.fonts.ready);
+  const signs = await page.evaluate(() =>
+    [...document.querySelectorAll('.city__plaque')].map((sign) => {
+      const r = sign.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      const on = x >= 0 && x <= innerWidth && y >= 0 && y <= innerHeight;
+      const top = on ? document.elementFromPoint(x, y) : null;
+      const hit = !!sign.closest('a')?.contains(top);
+      return { name: sign.textContent, on, hit };
+    }),
+  );
+  expect(signs.filter((s) => s.on && !s.hit).map((s) => s.name)).toEqual([]);
+  const under = await box(bar(page));
+  for (const sign of await page.locator('.city__plaque').all()) {
+    const s = await box(sign);
+    const covered = s.x < under.right && s.right > under.x && s.bottom > under.y;
+    expect(covered, `the bar covers ${await sign.textContent()}`).toBe(false);
+  }
+  expect(signs.filter((s) => s.on)).toHaveLength(6);
+  await thumbSized(goIn(page));
+  await thumbSized(questsButton(page));
+  const at = await box(bar(page));
+  expect(at.x).toBeGreaterThanOrEqual(0);
+  expect(at.right).toBeLessThanOrEqual(width);
+  expect(at.bottom).toBeLessThanOrEqual(height);
+  // The panel scrolls inside the window, and closes.
+  await questsButton(page).click();
+  const open = await box(page.locator('.square-quests__panel'));
+  expect(open.y).toBeGreaterThanOrEqual(0);
+  expect(open.bottom).toBeLessThanOrEqual(at.y);
+  await panel(page).getByRole('link').last().scrollIntoViewIfNeeded();
+  await expect(panel(page).getByRole('link').last()).toBeInViewport();
+  await questsButton(page).click();
+  await expect(panel(page)).toBeHidden();
+});
 
 /** Four friends of ordinary names, on the square. */
 async function ordinary(page: Page, width: number, height: number, extras: Extras = {}) {
@@ -313,55 +311,51 @@ const nameFaults = (page: Page) =>
     }),
   );
 
-for (const [width, height] of [[640, 501]] as const) {
-  test(`at ${width}x${height} four ordinary names stand whole, none on another`, async ({
-    page,
-  }) => {
-    test.skip(onPhone(), 'the size is set here; one run is enough');
-    await ordinary(page, width, height);
-    await expect.poll(() => nameFaults(page)).toEqual([]);
-  });
-}
+test('at 640x501 four ordinary names stand whole, none on another', async ({ page }) => {
+  const [width, height] = [640, 501];
+  test.skip(onPhone(), 'the size is set here; one run is enough');
+  await ordinary(page, width, height);
+  await expect.poll(() => nameFaults(page)).toEqual([]);
+});
 
 // The figure as drawn, part by part, with the pet and what stands out furthest beside it. A part's
 // box is at least as large as the part, so no overlap here means none on screen.
-for (const [width, height] of [[501, 320]] as const) {
-  test(`at ${width}x${height} your figure hides no letter of a friend’s name`, async ({ page }) => {
-    test.skip(onPhone(), 'the size is set here; one run is enough');
-    await ordinary(page, width, height, {
-      owned: ['lamp', 'fennec', 'oud'],
-      avatar: {
-        build: 'broad',
-        skin: 'sand',
-        face: 'cheerful',
-        hair: 'crop',
-        hairColour: 'brown',
-        beard: 'none',
-        gear: { torso: 'tunic', back: 'oud', hand: 'lamp', pet: 'fennec' },
-      },
-    });
-    await expect(page.locator('.city__avatar [data-wear="fennec"]')).toBeAttached();
-    const hidden = await page.evaluate(() => {
-      const parts = [...document.querySelectorAll('.city__avatar :is(path, ellipse)')].map((e) =>
-        e.getBoundingClientRect(),
-      );
-      return [...document.querySelectorAll('.city__friend-name')].flatMap((tag) => {
-        const words = document.createRange();
-        words.selectNodeContents(tag);
-        const [w, t] = [words.getBoundingClientRect(), tag.getBoundingClientRect()];
-        const [left, right] = [Math.max(w.left, t.left), Math.min(w.right, t.right)];
-        const under = parts.map((p) =>
-          Math.min(p.bottom, w.bottom) > Math.max(p.top, w.top)
-            ? Math.min(p.right, right) - Math.max(p.left, left)
-            : 0,
-        );
-        const most = Math.max(0, ...under);
-        return most > 0 ? [`${tag.textContent}: ${most.toFixed(1)} px`] : [];
-      });
-    });
-    expect(hidden).toEqual([]);
+test('at 501x320 your figure hides no letter of a friend’s name', async ({ page }) => {
+  const [width, height] = [501, 320];
+  test.skip(onPhone(), 'the size is set here; one run is enough');
+  await ordinary(page, width, height, {
+    owned: ['lamp', 'fennec', 'oud'],
+    avatar: {
+      build: 'broad',
+      skin: 'sand',
+      face: 'cheerful',
+      hair: 'crop',
+      hairColour: 'brown',
+      beard: 'none',
+      gear: { torso: 'tunic', back: 'oud', hand: 'lamp', pet: 'fennec' },
+    },
   });
-}
+  await expect(page.locator('.city__avatar [data-wear="fennec"]')).toBeAttached();
+  const hidden = await page.evaluate(() => {
+    const parts = [...document.querySelectorAll('.city__avatar :is(path, ellipse)')].map((e) =>
+      e.getBoundingClientRect(),
+    );
+    return [...document.querySelectorAll('.city__friend-name')].flatMap((tag) => {
+      const words = document.createRange();
+      words.selectNodeContents(tag);
+      const [w, t] = [words.getBoundingClientRect(), tag.getBoundingClientRect()];
+      const [left, right] = [Math.max(w.left, t.left), Math.min(w.right, t.right)];
+      const under = parts.map((p) =>
+        Math.min(p.bottom, w.bottom) > Math.max(p.top, w.top)
+          ? Math.min(p.right, right) - Math.max(p.left, left)
+          : 0,
+      );
+      const most = Math.max(0, ...under);
+      return most > 0 ? [`${tag.textContent}: ${most.toFixed(1)} px`] : [];
+    });
+  });
+  expect(hidden).toEqual([]);
+});
 
 test(
   'at 320 px with 200% text the bar fits: the whole step, and Go to tap',
@@ -423,45 +417,44 @@ const contrast = async (el: Locator) => {
   return least;
 };
 
-for (const [width, height] of [[320, 640]] as const) {
-  test(`at ${width}x${height}, the server answers 500: progress that can’t load is said in the bar, with Reload`, async ({
-    page,
-  }) => {
-    test.skip(onPhone(), 'the sizes are set here; one run is enough');
-    await page.setViewportSize({ width, height });
-    await player(page);
-    let down = true;
-    await page.route(`${FAKE_SUPABASE_URL}/rest/v1/**`, async (route) => {
-      if (!down) await route.fallback();
-      else await route.fulfill({ status: 500, json: { message: 'down' } });
-    });
-    await page.goto('/');
-    const words = page.getByText(FAILED);
-    await expect(words).toBeInViewport({ ratio: 1 });
-    await expect(words).toHaveCount(1);
-    await expect(page.getByText(/couldn’t (load|be read)/i)).toHaveCount(2); // the words and their announcement
-    await expect(page.getByRole('alert')).toHaveCount(1);
-    await expect(goIn(page)).toHaveCount(0);
-    await expect(questsButton(page)).toHaveCount(0);
-    expect(await contrast(words)).toBeGreaterThanOrEqual(4.5);
-    const again = page.locator('.square-next').getByRole('button', { name: 'Reload' });
-    await expect(again).toBeInViewport({ ratio: 1 });
-    await thumbSized(again);
-    // The gear is where it always is: at the right, and it works.
-    const gear = page.getByRole('link', { name: 'Settings' });
-    const at = await box(gear);
-    expect(width - at.right).toBeLessThanOrEqual(20);
-    await gear.click();
-    await expect(page).toHaveURL(/\/settings$/);
-    await page.goBack();
-    down = false;
-    await again.click();
-    await expect(goIn(page)).toBeVisible();
-    await expect(page.getByRole('img', { name: /^Gold: \d/ })).toBeVisible();
-    await expect(page.getByRole('progressbar', { name: /^Level/ })).toBeVisible();
-    await expect(words).toHaveCount(0);
+test('at 320x640, the server answers 500: progress that can’t load is said in the bar, with Reload', async ({
+  page,
+}) => {
+  const [width, height] = [320, 640];
+  test.skip(onPhone(), 'the sizes are set here; one run is enough');
+  await page.setViewportSize({ width, height });
+  await player(page);
+  let down = true;
+  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/**`, async (route) => {
+    if (!down) await route.fallback();
+    else await route.fulfill({ status: 500, json: { message: 'down' } });
   });
-}
+  await page.goto('/');
+  const words = page.getByText(FAILED);
+  await expect(words).toBeInViewport({ ratio: 1 });
+  await expect(words).toHaveCount(1);
+  await expect(page.getByText(/couldn’t (load|be read)/i)).toHaveCount(2); // the words and their announcement
+  await expect(page.getByRole('alert')).toHaveCount(1);
+  await expect(goIn(page)).toHaveCount(0);
+  await expect(questsButton(page)).toHaveCount(0);
+  expect(await contrast(words)).toBeGreaterThanOrEqual(4.5);
+  const again = page.locator('.square-next').getByRole('button', { name: 'Reload' });
+  await expect(again).toBeInViewport({ ratio: 1 });
+  await thumbSized(again);
+  // The gear is where it always is: at the right, and it works.
+  const gear = page.getByRole('link', { name: 'Settings' });
+  const at = await box(gear);
+  expect(width - at.right).toBeLessThanOrEqual(20);
+  await gear.click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await page.goBack();
+  down = false;
+  await again.click();
+  await expect(goIn(page)).toBeVisible();
+  await expect(page.getByRole('img', { name: /^Gold: \d/ })).toBeVisible();
+  await expect(page.getByRole('progressbar', { name: /^Level/ })).toBeVisible();
+  await expect(words).toHaveCount(0);
+});
 
 async function shortList(page: Page) {
   await page.setViewportSize({ width: 740, height: 300 });
@@ -582,80 +575,79 @@ test('on a computer the unsaved warning stands beside the buttons, clear of your
 });
 
 // From 501x390 on they are sideways, where the bar was 612 px wide in a narrower window.
-for (const [width, height] of [[501, 320]] as const) {
-  test(`at ${width}x${height} with 200% text the unsaved warning leaves the halls’ signs clear (#1327)`, async ({
-    page,
-  }) => {
-    test.skip(onPhone(), 'the sizes are set here; one run is enough');
-    await page.setViewportSize({ width, height });
-    await player(page, { morse: { unlocked: 2, met: ['K', 'M'], runs: 1 }, practiced: ['morse'] });
-    const cdp = await page.context().newCDPSession(page);
-    const largeText = async () => {
-      await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
-      await page.evaluate(
-        () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-      );
-    };
-    const hallsUnder = async () =>
-      (await underBar(page)).filter((s) => /^\/(arena|signal-tower|caravanserai) /.test(s));
-    await unsavedOnTheSquare(page, async () => {
-      // In these three the bar covers the signs before the press on dev too: not this change’s.
-      if (['501x501', '540x520', '640x520'].includes(`${width}x${height}`)) return;
-      await largeText();
-      await expect.poll(hallsUnder, 'halls’ signs under the bar before the press').toEqual([]);
-    });
-    await bothHallsUnsaved(page);
+test('at 501x320 with 200% text the unsaved warning leaves the halls’ signs clear (#1327)', async ({
+  page,
+}) => {
+  const [width, height] = [501, 320];
+  test.skip(onPhone(), 'the sizes are set here; one run is enough');
+  await page.setViewportSize({ width, height });
+  await player(page, { morse: { unlocked: 2, met: ['K', 'M'], runs: 1 }, practiced: ['morse'] });
+  const cdp = await page.context().newCDPSession(page);
+  const largeText = async () => {
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+    await page.evaluate(
+      () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
+    );
+  };
+  const hallsUnder = async () =>
+    (await underBar(page)).filter((s) => /^\/(arena|signal-tower|caravanserai) /.test(s));
+  await unsavedOnTheSquare(page, async () => {
+    // In these three the bar covers the signs before the press on dev too: not this change’s.
+    if (['501x501', '540x520', '640x520'].includes(`501x320`)) return;
     await largeText();
-    await expect.poll(hallsUnder).toEqual([]);
-    const board = await box(page.locator('.square-next'));
-    expect(board.x, 'the board’s left edge').toBeGreaterThanOrEqual(0);
-    expect(board.right, 'the board’s right edge').toBeLessThanOrEqual(width);
-    expect(board.bottom, 'the board’s foot').toBeLessThanOrEqual(height);
-    // The words and both buttons stay on the board; what doesn’t fit scrolls.
-    const words = page.locator('.square-next__unsaved');
-    const reload = page.locator('.square-next').getByRole('button', { name: 'Reload' });
-    for (const part of [words, reload, questsButton(page)]) {
-      const at = await box(part);
-      expect(at.x).toBeGreaterThanOrEqual(board.x);
-      expect(at.right).toBeLessThanOrEqual(board.right);
-      expect(at.y).toBeGreaterThanOrEqual(board.y);
-      expect(at.bottom).toBeLessThanOrEqual(board.bottom);
-    }
-    await reload.click({ trial: true, timeout: 3000 });
-    // Chromium focuses a scrolling box by itself; Safari and Chrome before 130 need the attribute.
-    await expect(words).toHaveAttribute('tabindex', '0');
-    await expect(words).toHaveRole('group');
-    await expect(words).toHaveAccessibleName('Unsaved work');
-    // A line at the words’ foot says there is more, and goes at the end.
-    const more = () =>
-      words.evaluate((el) => {
-        const line = getComputedStyle(el, '::after');
-        return line.content === 'none' ? '0' : line.opacity;
-      });
-    if (await words.evaluate((el) => el.scrollHeight > el.clientHeight)) {
-      // Under 10 px there is nothing to tell (the fade ends 9 px early).
-      if (await words.evaluate((el) => el.scrollHeight - el.clientHeight > 9)) {
-        await expect.poll(more).toBe('1');
-      }
-      // By keyboard: back from Reload to the words, and to their end.
-      await reload.focus();
-      await page.keyboard.press('Shift+Tab');
-      await expect(words).toBeFocused();
-      await page.keyboard.press('End');
-      await expect
-        .poll(() => words.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop))
-        .toBeLessThanOrEqual(1);
-      await expect.poll(more).toBe('0');
-    } else {
-      // All of it shows: no line over the last words.
-      await expect.poll(more).toBe('0');
-    }
-    // At the usual size nothing scrolls.
-    await cdp.send('Page.setFontSizes', { fontSizes: { standard: 16 } });
-    await expect.poll(() => words.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
-    await expect.poll(more).toBe('0');
+    await expect.poll(hallsUnder, 'halls’ signs under the bar before the press').toEqual([]);
   });
-}
+  await bothHallsUnsaved(page);
+  await largeText();
+  await expect.poll(hallsUnder).toEqual([]);
+  const board = await box(page.locator('.square-next'));
+  expect(board.x, 'the board’s left edge').toBeGreaterThanOrEqual(0);
+  expect(board.right, 'the board’s right edge').toBeLessThanOrEqual(width);
+  expect(board.bottom, 'the board’s foot').toBeLessThanOrEqual(height);
+  // The words and both buttons stay on the board; what doesn’t fit scrolls.
+  const words = page.locator('.square-next__unsaved');
+  const reload = page.locator('.square-next').getByRole('button', { name: 'Reload' });
+  for (const part of [words, reload, questsButton(page)]) {
+    const at = await box(part);
+    expect(at.x).toBeGreaterThanOrEqual(board.x);
+    expect(at.right).toBeLessThanOrEqual(board.right);
+    expect(at.y).toBeGreaterThanOrEqual(board.y);
+    expect(at.bottom).toBeLessThanOrEqual(board.bottom);
+  }
+  await reload.click({ trial: true, timeout: 3000 });
+  // Chromium focuses a scrolling box by itself; Safari and Chrome before 130 need the attribute.
+  await expect(words).toHaveAttribute('tabindex', '0');
+  await expect(words).toHaveRole('group');
+  await expect(words).toHaveAccessibleName('Unsaved work');
+  // A line at the words’ foot says there is more, and goes at the end.
+  const more = () =>
+    words.evaluate((el) => {
+      const line = getComputedStyle(el, '::after');
+      return line.content === 'none' ? '0' : line.opacity;
+    });
+  if (await words.evaluate((el) => el.scrollHeight > el.clientHeight)) {
+    // Under 10 px there is nothing to tell (the fade ends 9 px early).
+    if (await words.evaluate((el) => el.scrollHeight - el.clientHeight > 9)) {
+      await expect.poll(more).toBe('1');
+    }
+    // By keyboard: back from Reload to the words, and to their end.
+    await reload.focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(words).toBeFocused();
+    await page.keyboard.press('End');
+    await expect
+      .poll(() => words.evaluate((el) => el.scrollHeight - el.clientHeight - el.scrollTop))
+      .toBeLessThanOrEqual(1);
+    await expect.poll(more).toBe('0');
+  } else {
+    // All of it shows: no line over the last words.
+    await expect.poll(more).toBe('0');
+  }
+  // At the usual size nothing scrolls.
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 16 } });
+  await expect.poll(() => words.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
+  await expect.poll(more).toBe('0');
+});
 
 // The roads fail while the list made without them is in use (#1012).
 test('a quests list that empties while open hands focus to Reload', async ({ page }) => {
@@ -682,40 +674,90 @@ test('a quests list that empties while open hands focus to Reload', async ({ pag
 
 // The figure as drawn, part by part, with the pet and what stands out furthest beside it. A part's
 // box is at least as large as the part, so no overlap here means none on screen.
-for (const [width, height] of [[667, 375]] as const) {
-  test(`at ${width}x${height} your figure hides no letter of a friend’s name`, async ({ page }) => {
-    test.skip(onPhone(), 'the size is set here; one run is enough');
-    await ordinary(page, width, height, {
-      owned: ['lamp', 'fennec', 'oud'],
-      avatar: {
-        build: 'broad',
-        skin: 'sand',
-        face: 'cheerful',
-        hair: 'crop',
-        hairColour: 'brown',
-        beard: 'none',
-        gear: { torso: 'tunic', back: 'oud', hand: 'lamp', pet: 'fennec' },
-      },
-    });
-    await expect(page.locator('.city__avatar [data-wear="fennec"]')).toBeAttached();
-    const hidden = await page.evaluate(() => {
-      const parts = [...document.querySelectorAll('.city__avatar :is(path, ellipse)')].map((e) =>
-        e.getBoundingClientRect(),
-      );
-      return [...document.querySelectorAll('.city__friend-name')].flatMap((tag) => {
-        const words = document.createRange();
-        words.selectNodeContents(tag);
-        const [w, t] = [words.getBoundingClientRect(), tag.getBoundingClientRect()];
-        const [left, right] = [Math.max(w.left, t.left), Math.min(w.right, t.right)];
-        const under = parts.map((p) =>
-          Math.min(p.bottom, w.bottom) > Math.max(p.top, w.top)
-            ? Math.min(p.right, right) - Math.max(p.left, left)
-            : 0,
-        );
-        const most = Math.max(0, ...under);
-        return most > 0 ? [`${tag.textContent}: ${most.toFixed(1)} px`] : [];
-      });
-    });
-    expect(hidden).toEqual([]);
+test('at 667x375 your figure hides no letter of a friend’s name', async ({ page }) => {
+  const [width, height] = [667, 375];
+  test.skip(onPhone(), 'the size is set here; one run is enough');
+  await ordinary(page, width, height, {
+    owned: ['lamp', 'fennec', 'oud'],
+    avatar: {
+      build: 'broad',
+      skin: 'sand',
+      face: 'cheerful',
+      hair: 'crop',
+      hairColour: 'brown',
+      beard: 'none',
+      gear: { torso: 'tunic', back: 'oud', hand: 'lamp', pet: 'fennec' },
+    },
   });
-}
+  await expect(page.locator('.city__avatar [data-wear="fennec"]')).toBeAttached();
+  const hidden = await page.evaluate(() => {
+    const parts = [...document.querySelectorAll('.city__avatar :is(path, ellipse)')].map((e) =>
+      e.getBoundingClientRect(),
+    );
+    return [...document.querySelectorAll('.city__friend-name')].flatMap((tag) => {
+      const words = document.createRange();
+      words.selectNodeContents(tag);
+      const [w, t] = [words.getBoundingClientRect(), tag.getBoundingClientRect()];
+      const [left, right] = [Math.max(w.left, t.left), Math.min(w.right, t.right)];
+      const under = parts.map((p) =>
+        Math.min(p.bottom, w.bottom) > Math.max(p.top, w.top)
+          ? Math.min(p.right, right) - Math.max(p.left, left)
+          : 0,
+      );
+      const most = Math.max(0, ...under);
+      return most > 0 ? [`${tag.textContent}: ${most.toFixed(1)} px`] : [];
+    });
+  });
+  expect(hidden).toEqual([]);
+});
+
+test(
+  'a press meant for Go as the later failure comes doesn’t reload, a later one does',
+  { tag: '@phone' },
+  async ({ page, isMobile }) => {
+    // The first moment is no motion: it stays.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await player(page, { morse: { unlocked: 3, runs: 2 } });
+    await page.clock.setFixedTime(new Date('2026-11-02T12:00:00'));
+    await page.goto('/');
+    await expect(goIn(page)).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const was = await box(goIn(page));
+    let loads = 0;
+    page.on('request', (r) => void (r.isNavigationRequest() && loads++));
+    // Its first moment made long, so that a slow machine’s press still falls inside it.
+    const slow = await page.addStyleTag({
+      content: '.city .square-next__again { animation-duration: 600s !important; }',
+    });
+    let down = true;
+    await page.route(`${FAKE_SUPABASE_URL}/rest/v1/**`, async (r) => {
+      if (down) await r.fulfill({ status: 500, json: { message: 'down' } });
+      else await r.fallback();
+    });
+    await page.clock.setFixedTime(new Date('2026-11-03T12:00:00'));
+    await page.evaluate(() => dispatchEvent(new Event('focus')));
+    await expect(page.locator('.square-next')).toContainText(FAILED);
+    const again = page.locator('.square-next').getByRole('button', { name: 'Reload' });
+    const early = page
+      .waitForRequest((r) => r.isNavigationRequest(), { timeout: 1000 })
+      .then(
+        () => 'reloaded',
+        () => 'stayed',
+      );
+    // Where it was, and squarely on Reload, wherever this window has it.
+    for (const spot of [was, await box(again)]) {
+      const x = spot.x + spot.width / 2;
+      const y = spot.y + spot.height / 2;
+      if (isMobile) await page.touchscreen.tap(x, y);
+      else await page.mouse.click(x, y);
+    }
+    expect(await early).toBe('stayed');
+    down = false;
+    await slow.evaluate((style) => (style as Element).remove());
+    // The real one: long enough to catch that press, short enough not to be in the way.
+    await expect(page.locator('.square-next__again')).toHaveCSS('animation-duration', '0.4s');
+    await again.click();
+    await expect(goIn(page)).toBeVisible();
+    expect(loads, 'page loads: the deliberate press’s alone').toBe(1);
+  },
+);

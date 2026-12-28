@@ -93,17 +93,11 @@ async function opensOnItsPlace(page: Page, extras: Extras = {}) {
 }
 
 test.describe('the drawing lies on the real square', () => {
-  const SIZES = [['a computer', 1280, 720]] as const;
-  for (const [name, width, height] of SIZES) {
-    test(`on ${name}, ${width}×${height}`, async ({ page, isMobile }) => {
-      test.skip(
-        isMobile !== name.includes('phone'),
-        'phones on the phone, the rest on the desktop',
-      );
-      await page.setViewportSize({ width, height });
-      await opensOnItsPlace(page);
-    });
-  }
+  test('on a computer, 1280×720', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'a computer’s size, on the desktop');
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await opensOnItsPlace(page);
+  });
 });
 
 test('a screen reader finds one plain status and no drawing, and the accessibility checks pass', async ({

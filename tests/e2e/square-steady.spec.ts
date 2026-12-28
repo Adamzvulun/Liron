@@ -73,13 +73,12 @@ async function openSquare(page: Page, size: string, extras = {}) {
 }
 
 test.describe('the square, just opened', () => {
-  for (const size of ['360x560']) {
-    test(`holds still at ${size}`, { tag: '@phone' }, async ({ page }) => {
-      await openSquare(page, size);
-      await loaded(page);
-      await holdsStill(page);
-    });
-  }
+  test('holds still at 360x560', { tag: '@phone' }, async ({ page }) => {
+    const size = '360x560';
+    await openSquare(page, size);
+    await loaded(page);
+    await holdsStill(page);
+  });
 });
 
 test(

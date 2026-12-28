@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, fadesDone, pastDoubleTap, test } from './fixtures.ts';
+import { expect, fadesDone, pastDoubleTap, press, test } from './fixtures.ts';
 import {
   FAKE_SUPABASE_URL,
   fakeSupabase,
@@ -203,28 +203,28 @@ const cut = (page: Page) =>
     return found;
   });
 
-for (const width of [320])
-  for (const large of [true])
-    test(
-      `at ${width} px${large ? ' with 200% text' : ''} nothing is cut and nothing slides sideways`,
-      { tag: '@phone' },
-      async ({ page }) => {
-        await page.setViewportSize({ width, height: 640 });
-        await openNews(page);
-        if (large)
-          // Twice the city’s own 112.5%.
-          await page.addStyleTag({ content: ':root { font-size: 225%; }' });
-        await page.evaluate(() => document.fonts.ready);
-        await fadesDone(page);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-          width,
-        );
-        expect(await cut(page)).toEqual([]);
-        const last = page.getByRole('main').getByText(news().planned.at(-1) ?? '', { exact: true });
-        await last.scrollIntoViewIfNeeded();
-        await expect(last).toBeInViewport({ ratio: 1 });
-      },
+test(
+  `at 320 px with 200% text nothing is cut and nothing slides sideways`,
+  { tag: '@phone' },
+  async ({ page }) => {
+    const width = 320;
+    const large = true;
+    await page.setViewportSize({ width, height: 640 });
+    await openNews(page);
+    if (large)
+      // Twice the city’s own 112.5%.
+      await page.addStyleTag({ content: ':root { font-size: 225%; }' });
+    await page.evaluate(() => document.fonts.ready);
+    await fadesDone(page);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      width,
     );
+    expect(await cut(page)).toEqual([]);
+    const last = page.getByRole('main').getByText(news().planned.at(-1) ?? '', { exact: true });
+    await last.scrollIntoViewIfNeeded();
+    await expect(last).toBeInViewport({ ratio: 1 });
+  },
+);
 
 test('axe finds nothing on the page (WCAG 2.2 AA)', async ({ page }) => {
   await openNews(page);
@@ -341,4 +341,31 @@ test('on a slow connection nothing is marked before the profile is read, then al
   await arrived(page);
   await shows(page, '2.0.0');
   await expect.poll(() => releaseMarks(calls)).toEqual([idOf(newestVersion())]);
+});
+
+/** From the square: Settings, then the row. */
+async function fromSettings(page: Page, hasTouch: boolean) {
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await expect(row(page)).toBeVisible();
+  await pastDoubleTap(page);
+  await (hasTouch ? row(page).tap() : row(page).click());
+  await arrived(page);
+}
+
+test('“Show me around again” marks no release: what was missed is still shown', async ({
+  page,
+  hasTouch,
+}) => {
+  const calls = marks(page);
+  await signedIn(page, [], [], { unlocked: 3, runs: 2 });
+  await page.goto('/guidebook');
+  await page.getByRole('button', { name: 'Show me around again' }).click();
+  const card = page.getByRole('region', { name: 'Nour, the lamplighter' });
+  for (const name of ['Show me around', 'Next', 'Next', 'Got it'])
+    await press(card.getByRole('button', { name, exact: true }));
+  await expect(card).toHaveCount(0);
+  await page.waitForLoadState('networkidle');
+  expect(releaseMarks(calls)).toEqual([]);
+  await fromSettings(page, hasTouch);
+  await shows(page, '2.0.0');
 });
