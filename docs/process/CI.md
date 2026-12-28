@@ -130,7 +130,7 @@ Nobody runs the same suite twice on one commit. (GitHub’s full run does repeat
 | While building | builder | the test files of the area |
 | Before the push for review | builder, once | `scripts/before-push.sh`, and the area’s browser specs |
 | Review | reviewer, or the lead for it | only a test that settles a doubt |
-| Players see the change | tester | the journeys and the specs near the change |
+| Players see the change | tester | the app itself, on a phone and a computer; no spec again, but to reproduce a red one or settle a doubt |
 | [Draft](#a-draft-runs-less-1393) | GitHub | all but the browser tests; of those the changed specs |
 | Ready, into `dev` | GitHub | all but accessibility, the phone half of most specs and the planted bugs the change can’t move |
 | Merge, when `dev` has moved | GitHub | [`check` and `races` on the result](#when-dev-has-moved-since-the-green-run-1236) |
