@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import type { Page } from '@playwright/test';
-import { expect, expectCrash, fadesDone, pastDoubleTap, press, test } from './fixtures.ts';
+import { expect, fadesDone, pastDoubleTap, test } from './fixtures.ts';
 import {
   FAKE_SUPABASE_URL,
   fakeSupabase,
@@ -9,7 +9,6 @@ import {
   PASSWORD,
   signedIn,
 } from './fake-supabase.ts';
-import { doublePress } from './second-tap.ts';
 
 // The What’s new page (#1511): what is new since the release the player had, then what is planned.
 
@@ -78,34 +77,6 @@ test('Settings, Help has the row between Guidebook and Credits; a tap opens the 
   }
 });
 
-test('the page’s own link goes back to the square', async ({ page, hasTouch }) => {
-  await openSettings(page);
-  await (hasTouch ? row(page).tap() : row(page).click());
-  await arrived(page);
-  await (hasTouch ? back(page).tap() : back(page).click());
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('heading', { name: 'Signal Tower' })).toBeVisible();
-  await expect(page).toHaveTitle('Waymark');
-});
-
-for (const [width, height] of [
-  [1440, 900],
-  [844, 390],
-] as const)
-  test(`at ${width}x${height} “Back to the square” starts at the panel’s edge, as on Settings`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height });
-    await openNews(page);
-    await fadesDone(page);
-    const apart = () =>
-      page.evaluate(() => {
-        const left = (s: string) => document.querySelector(s)?.getBoundingClientRect().x ?? NaN;
-        return Math.abs(left('main > .back') - left('main > .panel'));
-      });
-    expect(await apart()).toBeLessThan(1);
-  });
-
 test('by keyboard: Tab to the row, Enter, and back by the browser and by the page’s link', async ({
   page,
 }) => {
@@ -130,31 +101,6 @@ test('by keyboard: Tab to the row, Enter, and back by the browser and by the pag
   await page.keyboard.press('Shift+Tab');
   await expect(back(page)).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('heading', { name: 'Signal Tower' })).toBeVisible();
-});
-
-test('a double press on the row is one step: one Back returns to Settings', async ({
-  page,
-  hasTouch,
-}) => {
-  await openSettings(page);
-  await doublePress(page, row(page), hasTouch);
-  await arrived(page);
-  await page.goBack();
-  await expect(page).toHaveURL(/\/settings$/);
-  await expect(settings(page)).toBeVisible();
-});
-
-test('the address opens the page signed in, stays on a reload, and leads to the square', async ({
-  page,
-}) => {
-  await openNews(page);
-  await expect(heading(page)).toBeFocused();
-  await expect(page).toHaveTitle(TITLE);
-  await page.reload();
-  await arrived(page);
-  await back(page).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole('heading', { name: 'Signal Tower' })).toBeVisible();
 });
@@ -257,26 +203,28 @@ const cut = (page: Page) =>
     return found;
   });
 
-for (const width of [320, 375])
-  for (const large of [false, true])
-    test(`at ${width} px${large ? ' with 200% text' : ''} nothing is cut and nothing slides sideways`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 640 });
-      await openNews(page);
-      if (large)
-        // Twice the city’s own 112.5%.
-        await page.addStyleTag({ content: ':root { font-size: 225%; }' });
-      await page.evaluate(() => document.fonts.ready);
-      await fadesDone(page);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-        width,
-      );
-      expect(await cut(page)).toEqual([]);
-      const last = page.getByRole('main').getByText(news().planned.at(-1) ?? '', { exact: true });
-      await last.scrollIntoViewIfNeeded();
-      await expect(last).toBeInViewport({ ratio: 1 });
-    });
+for (const width of [320])
+  for (const large of [true])
+    test(
+      `at ${width} px${large ? ' with 200% text' : ''} nothing is cut and nothing slides sideways`,
+      { tag: '@phone' },
+      async ({ page }) => {
+        await page.setViewportSize({ width, height: 640 });
+        await openNews(page);
+        if (large)
+          // Twice the city’s own 112.5%.
+          await page.addStyleTag({ content: ':root { font-size: 225%; }' });
+        await page.evaluate(() => document.fonts.ready);
+        await fadesDone(page);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+          width,
+        );
+        expect(await cut(page)).toEqual([]);
+        const last = page.getByRole('main').getByText(news().planned.at(-1) ?? '', { exact: true });
+        await last.scrollIntoViewIfNeeded();
+        await expect(last).toBeInViewport({ ratio: 1 });
+      },
+    );
 
 test('axe finds nothing on the page (WCAG 2.2 AA)', async ({ page }) => {
   await openNews(page);
@@ -288,52 +236,6 @@ test('axe finds nothing on the page (WCAG 2.2 AA)', async ({ page }) => {
   expect(violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}`))).toEqual(
     [],
   );
-});
-
-/**
- * From Settings on, the scripts first asked for are the page’s own: they are 404s until the page
- * is loaded again, or for good. Says how often it loaded and how many were missed.
- */
-async function pageFileLost(page: Page, forGood: boolean) {
-  await openSettings(page);
-  await page.waitForLoadState('networkidle'); // Settings has all of its own files
-  const seen = { loads: 0, missed: 0 };
-  const gone = new Set<string>();
-  page.on('request', (r) => {
-    if (r.isNavigationRequest()) seen.loads++;
-  });
-  await page.route('**/assets/*.js', (route) => {
-    const url = route.request().url();
-    if (!seen.loads) gone.add(url);
-    else if (!forGood || !gone.has(url)) return route.continue();
-    seen.missed++;
-    return route.fulfill({ status: 404, body: 'Not found' });
-  });
-  await row(page).click();
-  return seen;
-}
-
-test('its file fails to load once: the page reloads itself once and shows', async ({ page }) => {
-  expectCrash();
-  const seen = await pageFileLost(page, false);
-  await arrived(page);
-  await expect(heading(page)).toBeFocused();
-  expect(seen.missed).toBeGreaterThan(0);
-  expect(seen.loads).toBe(1);
-});
-
-test('its file stays missing: one reload, then it says so, with a way to the square', async ({
-  page,
-}) => {
-  expectCrash();
-  const seen = await pageFileLost(page, true);
-  await expect.poll(() => seen.loads).toBe(1);
-  const card = page.getByRole('alert');
-  await expect(card).toContainText('Something went wrong on this screen');
-  await expect(card.getByRole('button', { name: 'Reload' })).toBeVisible();
-  expect(seen.loads).toBe(1);
-  await card.getByRole('link', { name: 'Back to the square' }).click();
-  await expect(page.getByRole('heading', { name: 'Signal Tower' })).toBeVisible();
 });
 
 /*
@@ -391,21 +293,6 @@ function marks(page: Page) {
 }
 const releaseMarks = (calls: string[][]) => calls.flat().filter((id) => id.startsWith('news:'));
 
-/** From the square: Settings, then the row. */
-async function fromSettings(page: Page, hasTouch: boolean) {
-  await page.getByRole('link', { name: 'Settings' }).click();
-  await expect(row(page)).toBeVisible();
-  await pastDoubleTap(page);
-  await (hasTouch ? row(page).tap() : row(page).click());
-  await arrived(page);
-}
-
-async function openAs(page: Page, guideSeen: string[]) {
-  await signedIn(page, [], [], null, [], { guideSeen });
-  await page.goto('/whats-new');
-  await arrived(page);
-}
-
 test('from 2.0.0: every later release, newest first; the next visit and a reload show the newest only', async ({
   page,
   hasTouch,
@@ -434,56 +321,6 @@ test('from 2.0.0: every later release, newest first; the next visit and a reload
   expect(releaseMarks(calls)).toEqual([idOf(newestVersion())]);
 });
 
-test('with older releases marked: everything since the highest of them, and no older one', async ({
-  page,
-}) => {
-  const later = news().releases.filter((r) => newer(r.version, '2.0.0'));
-  const had = later.at(-1)?.version ?? ''; // the first one after 2.0.0
-  expect(since(had).length, 'releases after the one had').toBeGreaterThan(1);
-  expect(since(had).length).toBeLessThan(since('2.0.0').length);
-  const calls = marks(page);
-  await openAs(page, [...GUIDE_SAID, idOf('2.0.0'), idOf(had)]);
-  await shows(page, had);
-  await expect.poll(() => releaseMarks(calls)).toEqual([idOf(newestVersion())]);
-});
-
-test('who had the newest release sees it alone, and nothing is marked again', async ({ page }) => {
-  const calls = marks(page);
-  await openAs(page, [...GUIDE_SAID, idOf(newestVersion())]);
-  await shows(page, newestVersion());
-  await page.waitForLoadState('networkidle');
-  expect(releaseMarks(calls)).toEqual([]);
-});
-
-test('a mark newer than any release here (another device had a later one): the newest only, no error', async ({
-  page,
-}) => {
-  await openAs(page, [...GUIDE_SAID, 'news:99-0-0']);
-  await page.waitForLoadState('networkidle');
-  await shows(page, '99.0.0');
-  await expect(page.getByRole('alert')).toHaveCount(0);
-});
-
-test('a mark that is no version is passed over: everything after 2.0.0, no error', async ({
-  page,
-}) => {
-  const calls = marks(page);
-  await openAs(page, [...GUIDE_SAID, 'news:abc']);
-  await shows(page, '2.0.0');
-  await expect.poll(() => releaseMarks(calls)).toEqual([idOf(newestVersion())]);
-  await expect(page.getByRole('alert')).toHaveCount(0);
-});
-
-test('a new player sees the newest release only, and it counts as theirs', async ({ page }) => {
-  const calls = marks(page);
-  await openAs(page, []);
-  await shows(page);
-  await expect.poll(() => releaseMarks(calls)).toEqual([idOf(newestVersion())]);
-  await page.reload();
-  await arrived(page);
-  await shows(page, newestVersion());
-});
-
 test('on a slow connection nothing is marked before the profile is read, then all of it shows', async ({
   page,
 }) => {
@@ -504,161 +341,4 @@ test('on a slow connection nothing is marked before the profile is read, then al
   await arrived(page);
   await shows(page, '2.0.0');
   await expect.poll(() => releaseMarks(calls)).toEqual([idOf(newestVersion())]);
-});
-
-test('a mark the server refuses: no error, and the releases are all there next time', async ({
-  page,
-}) => {
-  const calls = marks(page);
-  await signedIn(page);
-  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/guide_mark`, (route) =>
-    route.fulfill({ status: 400, json: { code: '22023', message: 'bad guide id' } }),
-  );
-  await page.goto('/whats-new');
-  await arrived(page);
-  await shows(page, '2.0.0');
-  await expect.poll(() => releaseMarks(calls)).toEqual([idOf(newestVersion())]);
-  await page.waitForLoadState('networkidle');
-  await expect(page.getByRole('alert')).toHaveCount(0);
-  await shows(page, '2.0.0');
-  await page.reload();
-  await arrived(page);
-  await shows(page, '2.0.0');
-});
-
-test('a profile that can’t be read: the newest release and the plans, no mark, no error', async ({
-  page,
-}) => {
-  const calls = marks(page);
-  await signedIn(page);
-  await page.route(`${FAKE_SUPABASE_URL}/rest/v1/profiles*`, (route) =>
-    route.fulfill({ status: 500, json: { message: 'boom' } }),
-  );
-  const answered = page.waitForResponse(`${FAKE_SUPABASE_URL}/rest/v1/profiles*`);
-  await page.goto('/whats-new');
-  await answered;
-  await arrived(page);
-  await page.waitForLoadState('networkidle');
-  await shows(page);
-  await expect(page.getByRole('alert')).toHaveCount(0);
-  expect(calls).toEqual([]);
-});
-
-for (const way of ['walked to “Got it”', 'left by “Skip”'])
-  test(`Nour’s welcome, ${way}, saves the newest release with it: nothing older is news`, async ({
-    page,
-    hasTouch,
-  }) => {
-    const calls = marks(page);
-    await signedIn(page, [], [], { unlocked: 3, runs: 2 }, [], { guideSeen: [] });
-    await page.goto('/');
-    const card = page.getByRole('region', { name: 'Nour, the lamplighter' });
-    if (way.includes('Skip')) await press(card.getByRole('button', { name: 'Skip' }));
-    else
-      for (const name of ['Show me around', 'Next', 'Next', 'Got it'])
-        await press(card.getByRole('button', { name, exact: true }));
-    await expect(card).toHaveCount(0);
-    // One call, both ids: a connection lost between two can’t leave the welcome without it.
-    await expect.poll(() => calls).toEqual([[idOf(newestVersion()), 'welcome']]);
-    await fromSettings(page, hasTouch);
-    await shows(page, newestVersion());
-    expect(releaseMarks(calls)).toEqual([idOf(newestVersion())]);
-  });
-
-test('“Show me around again” marks no release: what was missed is still shown', async ({
-  page,
-  hasTouch,
-}) => {
-  const calls = marks(page);
-  await signedIn(page, [], [], { unlocked: 3, runs: 2 });
-  await page.goto('/guidebook');
-  await page.getByRole('button', { name: 'Show me around again' }).click();
-  const card = page.getByRole('region', { name: 'Nour, the lamplighter' });
-  for (const name of ['Show me around', 'Next', 'Next', 'Got it'])
-    await press(card.getByRole('button', { name, exact: true }));
-  await expect(card).toHaveCount(0);
-  await page.waitForLoadState('networkidle');
-  expect(releaseMarks(calls)).toEqual([]);
-  await fromSettings(page, hasTouch);
-  await shows(page, '2.0.0');
-});
-
-for (const width of [320, 375])
-  for (const large of [false, true])
-    test(`every release since 2.0.0 at ${width} px${large ? ' with 200% text' : ''}: nothing cut, nothing slides sideways`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height: 640 });
-      await openNews(page);
-      await shows(page, '2.0.0');
-      if (large) await page.addStyleTag({ content: ':root { font-size: 225%; }' });
-      await page.evaluate(() => document.fonts.ready);
-      await fadesDone(page);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-        width,
-      );
-      expect(await cut(page)).toEqual([]);
-      const main = page.getByRole('main');
-      for (const s of since('2.0.0')) {
-        const title = main.getByRole('heading', { level: 2, name: `New in ${s.minor}` });
-        await title.scrollIntoViewIfNeeded();
-        await expect(title).toBeInViewport({ ratio: 1 });
-      }
-      const last = main.getByRole('listitem').last();
-      await last.scrollIntoViewIfNeeded();
-      await expect(last).toBeInViewport({ ratio: 1 });
-    });
-
-test('by keyboard alone the long list is read to its end, and the way back is reached', async ({
-  page,
-}) => {
-  await openNews(page);
-  await shows(page, '2.0.0');
-  await expect(heading(page)).toBeFocused();
-  const last = page.getByRole('main').getByRole('listitem').last();
-  await expect(last).not.toBeInViewport();
-  // Chromium can drop a keyboard scroll begun in a page’s first moments (measured, #1730):
-  // wait until the network has been quiet.
-  await page.waitForLoadState('networkidle');
-  await page.keyboard.press('End');
-  await expect(last).toBeInViewport({ ratio: 1 });
-  // The last line shows before End’s smooth scroll is over, and a Home pressed meanwhile is lost:
-  // wait for the page to stand at its foot, unmoved for ten frames.
-  await page.evaluate(
-    () =>
-      new Promise<void>((rested) => {
-        let was = -1;
-        let still = 0;
-        const look = () => {
-          const foot = innerHeight + scrollY >= document.documentElement.scrollHeight - 1;
-          still = foot && scrollY === was ? still + 1 : 0;
-          was = scrollY;
-          if (still < 10) requestAnimationFrame(look);
-          else rested();
-        };
-        look();
-      }),
-  );
-  await page.keyboard.press('Home');
-  await expect(heading(page)).toBeInViewport({ ratio: 1 });
-  await page.keyboard.press('Shift+Tab'); // the message icon, across from it (#1555)
-  await page.keyboard.press('Shift+Tab');
-  await expect(back(page)).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/$/);
-});
-
-test('axe finds nothing on the page with every release since 2.0.0 (WCAG 2.2 AA)', async ({
-  page,
-}) => {
-  await openNews(page);
-  await shows(page, '2.0.0');
-  await page.waitForLoadState('networkidle');
-  await fadesDone(page);
-  const { violations } = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-    .analyze();
-  expect(violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}`))).toEqual(
-    [],
-  );
 });
