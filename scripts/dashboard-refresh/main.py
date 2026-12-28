@@ -194,8 +194,10 @@ def wanted(rows, chats, listed, since):
     """Listed and not archived or changed since its row was last read; and any the page has as open or
     running that the list left out (a short list drops old chats). An ended chat already read: never.
     Nor an idle one that was read idle, hasn’t moved and is on the page as that. Also one last read as
-    open that began before the oldest listed chat, out of the list’s sight: after a day unseen, and no
-    longer after a week (it is gone), counted to when the page was built (`since`)."""
+    open that began before the oldest listed chat, out of the list’s sight: once it has been unseen as
+    long as it had stood still when last seen (a day at least), and for six days from then (after that
+    it is gone), counted to when the page was built (`since`). Each answer about a still chat so
+    doubles its wait; one that comes back to life is read when its turn comes, its total whole."""
     out = []
     for i, c in listed.items():
         r, k = rows.get(i), chats.get(i) or {}
@@ -211,9 +213,14 @@ def wanted(rows, chats, listed, since):
     out += [i for i, k in chats.items() if i not in listed and (k.get('running') or k.get('open'))
             and not rows.get(i, {}).get('ended')]
     oldest = min((ts(c['created']) for c in listed.values()), default=since)
+    def due(r):
+        seen = max(r.get('seenAt', 0), r.get('readAt', 0))
+        wait = max(DAY, seen - ts(r['updated'])) if r.get('updated') else DAY
+        return wait < since - seen < wait + 6 * DAY
+
     return out + [i for i, r in rows.items()
                   if r.get('ended') is False and i not in listed and i not in chats and ts(r['created']) < oldest
-                  and DAY < since - max(r.get('seenAt', 0), r.get('readAt', 0)) < 7 * DAY]
+                  and due(r)]
 
 
 def gather(rows, full, since):

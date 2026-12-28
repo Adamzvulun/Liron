@@ -6,8 +6,9 @@
 #
 #   dashboard-refresh.sh which <page> [--transcript <file>]
 #     After a list_sessions call: the summary's age, then the ids to get_session, one a line, among
-#     them an open chat the list no longer reaches, unseen for a day. A note asks for a longer list
-#     only when the list doesn't reach back to when the page was built.
+#     them an open chat the list no longer reaches, unseen as long as it had stood still when last
+#     seen (a day at least). A note asks for a longer list only when the list doesn't reach back to
+#     when the page was built.
 #   dashboard-refresh.sh run <page> [--words <words.json>] [--transcript <file>]
 #     After those calls: gathers, builds, runs the page's own check, then puts the new files in place
 #     and lists the files to publish, and those of the page to remove. A hard failure exits 1 and leaves

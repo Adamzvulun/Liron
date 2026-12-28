@@ -359,6 +359,24 @@ describe('dashboard-refresh.sh which', () => {
     expect(out.stdout).not.toContain('note:');
   });
 
+  // Unseen for `ago`, and by then still for `still` seconds.
+  it.each([
+    ['still for ten days, two days later', 10 * DAY, 2 * DAY, false],
+    ['still for ten days, eleven days later', 10 * DAY, 11 * DAY, true],
+    ['still for ten days, seventeen days later: gone', 10 * DAY, 17 * DAY, false],
+    ['moved just before, a day later', 60, DAY + HOUR, true],
+    ['with no time of its last move, two days later', null, 2 * DAY, true],
+  ])('waits as long as a chat had stood still: %s', (_, still, ago, named) => {
+    const seen = then - ago;
+    const updated = still === null ? undefined : iso(seen - still);
+    const more = { created: iso(then - 60 * DAY), readAt: seen, updated };
+    const t = setup(world(), { rows: [elsewhere(more)] });
+    t.talk(listed([chat('a')]));
+    const out = t.refresh('which');
+    expect(out.status, out.stderr).toBe(0);
+    expect(ids(out.stdout).includes('session_elsewhere')).toBe(named);
+  });
+
   it('names it, and still asks for a longer list when this one doesn’t reach back', () => {
     const t = setup(world(), { rows: [elsewhere()] });
     t.talk(listed([chat('a', { created_at: iso(then + 5) })], {}, undefined, true));
