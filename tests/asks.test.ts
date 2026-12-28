@@ -576,18 +576,18 @@ describe('keep-going.sh', () => {
       expect(out.status).toBe(0);
     });
 
-    it('reaches 55 minutes ahead, not a second more', () => {
-      expect(chat(good, 'session_me', '2026-12-27T18:25:00Z').stop().status).toBe(0);
+    it('reaches 2 hours ahead, not a second more', () => {
+      expect(chat(good, 'session_me', '2026-12-27T17:20:00Z').stop().status).toBe(0);
       expect(chat(good, 'session_me', '2026-12-27T19:19:59Z').stop().status).toBe(0);
-      const early = chat(good, 'session_me', '2026-12-27T18:24:59Z').stop();
-      expect(early.stderr).toContain('it is more than 55 minutes ahead');
+      const early = chat(good, 'session_me', '2026-12-27T17:19:59Z').stop();
+      expect(early.stderr).toContain('it is more than 2 hours ahead');
       expect(early.status).toBe(2);
     });
 
     it.each([
       ['has passed', '2026-12-27 18:30 UTC, for #7'],
       ['has passed', '2026-12-26 19:00 UTC, for #7'],
-      ['is more than 55 minutes ahead', '2026-12-28 19:00 UTC, for #7'],
+      ['is more than 2 hours ahead', '2026-12-28 19:00 UTC, for #7'],
       ['names nothing to wait for', '2026-12-27 19:00 UTC'],
       ['names nothing to wait for', '2026-12-27 19:00 UTC, for'],
       ['names nothing to wait for', '2026-12-27 19:00 UTC, for ...'],

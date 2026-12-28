@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# The dispatcher's hourly look in one go (#1721): asks.sh check and front, tidy.sh, pulse.sh report
+# The dispatcher's regular check in one go (#1721): asks.sh check and front, tidy.sh, pulse.sh report
 # and, with parts open, parts.sh check and overlap. It only reads GitHub, and prints only what changed:
 #   one line per work chat (reason, age of its last report), then the faults new since the last run,
 #   those told again, those gone, and one line counting the unchanged ones.
 # With nothing new or gone and every chat WORKING or WAITING, that last line is all.
 # A fault that stands is told again: STUCK, SILENT, FORGOT, OVER, a red dev (pulse.sh watch’s rule)
-# and a lead quiet while its pieces wait each hour, the others every six. A look that fails, or can’t
-# read something (an unknown lead too), says so each time,
+# and a lead quiet while its pieces wait after an hour, the others after six. A look that fails,
+# or can’t read something (an unknown lead too), says so each time,
 # and what it had told before is kept. A stopped lead is pulse.sh’s STUCK; get_session says the rest.
 # Memory and the full output of every look: waymark-session/ in the git dir, never in the tree.
 # Text from GitHub is printed, never run.
