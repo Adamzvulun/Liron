@@ -511,34 +511,60 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
         .used = (if $p.usage == null then ["  used: unknown"] else [$p.usage[] | used] end)
       else . end]'
 
-# The newest checkpoint on the development branch with a result, by the rules of checkpoint_red() in merge-when-green.sh:
-# "green", "red <id>", or "unknown" when none has one. Change the two together.
-checkpoint() {
-  local runs list run id conclusion attempt jobs job failed
-  runs=$(get "actions/runs?branch=$dev_branch&event=push&per_page=100" '.workflow_runs | type == "array"') || return 1
-  list=$(jq -r --arg file "$checkpoint_file" '.workflow_runs[] | select(.path | startswith(".github/workflows/\($file)"))
-    | "\(.id):\(.conclusion):\(.run_attempt)"' <<<"$runs") || return 1
+# What one checkpoint run says, by the rules of checkpoint_red() in merge-when-green.sh: "green",
+# "red", or nothing when it is no result. Change the two together. $1 id, $2 conclusion, $3 try.
+result_of() {
+  local jobs job failed
+  if [ "$2" = null ]; then
+    # Still going: a first try says nothing yet, a re-run counts as red.
+    [ "$3" = 1 ] || echo red
+    return 0
+  fi
+  # The run's own conclusion can be `cancelled` over a failed job.
+  jobs=$(get "actions/runs/$1/jobs?filter=all&per_page=100" '.jobs | type == "array"') || return 1
+  jobs=$(jq -r --arg job "$checkpoint_job" '([.jobs[] | select(.name == $job)] | max_by(.run_attempt) | .conclusion // "none")
+    + ":" + (any(.jobs[]; .conclusion == "failure" or .conclusion == "timed_out") | tostring)' <<<"$jobs") ||
+    return 1
+  IFS=: read -r job failed <<<"$jobs"
+  case $job/$2/$failed in
+    success/*) echo green ;;
+    failure/*) echo red ;;
+    # Cancelled with nothing failed, or a run that wasn't due (checkpoint-due.sh).
+    */cancelled/false | */skipped/false | skipped/success/false) ;;
+    *) echo red ;;
+  esac
+}
+# The newest checkpoint with a result, but run $1: "green|red <id> <commit> <when it began>", or
+# "unknown" when none on the page has one.
+checkpoint_last() {
+  local url runs list err run id conclusion attempt commit began result
+  url="actions/workflows/$checkpoint_file/runs?branch=$dev_branch&per_page=100"
+  if ! runs=$(get "$url" '.workflow_runs | type == "array"'); then
+    # A project without the workflow has no such address.
+    err=$(api "repos/$repo/$url" 2>&1 >/dev/null)
+    [[ $err == *'HTTP 404'* ]] || return 1
+    echo unknown
+    return
+  fi
+  list=$(jq -r '.workflow_runs[] | "\(.id):\(.conclusion):\(.run_attempt):\(.head_sha):\(
+    (.run_started_at // .created_at) as $t | try ($t | fromdateiso8601) catch 0)"' <<<"$runs") || return 1
   for run in $list; do
-    IFS=: read -r id conclusion attempt <<<"$run"
-    if [ "$conclusion" = null ]; then
-      # Still going: a first try says nothing yet, a re-run counts as red.
-      [ "$attempt" != 1 ] || continue
-    else
-      # The run's own conclusion can be `cancelled` over a failed job.
-      jobs=$(get "actions/runs/$id/jobs?filter=all&per_page=100" '.jobs | type == "array"') || return 1
-      jobs=$(jq -r --arg job "$checkpoint_job" '([.jobs[] | select(.name == $job)] | max_by(.run_attempt) | .conclusion // "none")
-        + ":" + (any(.jobs[]; .conclusion == "failure" or .conclusion == "timed_out") | tostring)' <<<"$jobs") ||
-        return 1
-      IFS=: read -r job failed <<<"$jobs"
-      case $job/$conclusion/$failed in
-        success/*) echo green && return ;;
-        failure/*) ;;
-        */cancelled/false | */skipped/false) continue ;;
-      esac
-    fi
-    echo "red $id" && return
+    IFS=: read -r id conclusion attempt commit began <<<"$run"
+    [ "$id" != "${1-}" ] || continue
+    result=$(result_of "$id" "$conclusion" "$attempt") || return 1
+    [ -z "$result" ] || { echo "$result $id $commit $began" && return; }
   done
   echo unknown
+}
+# The development branch: "green", "red <id>", or "unknown".
+checkpoint() {
+  local last state id
+  last=$(checkpoint_last) || return 1
+  read -r state id _ <<<"$last"
+  case $state in
+    red) echo "red $id" ;;
+    *) echo "$state" ;;
+  esac
 }
 
 # {dev, chats: [{name, session, reason, facts, items}]}

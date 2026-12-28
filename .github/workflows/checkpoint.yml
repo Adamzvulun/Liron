@@ -1,12 +1,16 @@
-# The checkpoint (#1109, docs/process/CI.md): after each merge into dev, everything a release runs
-# (ci.yml, on the phone and the computer) and the unit tests in a far time zone, because two pull
-# requests that are each fine can break together. scripts/merge-when-green.sh refuses to merge while
-# the last finished one is red.
+# The checkpoint (#1109, docs/process/CI.md): everything a release runs (ci.yml, on the phone and
+# the computer) and the unit tests in a far time zone, on dev, at most every three hours if something
+# changed (#1824), because two pull requests that are each fine can break together.
+# scripts/merge-when-green.sh refuses to merge while the last result is red.
 name: Checkpoint
 
 on:
   push:
     branches: [dev]
+  # What is left over when no merge follows. GitHub starts it late, sometimes hours, which holds up
+  # nothing: a merge asks too, and a release has its own full run.
+  schedule:
+    - cron: '17 */3 * * *'
 
 # One runs and the newest waits. A running one is never cancelled. A waiting one is cancelled when a
 # newer merge arrives (GitHub keeps only one), and the newer one tests its change too.
@@ -18,14 +22,32 @@ permissions:
   contents: read
 
 jobs:
+  # Asks whether this run is due. Anything but `false`, a failed job too, runs everything.
+  due:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      due: ${{ steps.due.outputs.due }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: due
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "due=$(bash scripts/checkpoint-due.sh)" >> "$GITHUB_OUTPUT"
+
   full:
+    needs: due
+    if: ${{ !cancelled() && needs.due.outputs.due != 'false' }}
     uses: ./.github/workflows/ci.yml
 
-  # The result the merge script reads. Skipped only when the whole run is cancelled: that is no result.
+  # The result the merge script reads. Skipped when the run isn't due or is cancelled: no result.
   checkpoint:
     name: checkpoint
-    needs: full
-    if: ${{ !cancelled() }}
+    needs: [due, full]
+    if: ${{ !cancelled() && needs.due.outputs.due != 'false' }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 5
     steps:

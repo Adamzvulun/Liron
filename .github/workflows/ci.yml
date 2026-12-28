@@ -1,6 +1,6 @@
 # CI for Waymark (issue #14): lint, typecheck, unit tests, build, Playwright.
-# Runs on every PR, and as the checkpoint after each merge into dev (checkpoint.yml calls it): two
-# PRs that are each fine can break together. A push to main doesn't run it: the release PR just ran
+# Runs on every PR, and as the checkpoint on dev (checkpoint.yml calls it, on a push or on its
+# clock): two PRs that are each fine can break together. A push to main doesn't run it: the release PR just ran
 # everything on the same code (since 2026-11-18).
 # A PR into dev that changes nothing that can reach the app or its browser tests
 # (scripts/browser-scope.sh) skips the browser steps. A release PR and the checkpoint skip nothing.
@@ -22,7 +22,8 @@ on:
   # runs everything on the same commit. Naming the types drops GitHub's defaults, so all are here.
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  # The checkpoint, and the test of a merge (premerge.yml): github.event_name is the caller's `push`.
+  # The checkpoint, and the test of a merge (premerge.yml): github.event_name is the caller's, `push`,
+  # or `schedule` for a timed checkpoint.
   workflow_call:
     inputs:
       # Only `check` and `races`: what premerge.yml can wait for.
@@ -88,8 +89,9 @@ jobs:
           fi
           # shellcheck disable=SC2086 # one argument to a line, no spaces
           npm test -- $leave
-      # The checkpoint again, fourteen hours ahead: a test that counts days in UTC fails there.
-      - if: github.event_name == 'push' && !inputs.unit-only
+      # The checkpoint and a release again, fourteen hours ahead: a test that counts days in UTC
+      # fails there.
+      - if: (github.event_name != 'pull_request' || github.base_ref == 'main') && !inputs.unit-only
         run: npm test
         env:
           TZ: Pacific/Kiritimati
@@ -326,7 +328,7 @@ jobs:
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/browser.json
           # One weight a part, so each takes about as long (#1573); how to set them again: docs/process/CI.md.
           PWTEST_SHARD_WEIGHTS: 869:900:810:1220:835:897:887:980
-          PHONE_ALL: ${{ (github.base_ref == 'main' || github.event_name == 'push') && '1' || '' }}
+          PHONE_ALL: ${{ (github.base_ref == 'main' || github.event_name != 'pull_request') && '1' || '' }}
       # The same projects as above (the config picks them). The @timing tests again alone on one
       # worker; a spec may have tests of only one kind, hence --pass-with-no-tests.
       - if: steps.scope.outputs.full == 'true' && matrix.shard

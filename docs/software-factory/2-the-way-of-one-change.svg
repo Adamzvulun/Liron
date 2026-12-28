@@ -269,7 +269,6 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <text x="824" y="821.5" class="b">the front desk’s report, with a</text>
 <text x="824" y="842.5" class="b">link to try</text>
 <text x="1100" y="832" class="b">all tests pass; <tspan class="ret">if not, back to 4</tspan></text>
-<use href="#built" x="1373" y="815.6" class="built"/>
 <text x="1386" y="821.5" class="b"><tspan class="s">On GitHub:</tspan> every test, on phone and computer, every</text>
 <text x="1386" y="842.5" class="b">three hours if something changed, and before a release.</text>
 <!-- 10 Release? -->

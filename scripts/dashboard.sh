@@ -201,27 +201,53 @@ read_ahead() {
 }
 
 # checkpoint() says green or red; since: the oldest run of that result with no other one between.
+# A run that wasn't due ends in success too: result_of() tells it, asked only where it decides.
 # shortcut: by each run’s own conclusion within the last 100, so a longer streak reads as shorter.
 read_dev() {
-  local state runs
+  local state word id runs list same conclusion run at attempt result streak=() n since=''
   state=$(checkpoint) || return 1
+  read -r word id <<<"$state"
   # Asked for only with a result: a project without the workflow has no such address.
   runs='{"workflow_runs": []}'
-  if [ "$state" = unknown ]; then
+  if [ "$word" = unknown ]; then
     empty dev "no checkpoint result"
   else
-    runs=$(get "actions/workflows/$checkpoint_file/runs?branch=$dev_branch&event=push&per_page=100" '.workflow_runs | type == "array"') ||
+    runs=$(get "actions/workflows/$checkpoint_file/runs?branch=$dev_branch&per_page=100" '.workflow_runs | type == "array"') ||
       return 1
   fi
-  jq -c --arg state "$state" '($state | split(" ")) as [$word, $id]
-    | (if $word == "green" then "success" else "failure" end) as $same
-    | .workflow_runs as $all
-    | (if $id then ($all | map(.id | tostring) | index($id)) else 0 end) as $from
+  same=failure
+  [ "$word" != green ] || same=success
+  list=$(jq -r --arg id "$id" '.workflow_runs as $all
+    | (if $id == "" then 0 else ($all | map(.id | tostring) | index($id)) end) as $from
+    | if $from == null then empty else $all[$from:][]
+      | select(.conclusion == "success" or .conclusion == "failure")
+      | "\(.conclusion) \(.id) \(.updated_at) \(.run_attempt)" end' <<<"$runs") || return 1
+  if [ "$word" != unknown ]; then
+    while read -r conclusion run at attempt; do
+      [ -n "$conclusion" ] || continue
+      if [ "$conclusion" != "$same" ]; then
+        if [ "$conclusion" = success ]; then
+          result=$(result_of "$run" success "$attempt") || return 1
+          [ -n "$result" ] || continue
+        fi
+        break
+      fi
+      streak+=("$run $at $attempt")
+    done <<<"$list"
+    for ((n = ${#streak[@]} - 1; n >= 0; n--)); do
+      read -r run at attempt <<<"${streak[n]}"
+      if [ "$same" = success ]; then
+        result=$(result_of "$run" success "$attempt") || return 1
+        [ -n "$result" ] || continue
+      fi
+      since=$at
+      break
+    done
+  fi
+  jq -c --arg state "$state" --arg since "$since" '($state | split(" ")) as [$word, $id]
     | { state: $word, run: (if $id then ($id | tonumber) else null end),
-        since: (if $word == "unknown" or $from == null then null else
-          (reduce ($all[$from:][] | select(.conclusion == "success" or .conclusion == "failure")) as $r
-            ({since: null, over: false}; if .over then . elif $r.conclusion == $same then .since = $r.updated_at
-             else .over = true end) | .since) // $all[$from].updated_at end) }' <<<"$runs"
+        since: (if $since != "" then $since elif $word == "unknown" then null
+          else ([.workflow_runs[] | select(.id == ($id // "0" | tonumber))][0].updated_at) end) }' <<<"$runs"
 }
 
 names=(asks work chats done live ahead dev)

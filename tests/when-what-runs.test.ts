@@ -262,8 +262,17 @@ describe('the checkpoint', () => {
     expect(yml).toContain('uses: ./.github/workflows/ci.yml');
     expect(ci).toContain("cancel-in-progress: ${{ github.event_name == 'pull_request' }}");
     // Every spec on the phone too, the accessibility checks among them.
-    expect(ci).toContain("github.event_name == 'push') && '1' || ''");
+    expect(ci).toContain("github.event_name != 'pull_request') && '1' || ''");
     expect(ci).toContain('TZ: Pacific/Kiritimati');
+  });
+
+  it('asks on a push and on a clock, and skips only on a “false” in so many words (#1824)', () => {
+    expect(yml).toMatch(/^ {2}schedule:\n {4}- cron: '(?!0 |30 )\d+ \*\/3 \* \* \*'$/m);
+    expect(yml).toContain('run: echo "due=$(bash scripts/checkpoint-due.sh)" >> "$GITHUB_OUTPUT"');
+    expect(yml).toContain('actions: read');
+    const skip = "if: ${{ !cancelled() && needs.due.outputs.due != 'false' }}\n";
+    expect(yml.split(skip)).toHaveLength(3);
+    expect(yml).toContain('needs: [due, full]');
   });
 
   it.each([
@@ -295,7 +304,9 @@ describe('the test of a merge, before it happens (#1236)', () => {
       .slice(1);
     const kept = jobs.filter((job) => !/^ {4}if: .*!inputs\.unit-only/m.test(job));
     expect(kept.map((job) => job.split(':')[0])).toEqual(['check', 'races']);
-    // Nor the second run in a far time zone: the checkpoint's.
-    expect(ci).toContain("if: github.event_name == 'push' && !inputs.unit-only\n");
+    // Nor the second run in a far time zone: the checkpoint's and a release's.
+    expect(ci).toContain(
+      "if: (github.event_name != 'pull_request' || github.base_ref == 'main') && !inputs.unit-only\n",
+    );
   });
 });

@@ -221,7 +221,6 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <text x="1215.4" y="482" class="l">code. The owner gets</text>
 <text x="1215.4" y="505" class="l">a report, and a link to</text>
 <text x="1215.4" y="528" class="l">try it.</text>
-<use href="#built" x="1202.4" y="548.7" class="built"/>
 <text x="1215.4" y="555" class="l">Every test runs again</text>
 <text x="1215.4" y="578" class="l">every three hours.</text>
 <!-- Release? -->

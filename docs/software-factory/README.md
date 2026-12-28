@@ -22,7 +22,7 @@ A person says what to build and when it goes live. AI agents plan it, build it a
 | Build | Team of agents | Up to four at once: facts, designs, test steps, and the code with its tests. |
 | Checks | Three checks: tests, review, play | Tests run by themselves. A reviewer reads the change. A tester tries what users will see in the real app. |
 | All passed? | A script | Asks if this exact version passed every check it needs. Only then does it join the shared code. |
-| Test site | Automatic | Shows the shared code. The owner gets a report, and a link to try it. Every test runs again every three hours *(being built)*. |
+| Test site | Automatic | Shows the shared code. The owner gets a report, and a link to try it. Every test runs again every three hours if something changed. |
 | Release? | The owner | Nothing is released without the owner’s word. At most one a day. |
 | Live | Live site | Every test, a review and a play pass once more. Then users have it. |
 
@@ -48,7 +48,7 @@ What fails goes back to Build. “Not right” from the owner goes back too, and
 | 6 Review | The reviewer reads exactly this version with fresh eyes: is it right, safe and tested? It starts beside the checks, not after them. | A pass, or a list of findings | It is a pass | Only one that settles a doubt. |
 | 7 Play | The tester uses it in the real app, on a phone and a computer screen, if users will see the change. | A pass, or what broke and how to see it | It is a pass | None: GitHub runs them. |
 | 8 Merge gate | A script asks: did the review, the play, if users will see it, and the full run of tests pass on exactly this version? | The change is in the shared code | Every answer is yes | On GitHub, the full run: code, database and browser tests; the code tests again if the shared code moved on. No repeats of the draft’s. At most 1,200 browser tests *(being built)*. |
-| 9 Test site | The test site shows the shared code. If a test fails there, only a repair may go in, within 30 minutes. | The front desk’s report, with a link to try | All tests pass | On GitHub: every test, on phone and computer, every three hours if something changed, and before a release *(being built)*. |
+| 9 Test site | The test site shows the shared code. If a test fails there, only a repair may go in, within 30 minutes. | The front desk’s report, with a link to try | All tests pass | On GitHub: every test, on phone and computer, every three hours if something changed, and before a release. |
 | 10 Release? | The owner decides. Nothing is released without a yes. At most one a day, unless something is broken for users. | A yes, or “not right” | It is a yes | |
 | 11 Live | A lead writes the release notes. A backup of users’ data is made before it goes live. The release is made in a copy of its own, so that other work goes on. | Released to users | Done: it is live | On GitHub: every test, on phone and computer. Then a review and a play once more. |
 
@@ -143,7 +143,6 @@ Machine minutes are the time of all of GitHub’s computers, added up. A browser
 
 | What | Until then |
 |---|---|
-| Every test on the shared code every three hours, and before a release | After every change that goes in |
 | At most 1,200 browser tests in a full run | No limit |
 | The dispatcher’s look every four hours | Every hour |
 | One batch of changes to the factory a week, and at least four of five changes for users | At most one change to the factory a day |
