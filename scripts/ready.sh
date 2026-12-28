@@ -117,7 +117,7 @@ draft_run() {
     if verdict=$(gh api "repos/$repo/commits/$sha/check-runs?per_page=100" --jq '
       if .total_count > (.check_runs | length) then "unseen"
       elif any(.check_runs[]; .status != "completed") then "wait"
-      else ([.check_runs[] | select(.name == "draft checks")] | max_by(.id)) as $gate
+      else ([.check_runs[] | select(.name | startswith("draft checks"))] | max_by(.id)) as $gate
         | if $gate == null then "none" else $gate.conclusion end
       end'); then
       failed=0

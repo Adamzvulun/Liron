@@ -302,7 +302,7 @@ describe('ci.yml’s planted bugs step', () => {
     git('merge', '-q', '--no-ff', 'piece', '-m', 'merge');
   };
   /** What the step asked the script to run, with a stand-in that only answers `--moved` itself. */
-  const step = (event = 'pull_request', base = 'dev') => {
+  const step = (event = 'pull_request', base = 'dev', PATH = process.env.PATH) => {
     copyFileSync('scripts/planted-bugs.sh', join(repo, 'scripts/real.sh'));
     write(
       'scripts/planted-bugs.sh',
@@ -311,7 +311,7 @@ describe('ci.yml’s planted bugs step', () => {
     );
     const r = spawnSync('bash', ['-e', '-c', script], {
       cwd: repo,
-      env: { ...process.env, GITHUB_EVENT_NAME: event, GITHUB_BASE_REF: base },
+      env: { ...process.env, PATH, GITHUB_EVENT_NAME: event, GITHUB_BASE_REF: base },
     });
     const ran = existsSync(join(repo, 'ran')) ? readFileSync(join(repo, 'ran'), 'utf8') : '';
     return [r.status, ran];
@@ -336,6 +336,43 @@ describe('ci.yml’s planted bugs step', () => {
 
   it('fails when the changes can’t be listed', () => {
     expect(step()[0]).toBe(1);
+  });
+
+  it('picks a listed file whose test was renamed away', () => {
+    write('src/core/player/market.test.ts', 'a test\n'.repeat(9));
+    git('init', '-qb', 'dev');
+    git('add', 'scripts', 'src');
+    git('commit', '-qm', 'base');
+    git('checkout', '-qb', 'piece');
+    git('mv', 'src/core/player/market.test.ts', 'src/core/player/moved.test.ts');
+    git('commit', '-qm', 'piece');
+    git('checkout', '-q', 'dev');
+    git('merge', '-q', '--no-ff', 'piece', '-m', 'merge');
+    expect(step()).toEqual([0, 'run src/core/player/market.ts\n']);
+  });
+
+  it('fails, and plants nothing, when `--moved` fails', () => {
+    merged('src/core/player/market.ts');
+    write(
+      'scripts/planted-bugs.sh',
+      '#!/bin/sh\n[ "$1" = --moved ] && { echo src/core/player/market.ts; exit 1; }\necho "run $*" >>ran\n',
+      0o755,
+    );
+    const r = spawnSync('bash', ['-e', '-c', script], {
+      cwd: repo,
+      env: { ...process.env, GITHUB_EVENT_NAME: 'pull_request', GITHUB_BASE_REF: 'dev' },
+    });
+    expect([r.status, existsSync(join(repo, 'ran'))]).toEqual([1, false]);
+  });
+
+  it('fails, and plants nothing, when `git diff` fails', () => {
+    merged('src/core/player/market.ts');
+    const real = spawnSync('which', ['git'], { encoding: 'utf8' }).stdout.trim();
+    write('bin/git', `#!/bin/sh\n[ "$1" = diff ] && exit 1\nexec ${real} "$@"\n`, 0o755);
+    expect(step('pull_request', 'dev', `${join(repo, 'bin')}:${process.env.PATH}`)).toEqual([
+      1,
+      '',
+    ]);
   });
 
   it('has the merge commit and its parents to read', () => {

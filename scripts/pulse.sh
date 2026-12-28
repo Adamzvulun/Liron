@@ -578,7 +578,7 @@ look() {
         elif any(.check_runs[]; if .name == "all checks" then .conclusion != "success"
           else .conclusion | IN("success", "skipped", "neutral") | not end) then "red"
         elif any(.check_runs[]; .name == "all checks") then "green"
-        elif any(.check_runs[]; .name == "draft checks") then "draft" else "unknown" end' <<<"$json")
+        elif any(.check_runs[]; .name | startswith("draft checks")) then "draft" else "unknown" end' <<<"$json")
     else
       dirty=false state=unread
     fi
