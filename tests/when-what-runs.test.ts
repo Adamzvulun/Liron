@@ -65,7 +65,10 @@ const skippedLoads = (file: string, text: string) => {
   return [...found].flatMap(([, path = '']) => {
     const from = path.startsWith('/') ? `.${path}` : join(dirname(file), path);
     const target = relative('.', resolve(from));
-    return /^(docs|\.claude|supabase)\/|\.md$|\.sh$|\.test(\.tsx?)?$/.test(target)
+    return /^(docs|\.claude|supabase)\/|\.md$|\.sh$|\.test(\.tsx?)?$/.test(target) ||
+      /^(scripts\/(why-lost|blind-records|dashboard-refresh)|\.github\/workflows\/delete-)/.test(
+        target,
+      )
       ? [`${file} loads ${target}`]
       : [];
   });
@@ -88,6 +91,10 @@ describe('which changes can reach the app', () => {
     'src/core/A.test.tsx',
     'tests/merge-gate.test.ts',
     'scripts/merge-when-green.sh',
+    'scripts/why-lost.ts',
+    'scripts/blind-records.ts',
+    'scripts/dashboard-refresh/main.py',
+    '.github/workflows/delete-branches.yml',
   ])('skips the browser for %s', (file) => {
     expect(full(file)).toBe('false\n');
   });
@@ -107,8 +114,13 @@ describe('which changes can reach the app', () => {
     'scripts/browser-scope.sh',
     'scripts/red-then-green.ts',
     '.github/workflows/ci.yml',
+    'scripts/first-load.ts',
+    'scripts/a-new-tool.ts',
+    'scripts/why-lost.tsx',
+    '.github/workflows/checkpoint.yml',
     'package-lock.json',
     'docs.ts',
+    'docs/design/landing/copy.md',
     'docs/a b"é.md',
   ])('runs everything for %s', (file) => {
     pull(() => write(file, 'new'));
@@ -144,6 +156,21 @@ describe('which changes can reach the app', () => {
     expect(sources.length).toBeGreaterThan(100);
     expect(sources).toContain('index.html');
     expect(sources.flatMap((f) => skippedLoads(f, read(f)))).toEqual([]);
+  });
+
+  it('runs everything for each doc that a spec or a config names', () => {
+    const named = globSync(['tests/e2e/**/*.ts', '*.config.ts']).flatMap((f) =>
+      [...read(f).matchAll(/['"`]((?:docs\/|\.claude\/)[^'"`\n]*|[\w./-]+\.md)['"`]/g)].map(
+        ([, path = '']) => path,
+      ),
+    );
+    expect(named).toContain('docs/design/landing/copy.md');
+    for (const path of named) {
+      git('checkout', '-qB', 'named', 'dev');
+      write(path, 'new');
+      commit();
+      expect([path, scope().stdout]).toEqual([path, 'true\n']);
+    }
   });
 
   it('sees what a page loads by src and href', () => {
