@@ -86,8 +86,7 @@ Never two front desks or dispatchers at work: one its issue no longer names stop
 
 ## The dispatcher's schedules
 
-Only the front desk can make them. Two, with `create_trigger`, the dispatcher's id as `persistent_session_id`, `initiation` `human_request`:
+Only the front desk can make them. One, with `create_trigger`, the dispatcher's id as `persistent_session_id`, `initiation` `human_request`:
 - `Waymark hourly check`, `33 * * * *`: `Hourly check: do "The hourly check" in the skill run-asks (dispatching.md).`
-- `Twice-daily evaluation of the agents`, `41 6,18 * * *`: the last one's text, word for word.
 
-`list_triggers` must show both waking the new dispatcher. Only then switch the old ones off: `update_trigger`, `enabled` false; never `delete_trigger`, which deletes the chats a schedule started.
+`list_triggers` must show it waking the new dispatcher. Only then switch the old one off: `update_trigger`, `enabled` false; never `delete_trigger`, which deletes the chats a schedule started.
