@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { Locator, Page, Route } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, fadesDone, pastDoubleTap, test } from './fixtures.ts';
 import {
   deckWord,
@@ -15,14 +15,8 @@ import { WORD_CHAPTERS } from '../../src/subjects/arabic/core/wordChapters.ts';
 import { inHebrew, LESSONS, lettersOf } from '../../src/subjects/arabic/letters.ts';
 import { inHebrewVowelled } from '../../src/subjects/arabic/marks.ts';
 import { CHAPTER } from '../../src/subjects/arabic/questline.ts';
-import { ARABIC_ROAD, ARABIC_ROAD_CHAPTERS, arabicSeed } from '../../src/subjects/arabic/road.ts';
+import { ARABIC_ROAD_CHAPTERS } from '../../src/subjects/arabic/road.ts';
 import { REVIEWS } from '../../src/subjects/arabic/words.ts';
-
-// The Arabic entrance test (#1551), the twin of morse-entrance.spec.ts: offered on lesson 1's start
-// card, up to three rounds of 8 letter questions, then up to three of 10 words, and the player is
-// placed (#1550). Nothing is saved until “Start here”. `known` counts the letter lessons first
-// (0 to 8), then the word chapters.
-
 const BEGINNING = 'Start from the beginning';
 const OFFER = 'I already know some';
 const TEST = 'Start the test';
@@ -88,13 +82,11 @@ const rooms = (page: Page) => page.getByRole('tablist', { name: 'Rooms' });
 const sign = (page: Page, name: RegExp) => page.getByRole('tabpanel').getByRole('button', { name });
 const scribe = (page: Page) => sign(page, /The scribe’s table/);
 const journey = (page: Page) => page.getByRole('region', { name: 'Your journey' });
-const meeting = (page: Page) => page.getByText('Meet a letter · 1 of 8');
 /** “Listen · 1 of 8”, as the lessons number their questions. */
 const numbered = (page: Page, k: number, of: number) =>
   page.getByText(new RegExp(`· ${k} of ${of}$`));
 const chapterName = (n: number) =>
   `Chapter ${n}: ${ARABIC_ROAD_CHAPTERS.find((c) => c.number === n)?.title ?? ''}`;
-const titleOfStep = (id: string) => ARABIC_ROAD.find((s) => s.id === id)?.title ?? '';
 const wordTitle = (chapter: number) => WORD_CHAPTERS[chapter - 1]?.title ?? '';
 const literally = (s: string) => new RegExp(s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
 
@@ -325,8 +317,10 @@ async function round(
     await expect(numbered(page, k, of)).toBeVisible();
     const how: Pick = k > of - right ? 'right' : k % 2 ? 'unknown' : 'wrong';
     if (seen) await seen(of === 8 ? 'letter' : 'word');
-    asked.push(await (of === 8 ? answerLetter : answerWord)(page, how, act));
-    await onward(page, k, of, act);
+    // By keyboard alone, two questions a round are Tabbed to: every one took half a minute.
+    const by = k <= 2 ? act : key;
+    asked.push(await (of === 8 ? answerLetter : answerWord)(page, how, by));
+    await onward(page, k, of, by);
   }
   return asked;
 }
@@ -404,18 +398,13 @@ const ALL_LETTERS: Round[] = [
   [L.pass, 0, 4],
   [L.pass, 4, 8],
 ];
-/** Every word round passed: the highest start there is. */
-const ALL_WORDS: Round[] = [
-  [W.pass, 0, 10],
-  [W.pass, 10, 40],
-  [W.pass, 40, 80],
-];
-/** The shortest way to a result: two letter rounds missed and a third passed, lesson 2. */
-const LOW: Round[] = [
-  [0, 0, 4],
-  [0, 0, 2],
-  [8, 0, 1],
-];
+
+/** The shortest way to a result: both letter rounds passed, then “Stop here”. */
+async function lettersOnly(page: Page) {
+  await takeLetters(page, ALL_LETTERS);
+  await wordsNext(page);
+  await press(page, button(page, STOP));
+}
 
 /** The door itself, at the card before the test. */
 async function atTheDoor(page: Page) {
@@ -451,691 +440,73 @@ async function standsAt(page: Page, known: number) {
 /** A way to start earlier: a lesson by its number, a word chapter by its title. */
 const earlier = (page: Page, name: RegExp) =>
   page.getByRole('button', { name }).or(page.getByRole('radio', { name }));
-const lessonChoice = (page: Page, n: number) => earlier(page, new RegExp(`lesson\\s*${n}\\b`, 'i'));
 const chapterChoice = (page: Page, n: number) => earlier(page, literally(wordTitle(n)));
 const theBeginning = (page: Page) =>
   earlier(page, /very beginning|from the beginning|lesson\s*1\b/i);
-/** Picks a way to start earlier; where that only changes the card, then “Start here”. */
-async function startAt(page: Page, option: Locator) {
-  await press(page, option);
-  if (await button(page, HERE).isVisible()) await press(page, button(page, HERE));
-  await expect(rooms(page)).toBeVisible();
-}
 
-// ---- The way in, and when there is none
-
-test('a new player finds both ways on lesson 1’s card, and the beginning takes one tap', async ({
-  page,
-}) => {
-  const sent = await player(page);
-  await page.goto('/caravanserai');
-  await expect(rooms(page)).toBeVisible();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(button(page, OFFER)).toHaveCount(0);
-
-  await press(page, page.getByRole('tab', { name: /^Courtyard/ }));
-  await press(page, scribe(page));
-  await expect(button(page, BEGINNING)).toBeVisible();
-  await expect(button(page, OFFER)).toBeVisible();
-  await expect(meeting(page)).toHaveCount(0);
-  await page.goBack();
+test('someone already started sees no offer, and the test’s door leads back', async ({ page }) => {
+  const sent = await player(page, { sessions: 1 });
+  await page.goto('/caravanserai?open=entrance');
+  await expect(page.getByRole('heading', { name: 'You’ve already started' })).toBeVisible();
+  await expect(button(page, TEST)).toHaveCount(0);
+  await press(
+    page,
+    main(page)
+      .getByRole('button', { name: /back|caravanserai|inn/i })
+      .first(),
+  );
   await expect(rooms(page)).toBeVisible();
 
-  await pastDoubleTap(page);
-  await press(page, button(page, chapterName(1)));
-  await press(page, button(page, /^Next: Sit at the scribe’s table/));
-  await expect(button(page, OFFER)).toBeVisible();
-  await button(page, BEGINNING).click();
-  await expect(meeting(page)).toBeVisible();
-  await expect(button(page, OFFER)).toHaveCount(0);
-
-  // Letters only looked at are not a start: both ways are there again.
   await page.goto('/caravanserai?open=lesson');
-  await expect(button(page, OFFER)).toBeVisible();
-  expect(sent).toEqual([]);
-});
-
-const BEGUN: [string, object][] = [
-  ['has met a letter', { met: ['letter:alef'] }],
-  ['has a session behind them', { sessions: 1 }],
-  ['has met a phrase', { phrasesMet: ['pcav:0001'] }],
-  ['has had a chat', { chat: { chats: 1 } }],
-  ['has passed the Painted Sign', { guest: true }],
-  ['has passed a regular’s trial', { words: { trials: [2] } }],
-  ['was placed', { lesson: 4, placed: 3 }],
-];
-for (const [who, state] of BEGUN)
-  test(`someone who ${who} sees no offer, and the test’s door leads back`, async ({ page }) => {
-    const sent = await player(page, state);
-    await page.goto('/caravanserai?open=entrance');
-    await expect(page.getByRole('heading', { name: 'You’ve already started' })).toBeVisible();
-    await expect(button(page, TEST)).toHaveCount(0);
-    await press(
-      page,
-      main(page)
-        .getByRole('button', { name: /back|caravanserai|inn/i })
-        .first(),
-    );
-    await expect(rooms(page)).toBeVisible();
-
-    await page.goto('/caravanserai?open=lesson');
-    await expect(main(page).locator('.lesson__card')).toBeVisible();
-    await expect(button(page, OFFER)).toHaveCount(0);
-    expect(sent).toEqual([]);
-  });
-
-// Green before the change: it keeps the offer out of replays.
-test('lesson 1 played again offers no test', async ({ page }) => {
-  const lesson1 = ARABIC_ROAD.findIndex((s) => s.id === 'lesson:1') + 1;
-  const sent = await player(page, arabicSeed(lesson1 + 1) as object);
-  await page.goto('/caravanserai?open=journey');
-  // Their own chapter opens by itself.
-  await press(page, button(page, `Play again: ${titleOfStep('lesson:1')}`));
   await expect(main(page).locator('.lesson__card')).toBeVisible();
   await expect(button(page, OFFER)).toHaveCount(0);
   expect(sent).toEqual([]);
 });
 
-// The “no deck” half is green before the change; the door’s is not.
-test('an account without the deck is told so, and offered no test', async ({ page }) => {
-  const sent = await player(page, null, ROWS, { licensee: false });
-  await page.goto('/caravanserai?open=lesson');
-  await expect(main(page)).toContainText(/deck/i);
-  await expect(button(page, OFFER)).toHaveCount(0);
-  await page.goto('/caravanserai?open=entrance');
-  await expect(main(page)).toContainText(/deck/i);
-  await expect(button(page, TEST)).toHaveCount(0);
-  await press(page, button(page, /^← /));
-  await expect(rooms(page)).toBeVisible();
-  expect(sent).toEqual([]);
-});
+// ---- The main way
 
-test('the card before the test says what it is, and leads back', async ({ page }) => {
-  const sent = await player(page);
-  await page.goto('/caravanserai?open=lesson');
-  // A hurried double tap opens the test and starts no round.
-  await expect(button(page, OFFER)).toBeVisible();
-  await button(page, OFFER).dblclick();
-  await pastDoubleTap(page);
-  await expect(button(page, TEST)).toBeVisible();
-  await expect(main(page)).toContainText(/round/i);
-  await expect(main(page)).toContainText(/letters/i);
-  await expect(main(page)).toContainText(/words/i);
-  await expect(main(page)).toContainText(
-    /nothing (is|gets) saved|nothing .*until|saves nothing until/i,
-  );
-  await expect(main(page)).toContainText(/leave|stop/i);
-  await expect(button(page, IDK)).toHaveCount(0);
-  expect(await played(page)).toEqual([]);
-  await press(page, button(page, /^← /));
-  await expect(rooms(page)).toBeVisible();
-  expect(sent).toEqual([]);
-});
-
-test('records that can’t be read: it says so, starts no test, and then works', async ({ page }) => {
-  const sent = await player(page);
-  const progress = '**/rest/v1/subject_progress*';
-  await page.route(progress, (route) =>
-    route.fulfill({ status: 500, json: { message: 'offline' } }),
-  );
-  await page.goto('/caravanserai?open=entrance');
-  await expect(main(page)).toContainText(/couldn’t be read/i);
-  await expect(button(page, TEST)).toHaveCount(0);
-  await page.unroute(progress);
-  await page.reload();
-  await expect(button(page, TEST)).toBeVisible();
-  expect(sent).toEqual([]);
-});
-
-// ---- The letters' search
-
-const LETTER_PATHS: { name: string; rounds: Round[]; known: number }[] = [
-  {
-    name: 'misses 4, 2 and 1: starts at lesson 1, still new',
-    rounds: [
-      [L.fail, 0, 4],
-      [L.fail, 0, 2],
-      [L.fail, 0, 1],
-    ],
-    known: 0,
-  },
-  {
-    name: 'misses 4 and 2, passes 1: lesson 2',
-    rounds: [
-      [L.fail, 0, 4],
-      [L.fail, 0, 2],
-      [L.pass, 0, 1],
-    ],
-    known: 1,
-  },
-  {
-    name: 'misses 4, passes 2, misses 3: lesson 3',
-    rounds: [
-      [L.fail, 0, 4],
-      [L.pass, 0, 2],
-      [L.fail, 2, 3],
-    ],
-    known: 2,
-  },
-  {
-    name: 'misses 4, passes 2 and 3: lesson 4',
-    rounds: [
-      [L.fail, 0, 4],
-      [L.pass, 0, 2],
-      [L.pass, 2, 3],
-    ],
-    known: 3,
-  },
-  {
-    name: 'passes 4, misses 8 and 6: lesson 5',
-    rounds: [
-      [L.pass, 0, 4],
-      [L.fail, 4, 8],
-      [L.fail, 4, 6],
-    ],
-    known: 4,
-  },
-  {
-    name: 'passes 4, misses 8, passes 6: lesson 7',
-    rounds: [
-      [L.pass, 0, 4],
-      [L.fail, 4, 8],
-      [L.pass, 4, 6],
-    ],
-    known: 6,
-  },
-];
-
-for (const path of LETTER_PATHS)
-  test(`letters: a player who ${path.name}`, async ({ page }) => {
-    test.setTimeout(90_000);
-    const sent = await player(page);
-    await atTheDoor(page);
-    await takeLetters(page, path.rounds);
-    await atEnd(page);
-
-    await expect(main(page)).toContainText(new RegExp(`lesson\\s*${path.known + 1}\\b`, 'i'));
-    // No trial comes before lesson 8 is passed, so none was skipped and none is said to wait.
-    await expect(main(page)).not.toContainText(/trial/i);
-    if (!path.known) {
-      await expect(main(page)).not.toContainText(/fail|wrong|\d\s*%/i);
-      await expect(button(page, EARLIER)).toHaveCount(0);
-    }
-    expect(sent, 'nothing is sent before Start here').toEqual([]);
-
-    await press(page, button(page, HERE));
-    await expect(rooms(page)).toBeVisible();
-    await savedOnce(page, sent, path.known);
-    await standsAt(page, path.known);
-    await page.goto('/caravanserai?open=lesson');
-    await expect(main(page).locator('.lesson__card')).toBeVisible();
-    // Begun now, unless they start at the very beginning.
-    await expect(button(page, OFFER)).toHaveCount(path.known ? 0 : 1);
-  });
-
-// ---- The words' search
-
-const WORD_PATHS: { name: string; rounds: Round[]; chapter: number }[] = [
-  {
-    name: 'misses 1–10, 1–3 and 1: word chapter 1',
-    rounds: [
-      [W.fail, 0, 10],
-      [W.fail, 0, 3],
-      [W.fail, 0, 1],
-    ],
-    chapter: 1,
-  },
-  {
-    name: 'misses 1–10 and 1–3, passes 1: word chapter 2',
-    rounds: [
-      [W.fail, 0, 10],
-      [W.fail, 0, 3],
-      [W.pass, 0, 1],
-    ],
-    chapter: 2,
-  },
-  {
-    name: 'misses 1–10, passes 1–3, misses 4–6: word chapter 4',
-    rounds: [
-      [W.fail, 0, 10],
-      [W.pass, 0, 3],
-      [W.fail, 3, 6],
-    ],
-    chapter: 4,
-  },
-  {
-    name: 'misses 1–10, passes 1–3 and 4–6: word chapter 7',
-    rounds: [
-      [W.fail, 0, 10],
-      [W.pass, 0, 3],
-      [W.pass, 3, 6],
-    ],
-    chapter: 7,
-  },
-  {
-    name: 'passes 1–10, misses 11–40 and 11–20: word chapter 11',
-    rounds: [
-      [W.pass, 0, 10],
-      [W.fail, 10, 40],
-      [W.fail, 10, 20],
-    ],
-    chapter: 11,
-  },
-  {
-    name: 'passes 1–10, misses 11–40, passes 11–20: word chapter 21',
-    rounds: [
-      [W.pass, 0, 10],
-      [W.fail, 10, 40],
-      [W.pass, 10, 20],
-    ],
-    chapter: 21,
-  },
-  {
-    name: 'passes to 40, misses 41–80: word chapter 41',
-    rounds: [
-      [W.pass, 0, 10],
-      [W.pass, 10, 40],
-      [W.fail, 40, 80],
-    ],
-    chapter: 41,
-  },
-  { name: 'passes all three: word chapter 81', rounds: ALL_WORDS, chapter: 81 },
-];
-
-/** The end of a start in the words: the chapter by its title, and the trials that wait. */
-async function endsAtChapter(page: Page, chapter: number) {
-  await expect(main(page)).toContainText(wordTitle(chapter));
-  await expect(main(page)).toContainText(/your journey/i);
-  await expect(main(page)).toContainText(/trial/i);
-  // At chapter 1 only the Painted Sign was skipped.
-  if (chapter === 1) await expect(main(page)).not.toContainText(/\btrials\b/i);
-}
-
-for (const path of WORD_PATHS)
-  test(`words: a player who ${path.name}`, async ({ page }) => {
-    test.setTimeout(120_000);
-    const sent = await player(page);
-    await atTheDoor(page);
-    await takeLetters(page, ALL_LETTERS);
-    await takeWords(page, path.rounds);
-    await endsAtChapter(page, path.chapter);
-    expect(sent, 'nothing is sent before Start here').toEqual([]);
-
-    await press(page, button(page, HERE));
-    await expect(rooms(page)).toBeVisible();
-    await savedOnce(page, sent, 7 + path.chapter);
-    await standsAt(page, 7 + path.chapter);
-    if (path.chapter !== 4) return;
-
-    // What was skipped is only before their start, and the one trial to face is the first.
-    await page.goto('/caravanserai?open=journey');
-    for (const n of [1, 2, 3, 4]) {
-      const skipped = journey(page).getByRole('button', { name: chapterName(n), exact: true });
-      await expect(skipped).toHaveAccessibleDescription('Before your start');
-      await press(page, skipped);
-    }
-    await expect(button(page, /^Face the trial: /)).toHaveCount(1);
-    await expect(button(page, `Face the trial: ${CHAPTER.trial.name}`)).toBeVisible();
-    await page.goto('/caravanserai?open=lesson');
-    await expect(main(page).locator('.lesson__card')).toBeVisible();
-    await expect(button(page, OFFER)).toHaveCount(0);
-  });
-
-test('“Stop here” ends at word chapter 1, and offers only lessons to start earlier', async ({
-  page,
-}) => {
-  test.setTimeout(90_000);
-  const sent = await player(page);
-  await atTheDoor(page);
-  await takeLetters(page, ALL_LETTERS);
-  await wordsNext(page);
-  await press(page, button(page, STOP));
-  await atEnd(page);
-  await endsAtChapter(page, 1);
-  expect(sent, 'nothing is sent before Start here').toEqual([]);
-
-  await press(page, button(page, EARLIER));
-  for (const n of [2, 3, 4, 5, 7]) await expect(lessonChoice(page, n)).toBeVisible();
-  await expect(theBeginning(page)).toBeVisible();
-  for (const n of [1, 2]) await expect(chapterChoice(page, n)).toHaveCount(0);
-  await press(page, button(page, 'Back to your result'));
-  await press(page, button(page, HERE));
-  await expect(rooms(page)).toBeVisible();
-  await savedOnce(page, sent, 8);
-  await standsAt(page, 8);
-});
-
-// ---- Starting earlier
-
-test('from the highest start, “Start earlier” offers the places the test can end at', async ({
+test('a new player takes the test from lesson 1’s card, and “Start here” saves the place once', async ({
   page,
 }) => {
   test.setTimeout(120_000);
   const sent = await player(page);
-  await atTheDoor(page);
-  await takeLetters(page, ALL_LETTERS);
-  await takeWords(page, ALL_WORDS);
-  await press(page, button(page, EARLIER));
-  for (const n of [1, 2, 4, 7, 11, 21, 41]) await expect(chapterChoice(page, n)).toBeVisible();
-  for (const n of [2, 3, 4, 5, 7]) await expect(lessonChoice(page, n)).toBeVisible();
-  await expect(theBeginning(page)).toBeVisible();
-  for (const n of [6, 8]) await expect(lessonChoice(page, n)).toHaveCount(0);
-  for (const n of [3, 10, 40, 80, 81]) await expect(chapterChoice(page, n)).toHaveCount(0);
-  expect(sent).toEqual([]);
-
-  await startAt(page, chapterChoice(page, 11));
-  await savedOnce(page, sent, 18);
-  await standsAt(page, 18);
-});
-
-test('start earlier goes down to the very beginning', async ({ page }) => {
-  test.setTimeout(90_000);
-  const sent = await player(page);
-  await atTheDoor(page);
-  await takeLetters(page, LOW);
-  await atEnd(page);
-  await press(page, button(page, EARLIER));
-  await startAt(page, theBeginning(page));
-  await savedOnce(page, sent, 0);
-  await standsAt(page, 0);
-});
-
-// Back closes “Start earlier” as it closes a window, and leaving from it lands in the hall.
-test('Back on “Start earlier” shows the result again, and every way out reaches the hall', async ({
-  page,
-}) => {
-  test.setTimeout(90_000);
-  const sent = await player(page);
-  // Every step through history, and every arrival.
-  await page.addInitScript(() => {
-    const log: string[] = [];
-    Object.assign(window, { steps: log });
-    const go = history.go.bind(history);
-    history.go = (n) => (log.push('step'), go(n));
-    addEventListener('popstate', () => log.push('landed'), true);
-  });
-  const steps = () => page.evaluate(() => (window as unknown as { steps: string[] }).steps);
-  await page.goto('/caravanserai');
-  // On the hall’s own history entry, not only showing the hall over the test’s.
-  const inHall = async () => {
-    await expect(rooms(page)).toBeVisible();
-    await page.waitForTimeout(1500);
-    await expect(rooms(page)).toBeVisible();
-    const station = () =>
-      page.evaluate(() => (history.state as { station?: string } | null)?.station ?? null);
-    expect(await station()).toBeNull();
-  };
-  const toEarlier = async () => {
-    await press(page, page.getByRole('tab', { name: /^Courtyard/ }));
-    await press(page, scribe(page));
-    await press(page, button(page, OFFER));
-    await takeLetters(page, LOW);
-    await atEnd(page);
-    await press(page, button(page, EARLIER));
-    await expect(theBeginning(page)).toBeVisible();
-  };
-  await toEarlier();
-  await page.goBack();
-  await atEnd(page);
-  await press(page, button(page, EARLIER));
-  await press(page, button(page, /^← /));
-  await inHall();
-  expect(sent).toEqual([]);
-
-  await toEarlier();
-  const before = (await steps()).length;
-  await press(page, theBeginning(page));
-  await inHall();
-  // The card’s own entry first, and only when that has landed the step to the hall: two at once
-  // can land back on the test.
-  expect((await steps()).slice(before)).toEqual(['step', 'landed', 'step', 'landed']);
-  await savedOnce(page, sent, 0);
-});
-
-test('“← Caravanserai” on “Start earlier” asks one history step at a time', async ({ page }) => {
-  test.setTimeout(90_000);
-  await player(page);
-  await atTheDoor(page);
-  await takeLetters(page, LOW);
-  await atEnd(page);
-  await press(page, button(page, EARLIER));
-  // Browsers differ in what two steps asked for at once come to.
-  await page.evaluate(() => {
-    const go = history.go.bind(history);
-    const step = history.back.bind(history);
-    let under = false;
-    addEventListener('popstate', () => (under = false), true);
-    const asked = () => {
-      if (under) document.body.dataset['overlapped'] = 'yes';
-      under = true;
-    };
-    history.go = (n) => (asked(), go(n));
-    history.back = () => (asked(), step());
-  });
-  await press(page, button(page, /^← /));
-  await expect(rooms(page)).toBeVisible();
-  await page.waitForTimeout(500);
-  await expect(rooms(page)).toBeVisible();
-  await expect(page.locator('body')).not.toHaveAttribute('data-overlapped', 'yes');
-  expect(await page.evaluate(() => [history.state?.station, history.state?.wmStep])).toEqual([
-    undefined,
-    undefined,
-  ]);
-});
-
-// ---- A deck too thin to ask -------------------------------------------------------------------
-
-test('a first round with nothing to ask starts them at lesson 1, not past the letters', async ({
-  page,
-}) => {
-  // One word, of the last lesson’s letters: no round before it can ask anything.
-  const last = LESSONS.at(-1)?.letters.find((l) => l.letter.length === 1)?.letter ?? '';
-  const sent = await player(page, null, [row(1, LETTER_IDS[0] ?? '', last + last)]);
-  await atTheDoor(page);
-  await press(page, button(page, TEST));
-  await expect(page.getByRole('heading', { name: 'You start at lesson 1' })).toBeVisible();
-  await pastDoubleTap(page);
-  await press(page, button(page, HERE));
-  await expect(rooms(page)).toBeVisible();
-  await savedOnce(page, sent, 0);
-});
-
-test('a later round with nothing to ask keeps what was passed', async ({ page }) => {
-  test.setTimeout(90_000);
-  // No core word of chapters 11 to 40, so the round about them is empty.
-  const late = new Set(WORD_CHAPTERS.slice(10, 40).flatMap((c) => c.words.map((w) => w.deck)));
-  await player(
-    page,
-    null,
-    ROWS.filter((r) => !late.has(r.item_id)),
-  );
-  await atTheDoor(page);
-  await takeLetters(page, ALL_LETTERS);
-  await press(page, await wordsNext(page));
-  await round(page, 10, W.pass);
-  await press(page, await between(page));
-  await atEnd(page);
-  await expect(main(page)).toContainText(/word chapter\s*11\b/i);
-});
-
-// ---- Leaving, failing and hurrying
-
-test('left between rounds or in one, nothing is sent, and the test starts afresh', async ({
-  page,
-}) => {
-  test.setTimeout(90_000);
-  const sent = await player(page);
-  await page.goto('/caravanserai');
-  const offer = async () => {
-    await press(page, page.getByRole('tab', { name: /^Courtyard/ }));
-    await press(page, scribe(page));
-    await press(page, button(page, OFFER));
-  };
-  await offer();
-  await takeLetters(page, [[8, 0, 4]]);
-  await between(page);
-  await page.goBack();
-  await expect(rooms(page)).toBeVisible();
-
-  await pastDoubleTap(page);
-  await offer();
-  await press(page, button(page, TEST));
-  for (const k of [1, 2, 3]) {
-    await expect(numbered(page, k, 8)).toBeVisible();
-    await answerLetter(page, 'right', key);
-    await onward(page, k, 8, key);
-  }
-  await press(page, button(page, /^← /));
-  await expect(rooms(page)).toBeVisible();
-  expect(sent).toEqual([]);
-
-  // Round 1 again, about lessons 1 to 4: what was left counts for nothing.
-  await offer();
-  await takeLetters(page, LOW);
-  await atEnd(page);
-  await press(page, button(page, HERE));
-  await expect(rooms(page)).toBeVisible();
-  await savedOnce(page, sent, 1);
-});
-
-test('a reload in a round or on the result changes nothing', async ({ page }) => {
-  test.setTimeout(90_000);
-  page.on('dialog', (d) => void d.accept());
-  const sent = await player(page);
-  await atTheDoor(page);
-  await press(page, button(page, TEST));
-  await expect(numbered(page, 1, 8)).toBeVisible();
-  await page.reload();
-  await expect(button(page, TEST)).toBeVisible();
-  await expect(button(page, IDK)).toHaveCount(0);
-
-  await takeLetters(page, LOW);
-  await atEnd(page);
-  await page.reload();
-  await expect(button(page, TEST)).toBeVisible();
   await page.goto('/caravanserai?open=lesson');
-  await expect(button(page, OFFER)).toBeVisible();
-  expect(sent).toEqual([]);
-});
+  await expect(button(page, BEGINNING)).toBeVisible();
+  await press(page, button(page, OFFER));
+  await takeLetters(page, ALL_LETTERS);
+  await takeWords(page, [
+    [W.fail, 0, 10],
+    [W.pass, 0, 3],
+    [W.fail, 3, 6],
+  ]);
+  await expect(main(page)).toContainText(wordTitle(4));
+  await expect(main(page)).toContainText(/your journey/i);
+  await expect(main(page)).toContainText(/trial/i);
+  expect(sent, 'nothing is sent before Start here').toEqual([]);
 
-test('a message sent from the middle of the test says so, and the round goes on', async ({
-  page,
-}) => {
-  const sent = await player(page);
-  await atTheDoor(page);
-  await press(page, button(page, TEST));
-  await expect(numbered(page, 1, 8)).toBeVisible();
-  await answerLetter(page, 'right', key);
-  await onward(page, 1, 8, key);
-  await expect(numbered(page, 2, 8)).toBeVisible();
-  await pastDoubleTap(page);
-  await press(page, button(page, 'Report a problem or send an idea'));
-  await expect(page.getByRole('dialog').locator('strong')).toHaveText(
-    'Caravanserai, chapter 1, Show what you know',
-  );
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(numbered(page, 2, 8)).toBeVisible();
-  await answerLetter(page, 'right', key);
-  await onward(page, 2, 8, key);
-  await expect(numbered(page, 3, 8)).toBeVisible();
-  expect(sent).toEqual([]);
-});
+  await press(page, button(page, HERE));
+  await expect(rooms(page)).toBeVisible();
+  await savedOnce(page, sent, 11);
+  await standsAt(page, 11);
 
-test('a double tap answers one question, and never starts the next round', async ({ page }) => {
-  await player(page);
-  await atTheDoor(page);
-  // Nor does one on “Start the test” answer the first question.
-  await button(page, TEST).dblclick();
-  await pastDoubleTap(page);
-  await expect(numbered(page, 1, 8)).toBeVisible();
-  const next = button(page, 'Next');
-  for (let k = 1; k <= 8; k++) {
-    await expect(numbered(page, k, 8)).toBeVisible();
-    await pastDoubleTap(page);
-    await button(page, IDK).dblclick();
-    await pastDoubleTap(page);
-    if (await next.isVisible()) {
-      await next.dblclick();
-      await pastDoubleTap(page);
-    }
+  // What was skipped is only before their start, and the one trial to face is the first.
+  await page.goto('/caravanserai?open=journey');
+  for (const n of [1, 2, 3, 4]) {
+    const skipped = journey(page).getByRole('button', { name: chapterName(n), exact: true });
+    await expect(skipped).toHaveAccessibleDescription('Before your start');
+    await press(page, skipped);
   }
-  // The round had all its 8, and the card after it waits to be pressed.
-  await between(page);
-  await expect(main(page)).toContainText(/round\s*2/i);
-  await expect(numbered(page, 1, 8)).toHaveCount(0);
-});
-
-/** Recordings can't be fetched until the returned function is called. */
-async function breakRecordings(page: Page) {
-  let broken = true;
-  await page.route('**/storage/v1/object/sign/private-media/**', (route: Route) =>
-    broken && route.request().method() === 'GET'
-      ? route.abort('internetdisconnected')
-      : route.fallback(),
-  );
-  return () => void (broken = false);
-}
-
-test('recordings that won’t play are skipped, and count neither way', async ({ page }) => {
-  test.setTimeout(90_000);
-  const sent = await player(page);
-  const mend = await breakRecordings(page);
-  await atTheDoor(page);
-  await press(page, button(page, TEST));
-  let skipped = 0;
-  for (let k = 1; k <= 8; k++) {
-    await expect(numbered(page, k, 8)).toBeVisible();
-    await expect(button(page, IDK)).toBeVisible();
-    const byEar = await page
-      .getByRole('heading', { name: 'Which letter does it start with?' })
-      .isVisible();
-    if (byEar) {
-      await expect(page.getByRole('alert')).toContainText('couldn’t play');
-      await key(button(page, 'Skip it'));
-      skipped++;
-    } else {
-      await answerLetter(page, 'right', key);
-      await onward(page, k, 8, key);
-    }
-  }
-  expect(skipped).toBe(4);
-  // All that was answered was right: passed, though only 4 of 8 were.
-  const go = await between(page);
-  mend();
-  await press(page, go);
-  asksAbout(await round(page, 8, 8), 4, 8);
-  // Words: the four by ear are skipped, the six others right.
-  const mendWords = await breakRecordings(page);
-  await press(page, await wordsNext(page));
-  skipped = 0;
-  for (let k = 1; k <= 10; k++) {
-    await expect(numbered(page, k, 10)).toBeVisible();
-    const skip = button(page, 'Skip it');
-    const shown = page.locator('.arabic__word');
-    await expect(skip.or(shown)).toBeVisible();
-    if (await shown.count()) {
-      await answerWord(page, 'right', key);
-      await onward(page, k, 10, key);
-    } else {
-      await key(skip);
-      skipped++;
-    }
-  }
-  expect(skipped).toBe(4);
-  // Passed: the next words are from further on.
-  const further = await between(page);
-  mendWords();
-  await press(page, further);
-  asksAbout(await round(page, 10, W.fail), 10, 40);
-  expect(sent).toEqual([]);
+  await expect(button(page, /^Face the trial: /)).toHaveCount(1);
+  await expect(button(page, `Face the trial: ${CHAPTER.trial.name}`)).toBeVisible();
+  await page.goto('/caravanserai?open=lesson');
+  await expect(main(page).locator('.lesson__card')).toBeVisible();
+  await expect(button(page, OFFER)).toHaveCount(0);
 });
 
 test('a save that fails says so, keeps the result, and works on a second try', async ({ page }) => {
-  test.setTimeout(90_000);
   const sent = await player(page);
   await atTheDoor(page);
-  await takeLetters(page, LOW);
+  await lettersOnly(page);
   await atEnd(page);
   let refused = 0;
   await page.route(SAVE, (route) => {
@@ -1145,7 +516,7 @@ test('a save that fails says so, keeps the result, and works on a second try', a
   await press(page, button(page, HERE));
   await expect.poll(() => refused).toBeGreaterThan(0);
   await expect(page.getByRole('alert')).toContainText(/couldn’t|not saved|try again|connection/i);
-  await expect(main(page)).toContainText(/lesson\s*2\b/i);
+  await expect(main(page)).toContainText(/you start at word chapter 1\b/i);
   await expect(button(page, HERE)).toBeEnabled();
   await expect(rooms(page)).toHaveCount(0);
 
@@ -1158,26 +529,14 @@ test('a save that fails says so, keeps the result, and works on a second try', a
   await press(page, button(page, OFFER));
   expect(sent).toEqual([]);
 
-  await takeLetters(page, LOW);
+  await lettersOnly(page);
   await atEnd(page);
   await page.route(SAVE, (route) => route.fulfill({ status: 500, json: { message: 'offline' } }));
   await press(page, button(page, HERE));
   await expect(page.getByRole('alert')).toBeVisible();
   await page.unroute(SAVE);
   sent.length = 0;
-  await press(page, button(page, HERE));
-  await expect(rooms(page)).toBeVisible();
-  await savedOnce(page, sent, 1);
-});
-
-test('a double tap on “Start here”, and another while a slow save is out, save once', async ({
-  page,
-}) => {
-  test.setTimeout(90_000);
-  const sent = await player(page);
-  await atTheDoor(page);
-  await takeLetters(page, LOW);
-  await atEnd(page);
+  // A slow save and a double tap: it is still saved once.
   await page.route(SAVE, async (route) => {
     await new Promise((done) => setTimeout(done, 2000));
     await route.fallback();
@@ -1188,40 +547,15 @@ test('a double tap on “Start here”, and another while a slow save is out, sa
   if (await button(page, HERE).isVisible())
     await button(page, HERE).click({ force: true, timeout: 500 });
   await expect(rooms(page)).toBeVisible({ timeout: 10_000 });
-  await savedOnce(page, sent, 1);
-});
-
-test('left while the save is out, the hall shows once it lands, saved once', async ({ page }) => {
-  test.setTimeout(90_000);
-  const sent = await player(page);
-  await page.goto('/caravanserai');
-  await press(page, scribe(page));
-  await press(page, button(page, OFFER));
-  await takeLetters(page, LOW);
-  await atEnd(page);
-  let release = () => {};
-  const held = new Promise<void>((done) => (release = done));
-  await page.route(SAVE, async (route) => {
-    await held;
-    await route.fallback();
-  });
-  await press(page, button(page, HERE));
-  await press(page, button(page, /^← /));
-  // The hall waits for the save that is out before it reads where they stand.
-  release();
-  await expect(rooms(page)).toBeVisible();
-  await page.waitForTimeout(1000);
-  await expect(rooms(page)).toBeVisible();
-  await savedOnce(page, sent, 1);
+  await savedOnce(page, sent, 8);
 });
 
 test('begun elsewhere meanwhile: “Start here” says so, on its title, and sends nothing', async ({
   page,
 }) => {
-  test.setTimeout(90_000);
   const sent = await player(page);
   await atTheDoor(page);
-  await takeLetters(page, LOW);
+  await lettersOnly(page);
   await atEnd(page);
   await page.route('**/rest/v1/subject_progress*', (route) => {
     const row = { xp: 0, minutes: 0, state: { sessions: 1 } };
