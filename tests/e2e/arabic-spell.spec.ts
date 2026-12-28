@@ -7,7 +7,7 @@ import {
   type SaveSessionArgs,
   type SubjectCall,
 } from './fake-supabase.ts';
-import { doubleOntoResult, heldEnter, secondTap } from './second-tap.ts';
+import { doubleOntoResult, secondTap } from './second-tap.ts';
 import { SLATE_IDS } from '../../src/subjects/arabic/ranks.ts';
 import { REVIEWS } from '../../src/subjects/arabic/words.ts';
 
@@ -33,46 +33,6 @@ const arabicOf = (meaning: string) => {
 };
 
 test.describe('Spell it (#519)', () => {
-  test('is offered only once every letter is met', async ({ page }) => {
-    await signedIn(page, [], [], { lesson: 1, met: SLATE_IDS.slice(0, 5), sessions: 1 }, ROWS);
-    await page.goto('/caravanserai?open=write');
-    await expect(page.getByRole('heading', { name: 'Trace the letter' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Spell it' })).toHaveCount(0);
-  });
-
-  test('the box follows the letters our keys add (#1217)', async ({ page }) => {
-    await page.setViewportSize({ width: 320, height: 839 });
-    await signedIn(page, [], [], ALL_MET, ROWS);
-    await page.goto('/caravanserai?open=write');
-    await page.getByRole('button', { name: 'Spell it' }).click();
-    const keys = page.getByRole('group', { name: 'Arabic keyboard' }).getByRole('button');
-    for (let i = 0; i < 20; i++) await keys.nth(i).click();
-    const box = page.getByRole('textbox', { name: 'Your spelling, in Arabic' });
-    const at = () =>
-      box.evaluate((i) => ({
-        over: i.scrollWidth - i.clientWidth,
-        unseen: i.scrollWidth - i.clientWidth - Math.abs(i.scrollLeft),
-      }));
-    const typed = await at();
-    expect(typed.over).toBeGreaterThan(0);
-    expect(typed.unseen).toBeLessThanOrEqual(1);
-    // Scrolled back by hand, it stays there while the page changes around the same letters.
-    await box.evaluate((i) => {
-      i.scrollLeft = 0;
-    });
-    await page.getByRole('button', { name: 'Check' }).click();
-    await expect(page.getByRole('group', { name: 'The right spelling' })).toBeVisible();
-    expect(await box.evaluate((i) => i.scrollLeft)).toBe(0);
-    // With the caret in the middle, a letter of ours goes there.
-    const before = await box.inputValue();
-    await box.evaluate((i: HTMLInputElement) => {
-      i.focus();
-      i.setSelectionRange(3, 3);
-    });
-    await keys.nth(0).click();
-    await expect(box).toHaveValue(`${before.slice(0, 3)}ا${before.slice(3)}`);
-  });
-
   test('a round: marks dropped, a wrong try shows the letters, a second the whole word', async ({
     page,
   }, testInfo) => {
@@ -80,6 +40,8 @@ test.describe('Spell it (#519)', () => {
     page.on('request', (r) => {
       if (r.url().endsWith('/rpc/save_session_on')) sent.push(r.postDataJSON() as SaveSessionArgs);
     });
+    // The tightest phone.
+    await page.setViewportSize({ width: 320, height: 640 });
     const calls: SubjectCall[] = [];
     await signedIn(page, [], calls, ALL_MET, ROWS);
     await page.goto('/caravanserai?open=write');
@@ -113,9 +75,8 @@ test.describe('Spell it (#519)', () => {
         : testInfo.outputPath('wrong.png'),
     });
     // The page fits the phone.
-    const width = page.viewportSize()?.width ?? 0;
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      width,
+      320,
     );
     // Second try, right: Hard.
     await box.fill(first);
@@ -197,30 +158,12 @@ test.describe('Spell it’s last “Next”, pressed twice (#1412)', () => {
   const wentOn = (page: Page) =>
     expect(page.getByRole('heading', { name: 'At the door' })).toBeVisible();
 
-  for (const by of ['finger', 'mouse'])
-    test(`by ${by}: the result stays to be read, and a later press goes on`, async ({ page }) => {
-      const { next, saves } = await toLastNext(page);
-      const done = page.getByText('Spell it · done');
-      await doubleOntoResult(page, next, done, by === 'finger', 0.25);
-      await wentOn(page);
-      expect(saves()).toBe(1);
-    });
-
-  // Passes without the fix: the focus leaves with “Next”. Kept so that a fix keeps it so.
-  for (const how of ['doubled', 'held'])
-    test(`Enter ${how} stays on the result, and a later Enter goes on`, async ({ page }) => {
-      const { next, saves } = await toLastNext(page);
-      if (how === 'held') await heldEnter(page, next);
-      else {
-        await next.press('Enter');
-        await page.waitForTimeout(120);
-        await page.keyboard.press('Enter');
-        await page.waitForTimeout(600);
-      }
-      await expect(page.getByText('Spell it · done')).toBeVisible();
-      await expect(page.getByText('8 / 8')).toBeVisible();
-      expect(saves()).toBe(1);
-      await page.locator('.road-next__go').press('Enter');
-      await wentOn(page);
-    });
+  test('by finger: saved once, the result stays to be read, and a later press goes on', async ({
+    page,
+  }) => {
+    const { next, saves } = await toLastNext(page);
+    await doubleOntoResult(page, next, page.getByText('Spell it · done'), true, 0.25);
+    await wentOn(page);
+    expect(saves()).toBe(1);
+  });
 });

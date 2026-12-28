@@ -137,7 +137,7 @@ export const roundOver = (page: Page) => page.clock.runFor(11_000);
  * A line of Morse ends `seconds` after it is asked for, however long it is: every tone is still
  * scheduled, and the app hears the end the way it does a real one. Before the page is opened, and
  * only where the spec isn’t about the listening. A whole line is sat through in morse-lesson.spec.ts
- * (a run) and morse-long-copy.spec.ts (“a word behind”).
+ * (a run).
  */
 export const lineEndsSoon = (page: Page, seconds: number) =>
   page.addInitScript((seconds) => {
