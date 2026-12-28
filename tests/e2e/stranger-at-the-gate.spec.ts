@@ -300,102 +300,108 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
   test.describe('by touch', () => {
     test.use({ hasTouch: true });
     // At this size the second tap lands on the way out, where the story would be lost.
-    test('a double tap on a verdict lost at once keeps the story (#1410)', async ({ page }) => {
-      test.setTimeout(90_000);
-      await page.setViewportSize({ width: 360, height: 640 });
-      await failingJudge(page, []);
-      await toStory(page, 6);
-      // The first two verdicts fail inside the page, with no trip to the test: the guard's half
-      // second runs from the first tap, and the lost verdict has to be drawn within it.
-      await page.evaluate(() => {
-        const real = window.fetch.bind(window);
-        let judged = 0;
-        window.fetch = (input, init) => {
-          if (typeof init?.body !== 'string' || !init.body.includes('"inn-judge"'))
-            return real(input, init);
-          document.body.dataset.judged = String(++judged);
-          return judged > 2
-            ? real(input, init)
-            : Promise.resolve(Response.json({ error: 'failed' }, { status: 502 }));
+    test(
+      'a double tap on a verdict lost at once keeps the story (#1410)',
+      { tag: '@phone' },
+      async ({ page }) => {
+        test.setTimeout(90_000);
+        await page.setViewportSize({ width: 360, height: 640 });
+        await failingJudge(page, []);
+        await toStory(page, 6);
+        // The first two verdicts fail inside the page, with no trip to the test: the guard's half
+        // second runs from the first tap, and the lost verdict has to be drawn within it.
+        await page.evaluate(() => {
+          const real = window.fetch.bind(window);
+          let judged = 0;
+          window.fetch = (input, init) => {
+            if (typeof init?.body !== 'string' || !init.body.includes('"inn-judge"'))
+              return real(input, init);
+            document.body.dataset.judged = String(++judged);
+            return judged > 2
+              ? real(input, init)
+              : Promise.resolve(Response.json({ error: 'failed' }, { status: 502 }));
+          };
+        });
+        const judged = page.locator('body');
+        const finish = page.getByRole('button', { name: 'That’s my story' });
+        const line = page.getByText('No verdict came. You can ask again.');
+        const doubleTap = async () => {
+          await finish.scrollIntoViewIfNeeded();
+          const at = await finish.boundingBox();
+          if (!at) throw new Error('no button');
+          const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
+          // The second tap is made in the page, on whatever button the lost verdict draws under
+          // that spot, as soon as it is drawn (#1394).
+          await page.evaluate(
+            ([x, y]) => {
+              delete document.body.dataset.tappedAgain;
+              const first = document.elementFromPoint(x, y)?.closest('button');
+              new MutationObserver((_, watch) => {
+                const under = document.elementFromPoint(x, y)?.closest('button');
+                const card = document.querySelector('.arabic__chat');
+                if (!under?.closest('.lesson__actions') || under === first) return;
+                if (!card?.textContent.includes('No verdict came')) return;
+                watch.disconnect();
+                document.body.dataset.tappedAgain = 'yes';
+                const tap = {
+                  bubbles: true,
+                  cancelable: true,
+                  detail: 1,
+                  clientX: x,
+                  clientY: y,
+                };
+                for (const type of ['mousedown', 'mouseup', 'click'])
+                  under.dispatchEvent(new MouseEvent(type, tap));
+              }).observe(document.body, { childList: true, subtree: true });
+            },
+            [x, y] as const,
+          );
+          await page.touchscreen.tap(x, y);
+          await expect(page.locator('body')).toHaveAttribute('data-tapped-again', 'yes');
+          // A deliberate tap comes later than a double tap's half second.
+          await page.waitForTimeout(600);
         };
-      });
-      const judged = page.locator('body');
-      const finish = page.getByRole('button', { name: 'That’s my story' });
-      const line = page.getByText('No verdict came. You can ask again.');
-      const doubleTap = async () => {
-        await finish.scrollIntoViewIfNeeded();
-        const at = await finish.boundingBox();
-        if (!at) throw new Error('no button');
-        const [x, y] = [at.x + at.width / 2, at.y + at.height / 2];
-        // The second tap is made in the page, on whatever button the lost verdict draws under
-        // that spot, as soon as it is drawn (#1394).
-        await page.evaluate(
-          ([x, y]) => {
-            delete document.body.dataset.tappedAgain;
-            const first = document.elementFromPoint(x, y)?.closest('button');
-            new MutationObserver((_, watch) => {
-              const under = document.elementFromPoint(x, y)?.closest('button');
-              const card = document.querySelector('.arabic__chat');
-              if (!under?.closest('.lesson__actions') || under === first) return;
-              if (!card?.textContent.includes('No verdict came')) return;
-              watch.disconnect();
-              document.body.dataset.tappedAgain = 'yes';
-              const tap = {
-                bubbles: true,
-                cancelable: true,
-                detail: 1,
-                clientX: x,
-                clientY: y,
-              };
-              for (const type of ['mousedown', 'mouseup', 'click'])
-                under.dispatchEvent(new MouseEvent(type, tap));
-            }).observe(document.body, { childList: true, subtree: true });
-          },
-          [x, y] as const,
-        );
-        await page.touchscreen.tap(x, y);
-        await expect(page.locator('body')).toHaveAttribute('data-tapped-again', 'yes');
-        // A deliberate tap comes later than a double tap's half second.
-        await page.waitForTimeout(600);
-      };
-      // From the story as it is told, then from the lost verdict's own button.
-      for (const round of [1, 2]) {
-        await doubleTap();
-        // A second ask would show the table talking first: wait for what it ends in.
-        await expect(line).toBeVisible();
-        await expect(page.locator('.arabic__bubble')).toHaveCount(13);
-        await expect(judged).toHaveAttribute('data-judged', String(round));
-      }
-      await finish.tap();
-      await expect(page.getByRole('img', { name: /The full table at night/ })).toBeVisible();
-    });
+        // From the story as it is told, then from the lost verdict's own button.
+        for (const round of [1, 2]) {
+          await doubleTap();
+          // A second ask would show the table talking first: wait for what it ends in.
+          await expect(line).toBeVisible();
+          await expect(page.locator('.arabic__bubble')).toHaveCount(13);
+          await expect(judged).toHaveAttribute('data-judged', String(round));
+        }
+        await finish.tap();
+        await expect(page.getByRole('img', { name: /The full table at night/ })).toBeVisible();
+      },
+    );
   });
 
   // The narrowest phone: the list has a scroll of its own (#1217).
-  test('a word too long for its bubble fits in the story chat at 200% text (#1217)', async ({
-    page,
-  }) => {
-    test.setTimeout(90_000);
-    await page.setViewportSize({ width: 320, height: 568 });
-    /** Made up, and wider than a computer's card too: no line holds it. */
-    const endless = 'والمستشفيـاتـنـاوالمايكرووويفاتكم'.repeat(2);
-    await page.route('**/api/partner', (route) =>
-      route.fulfill({ json: { text: `هاد ${endless}`, left: 50 } }),
-    );
-    await signedIn(page, [], [], storyteller);
-    await page.goto('/caravanserai?open=gate');
-    await page.getByRole('button', { name: 'Go to the gate' }).click();
-    await readBook(page);
-    await writeName(page, 'نور');
-    await page.getByRole('button', { name: 'Write it in the book' }).click();
-    await page.getByLabel('Your line, in Arabic').fill(endless);
-    await page.getByRole('button', { name: 'Say it' }).click();
-    await expect(page.locator('.arabic__bubble:not(.arabic__typing)')).toHaveCount(3);
-    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
-    await expect
-      .poll(() =>
-        page.locator('.arabic__chat-lines').evaluate((el) => el.scrollWidth - el.clientWidth),
-      )
-      .toBe(0);
-  });
+  test(
+    'a word too long for its bubble fits in the story chat at 200% text (#1217)',
+    { tag: '@phone' },
+    async ({ page }) => {
+      test.setTimeout(90_000);
+      await page.setViewportSize({ width: 320, height: 568 });
+      /** Made up, and wider than a computer's card too: no line holds it. */
+      const endless = 'والمستشفيـاتـنـاوالمايكرووويفاتكم'.repeat(2);
+      await page.route('**/api/partner', (route) =>
+        route.fulfill({ json: { text: `هاد ${endless}`, left: 50 } }),
+      );
+      await signedIn(page, [], [], storyteller);
+      await page.goto('/caravanserai?open=gate');
+      await page.getByRole('button', { name: 'Go to the gate' }).click();
+      await readBook(page);
+      await writeName(page, 'نور');
+      await page.getByRole('button', { name: 'Write it in the book' }).click();
+      await page.getByLabel('Your line, in Arabic').fill(endless);
+      await page.getByRole('button', { name: 'Say it' }).click();
+      await expect(page.locator('.arabic__bubble:not(.arabic__typing)')).toHaveCount(3);
+      await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+      await expect
+        .poll(() =>
+          page.locator('.arabic__chat-lines').evaluate((el) => el.scrollWidth - el.clientWidth),
+        )
+        .toBe(0);
+    },
+  );
 });

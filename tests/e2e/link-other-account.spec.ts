@@ -87,29 +87,33 @@ async function wentOn(first: Page, other: Page) {
   await expect.poll(() => stayed(first)).toBe(false);
 }
 
-test('a recovery link asks about a run that didn’t save, and goes on at one press', async ({
-  page,
-}) => {
-  const other = await twoTabs(page);
-  const net = await unsavedRun(page);
-  await mark(page);
-  const stored = await other.context().storageState();
-  await other.goto(link('recovery'));
-  await asks(page, other);
-  // Nothing is written while it asks, the link's token included.
-  expect((await other.context().storageState()).origins).toEqual(stored.origins);
-  await other.reload();
-  await asks(page, other);
+test(
+  'a recovery link asks about a run that didn’t save, and goes on at one press',
+  { tag: '@phone' },
+  async ({ page }) => {
+    const other = await twoTabs(page);
+    const net = await unsavedRun(page);
+    await mark(page);
+    const stored = await other.context().storageState();
+    await other.goto(link('recovery'));
+    await asks(page, other);
+    // Nothing is written while it asks, the link's token included.
+    expect((await other.context().storageState()).origins).toEqual(stored.origins);
+    await other.reload();
+    await asks(page, other);
 
-  // The question fits a narrow phone with large text.
-  await other.setViewportSize({ width: 320, height: 568 });
-  await other.addStyleTag({ content: 'html { font-size: 200% }' });
-  expect(await other.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    // The question fits a narrow phone with large text.
+    await other.setViewportSize({ width: 320, height: 568 });
+    await other.addStyleTag({ content: 'html { font-size: 200% }' });
+    expect(await other.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      320,
+    );
 
-  await button(other, 'Open the link anyway').click();
-  await wentOn(page, other);
-  expect(net.saved).toBe(0);
-});
+    await button(other, 'Open the link anyway').click();
+    await wentOn(page, other);
+    expect(net.saved).toBe(0);
+  },
+);
 
 test('an invite link goes on by itself once the other tab has saved', async ({ page }) => {
   const other = await twoTabs(page);
@@ -239,6 +243,12 @@ test('a link that can’t be checked leaves everything as it was, and says why',
   await expect(button(other, 'Stay signed in')).toBeVisible();
   expect(await device(other)).toEqual(before);
   expect(await stayed(page)).toBe(true);
+
+  // “Try again” asks again: the earlier press doesn’t stand for a second one.
+  await button(other, 'Try again').click();
+  await asks(page, other);
+  await button(other, 'Open the link anyway').click();
+  await expect(offline(other)).toBeVisible();
 
   // With nothing left to ask about, each “Try again” opens it at once.
   await page.close();

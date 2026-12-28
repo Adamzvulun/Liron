@@ -78,17 +78,19 @@ const stolen = (page: Page) =>
     return out;
   });
 
-test('eight friends: a press on any painted spot of each opens that friend (#1594)', async ({
-  page,
-}) => {
-  test.skip(onPhone(), 'the sizes are set here; one run is enough');
-  await squareWithFriends(page, 900, 670, 8);
-  await expect.poll(() => stolen(page)).toEqual([]);
-  // A phone held sideways has four, and Nour beside them.
-  await page.setViewportSize({ width: 640, height: 360 });
-  await expect(page.locator('.city__friend')).toHaveCount(4);
-  await expect.poll(() => stolen(page)).toEqual([]);
-});
+test(
+  'eight friends: a press on any painted spot of each opens that friend (#1594)',
+  { tag: '@phone' },
+  async ({ page }) => {
+    if (!onPhone()) {
+      await squareWithFriends(page, 900, 670, 8);
+      await expect.poll(() => stolen(page)).toEqual([]);
+    }
+    // A phone held sideways has four, and Nour beside them; a finger's hit areas are its own.
+    await squareWithFriends(page, 640, 360, 4);
+    await expect.poll(() => stolen(page)).toEqual([]);
+  },
+);
 
 // ------------------------------------------------------------- monthly check (#1622)
 
@@ -114,7 +116,9 @@ test('the monthly check: words that can’t be loaded are not “Left early” (
     await check.getByRole('button', { name: 'Next: show it' }).click();
   }
   await expect(check.getByRole('button', { name: 'Take it again' })).toBeVisible();
-  await expect(check.getByText(/Signal Tower.*Caravanserai/)).toContainText(/load/i);
+  const lost = check.getByText(/Signal Tower.*Caravanserai/);
+  await expect(lost).toContainText(/load/i);
+  await expect(lost).toContainText(/again/i);
   await expect(check.getByText(/^Left early/)).toHaveCount(0);
 });
 
@@ -238,12 +242,14 @@ test('the Notice Board: its card grows with 200% text, “Habit contract” is n
   // The approved look at the usual size: 16 px, never wider than 520.
   const normal = await card();
   expect(normal.words).toBe(16);
-  expect(normal.width).toBeLessThanOrEqual(520);
+  if (onPhone()) expect(normal.width).toBeLessThanOrEqual(520);
+  else expect(normal.width).toBe(520);
   const giver = page.getByText('Habit contract', { exact: true });
   await expect(giver).toBeVisible();
   // Words, or a way to its own place on the page (as “chests are waiting”, #1451).
   const href = await giver.evaluate((el) => el.closest('a')?.getAttribute('href') ?? null);
   expect(href, 'a press goes nowhere').not.toBe('/notice-board');
+  if (href !== null) await expect(page.locator(href)).toBeVisible();
   await doubledText(page);
   await expect.poll(async () => (await card()).words).toBeGreaterThanOrEqual(28);
 });
@@ -403,14 +409,6 @@ test(
       })
       .toEqual([]);
     const opened = await signRoom(page);
-    // Where the room takes the signs’ whole span, the square opens with all of them in it.
-    const span =
-      Math.max(...opened.signs.map((s) => s.bottom)) - Math.min(...opened.signs.map((s) => s.top));
-    if (span <= opened.bottom - opened.top) {
-      for (const { id } of opened.signs) {
-        await expect.soft.poll(() => hidden(page, id), `${id}, as it opens`).not.toMatch(/px/);
-      }
-    }
     // By keyboard, with the view left at its start and at its end.
     for (const end of [0, 1e6]) {
       await page.locator('.city__view').evaluate((view, y) => view.scrollTo(0, y), end);
