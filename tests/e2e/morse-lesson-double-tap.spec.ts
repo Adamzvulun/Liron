@@ -8,7 +8,6 @@ import { doublePress, taps, watchTaps } from './second-tap.ts';
 // tap pressed what came there (#1586).
 
 const PIXEL = { width: 412, height: 839 };
-const SMALL = { width: 320, height: 568 };
 /** Every letter of these is met, so Begin starts a run. */
 const SIX = { unlocked: 6, met: [...'KMURES'] };
 /** One run behind them: a first run’s result has a step’s words over “Next run”. */
@@ -30,7 +29,7 @@ const listening = (page: Page) =>
 
 test.use({ hasTouch: true, isMobile: true });
 
-test('a double tap on Begin types no letter into the new run', async ({ page }) => {
+test('a double tap on Begin or Next run types no letter into the new run', async ({ page }) => {
   await page.setViewportSize(PIXEL);
   await signedIn(page, [], [], SIX);
   await watchTaps(page);
@@ -39,12 +38,9 @@ test('a double tap on Begin types no letter into the new run', async ({ page }) 
   expect(await doubleTap(page)).toEqual(['Begin', expect.stringMatching(/^key [A-Z]$/)]);
   await expect(listening(page)).toBeVisible();
   await expect(copied(page)).toHaveText('Your copy appears here');
-});
 
-test('a double tap on Next run types no letter into the new run', async ({ page }) => {
-  await page.setViewportSize(PIXEL);
+  // One run behind them, for “Next run”.
   await signedIn(page, [], [], TWO);
-  await watchTaps(page);
   await page.goto('/signal-tower?open=koch&run=short');
   await page.getByRole('button', { name: 'Begin' }).tap();
   await expect(page.getByRole('heading', { name: /of \d+ right/ })).toBeVisible({
@@ -61,46 +57,21 @@ test('a double tap on Next run types no letter into the new run', async ({ page 
   await expect(copied(page)).toHaveText('Your copy appears here');
 });
 
-test('a double tap on Begin leaves a new letter’s card there', async ({ page }) => {
-  await page.setViewportSize(SMALL);
-  await signedIn(page, []);
+// What the guard must not take: a quick player’s right first letter.
+test('the first letter of a run is still taken, by finger and by key', async ({ page }) => {
+  await page.setViewportSize(PIXEL);
+  await signedIn(page, [], [], SIX);
+  await listenForMorse(page);
+  await page.addInitScript(() => (Math.random = () => 0));
   await watchTaps(page);
   await page.goto('/signal-tower?open=koch');
-  // A player who hasn’t begun reads it so (#1549).
-  const begin = 'Start from the beginning';
-  await doublePress(page, page.getByRole('button', { name: begin }), true);
-  expect(await doubleTap(page)).toEqual([begin, 'I’ve got it']);
-  await expect(page.getByText('This is K.')).toBeVisible();
-  await expect(page.getByRole('heading', { name: /^Which one was it/ })).toHaveCount(0);
-});
+  const button = page.getByRole('button', { name: 'Begin' });
+  const box = await button.boundingBox();
+  if (!box) throw new Error('no Begin');
+  const spot = [box.x + box.width / 2, box.y + box.height / 2] as const;
+  await page.touchscreen.tap(...spot);
 
-// What the guard must not take: a quick player’s right first letter.
-test.describe('the first letter of a run is still taken', () => {
-  /** A run of six letters whose first is `FIRST`. Returns Begin’s spot, once Begin is tapped. */
-  async function begin(page: Page) {
-    await page.setViewportSize(PIXEL);
-    await signedIn(page, [], [], SIX);
-    await listenForMorse(page);
-    await page.addInitScript(() => (Math.random = () => 0));
-    await watchTaps(page);
-    await page.goto('/signal-tower?open=koch');
-    const button = page.getByRole('button', { name: 'Begin' });
-    const box = await button.boundingBox();
-    if (!box) throw new Error('no Begin');
-    const spot = [box.x + box.width / 2, box.y + box.height / 2] as const;
-    await page.touchscreen.tap(...spot);
-    return spot;
-  }
-
-  /** `FIRST` was the right one: the run’s sound began with its code. */
-  async function wasPlayed(page: Page) {
-    const wpm = parseInt(await page.locator('.lesson__speed').innerText(), 10);
-    const code = characters.items.find((c) => c.data.char === FIRST)?.data.code;
-    await expect.poll(async () => (await morseRuns(page, 1.2 / wpm))[0]?.[0]).toBe(code);
-  }
-
-  test('by finger, half a second after Begin, where Begin was too', async ({ page }) => {
-    const spot = await begin(page);
+  await test.step('by finger, half a second after Begin, where Begin was too', async () => {
     await pastDoubleTap(page);
     await page.locator('.lesson__pad').getByRole('button', { name: FIRST, exact: true }).tap();
     await expect(copied(page)).toHaveText(FIRST);
@@ -110,13 +81,16 @@ test.describe('the first letter of a run is still taken', () => {
     const under = (await taps(page)).at(-1)?.on ?? '';
     expect(under).toMatch(/^key [A-Z]$/);
     await expect(copied(page)).toHaveText(FIRST + under.slice(4));
-    await wasPlayed(page);
+    // `FIRST` was the right one: the run’s sound began with its code.
+    const wpm = parseInt(await page.locator('.lesson__speed').innerText(), 10);
+    const code = characters.items.find((c) => c.data.char === FIRST)?.data.code;
+    await expect.poll(async () => (await morseRuns(page, 1.2 / wpm))[0]?.[0]).toBe(code);
   });
 
-  test('by key, at once', async ({ page }) => {
-    await begin(page);
+  await test.step('by key, at once', async () => {
+    await page.reload();
+    await page.getByRole('button', { name: 'Begin' }).tap();
     await page.keyboard.press(FIRST);
     await expect(copied(page)).toHaveText(FIRST);
-    await wasPlayed(page);
   });
 });

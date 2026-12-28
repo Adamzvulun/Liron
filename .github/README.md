@@ -97,7 +97,9 @@ Content is data, not code. Letters, Morse characters, lessons and the road itsel
 
 Adam says what to build and when it goes live. A team of AI agents plans it, builds it, checks it and tests it.
 
-<a href="../docs/software-factory/README.md"><img src="../docs/software-factory/factory.png" alt="A graph of the software factory. Eleven steps take an idea to live software: it is saved, planned, built, checked, reviewed, played, merged, tried on a test site and released only on the owner’s word, and what fails or isn’t right goes back to be fixed. Below are the architecture (the owner, a front desk chat, a dispatcher chat, work chats, GitHub, a test site and a live site), the AI agents and their models, the monitor that watches the work, and the rules" width="100%"></a>
+<a href="../docs/software-factory/README.md"><img src="../docs/software-factory/1-the-bigger-picture.png" alt="The software factory at a glance. From left to right: the owner’s idea, a plan, the build by a team of agents, the checks (tests, a review and a play), a script that asks if all of it passed, a test site, the owner’s decision to release, and the live site. What fails, or isn’t right, goes back to the build. Below: the owner talks to a front desk chat, a dispatcher chat opens the work chats, each with a lead and up to four agents; what keeps it good (a watcher script, outside auditors, blind judges and limits, some still being built); and what only the owner decides" width="100%"></a>
+
+[Three more pictures](../docs/software-factory/README.md) show the way of one change, the team, and how it stays good and lean.
 
 <details>
 <summary><b>Run it locally</b></summary>

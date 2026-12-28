@@ -29,12 +29,12 @@ A piece still being changed is a **draft** (`gh api … -F draft=true`). Its bro
 **The changed specs and the planted bugs are not repeated** (#1816) on a pull request into `dev` when the newest `draft checks` on the head commit ended in `success` (`scripts/draft-was-green.sh`): their three jobs end in `success` with their steps skipped, and say why in their logs. Red, cancelled, still running (the short way), none or unreadable: they run. A pull request into `main` and the checkpoint never ask. Only a draft into `dev` ends in `draft checks` (into any other base, `draft checks (not into dev)`): a check belongs to a commit, not to a base.
 
 1. The builder is done and [`before-push.sh`](#locally) passed: `scripts/places.sh push <pr>`, then `scripts/ready.sh <pr>`. Run both in the background with the longest timeout, 7200000, in the piece’s worktree, `E2E_PORT` and `E2E_LOCK` set to its [lane](#locally). Never mark it ready by hand.
-2. `ready.sh` waits for the draft’s checks and asks for the [verdicts](#a-red-check-blocks-merging). One missing: it ends with `NOT READY: draft checks green; no reviewer PASS covers <sha>`, and takes no place.
-3. **It is reviewed and played as a draft,** once `draft checks` is green, and mended there (but see the two below).
+2. **It is reviewed at once,** beside the draft’s checks (#1816), and played as a draft once they are green and the review has passed. A red check and the review’s findings are mended there, in one push.
+3. `ready.sh` waits for the draft’s checks and asks for the [verdicts](#a-red-check-blocks-merging). One missing: it ends with `NOT READY: draft checks green; no reviewer PASS covers <sha>` and takes no place; run it again when the last verdict is in.
 4. With every PASS, `ready.sh` runs here each browser spec that was red on an earlier run, takes [a place](#a-place-among-githubs-20-jobs-1538), marks it ready and waits. Its last line is `FULL RUN GREEN` or `FULL RUN NOT GREEN`. Stopped after `READY`: run it again, it only waits.
 
 - **The repair of a red `dev`** (a line `Fixes dev:` in its text) is marked ready without a PASS; its review runs beside the full run.
-- **The short way (#1783)** waits for neither the draft’s checks nor a PASS: start its review as soon as `ready.sh` is started; don’t wait for its end. Only the changed files decide (a renamed one counts under both names): `browser-scope.sh` skips them all, or each is in `.github/workflows/`, `tests/*.test.ts`, `docs/` or `.claude/`, or is Markdown (not in `src/`, `public/`, `welcome/`, nor `docs/design/landing/copy.md`). Never with `browser-scope.sh`, `ready.sh`, `merge-when-green.sh`, `verdict-ok.sh`, `.claude/hooks/`, `supabase/` or the workflows `db-migrate.yml`, `backup.yml`, `tarab.yml`, `keep-alive.yml` among them. `CHANGES NEEDED` still stops it, and the merge asks for the same as ever: a draft run that ends red refuses it even after a green full run, and a new commit is the way out.
+- **The short way (#1783)** waits for neither the draft’s checks nor a PASS. Only the changed files decide (a renamed one counts under both names): `browser-scope.sh` skips them all, or each is in `.github/workflows/`, `tests/*.test.ts`, `docs/` or `.claude/`, or is Markdown (not in `src/`, `public/`, `welcome/`, nor `docs/design/landing/copy.md`). Never with `browser-scope.sh`, `ready.sh`, `merge-when-green.sh`, `verdict-ok.sh`, `.claude/hooks/`, `supabase/` or the workflows `db-migrate.yml`, `backup.yml`, `tarab.yml`, `keep-alive.yml` among them. `CHANGES NEEDED` still stops it, and the merge asks for the same as ever: a draft run that ends red refuses it even after a green full run, and a new commit is the way out.
 - **Before any push to a ready one,** except a clean merge of its base: back to draft (`gh api -X POST repos/{owner}/{repo}/pulls/{n}/ccr/convert_to_draft`). The new commit needs its verdicts again.
 - **“Red checks” after ready, draft, ready without a push:** the second run cancelled the first. Push a commit.
 
@@ -130,7 +130,7 @@ Nobody runs the same suite twice on one commit. (GitHub’s full run does repeat
 | While building | builder | the test files of the area |
 | Before the push for review | builder, once | `scripts/before-push.sh`, and the area’s browser specs |
 | Review | reviewer, or the lead for it | only a test that settles a doubt |
-| Players see the change | tester | the journeys and the specs near the change |
+| Players see the change | tester | the app itself, on a phone and a computer; no spec again, but to reproduce a red one or settle a doubt |
 | [Draft](#a-draft-runs-less-1393) | GitHub | all but the browser tests; of those the changed specs |
 | Ready, into `dev` | GitHub | all but accessibility, the phone half of most specs and the planted bugs the change can’t move |
 | Merge, when `dev` has moved | GitHub | [`check` and `races` on the result](#when-dev-has-moved-since-the-green-run-1236) |
