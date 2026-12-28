@@ -219,7 +219,6 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <text x="1386" y="432" class="b"><tspan class="s">On GitHub:</tspan> code and database tests, the changed</text>
 <text x="1386" y="453" class="b">browser tests five times each, and small planted bugs,</text>
 <text x="1386" y="474" class="b">which the tests must catch.</text>
-<use href="#built" x="1373" y="491.1" class="built"/>
 <text x="1386" y="497" class="b">Those bugs, and the tests of the team’s own tools, only</text>
 <text x="1386" y="518" class="b">where the change can matter.</text>
 <!-- 6 Review -->
@@ -229,7 +228,6 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <text x="202" y="578" class="step">6  Review</text>
 <text x="344" y="555" class="b"><tspan class="s agentt">The reviewer</tspan> reads exactly this version with fresh</text>
 <text x="344" y="576" class="b">eyes: is it right, safe and tested?</text>
-<use href="#built" x="331" y="593.1" class="built"/>
 <text x="344" y="599" class="b">It starts beside the checks, not after them.</text>
 <text x="824" y="577" class="b">a pass, or a list of findings</text>
 <text x="1100" y="577" class="b">it is a pass; <tspan class="ret">if not, back to 4</tspan></text>
@@ -244,7 +242,6 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <text x="824" y="645.5" class="b">a pass, or what broke and how</text>
 <text x="824" y="666.5" class="b">to see it</text>
 <text x="1100" y="656" class="b">it is a pass; <tspan class="ret">if not, back to 4</tspan></text>
-<use href="#built" x="1373" y="650.1" class="built"/>
 <text x="1386" y="656" class="b">None: GitHub runs them.</text>
 <!-- 8 Merge gate -->
 <path d="M328 687H1856" class="hair"/>
@@ -257,10 +254,11 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <text x="824" y="751.5" class="b">code</text>
 <text x="1100" y="730.5" class="b">every answer is yes; <tspan class="ret">if not,</tspan></text>
 <text x="1100" y="751.5" class="b"><tspan class="ret">back to 4</tspan></text>
-<text x="1386" y="719" class="b"><tspan class="s">On GitHub, the full run:</tspan> code, database and browser</text>
-<text x="1386" y="740" class="b">tests; the code tests again if the shared code moved on.</text>
-<use href="#built" x="1373" y="757.1" class="built"/>
-<text x="1386" y="763" class="b">At most 1,200 browser tests, no repeats of the draft’s.</text>
+<text x="1386" y="709" class="b"><tspan class="s">On GitHub, the full run:</tspan> code, database and browser</text>
+<text x="1386" y="730" class="b">tests; the code tests again if the shared code moved on.</text>
+<text x="1386" y="751" class="b">No repeats of the draft’s.</text>
+<use href="#built" x="1373" y="766.1" class="built"/>
+<text x="1386" y="772" class="b">At most 1,200 browser tests.</text>
 <!-- 9 Test site -->
 <path d="M328 783H1856" class="hair"/>
 <path d="M100 802V850A102 7 0 0 0 304 850V802A102 7 0 0 0 100 802A102 7 0 0 0 304 802" class="place"/>
