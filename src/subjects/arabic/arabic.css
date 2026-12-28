@@ -729,12 +729,12 @@
 }
 
 /* The check, or the question before it (#1791): a row of its own. */
-.arabic__say {
+.arabic__say-check {
   flex-basis: 100%;
 }
 
 /* Before a take it holds nothing and takes no room, and still listens. */
-.arabic__say:empty {
+.arabic__say-check:empty {
   position: absolute;
 }
 

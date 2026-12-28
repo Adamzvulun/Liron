@@ -85,7 +85,7 @@ export function Compare({
       )}
       {check && savingRef && (
         // Here before there is a take, so a screen reader is already listening.
-        <div className="arabic__say" aria-live="polite" tabIndex={-1} ref={said}>
+        <div className="arabic__say-check" aria-live="polite" tabIndex={-1} ref={said}>
           {rec.url && rec.blob && (
             <SayCheck
               key={rec.url}
@@ -187,8 +187,10 @@ function SayCheck({
   }, [step]);
 
   const look = async () => {
-    await savingRef.current;
+    const saved = await savingRef.current;
     if (!here.current) return;
+    // The take that gave the answer may be gone, so the one asking again says why.
+    if (saved === false) setUnsaved(true);
     let choice: boolean | null | 'unread';
     try {
       choice = await api.recordingsChoice();

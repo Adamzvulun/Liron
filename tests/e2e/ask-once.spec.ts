@@ -103,15 +103,17 @@ const choiceRead = (page: Page) =>
 
 /** The reads or the writes of the choice wait until released, or fail. */
 async function onChoice(page: Page, method: 'GET' | 'PATCH') {
-  let release = () => {};
-  const state = { mode: 'pass' as 'pass' | 'hold' | 'fail', release: () => release() };
-  const held = new Promise<void>((done) => (release = done));
+  const waiting: (() => void)[] = [];
+  const state = {
+    mode: 'pass' as 'pass' | 'hold' | 'fail',
+    release: () => waiting.splice(0).forEach((go) => go()),
+  };
   await page.route('**/rest/v1/profiles?*', async (route) => {
     const r = route.request();
     const about = method === 'GET' ? r.url() : (r.postData() ?? '');
     if (r.method() !== method || !about.includes('send_recordings')) return route.fallback();
+    if (state.mode === 'hold') await new Promise<void>((go) => waiting.push(go));
     if (state.mode === 'fail') return route.fulfill({ status: 500, json: { message: 'no' } });
-    if (state.mode === 'hold') await held;
     await route.fallback();
   });
   return state;
@@ -370,8 +372,14 @@ test('in Settings, a save that can’t be checked never shows the switch off', a
   await signedIn(page, [], [], null, [], { recordings: choice });
   const saving = await onChoice(page, 'PATCH');
   const reading = await onChoice(page, 'GET');
+  // Not read at all: said, with no switch to show a yes as off.
+  reading.mode = 'fail';
   await page.goto('/settings');
   const toggle = choiceSwitch(page);
+  await expect(page.getByText('Couldn’t check this. Reload to try again.')).toBeVisible();
+  await expect(toggle).toHaveCount(0);
+  reading.mode = 'pass';
+  await page.reload();
   await expect(toggle).toBeChecked();
   saving.mode = 'fail';
   reading.mode = 'fail';
@@ -427,6 +435,158 @@ test('an answer that can’t be saved sends nothing and says so', async ({ page 
   await answerWith(page, yes);
   await expect(understood(page)).toBeVisible();
   expect(await sentTakes(page)).toEqual([3]);
+});
+
+/** What each save of the choice asked for, in order. */
+function choiceWrites(page: Page) {
+  const writes: boolean[] = [];
+  page.on('request', (r) => {
+    const body = r.method() === 'PATCH' ? r.postData() : null;
+    if (body?.includes('send_recordings'))
+      writes.push((JSON.parse(body) as { send_recordings: boolean }).send_recordings);
+  });
+  return writes;
+}
+
+test('a save that fails after the player went on is said, until one works', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'the same on both');
+  await onSayIt(page);
+  const writes = choiceWrites(page);
+  const saving = await onChoice(page, 'PATCH');
+  const unsaved = page.getByText('Couldn’t save that, so nothing was sent. Try again.');
+
+  // Recorded again on the same card before the save gave up.
+  saving.mode = 'hold';
+  await record(page);
+  await answerWith(page, yes);
+  // A second answer while the first is on its way saves nothing.
+  await no(page).evaluate((b: HTMLElement) => b.click());
+  await again(page);
+  saving.mode = 'fail';
+  saving.release();
+  await expect(question(page)).toBeVisible();
+  await expect(unsaved).toBeVisible();
+  expect(writes).toEqual([true]);
+
+  // Gone on to the next card.
+  saving.mode = 'hold';
+  await answerWith(page, yes);
+  await pastDoubleTap(page);
+  await rate(page);
+  await expect(card(page, 2)).toBeVisible();
+  await record(page);
+  saving.mode = 'fail';
+  saving.release();
+  await expect(question(page)).toBeVisible();
+  await expect(unsaved).toBeVisible();
+
+  saving.mode = 'pass';
+  await answerWith(page, yes);
+  await expect(understood(page)).toBeVisible();
+  await again(page);
+  await expect(understood(page)).toBeVisible();
+  await expect(unsaved).toHaveCount(0);
+});
+
+// The clock stands still from the first “Stop”, so “not ready yet” lasts as long as the test says.
+test('the answers take only a press begun once the question has come to rest', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'the same on both');
+  await page.clock.install();
+  await onSayIt(page);
+  const writes = choiceWrites(page);
+  const saving = await onChoice(page, 'PATCH');
+  saving.mode = 'fail'; // so the question stays, to be pressed again
+  const reading = await onChoice(page, 'GET');
+  reading.mode = 'hold';
+  const stop = page.getByRole('button', { name: '■ Stop' });
+  const scriptClick = () => yes(page).evaluate((b: HTMLElement) => b.click());
+  const atRest = async () => {
+    await page.clock.runFor(1100);
+    await expect(yes(page)).toBeEnabled();
+  };
+  const nextTake = async () => {
+    await page.clock.runFor(600); // past a double tap
+    await page.getByRole('button', { name: '● Record again' }).click();
+    await page.clock.runFor(600);
+    await stop.click();
+    await expect(question(page)).toBeVisible();
+    await expect(yes(page)).toBeDisabled();
+  };
+  const saved = (...all: boolean[]) => expect.poll(() => writes).toEqual(all);
+
+  await pastDoubleTap(page);
+  await page.getByRole('button', { name: '● Record yourself' }).click();
+  await pastDoubleTap(page);
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+  await stop.click();
+
+  // A slow read is said, after a second.
+  const moment = page.getByText('One moment…');
+  await expect(page.getByRole('button', { name: '▶ You' })).toBeVisible();
+  await expect(moment).toHaveCount(0);
+  await page.clock.runFor(1100);
+  await expect(moment).toBeVisible();
+  reading.mode = 'pass';
+  reading.release();
+  await expect(question(page)).toBeVisible();
+
+  // A click with no press of its own, too soon; a mouse held from before; a page still scrolling.
+  await scriptClick();
+  await yes(page).hover();
+  await page.mouse.down();
+  await page.clock.runFor(900);
+  await page.evaluate(() => document.dispatchEvent(new Event('scroll')));
+  await page.clock.runFor(900);
+  await expect(yes(page)).toBeDisabled();
+  await atRest();
+  await page.mouse.up();
+  await no(page).click();
+  await saved(false);
+
+  // Space held from before.
+  await nextTake();
+  await yes(page).focus();
+  await page.keyboard.down(' ');
+  await atRest();
+  await page.keyboard.up(' ');
+  await no(page).click();
+  await saved(false, false);
+
+  // Enter held from before, and still repeating after.
+  await nextTake();
+  await yes(page).focus();
+  await page.keyboard.down('Enter');
+  await atRest();
+  for (let i = 0; i < 3; i++) await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await no(page).click();
+  await saved(false, false, false);
+
+  // A press let go elsewhere leaves nothing behind: the next click answers at the first go.
+  await nextTake();
+  await yes(page).hover();
+  await page.mouse.down();
+  await page.mouse.move(0, 0);
+  await page.mouse.up();
+  await atRest();
+  await scriptClick();
+  await saved(false, false, false, true);
+
+  // Nor does a Space let go after the focus has left.
+  await nextTake();
+  await yes(page).focus();
+  await page.keyboard.down(' ');
+  await no(page).focus();
+  await page.keyboard.up(' ');
+  await atRest();
+  await scriptClick();
+  await saved(false, false, false, true, true);
 });
 
 test('a choice that can’t be read sends nothing and says so, even after a yes', async ({
