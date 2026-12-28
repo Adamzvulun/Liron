@@ -4,9 +4,9 @@ import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
 import { keyText } from './key-text.ts';
 
 // The Lamp Signal (#175): the Keyer's trial. Ten words with the straight key, nine read right,
-// at 15 wpm or faster. A short failed try (saved with no trial event), and a
-// pass keyed in full whose save fails (@timing: ten words in real time). The gate is in
-// lampSignal.test.ts.
+// at 15 wpm or faster. A short failed try is saved with no trial event. Then (@timing: keyed in
+// real time) a pass whose save fails, a wrong try, and a second pass with all ten words again.
+// The gate is in lampSignal.test.ts.
 const KOCH = 'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X';
 const listener = { unlocked: 41, met: [...KOCH], trials: [1, 2, 3, 4, 5], ranks: ['listener'] };
 

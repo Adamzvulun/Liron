@@ -392,11 +392,11 @@ test('at 320 px and 200% text every section of the room holds together', async (
   expect(refused).toEqual([]);
 });
 
-/** Opens another tab, a beat after the last press. */
-const goTo = async (page: Page, name: 'People' | 'Tools') => {
+/** Opens the Tools tab, a beat after the last press. */
+const goToTools = async (page: Page) => {
   await pastDoubleTap(page);
-  await page.getByRole('tab', { name }).click();
-  return page.getByRole('tabpanel', { name });
+  await page.getByRole('tab', { name: 'Tools' }).click();
+  return page.getByRole('tabpanel', { name: 'Tools' });
 };
 
 test('Reset, Clear and “Unlock everything” that are never answered give up, and say so', async ({
@@ -425,7 +425,7 @@ test('Reset, Clear and “Unlock everything” that are never answered give up, 
     'aria-disabled',
   );
 
-  const tools = await goTo(page, 'Tools');
+  const tools = await goToTools(page);
   await answer(page, 'Clear');
   await unanswered('admin_clear_announcement', 'Yes, clear');
   await expect(
@@ -466,6 +466,16 @@ test('a Post that is never answered is not sent twice, even while the board can�
   await look;
   await page.clock.runFor(16_000);
   await expect(panel.getByRole('alert').filter({ hasText: 'may be up' })).toBeVisible();
+  await expect(post).not.toHaveAttribute('aria-disabled');
+
+  // Still unreadable: another press looks first, and sends nothing.
+  await pastDoubleTap(page);
+  const again = page.waitForRequest(/announcements|admin_post_announcement/);
+  await post.click();
+  await again;
+  await page.clock.runFor(16_000);
+  await expect(panel.getByRole('alert').filter({ hasText: 'may be up' })).toBeVisible();
+  expect(posts).toBe(1);
   await expect(post).not.toHaveAttribute('aria-disabled');
 
   // It did post: the next press finds it there, and sends nothing.
@@ -532,7 +542,7 @@ test('signed out, each action says nothing was done, and offers to sign in again
   await answer(page, 'Give');
   await expect(gift.getByRole('button', signIn)).toBeVisible();
 
-  const tools = await goTo(page, 'Tools');
+  const tools = await goToTools(page);
   const out = tools.getByRole('alert').filter({ hasText: 'You’re no longer signed in' });
   await tools.getByLabel('Message', { exact: true }).fill('Tonight');
   await answer(page, 'Post');
