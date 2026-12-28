@@ -9,8 +9,8 @@ What runs on GitHub and what you run yourself. The numbers and history behind th
 | `check` | `npm audit` on what ships (high or critical fails; [RUNNING](RUNNING.md#updating-dependencies)), lint, types, unit and database tests, [the new tests on the old code](#new-tests-fail-on-the-old-code-first-1088), changed tests in a far time zone, a build, the [first load’s limit](SPEED.md) | runs |
 | `browser (1 of 8)` to `(8 of 8)` | the browser tests but `@timing`, with [one more try](#no-hidden-retries-1087); [how they are split](#cost) | skipped |
 | `browser (timing)` | the `@timing` tests, alone on one worker | skipped |
-| `browser (changed specs …)` | the changed spec files, [five times each](#no-hidden-retries-1087): 2 jobs, 3 on a draft | skipped |
-| `planted bugs` | [planted bugs](#planted-bugs-the-tests-must-catch-1089-adr-0073) in every listed rule file | runs |
+| `browser (changed specs …)` | the changed spec files, [five times each](#no-hidden-retries-1087): 2 jobs, 3 on a draft; [not again after a green draft](#a-draft-runs-less-1393) | skipped |
+| `planted bugs` | [planted bugs](#planted-bugs-the-tests-must-catch-1089-adr-0073) in every listed rule file; [not again after a green draft](#a-draft-runs-less-1393) | runs |
 | `races` | the [race tests](#races-two-calls-at-once-1091-adr-0075), when `supabase/`, `vitest.races.config.ts`, `ci.yml` or `package-lock.json` changed | the same |
 | `proof` | a [summary of what the others found](#the-proof-written-by-ci-1092) | runs |
 | `all checks` | last; fails unless every job above ended in `success` | runs |
@@ -25,7 +25,9 @@ What runs on GitHub and what you run yourself. The numbers and history behind th
 Only Adam can re-run a run or start one by hand (a session gets a 403); a session’s way is a pull request that changes the workflow.
 
 ## A draft runs less (#1393)
-A piece still being changed is a **draft** (`gh api … -F draft=true`). Its browser jobs run only the spec files the piece changes (6 at most), so a piece of app code alone gets no browser test yet. Its last job is `draft checks`. Marking it ready runs everything.
+A piece still being changed is a **draft** (`gh api … -F draft=true`). Its browser jobs run only the spec files the piece changes (6 at most), so a piece of app code alone gets no browser test yet. Its last job is `draft checks`. Marking it ready runs everything, but not twice what the draft ran:
+
+**The changed specs and the planted bugs are not repeated** (#1816) on a pull request into `dev` when the newest `draft checks` on the head commit ended in `success` (`scripts/draft-was-green.sh`): their three jobs end in `success` with their steps skipped, and say why in their logs. Red, cancelled, still running (the short way), none or unreadable: they run. A pull request into `main` and the checkpoint never ask.
 
 1. The builder is done and [`before-push.sh`](#locally) passed: `scripts/places.sh push <pr>`, then `scripts/ready.sh <pr>`. Run both in the background with the longest timeout, 7200000, in the piece’s worktree, `E2E_PORT` and `E2E_LOCK` set to its [lane](#locally). Never mark it ready by hand.
 2. `ready.sh` waits for the draft’s checks and asks for the [verdicts](#a-red-check-blocks-merging). One missing: it ends with `NOT READY: draft checks green; no reviewer PASS covers <sha>`, and takes no place.
@@ -49,7 +51,7 @@ A piece waits in the shell for its place, with no agent open. `scripts/places.sh
 On a pull request into `dev`, `scripts/browser-scope.sh` skips the browser steps only when every changed file is one of these:
 - `docs/`, `.claude/` and Markdown files (not Markdown in `src/`, `public/` or `welcome/`, nor `docs/design/landing/copy.md`, which a spec reads),
 - unit and database tests (`src/**/*.test.ts(x)`, `tests/*.test.ts`) and everything in `supabase/`,
-- shell scripts in `scripts/` (not those the browser jobs run: `browser-scope.sh`, `changed-specs.sh`),
+- shell scripts in `scripts/` (not those the browser jobs run: `browser-scope.sh`, `changed-specs.sh`, `draft-was-green.sh`),
 - `scripts/why-lost.ts`, `scripts/blind-records.ts`, `scripts/dashboard-refresh/` and `.github/workflows/delete-branches.yml`.
 
 A release and the checkpoint skip nothing. A list that can’t be made fails the job. Before adding to it, check that neither the build, `playwright.config.ts` nor a spec reads the file.
@@ -73,7 +75,7 @@ Each push to `dev` runs everything a release runs (`checkpoint.yml`): phone and 
 ## No hidden retries (#1087)
 - **In the eight browser parts a failed test gets one more try** (#1370). Failed twice is red. Passed on the second is green and named: in a warning, the summary and [the proof](#the-proof-written-by-ci-1092). `merge-when-green.sh` records each in the issue “Browser tests that passed only on a second try”.
 - **No second try anywhere else:** `retries: 0`.
-- **A changed spec runs 5 times,** at most 6 files, the most changed first (`scripts/changed-specs.sh`); a warning names those left out, and a change to a helper repeats nothing. A release repeats nothing.
+- **A changed spec runs 5 times,** at most 6 files, the most changed first (`scripts/changed-specs.sh`); a warning names those left out, and a change to a helper repeats nothing. A release repeats nothing, nor does a full run [after a green draft](#a-draft-runs-less-1393).
 
 ## New tests fail on the old code first (#1088)
 `scripts/red-then-green.ts` runs each changed unit or database test file on the new code and on the old.
@@ -120,7 +122,7 @@ On a pull request into `dev` the phone runs only `PHONE_SPECS` in `playwright.co
 - **The old-code check doesn’t run them:** see a new one fail with its fix taken out, and say so in the pull request. A change to the database still needs a unit test.
 
 ## Locally
-Nobody runs the same suite twice on one commit. (GitHub’s full run does repeat the draft’s: the merge counts one run’s jobs.)
+Nobody runs the same suite twice on one commit. (GitHub’s full run does repeat the draft’s `check` and `races`: the merge counts one run’s jobs.)
 
 | When | Who | What runs |
 |---|---|---|

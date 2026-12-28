@@ -113,8 +113,9 @@ jobs:
           VITE_SUPABASE_URL: http://127.0.0.1:54321
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_e2e
 
-  # Planted bugs the tests must catch (#1089, docs/process/CI.md): every listed rule file, on every
-  # pull request. No job-level `if` but premerge.yml's: on a pull request it ends in success, never skipped.
+  # Planted bugs the tests must catch (#1089, docs/process/CI.md): every listed rule file. No
+  # job-level `if` but premerge.yml's: on a pull request it ends in success, never skipped. After a
+  # green draft run on the same commit its steps are skipped (#1816).
   planted:
     name: planted bugs
     if: ${{ !inputs.unit-only }}
@@ -124,17 +125,27 @@ jobs:
       result: ${{ steps.planted.outputs.result }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      # Only a pull request into dev that isn't a draft asks: what it reads is the draft's run.
+      - id: draft
+        if: github.event_name == 'pull_request' && !github.event.pull_request.draft && github.base_ref != 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: echo "green=$(bash scripts/draft-was-green.sh "$HEAD_SHA")" >> "$GITHUB_OUTPUT"
+      - if: steps.draft.outputs.green != 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      - id: modules
+      - if: steps.draft.outputs.green != 'true'
+        id: modules
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules
           key: modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
-      - if: steps.modules.outputs.cache-hit != 'true'
+      - if: steps.draft.outputs.green != 'true' && steps.modules.outputs.cache-hit != 'true'
         run: npm ci
-      - id: planted
+      - if: steps.draft.outputs.green != 'true'
+        id: planted
         run: scripts/planted-bugs.sh
 
   # Calls that overlap, on a real Postgres (#1091, docs/process/CI.md). Its steps run when the pull
@@ -240,9 +251,13 @@ jobs:
       # Only a pull request into dev may skip: when scripts/browser-scope.sh says nothing in it can
       # reach the app. For the `changed specs` parts, "full" means there is something to repeat. A
       # release PR and the checkpoint have nothing: those specs were repeated on their own PRs into dev.
+      # Nor has a full run whose draft run on the same commit was green (#1816): it repeated them.
       - id: scope
         env:
           PART: ${{ matrix.part }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           full=true
           specs=''
@@ -255,6 +270,9 @@ jobs:
             if [[ $PART == 'changed specs'* ]]; then
               list=$(bash scripts/changed-specs.sh 'HEAD^1')
               specs=$(echo "$list" | xargs)
+              if [ "$DRAFT" = false ] && [ "$(bash scripts/draft-was-green.sh "$HEAD_SHA")" = true ]; then
+                specs=''
+              fi
             else
               full=$(bash scripts/browser-scope.sh 'HEAD^1')
             fi
