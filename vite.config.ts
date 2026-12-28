@@ -70,8 +70,8 @@ const firstScript: Plugin = {
 /**
  * The gold drawing while Waymark opens (#1599, src/core/opening/): on the app's page only, its
  * styles first in the head, its markup beside #root (React clears what is inside), and the app's
- * stylesheet after it, so the drawing paints without waiting for that. Nothing inline: the
- * content-security rules refuse it.
+ * stylesheet after it, so the drawing paints without waiting for that (WebKit waits all the same,
+ * #1780). Nothing inline: the content-security rules refuse it.
  */
 const opening: Plugin = (() => {
   const file = (name: string) => readFileSync(`src/core/opening/${name}`, 'utf8');

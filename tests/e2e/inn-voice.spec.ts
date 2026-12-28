@@ -70,3 +70,29 @@ test('when the listening fails for everyone, it says so and you can type (ADR 00
   await expect(page.getByLabel('Your line, in Arabic')).toHaveValue('');
   await expect(page.getByLabel('Your line, in Arabic')).toBeEditable();
 });
+
+test('when today’s last checks go to others first, it says so and you can type (#1792)', async ({
+  page,
+}) => {
+  await page.route('**/api/partner', (route) =>
+    route.fulfill({ json: { text: 'أهلا! كيفك؟', left: 50 } }),
+  );
+  await page.route('**/api/understood', (route) =>
+    route.fulfill({ status: 429, json: { error: 'others-first' } }),
+  );
+  await signedIn(page, [], [], {
+    ...GUEST,
+    chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
+  });
+  await page.goto('/caravanserai?open=chat');
+  await page.getByRole('button', { name: /Salim the carter/ }).click();
+  await page.getByRole('button', { name: '🎙 Say your line' }).click();
+  await pastDoubleTap(page); // the line is said before it is stopped
+  await page.getByRole('button', { name: '■ Stop' }).click();
+  await expect(
+    page.getByText(
+      'Others are practicing too, and today’s last checks go to them first. Type your line instead.',
+    ),
+  ).toBeVisible();
+  await expect(page.getByLabel('Your line, in Arabic')).toBeEditable();
+});

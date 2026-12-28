@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { safari } from './engine.ts';
 import { expect, test } from './fixtures.ts';
 import { fakeSupabase, signedIn } from './fake-supabase.ts';
 import {
@@ -116,7 +117,8 @@ test('a wait right after the first page does not bring the drawing back', async 
   await page.goto('/settings');
   await expect(drawing(page)).toHaveCount(0);
   const frames = await page.evaluate(() => (window as unknown as { wayOut: string[] }).wayOut);
-  expect(frames.length, 'frames noted on the way out').toBeGreaterThan(1);
+  // WebKit on CI can paint one frame in the whole 0.4 s: the one noted as it starts.
+  expect(frames.length, 'frames noted on the way out').toBeGreaterThan(safari ? 0 : 1);
   expect([...new Set(frames)]).toEqual(['page visible, drawing opening-gone']);
 });
 
@@ -174,6 +176,9 @@ const countBare = (page: Page) =>
 
 for (const trouble of ['is slow', 'fails to load the first time'])
   test(`no frame without the app’s styles when their file ${trouble}`, async ({ page }) => {
+    // WebKit doesn't ask again for a file that just failed (#1780: one request, the page left
+    // bare until it is loaded again), as with any stylesheet there.
+    test.skip(safari && trouble !== 'is slow', 'WebKit gives the copy the first failure');
     await signedIn(page);
     await countBare(page);
     let asked = 0;
@@ -204,6 +209,8 @@ test('the page is still styled when public/first.js never arrives', async ({ pag
 test('before the app’s styles come, the words have the page’s text size and corners', async ({
   page,
 }) => {
+  // Nothing is painted there until they have come (opening-square.spec.ts).
+  test.skip(safari, 'WebKit waits for every stylesheet before its first paint');
   await page.route(SHEET, () => {});
   await page.goto('/login', { waitUntil: 'commit' });
   const words = page.getByRole('status').getByText('Opening the gates…');
