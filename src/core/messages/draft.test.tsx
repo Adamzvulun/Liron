@@ -67,6 +67,17 @@ describe('the message being written', () => {
     expect(readDraft?.()).toEqual(draft({ words: '', news: '', arrived: 1 }));
   });
 
+  it('words typed while one is on its way stay in the box', async () => {
+    let answer: (a: Answer) => void = () => {};
+    const { client } = fake(new Promise<Answer>((done) => (answer = done)));
+    editDraft({ words: 'The first thing' });
+    const going = submitDraft(client);
+    editDraft({ words: 'A second thought' });
+    answer({ data: 'ok', error: null });
+    await going;
+    expect(readDraft()).toEqual(draft({ words: 'A second thought', news: 'sent' }));
+  });
+
   it('a limit seen is put away once that is left, and the words stay', async () => {
     const { client } = fake({ data: 'limit', error: null }, { data: 'full', error: null });
     for (const [news, line] of [

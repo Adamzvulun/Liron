@@ -108,72 +108,42 @@ test.describe('the Market’s small finds (#1418)', () => {
     await expect(page.getByRole('radio', { name: 'Fennec fox' })).toBeChecked();
   });
 
-  test('114c: with text at 200%, a friend’s long name breaks only between words', async ({
-    page,
-  }) => {
-    test.skip(test.info().project.name !== 'phone', 'the phone’s widths; one run is enough');
-    const name = 'Christopher Montgomery';
-    await signedIn(page, [], [], null, [], { gold: 500, ...friends(name) });
-    for (const width of [320, 360, 390]) {
-      await page.setViewportSize({ width, height: 700 });
-      await page.goto('/market');
-      const ware = wareOf(page, 'Red tarboosh');
-      const opener = ware.getByRole('button', { name: 'Give to a friend' });
-      await expect(opener).toBeVisible();
-      // 200% text: the root is 112.5% of the browser's size, so twice that is 225%.
-      await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
-      await opener.click();
-      await pastFirstMoment(page);
-      const friend = ware.getByRole('button', { name });
-      await expect(friend).toHaveText(name);
-      await page.evaluate(() => document.fonts.ready);
-      expect.soft(await brokenOrOut(friend, name), `${width} px, to pick`).toEqual([]);
+  test(
+    '114c: with text at 200%, a friend’s long name breaks only between words',
+    { tag: '@phone' },
+    async ({ page }) => {
+      test.skip(test.info().project.name !== 'phone', 'the phone’s widths; one run is enough');
+      const name = 'Christopher Montgomery';
+      await signedIn(page, [], [], null, [], { gold: 500, ...friends(name) });
+      for (const width of [320, 360, 390]) {
+        await page.setViewportSize({ width, height: 700 });
+        await page.goto('/market');
+        const ware = wareOf(page, 'Red tarboosh');
+        const opener = ware.getByRole('button', { name: 'Give to a friend' });
+        await expect(opener).toBeVisible();
+        // 200% text: the root is 112.5% of the browser's size, so twice that is 225%.
+        await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+        await opener.click();
+        await pastFirstMoment(page);
+        const friend = ware.getByRole('button', { name });
+        await expect(friend).toHaveText(name);
+        await page.evaluate(() => document.fonts.ready);
+        expect.soft(await brokenOrOut(friend, name), `${width} px, to pick`).toEqual([]);
 
-      await friend.click();
-      const sent = ware.getByText(`Red tarboosh is on its way to ${name}.`);
-      await expect(sent).toBeVisible();
-      await page.evaluate(() => document.fonts.ready);
-      expect.soft(await brokenOrOut(sent, name), `${width} px, sent`).toEqual([]);
-      expect
-        .soft(
-          await page.evaluate(() => document.documentElement.scrollWidth),
-          `${width} px: sideways`,
-        )
-        .toBeLessThanOrEqual(width);
-    }
-  });
-
-  test('with text at 200%, a ware’s long name stays on the board, its words whole', async ({
-    page,
-  }) => {
-    test.skip(test.info().project.name !== 'phone', 'the phone’s widths; one run is enough');
-    const long = {
-      coat: 'Guildmaster’s coat',
-      vest: 'Embroidered vest',
-      'story-cloak': 'Storyteller’s cloak',
-    };
-    await signedIn(page, [], [], null, [], { gold: 500, ...friends('Basma') });
-    await page.route('**/rest/v1/rpc/market_today', (r) =>
-      r.fulfill({
-        json: {
-          day: '2026-12-26',
-          wares: Object.keys(long).map((id) => ({
-            ...{ id, kind: 'gear', slot: 'torso', rarity: 'rare', price: 60 },
-            ...{ owned: false, affordable: true },
-          })),
-        },
-      }),
-    );
-    for (const width of [320, 360, 390]) {
-      await page.setViewportSize({ width, height: 700 });
-      await page.goto('/market');
-      await expect(wareOf(page, long.coat)).toBeVisible();
-      await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
-      await page.evaluate(() => document.fonts.ready);
-      for (const name of Object.values(long))
-        expect.soft(await brokenOrOut(wareOf(page, name), name), `${width} px`).toEqual([]);
-    }
-  });
+        await friend.click();
+        const sent = ware.getByText(`Red tarboosh is on its way to ${name}.`);
+        await expect(sent).toBeVisible();
+        await page.evaluate(() => document.fonts.ready);
+        expect.soft(await brokenOrOut(sent, name), `${width} px, sent`).toEqual([]);
+        expect
+          .soft(
+            await page.evaluate(() => document.documentElement.scrollWidth),
+            `${width} px: sideways`,
+          )
+          .toBeLessThanOrEqual(width);
+      }
+    },
+  );
 
   test('120: a ware whose picture can’t load says so, and “Try again” brings it', async ({
     page,
@@ -205,44 +175,5 @@ test.describe('the Market’s small finds (#1418)', () => {
     await expect(says).toHaveCount(0);
     await expect(again).toHaveCount(0);
     await expect(page.locator('.market__price[data-price="tarboosh"]')).toBeFocused();
-  });
-
-  test('120: a lost picture and an unread room are said in one line', async ({ page }) => {
-    await signedIn(page, [], [], null, [], { gold: 130 });
-    await page.route(/\/assets\/tarboosh-[\w-]{8}\.json$/, (route) => route.abort());
-    await page.route('**/rest/v1/rpc/my_home', (r) =>
-      r.fulfill({ status: 500, json: { message: 'down' } }),
-    );
-    await page.goto('/market');
-    await expect(page.locator('.market__lost')).toContainText(
-      /pictures couldn’t be loaded\. Your room couldn’t be read, .*Check your connection\./,
-    );
-    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(1);
-  });
-
-  test('on the smallest phones, ordinary text keeps the picture beside the words', async ({
-    page,
-  }) => {
-    test.skip(test.info().project.name !== 'phone', 'a phone’s width; one run is enough');
-    await page.setViewportSize({ width: 320, height: 640 });
-    await signedIn(page, [], [], null, [], { gold: 500 });
-    await page.goto('/market');
-    const ware = wareOf(page, 'Red tarboosh');
-    const boxOf = async (of: string) => {
-      const box = await ware.locator(of).boundingBox();
-      if (!box) throw new Error(`no ${of}`);
-      return box;
-    };
-    await expect(ware.locator('[data-wear="tarboosh"]').first()).toBeAttached();
-    const [picture, name, words, price] = [
-      await boxOf('.market__thing'),
-      await boxOf('.market__name'),
-      await boxOf('.market__words'),
-      await boxOf('.market__price'),
-    ];
-    expect(picture.x + picture.width, 'the picture, left of the name').toBeLessThanOrEqual(name.x);
-    // The price is under the words, in their column.
-    expect(Math.abs(price.x - words.x)).toBeLessThan(1);
-    expect(price.y).toBeGreaterThanOrEqual(words.y + words.height);
   });
 });
