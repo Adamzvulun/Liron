@@ -209,8 +209,21 @@ test('Settings has the switch before the question ever came: on sends, off stops
   await expect(row).toContainText('Groq');
   await expect(row).toContainText(/\binn\b/i);
   await expect(row).toContainText(/song/i);
+  // Switching on lands, but its answer is lost: what is held is shown, never off.
+  await page.route(
+    '**/rest/v1/profiles?*',
+    (route) => {
+      if (route.request().method() !== 'PATCH') return route.fallback();
+      choice.send_recordings = true;
+      return route.fulfill({ status: 500, json: { message: 'no' } });
+    },
+    { times: 1 },
+  );
   await toggle.focus();
+  const readBack = choiceRead(page);
   await page.keyboard.press('Space');
+  await readBack;
+  await expect(toggle).not.toHaveAttribute('aria-busy');
   await expect(toggle).toBeChecked();
   await expect(toggle).toBeFocused();
   await expect.poll(() => choice.send_recordings).toBe(true);
@@ -275,9 +288,18 @@ test('a choice that can’t be saved or read sends nothing and says so', async (
   const check = await onSayIt(page, choice);
   const saving = await onChoice(page, 'PATCH');
   const unsaved = page.getByText('Couldn’t save that, so nothing was sent. Try again.');
-  saving.mode = 'fail';
+  const writes = choiceWrites(page);
+  saving.mode = 'hold';
   await record(page);
   await answerWith(page, no);
+  // A stray “Yes” while the “No” is still on its way changes nothing.
+  await pastDoubleTap(page);
+  await yes(page).evaluate((b: HTMLElement) => b.click());
+  await pastDoubleTap(page);
+  expect(writes).toEqual([false]);
+  expect(check.count).toBe(0);
+  saving.mode = 'fail';
+  saving.release();
   await expect(unsaved).toBeVisible();
   await again(page);
   await answerWith(page, yes);
