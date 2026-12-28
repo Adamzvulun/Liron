@@ -634,6 +634,8 @@ for (const key of ['Enter', 'Space']) {
       await settle(page);
     };
     await spaceReleases(page);
+    // Pressed before the drawing leaves, the room's own waiting line hides the page again (#1755).
+    await expect(drawing(page)).toHaveCount(0);
     await button.focus();
     await twice();
     await expect(sheet).toBeVisible();
