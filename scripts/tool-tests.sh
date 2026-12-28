@@ -8,7 +8,7 @@
 # usage: tool-tests.sh <base> [<head>]
 set -uo pipefail
 TOOL_TESTS=(
-  asks backup-work before-push blind-records ci-all-checks dashboard dashboard-refresh
+  asks backup-work before-push blind-records checkpoint-due ci-all-checks dashboard dashboard-refresh
   delete-branches draft-was-green guards-registered hourly lead-guard memory merge-gate parts places
   planted-bugs project-settings pulse ready red-then-green script-modes second-tries tidy tool-tests
   why-lost why-record write-guard

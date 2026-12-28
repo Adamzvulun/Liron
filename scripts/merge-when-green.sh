@@ -52,18 +52,20 @@ unread() {
   exit 1
 }
 # The last checkpoint on dev with a result (checkpoint.yml): `red` is its run if it is red, else
-# empty. None yet isn't red; an answer that can't be read refuses, hence the "read" each one must
-# start with. pulse.sh's checkpoint() follows these rules: change the two together.
+# empty; `green_at` and `red_at` are the commits of the last green run and of the first red one since.
+# None yet isn't red, unless a full page of runs holds none. An answer that can't be read refuses,
+# hence the "read" each one must start with. pulse.sh's result_of() follows these rules: change the
+# two together.
 checkpoint_red() {
-  local runs run id conclusion attempt job failed
-  red=''
-  runs=$(gh api "repos/$repo/actions/runs?branch=dev&event=push&per_page=100" \
-    --jq '"read", (.workflow_runs[] | select(.path | startswith(".github/workflows/checkpoint.yml"))
-      | "\(.id):\(.conclusion):\(.run_attempt)")') && [[ $runs == read* ]] ||
-    unread "the checkpoints on dev"
+  local runs run id conclusion attempt commit job failed total=0 result=''
+  red='' red_at='' green_at=''
+  runs=$(gh api "repos/$repo/actions/workflows/checkpoint.yml/runs?branch=dev&per_page=100" \
+    --jq '"read", (.workflow_runs[] | "\(.id):\(.conclusion):\(.run_attempt):\(.head_sha)")') &&
+    [[ $runs == read* ]] || unread "the checkpoints on dev"
   # Newest first; the first that has a result decides.
   for run in ${runs#read}; do
-    IFS=: read -r id conclusion attempt <<<"$run"
+    total=$((total + 1))
+    IFS=: read -r id conclusion attempt commit <<<"$run"
     if [ "$conclusion" = null ]; then
       # Still going. A first try says nothing yet; a re-run counts as red until it finishes, or an
       # older green one would decide.
@@ -77,15 +79,35 @@ checkpoint_red() {
         [[ $job == read:*:* ]] || unread "checkpoint run $id"
       IFS=: read -r _ job failed <<<"$job"
       case $job/$conclusion/$failed in
-        success/*) break ;;
+        success/*)
+          result=green green_at=$commit
+          break
+          ;;
         failure/*) ;;
-        # Cancelled with nothing failed is no result.
-        */cancelled/false | */skipped/false) continue ;;
+        # Cancelled with nothing failed, or a run that wasn't due (checkpoint-due.sh), is no result.
+        */cancelled/false | */skipped/false | skipped/success/false) continue ;;
       esac
     fi
-    red=$id
-    break
+    result=red
+    red=${red:-$id} red_at=$commit
   done
+  if [ -z "$result" ] && [ "$total" -ge 100 ]; then
+    echo "NOT MERGED: none of the last $total checkpoints on dev has a result, so it isn't known to be green"
+    exit 1
+  fi
+}
+# The pull requests merged between the last green checkpoint and the first red one, oldest first.
+red_merges() {
+  local log
+  git fetch --quiet origin "+refs/heads/dev:refs/remotes/origin/dev" 2>/dev/null || true
+  if [ -z "$green_at" ] || ! log=$(git log --first-parent --reverse --format='%h %s' "$green_at..$red_at" 2>/dev/null); then
+    echo "What was merged since the last green checkpoint: unknown."
+  elif [ -z "$log" ]; then
+    echo "Nothing was merged since the last green checkpoint: the same code was green."
+  else
+    echo "Merged since the last green checkpoint: $(sed -E 's/^[0-9a-f]+ .*\((#[0-9]+)\)$/\1/; s/ .*//' <<<"$log" | paste -sd' ')"
+    echo "The session with the first repairs; find the one that broke it by running the failing test at each (git bisect --first-parent)."
+  fi
 }
 # Does the pull request's text say it repairs dev?
 says_fixes_dev() {
@@ -259,6 +281,7 @@ checkpoint() {
   checkpoint_red
   [ -n "$red" ] || return 0
   echo "NOT MERGED: the checkpoint on dev is red: https://github.com/$repo/actions/runs/$red"
+  red_merges
   echo "Fix dev first: the pull request that does says 'Fixes dev:' at the start of a line."
   echo "If GitHub failed and no test did, see docs/process/CI.md."
   exit 1

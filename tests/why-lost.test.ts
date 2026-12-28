@@ -193,6 +193,17 @@ beforeAll(() => {
         ].map((r) => (r.id === 0 ? { ...r, created_at: '2026-12-18T00:00:00Z' } : r)),
       },
     ],
+    ...(
+      [
+        [0, '00:00'],
+        [1, '01:00'],
+        [3, '03:00'],
+        [8, '09:00'],
+      ] as const
+    ).map(([id, hm]): [string, unknown] => [
+      `actions/runs/${id}/jobs`,
+      { jobs: [job(id * 10 + 9, 'checkpoint', 'success', hm)] },
+    ]),
     failedRun(2, '02:00', [job(21, 'full / check', 'failure', '01:59')]),
     failedRun(4, '04:00', [job(41, 'full / browser (1 of 8)', 'failure', '03:59')]),
     ['actions/runs/5/jobs', { jobs: [] }],
@@ -579,6 +590,24 @@ describe('why-lost.ts', () => {
     );
     expect(r.out).toContain('#40 not merged in this time: 1 run(s)');
   });
+
+  it('takes a run that wasn’t due as no result, so it ends no red time (#1824)', () => {
+    const notDue = checkpoint(9, mergeOf[15] ?? '', 'success', '08:50');
+    const r = report([
+      ['actions/runs/9/jobs', { jobs: [job(99, 'checkpoint', 'skipped', '08:50')] }],
+      ...routes.map(([path, answer]): [string, unknown] =>
+        path === 'workflows/checkpoint.yml/runs'
+          ? [
+              path,
+              { workflow_runs: [notDue, ...(answer as { workflow_runs: object[] }).workflow_runs] },
+            ]
+          : [path, answer],
+      ),
+    ]);
+    // Read as green, it would end the last red time ten minutes early.
+    expect(r.out).toContain('Red dev: 4.5 h of 24.0 h');
+    expect(r.status, r.out).toBe(0);
+  }, 60_000);
 
   it('says what it couldn’t read and prints no 0 for it', () => {
     const r = report(routes.filter(([path]) => !path.includes('checkpoint.yml')));
