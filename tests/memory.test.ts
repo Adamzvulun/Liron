@@ -40,7 +40,9 @@ const commit = (dir: string, files: Record<string, string>) => {
   git(dir, 'commit', '-q', '-m', 'made up');
   git(dir, 'push', '-q', 'origin', 'HEAD');
 };
-const ago = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+// Read once: the same call must give the same words after the minute turns.
+const clock = Date.now();
+const ago = (minutes: number) => new Date(clock - minutes * 60_000).toISOString();
 const entry = (minutes: number, words: string) =>
   `## ${ago(minutes).slice(0, 16).replace('T', ' ')} UTC\n\n> ${words}\n\n`;
 const NOW = '# Now\n\n- #5 the lamp is being painted\n';

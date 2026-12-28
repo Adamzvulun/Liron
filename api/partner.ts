@@ -585,7 +585,7 @@ export async function claim(
   return left < 0 ? 'daily-limit' : left;
 }
 
-type Said = string | 'busy' | null;
+type Said = string | 'busy' | 'site-limit' | null;
 
 type Message = { role: 'system' | 'user' | 'assistant'; content: string };
 
@@ -617,7 +617,10 @@ async function askGroq(
       }),
       signal: AbortSignal.timeout(timeout),
     });
-    if (res.status === 429) return 'busy';
+    // A minute or more to wait is Groq's day used up, not a busy minute.
+    if (res.status === 429) {
+      return Number(res.headers.get('retry-after')) >= 60 ? 'site-limit' : 'busy';
+    }
     if (!res.ok) return null;
     const body = (await res.json().catch(() => null)) as {
       choices?: { message?: { content?: unknown } }[];
@@ -871,7 +874,7 @@ export async function handle(
     if (typeof left !== 'number') return fail(left);
     for (let attempt = 0; attempt < 2; attempt++) {
       const said = await askGroq(GROQ_API_KEY, coachMessages(ask), fetchFn, INN_MODEL, true);
-      if (said === 'busy') return fail('busy');
+      if (said === 'busy' || said === 'site-limit') return fail(said);
       const tips = said ? cleanTips(said, ask) : null;
       if (tips) return answer({ text: JSON.stringify({ tips }), left });
     }
@@ -890,7 +893,7 @@ export async function handle(
     if (typeof left !== 'number') return fail(left);
     for (let attempt = 0; attempt < 2; attempt++) {
       const said = await askGroq(GROQ_API_KEY, judgeMessages(ask), fetchFn, INN_MODEL, true);
-      if (said === 'busy') return fail('busy');
+      if (said === 'busy' || said === 'site-limit') return fail(said);
       const verdict = said ? cleanVerdict(said) : null;
       if (verdict) return answer({ text: JSON.stringify(verdict), left });
     }
@@ -906,19 +909,15 @@ export async function handle(
       'claim_chat_line',
     );
     if (typeof left !== 'number') return fail(left);
-    let busy = false;
     // A line that breaks the rules is asked for once more; then the regular has to go.
     for (let attempt = 0; attempt < 2; attempt++) {
       const messages = ask.kind === 'inn-story' ? storyMessages(ask) : innMessages(ask);
       const said = await askGroq(GROQ_API_KEY, messages, fetchFn, INN_MODEL);
-      if (said === 'busy') {
-        busy = true;
-        break;
-      }
+      if (said === 'busy' || said === 'site-limit') return fail(said);
       const line = said ? cleanArabic(said) : null;
       if (line) return answer({ text: line, left });
     }
-    return fail(busy ? 'busy' : 'failed');
+    return fail('failed');
   }
 
   const left = await claim(VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY, token, fetchFn);
@@ -931,7 +930,7 @@ export async function handle(
   // A failure, or a line that can't be keyed, is asked for once more; then the script.
   for (let attempt = 0; attempt < 2; attempt++) {
     const said = await askGroq(GROQ_API_KEY, messages, fetchFn, GROQ_MODEL, false, RADIO_TRY_MS);
-    if (said === 'busy') return fail('busy');
+    if (said === 'busy' || said === 'site-limit') return fail(said);
     const line = said ? radioLine(said) : null;
     if (line) return answer({ text: line, left });
   }

@@ -112,7 +112,7 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
 - **Privacy.**
   - The song's title goes to LRCLIB, to look up its lyrics (the length is compared on our server).
   - The video's link and any lyrics go to Gemini, which listens. The lines go to Claude, with Gemini and Groq as backups, to be explained. Never anything the player typed goes, except a word a player fixes or lyrics they paste, which become part of the song.
-  - When a player sings a kept line back (#785), the recording goes to Groq Whisper to be written down, through the same `api/understood.ts` as Say it (ADR 0014), with its own cap of 30 a day (`claim_song_check`, any signed-in player). Nothing is stored; the browser judges the text and shows heard or not heard.
+  - When a player sings a kept line back (#785), the recording goes to Groq Whisper to be written down, through the same `api/understood.ts` as Say it (ADR 0014), from the same count as Say it, shared by priority ([ADR 0078](../decisions/0078-speech-checks-by-priority.md); `claim_song_check`, any signed-in player). Nothing is stored; the browser judges the text and shows heard or not heard.
   - YouTube gets the link and sees the video play, in its own player.
   - Both facts go on the guidebook’s songs page (with 15.4; there is no separate privacy page).
 - **Speed.**
