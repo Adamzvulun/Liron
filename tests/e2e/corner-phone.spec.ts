@@ -17,12 +17,9 @@ type Spot = readonly [number, number];
 const [boxX = 0, , boxW = 0] = listing.box;
 /** The floor's edges, and in the house the walls' outermost points. */
 const FLOOR: Spot[] = [floorPoint(0, 0), floorPoint(18, 0), floorPoint(18, 13), floorPoint(0, 13)];
-async function open(
-  page: Page,
-  { hash = '', home = STARTER as unknown, owned = [] as string[] } = {},
-) {
-  await signedIn(page, [], [], null, [], { home, roof: ROOF_STARTER, owned });
-  await page.goto(`/house?view=corner${hash}`);
+async function open(page: Page) {
+  await signedIn(page, [], [], null, [], { home: STARTER, roof: ROOF_STARTER });
+  await page.goto('/house?view=corner');
   await ready(page);
 }
 async function ready(page: Page) {

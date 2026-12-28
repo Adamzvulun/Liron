@@ -402,3 +402,14 @@ test.describe('320 px with 200% text (find 40)', () => {
     await expect.poll(() => sideways(page)).toEqual([]);
   });
 });
+
+test('alone in the Arena: no “nobody wins” and no “your friend code” for theirs (#1414)', async ({
+  page,
+}) => {
+  await signedIn(page);
+  await page.goto('/arena');
+  await expect(page.getByRole('link', { name: 'Go to your Fellowship' })).toBeVisible();
+  await expect(page.getByRole('main')).not.toContainText(
+    /nobody (wins|loses)|win or lose|with your friend code/i,
+  );
+});

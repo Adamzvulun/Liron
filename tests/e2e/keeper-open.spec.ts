@@ -305,6 +305,19 @@ test('Open starts an unfinished lesson as a first meeting, to its end, and nothi
   expect(await savedState(page)).toStrictEqual(before);
 });
 
+test('a step of the other subject, found by search: Put me here writes that subject', async ({
+  page,
+}) => {
+  await signIn(page);
+  await toTools(page);
+  await page.getByLabel('Subject').selectOption('morse');
+  await search(page, stepOf('pass:2').number);
+  const sent = page.waitForRequest('**/rest/v1/rpc/save_subject_state');
+  await page.getByRole('button', { name: `Put me here: ${stepOf('pass:2').title}` }).click();
+  await page.getByRole('button', { name: 'Yes, do it' }).click();
+  expect((await sent).postDataJSON().p_subject).toBe('arabic');
+});
+
 test('only the keeper gets the step: anyone else, or an unknown step, gets the ordinary hall', async ({
   page,
 }) => {

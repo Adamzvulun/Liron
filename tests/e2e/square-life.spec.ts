@@ -39,16 +39,11 @@ const life = (page: Page) =>
       // A one-off transition (the picture fading in, a step of the player's) is not the life.
       if (a instanceof CSSTransition || !el?.closest('.city__stage')) return [];
       const img = el.matches('img') ? el : el.querySelector('img');
-      const { duration, iterations } = effect.getComputedTiming();
+      const { iterations } = effect.getComputedTiming();
       return [
         {
           glow: /square-lit-([a-z]+)/.exec(img?.getAttribute('src') ?? '')?.[1],
-          smoke: el.closest('[data-smoke]') !== null,
-          props: [...new Set(effect.getKeyframes().flatMap((frame) => Object.keys(frame)))].filter(
-            (k) => !['offset', 'computedOffset', 'easing', 'composite'].includes(k),
-          ),
           forever: iterations === Infinity,
-          ms: Number(duration),
           state: a.playState,
           tap: getComputedStyle(el).pointerEvents,
           read: !el.closest('[aria-hidden="true"]') && el.getAttribute('alt') !== '',

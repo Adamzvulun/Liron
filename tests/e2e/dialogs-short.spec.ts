@@ -132,8 +132,7 @@ test(
       await expect(message).toBeInViewport({ ratio: 1 });
       expect(await gap(button, message)).toBeLessThan(24);
       await button.focus();
-      // Scrolled just past the answer, below it or above. A small window at normal text may have
-      // no such place: the answer is then never out of sight.
+      // Scrolled just past the answer, below it or above.
       const hidden = await message.evaluate((m: HTMLElement) => {
         const d = m.closest('[role="dialog"]') as HTMLElement;
         const from = m.getBoundingClientRect().top - d.getBoundingClientRect().top - d.clientTop;
@@ -143,7 +142,8 @@ test(
         d.scrollTop = to;
         return Math.abs(d.scrollTop - to) < 1;
       });
-      if (hidden) await expect(message).not.toBeInViewport({ ratio: 1 });
+      expect(hidden).toBe(true);
+      await expect(message).not.toBeInViewport({ ratio: 1 });
       await page.keyboard.press('Enter');
       await expect(message).toBeInViewport({ ratio: 1 });
     };

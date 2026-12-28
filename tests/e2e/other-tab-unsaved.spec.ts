@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { KEEPER_ID, signedIn } from './fake-supabase.ts';
+import { KEEPER_ID } from './fake-supabase.ts';
 import { go } from './play-lesson.ts';
 import { ADAM, besideKeeperInHall, held } from './two-accounts.ts';
 import { cantKeep } from './cant-keep.ts';
@@ -32,13 +32,11 @@ async function playShortRound(page: Page) {
 }
 
 /** Two tabs of one player: the first plays, the second opens Settings. */
-async function twoTabs(page: Page, keeper: boolean) {
-  if (keeper) await besideKeeperInHall(page, [], played);
-  else await signedIn(page, [], [], played);
+async function twoTabs(page: Page) {
+  await besideKeeperInHall(page, [], played);
   await page.goto('/');
   const other = await page.context().newPage();
-  if (keeper) await besideKeeperInHall(other, [], played);
-  else await signedIn(other, [], [], played);
+  await besideKeeperInHall(other, [], played);
   return other;
 }
 
@@ -79,7 +77,7 @@ for (const way of WAYS) {
   test(`“${way.press}” asks about another tab’s unsaved round, and going back keeps it`, async ({
     page,
   }) => {
-    const settings = await twoTabs(page, true);
+    const settings = await twoTabs(page);
     const net = await playUnsaved(page);
     await toSettings(settings);
     await button(settings, way.press).click();

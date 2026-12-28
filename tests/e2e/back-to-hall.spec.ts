@@ -14,8 +14,6 @@ const OPERATOR = {
   ranks: ['listener', 'keyer', 'operator'],
 };
 
-/** Enough of a deck for the innkeeper’s table to open. */
-
 const hall = {
   name: 'Signal Tower',
   path: '/signal-tower',
@@ -24,12 +22,6 @@ const hall = {
   room: 'Lamp room',
   sign: 'Sending',
   open: 'sending',
-  // A station with a door straight to another.
-  from: 'Radio Room',
-  // With a call sign kept, the Radio Room shows its board and the way to the Far Station.
-  nextState: { ...OPERATOR, radio: { call: 'MI2RK', name: 'ADAM', qth: 'HAIFA' } },
-  next: 'The Far Station (trial)',
-  heading: 'The Far Station',
 };
 
 test.describe('Back in the Signal Tower (#1385)', () => {

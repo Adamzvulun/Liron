@@ -48,26 +48,28 @@ const go = (page: Page, to: string) =>
 
 // The level-up celebration (#19, ADR 0020) had unit tests but no browser test until 2026-11-15:
 // the fake database never levels up, so here one save does.
-test('a round that crosses a level shows the celebration, its new title and what it paid', async ({
-  page,
-}) => {
-  test.setTimeout(60_000);
-  await page.clock.install();
-  await signedIn(page);
-  await page.goto('/signal-tower?run=short');
-  const dialog = await roundThatLevelsUp(page);
-  await expect(dialog.getByText('Level up!')).toBeVisible();
-  // Level 5 is a new title, with "an" before a vowel.
-  await expect(dialog.getByText('You are now an Adventurer')).toBeVisible();
-  await expect(dialog.getByRole('list', { name: 'Rewards' })).toContainText('+26 gold');
-  await expect(dialog.getByRole('list', { name: 'Rewards' })).toContainText('+1 gem');
-  await expect(dialog.getByRole('button', { name: 'Continue' })).toBeFocused();
-  // It fits a phone: nothing runs off the side.
-  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
-  expect(overflow).toBe(0);
-  await dialog.getByRole('button', { name: 'Continue' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-});
+test(
+  'a round that crosses a level shows the celebration, its new title and what it paid',
+  { tag: '@phone' },
+  async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.clock.install();
+    await signedIn(page);
+    await page.goto('/signal-tower?run=short');
+    const dialog = await roundThatLevelsUp(page);
+    await expect(dialog.getByText('Level up!')).toBeVisible();
+    // Level 5 is a new title, with "an" before a vowel.
+    await expect(dialog.getByText('You are now an Adventurer')).toBeVisible();
+    await expect(dialog.getByRole('list', { name: 'Rewards' })).toContainText('+26 gold');
+    await expect(dialog.getByRole('list', { name: 'Rewards' })).toContainText('+1 gem');
+    await expect(dialog.getByRole('button', { name: 'Continue' })).toBeFocused();
+    // It fits a phone: nothing runs off the side.
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    expect(overflow).toBe(0);
+    await dialog.getByRole('button', { name: 'Continue' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  },
+);
 
 // The dialog stays while the page behind it changes (the browser's Back), and that page's title
 // took the focus from it (#1184).

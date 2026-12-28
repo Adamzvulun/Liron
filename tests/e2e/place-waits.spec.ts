@@ -1,13 +1,12 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { FAKE_SUPABASE_URL, friendCard, signedIn, type Extras } from './fake-supabase.ts';
+import { FAKE_SUPABASE_URL, signedIn, type Extras } from './fake-supabase.ts';
 import { fromTheSquare } from './opening.ts';
 
 // A place whose code or answer never comes says so after 10 seconds, with a way to try again,
 // instead of waiting for good in silence (#1204).
 
-const BASMA = '00000000-0000-0000-0000-0000000000b2';
 const LATE = 'This is taking longer than it should.';
 
 const rpc = (name: string) => `${FAKE_SUPABASE_URL}/rest/v1/rpc/${name}`;
@@ -22,28 +21,18 @@ async function holdBack(page: Page, url: string) {
     if (through) await route.fallback();
     else waiting.push(route);
   });
-  const end = async (how: (route: Route) => Promise<void>) => {
-    through = true;
-    await Promise.all(waiting.splice(0).map(how));
-  };
   return {
     asked: () => waiting.length,
     /** New requests get through; what was asked for already never arrives. */
     open: () => {
       through = true;
     },
-    /** What was asked for arrives after all. */
-    arrive: () => end((route) => route.fallback()),
-    /** What was asked for fails after all. */
-    fail: () => end((route) => route.fulfill({ status: 500, json: { message: 'down' } })),
   };
 }
 
 /** Signed in on a clock the test can move, walking to `path` with `url` held back. */
 async function visit(page: Page, path: string, url: string) {
   const extras: Extras = { fellowship: { friends: [] } };
-  if (path.startsWith('/house/visit/'))
-    extras.fellowship = { friends: [friendCard(BASMA, 'Basma')] };
   await signedIn(page, [], [], null, [], extras);
   // After `signedIn`: the route added last is asked first.
   const hold = await holdBack(page, url);

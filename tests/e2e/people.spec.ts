@@ -8,8 +8,7 @@ import { FAKE_SUPABASE_URL, friendCard, signedIn, type Extras } from './fake-sup
 // - `[data-part="head"]` inside a drawn figure's <svg> (figure.ts writes it today);
 // - to add in figure.ts: `data-wear="<gear id>"` on a <g> around each worn piece's shapes, in every
 //   layer it is drawn in, the pet included (`paintFigure` and `paintPet`);
-// - kept as they are: the classes wardrobe__figure, wardrobe__option,
-//   fellowship__face, corner__scene, guide__face, hud__face, city__friend, and the accessible names of what wraps a person;
+// - kept as they are: the class wardrobe__figure and the accessible names of what wraps a person;
 // - the shapes stay one file each, built as assets/<name>-<hash>.json.
 
 const BASMA = '00000000-0000-0000-0000-00000000000b';
@@ -109,7 +108,8 @@ test.describe('the new people everywhere (#1039)', () => {
     'a new look, once saved, is what you wear back in the square and the portrait',
     { tag: '@phone' },
     async ({ page }) => {
-      await open(page);
+      const updates: unknown[] = [];
+      await signedIn(page, updates, [], null, [], me());
       await page.goto('/house#wardrobe');
       // It opens on the saved look: saving again would keep these, not the defaults.
       for (const [group, name] of [
@@ -125,6 +125,10 @@ test.describe('the new people everywhere (#1039)', () => {
       await expect(mirror(page).locator('[data-wear="lamp"]')).toHaveCount(0);
       await page.getByRole('button', { name: 'Save my look' }).click();
       await expect(page.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+      // Only the hand changed: nothing else of the look went back to a default.
+      await expect
+        .poll(() => updates)
+        .toContainEqual({ avatar: { ...SAVED, gear: { ...SAVED.gear, hand: 'staff' } } });
       // The way back, without loading the page again.
       await page.getByRole('button', { name: '← Back to the room' }).click();
       // The link lies under that button: a press within half a second is a double tap’s second.
