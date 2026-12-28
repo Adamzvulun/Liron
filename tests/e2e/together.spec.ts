@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
+import { friendCard, signedIn, TODAY, type Extras } from './fake-supabase.ts';
 
 // Fellowship quests and gifts (task 3.5, #330; ADR 0045).
 
@@ -49,6 +49,14 @@ test.describe('gifts', () => {
     const tarboosh = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
     await tarboosh.getByRole('button', { name: 'Give to a friend' }).click();
     await pastFirstMoment(page);
+    // A friend who has it already is named, and no gold goes.
+    const fellowship = extras.fellowship as NonNullable<Extras['fellowship']>;
+    fellowship.refuse = { give_item: 'owned' };
+    await tarboosh.getByRole('button', { name: 'Basma' }).click();
+    await expect(tarboosh.getByText('Basma already has it.')).toBeVisible();
+    await expect(page.getByText('130 gold', { exact: true })).toBeVisible();
+    delete fellowship.refuse;
+    await pastFirstMoment(page); // the answer moved things: an instant press is ignored
     const pick = tarboosh.getByRole('group', { name: 'Give Red tarboosh to a friend' });
     await expect(pick).toContainText('For 60 gold, to:');
     await pick.getByRole('button', { name: 'Basma' }).click();
@@ -61,5 +69,16 @@ test.describe('gifts', () => {
     // The shield is for yourself.
     const shield = page.getByRole('listitem').filter({ hasText: /shield/i });
     await expect(shield.getByRole('button', { name: 'Give to a friend' })).toHaveCount(0);
+  });
+
+  test('gifts for you are listed in Your House', async ({ page }) => {
+    const gifts = [{ id: 1, from: BASMA, name: 'Basma', item: 'tarboosh', day: TODAY.day }];
+    await signedIn(page, [], [], null, [], withFriend({ gifts }));
+    await page.goto('/house#fellowship');
+    const panel = page.getByRole('region', { name: 'Fellowship' });
+    await expect(panel.getByRole('heading', { name: 'Gifts for you' })).toBeVisible();
+    await expect(panel).toContainText(
+      'Basma sent you the Red tarboosh · Today. It’s in your wardrobe.',
+    );
   });
 });

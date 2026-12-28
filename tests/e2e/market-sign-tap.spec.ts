@@ -9,12 +9,11 @@ import { signedIn } from './fake-supabase.ts';
  * button .market__buy, labeled “Buy <ware> for <price> gold”.
  */
 
-/** `across` and `down`: a spot on the sign's board that a price comes under, from 0 to 1. */
-const SIZES = [
-  // Not the middle: the Red tarboosh's price ends 6 px short of it.
-  { width: 375, height: 812, touch: true, across: 0.2, down: 0.5 },
-];
-type Size = (typeof SIZES)[number];
+/**
+ * The phone, and `across` and `down`: a spot on the sign's board that a price comes under, from 0 to
+ * 1. Not the middle: the Red tarboosh's price ends 6 px short of it.
+ */
+const SIZE = { width: 375, height: 812, across: 0.2, down: 0.5 };
 
 /** `on`: the price's button a finger or the Enter key pressed, if it was one. */
 type Press = { on: string | null; at: number };
@@ -89,16 +88,15 @@ async function square(page: Page) {
 }
 
 /** Opens the square and finds the spot on the Market's sign. */
-async function atSign(page: Page, size: Size) {
+async function atSign(page: Page) {
   await square(page);
   const board = await page.locator('.city__place--market .city__board').boundingBox();
   if (!board) throw new Error('the Market’s sign is not on the screen');
-  return { x: board.x + board.width * size.across, y: board.y + board.height * size.down };
+  return { x: board.x + board.width * SIZE.across, y: board.y + board.height * SIZE.down };
 }
 
 /** A finger, or a mouse's single click: taps this far apart are no double click to a computer. */
-const tap = (page: Page, size: Size, at: { x: number; y: number }) =>
-  size.touch ? page.touchscreen.tap(at.x, at.y) : page.mouse.click(at.x, at.y);
+const tap = (page: Page, at: { x: number; y: number }) => page.touchscreen.tap(at.x, at.y);
 
 /** The Market is open, the press was on a price, and nothing came of it. */
 async function nothingBought(page: Page, bought: string[]) {
@@ -111,37 +109,82 @@ async function nothingBought(page: Page, bought: string[]) {
 }
 
 /** The sign tapped twice, `gap` ms apart (later only if the wares aren't out by then). */
-async function signTwice(page: Page, size: Size, gap: number, visit = 1) {
-  const at = await atSign(page, size);
-  await tap(page, size, at);
+async function signTwice(page: Page, gap: number, visit = 1) {
+  const at = await atSign(page);
+  await tap(page, at);
   const first = (await lastPress(page)).at;
   await waresOut(page, visit);
   await until(page, first + gap);
-  await tap(page, size, at);
+  await tap(page, at);
   const second = (await lastPress(page)).at;
   expect(second - first).toBeGreaterThanOrEqual(gap);
   expect(second - (await lastShown(page)), 'soon after the wares showed').toBeLessThan(800);
 }
 
-for (const size of SIZES) {
-  const by = `by ${size.touch ? 'finger' : 'mouse'} at ${size.width}x${size.height}`;
-
-  test.describe(`the Market’s sign tapped twice, ${by} (#1695)`, () => {
-    test.beforeEach(async ({ page }) => {
-      test.skip(test.info().project.name !== (size.touch ? 'phone' : 'desktop'), 'its own size');
-      await page.setViewportSize({ width: size.width, height: size.height });
-    });
-
-    for (const gap of [900]) {
-      test(`${gap} ms apart buys nothing`, { tag: '@phone' }, async ({ page }) => {
-        const bought = await player(page);
-        await page.goto('/');
-        await signTwice(page, size, gap);
-        await nothingBought(page, bought);
-      });
-    }
+test.describe('the Market’s sign tapped twice, by finger at 375x812 (#1695)', () => {
+  test.beforeEach(async ({ page }) => {
+    test.skip(test.info().project.name !== 'phone', 'the sign under a finger');
+    await page.setViewportSize({ width: SIZE.width, height: SIZE.height });
   });
-}
+
+  test(
+    'with a slow stall, soon after the wares first show, buys nothing',
+    { tag: '@phone' },
+    async ({ page }) => {
+      const bought = await player(page);
+      let answer = () => {};
+      const held = new Promise<void>((done) => (answer = done));
+      await page.route('**/rest/v1/rpc/market_today', async (route) => {
+        await held;
+        await route.fallback();
+      });
+      await page.goto('/');
+      const at = await atSign(page);
+      await tap(page, at);
+      const first = (await lastPress(page)).at;
+      await expect(page.getByText('Setting out the wares…')).toBeVisible();
+      // Long past any count that starts at the first tap.
+      await until(page, first + 1500);
+      answer();
+      await waresOut(page);
+      const shown = await lastShown(page);
+      await until(page, shown + 400);
+      await tap(page, at);
+      const second = (await lastPress(page)).at;
+      expect(shown - first).toBeGreaterThanOrEqual(1500);
+      expect(second - shown).toBeGreaterThanOrEqual(400);
+      expect(second - shown).toBeLessThan(800);
+      await nothingBought(page, bought);
+      // And 1.5 s after they show, one press buys.
+      await until(page, shown + 1500);
+      await tap(page, at);
+      await expect(page.getByText(/ is yours\.$/)).toBeVisible();
+      expect(bought).toHaveLength(1);
+    },
+  );
+
+  test(
+    'on a second visit, the stall already known, buys nothing',
+    { tag: '@phone' },
+    async ({ page }) => {
+      const bought = await player(page);
+      await page.goto('/');
+      await tap(page, await atSign(page));
+      await waresOut(page);
+      await page.getByRole('link', { name: 'Back to the square' }).click();
+      await expect(page).toHaveURL(/\/$/);
+      await signTwice(page, 900, 2);
+      await nothingBought(page, bought);
+    },
+  );
+
+  test('900 ms apart buys nothing', { tag: '@phone' }, async ({ page }) => {
+    const bought = await player(page);
+    await page.goto('/');
+    await signTwice(page, 900);
+    await nothingBought(page, bought);
+  });
+});
 
 test('by keyboard, Enter on the sign and then on a price buys at once (#1695)', async ({
   page,

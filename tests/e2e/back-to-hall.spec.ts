@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, pastDoubleTap, test } from './fixtures.ts';
-import { signedIn } from './fake-supabase.ts';
-import { lessonWord } from './fake-supabase.ts';
+import { lessonWord, signedIn } from './fake-supabase.ts';
 import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
 
 // The browser's Back and a phone's Back gesture, in and out of a hall's stations (#1385).

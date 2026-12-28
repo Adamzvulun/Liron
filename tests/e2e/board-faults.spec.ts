@@ -3,7 +3,7 @@ import { expect, test, pastDoubleTap } from './fixtures.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
 import { openQuests } from './quests.ts';
 
-// Small finds on the Notice Board and in the Arena (#1414: rows 34, 35 with 50, 39, 40, 96).
+// Small finds on the Notice Board (#1414: rows 34, 35 with 50, 39, 40).
 
 const BASMA = '00000000-0000-0000-0000-0000000000b2';
 const ME = '00000000-0000-0000-0000-000000000001';
@@ -129,50 +129,98 @@ test.describe('the Notice Board’s own lines bring the chests into sight (finds
     await page.keyboard.press('Enter');
   };
 
-  for (const count of [3])
-    test(
-      `${count} waiting: from the square to the board, then the line lands on the first Open`,
-      { tag: '@phone' },
-      async ({ page }) => {
-        await signedIn(page, [], [], null, [], { chests: CHESTS.slice(0, count) });
-        await page.goto('/');
-        const { opens, waiting, goal } = board(page);
-        await openQuests(page);
-        // On a computer the square's own list has the line, and it leads here as it did.
-        if (!onPhone()) await press(waiting);
-        await expect(page).toHaveURL(/\/notice-board$/);
-        await expect(opens).toHaveCount(count);
-        await expect(opens.first()).not.toBeFocused();
-        if (onPhone()) await expect(opens.first(), 'below the fold').not.toBeInViewport();
+  const count = 3;
+  test(
+    `${count} waiting: from the square to the board, then the line lands on the first Open`,
+    { tag: '@phone' },
+    async ({ page }) => {
+      await signedIn(page, [], [], null, [], { chests: CHESTS.slice(0, count) });
+      await page.goto('/');
+      const { opens, waiting, goal } = board(page);
+      await openQuests(page);
+      // On a computer the square's own list has the line, and it leads here as it did.
+      if (!onPhone()) await press(waiting);
+      await expect(page).toHaveURL(/\/notice-board$/);
+      await expect(opens).toHaveCount(count);
+      await expect(opens.first()).not.toBeFocused();
+      if (onPhone()) await expect(opens.first(), 'below the fold').not.toBeInViewport();
 
-        await test.step('pressed: the first Open is in sight and has the focus', async () => {
-          await press(waiting);
-          await expect(opens.first()).toBeFocused();
-          await inSight(opens.first());
-          await expect(page).toHaveURL(/\/notice-board/);
-          // A button takes the focus by itself: it is given no tabindex.
-          await expect(opens.first()).not.toHaveAttribute('tabindex');
-          // What the line names is there, for a click that opens it elsewhere.
-          const href = await waiting.getAttribute('href');
-          await expect(page.locator(href ?? 'none')).toBeVisible();
-        });
+      await test.step('pressed: the first Open is in sight and has the focus', async () => {
+        await press(waiting);
+        await expect(opens.first()).toBeFocused();
+        await inSight(opens.first());
+        await expect(page).toHaveURL(/\/notice-board/);
+        // A button takes the focus by itself: it is given no tabindex.
+        await expect(opens.first()).not.toHaveAttribute('tabindex');
+        // What the line names is there, for a click that opens it elsewhere.
+        const href = await waiting.getAttribute('href');
+        await expect(page.locator(href ?? 'none')).toBeVisible();
+      });
 
-        await test.step('again, by Enter', async () => {
-          await enter(page, waiting);
-          await hasKeyboard(opens.first());
-        });
+      await test.step('again, by Enter', async () => {
+        await enter(page, waiting);
+        await hasKeyboard(opens.first());
+      });
 
-        await test.step('“Daily goal” is words: its chest is paid by itself', async () => {
-          await expect(quests(page).getByText('Practice 15 minutes today')).toBeVisible();
-          await expect(goal).toHaveCount(0);
-        });
+      await test.step('“Daily goal” is words: its chest is paid by itself', async () => {
+        await expect(quests(page).getByText('Practice 15 minutes today')).toBeVisible();
+        await expect(goal).toHaveCount(0);
+      });
 
-        await test.step('one Back, and the square: the presses added no steps', async () => {
-          await page.goBack();
-          await expect(page).toHaveURL('/');
-        });
-      },
-    );
+      await test.step('one Back, and the square: the presses added no steps', async () => {
+        await page.goBack();
+        await expect(page).toHaveURL('/');
+      });
+    },
+  );
+
+  const oneWaiting = async (page: Page) => {
+    await signedIn(page, [], [], null, [], { chests: CHESTS.slice(0, 1) });
+    await page.goto('/notice-board');
+    await expect(board(page).opens).toHaveCount(1);
+  };
+
+  test('a held Enter on the chests line arrives at the Open and opens nothing', async ({
+    page,
+  }) => {
+    await oneWaiting(page);
+    const { opens, waiting } = board(page);
+    await waiting.focus();
+    await page.keyboard.down('Enter');
+    await page.keyboard.down('Enter');
+    await page.keyboard.up('Enter');
+    await expect(opens).toBeFocused();
+    // The press would have opened it by now.
+    await pastDoubleTap(page);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('a double tap on the chests line opens no chest that lands under it', async ({ page }) => {
+    // Short, so the line can be scrolled to where the Open will come to lie.
+    await page.setViewportSize({ width: 390, height: 500 });
+    await oneWaiting(page);
+    const { opens, waiting } = board(page);
+    const middle = (target: Locator) =>
+      target.evaluate((el) => {
+        const r = el.getBoundingClientRect();
+        return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+      });
+    await opens.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const spot = await middle(opens);
+    const line = await middle(waiting);
+    await page.evaluate((by) => window.scrollBy(0, by), line.y - spot.y);
+    await page.mouse.click(spot.x, spot.y);
+    await expect(opens).toBeFocused();
+    expect(
+      await opens.evaluate((el, at) => el.contains(document.elementFromPoint(at.x, at.y)), spot),
+      'the Open now lies where the line was tapped',
+    ).toBe(true);
+    await page.mouse.click(spot.x, spot.y);
+    // The press would have opened it by now.
+    await pastDoubleTap(page);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(opens).toHaveCount(1);
+  });
 });
 
 /**
@@ -284,41 +332,41 @@ async function drawn(page: Page) {
 }
 
 test.describe('the keyboard’s ring on the Notice Board (find 39)', () => {
-  for (const [width, height] of [[320, 568]] as const)
-    test(`shows whole around every control, going down and back up, ${width}x${height}`, async ({
-      page,
-    }) => {
-      test.skip(onPhone(), 'sets its own size; a keyboard walk, once is enough');
-      await page.setViewportSize({ width, height });
-      await signedIn(page, [], [], null, [], fullBoard());
-      await page.goto('/notice-board');
-      await drawn(page);
-      const faults = new Set<string>();
-      let walked = 0;
-      for (const key of ['Tab', 'Shift+Tab']) {
-        await page.evaluate(() => {
-          for (const el of document.querySelectorAll('[data-walked]'))
-            el.removeAttribute('data-walked');
+  const [width, height] = [320, 568] as const;
+  test(`shows whole around every control, going down and back up, ${width}x${height}`, async ({
+    page,
+  }) => {
+    test.skip(onPhone(), 'sets its own size; a keyboard walk, once is enough');
+    await page.setViewportSize({ width, height });
+    await signedIn(page, [], [], null, [], fullBoard());
+    await page.goto('/notice-board');
+    await drawn(page);
+    const faults = new Set<string>();
+    let walked = 0;
+    for (const key of ['Tab', 'Shift+Tab']) {
+      await page.evaluate(() => {
+        for (const el of document.querySelectorAll('[data-walked]'))
+          el.removeAttribute('data-walked');
+      });
+      for (let i = 0; i < 60; i++) {
+        await page.keyboard.press(key);
+        const again = await page.evaluate(() => {
+          const el = document.activeElement;
+          if (!el || el === document.body) return false;
+          if (el.hasAttribute('data-walked')) return true;
+          el.setAttribute('data-walked', '');
+          return false;
         });
-        for (let i = 0; i < 60; i++) {
-          await page.keyboard.press(key);
-          const again = await page.evaluate(() => {
-            const el = document.activeElement;
-            if (!el || el === document.body) return false;
-            if (el.hasAttribute('data-walked')) return true;
-            el.setAttribute('data-walked', '');
-            return false;
-          });
-          if (again) break;
-          if (await page.evaluate(() => document.activeElement === document.body)) continue;
-          walked++;
-          for (const fault of await ringFaults(page)) faults.add(`${key} ${fault}`);
-        }
+        if (again) break;
+        if (await page.evaluate(() => document.activeElement === document.body)) continue;
+        walked++;
+        for (const fault of await ringFaults(page)) faults.add(`${key} ${fault}`);
       }
-      // Both ways over the whole board: quests, three chests, both rewards and the way back.
-      expect(walked).toBeGreaterThan(20);
-      expect([...faults]).toEqual([]);
-    });
+    }
+    // Both ways over the whole board: quests, three chests, both rewards and the way back.
+    expect(walked).toBeGreaterThan(20);
+    expect([...faults]).toEqual([]);
+  });
 });
 
 /** What makes the page scroll sideways, or leaves words past its edge. */

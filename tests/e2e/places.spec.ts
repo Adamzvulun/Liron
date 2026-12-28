@@ -40,58 +40,57 @@ test.describe('places in the city (#25)', () => {
   );
 
   // 320 px takes the step on two lines, the tallest the line gets.
-  for (const [width, lines] of [[320, 2]] as const) {
-    test(
-      `the phone’s square holds still while a ${lines}-line step loads (#1127)`,
-      { tag: '@phone' },
-      async ({ page }) => {
-        test.skip(
-          test.info().project.name !== 'phone',
-          'a computer’s bar lies over the square, so it can’t move it',
-        );
-        await page.setViewportSize({ width, height: 839 });
-        await signedIn(page);
-        let load = () => {};
-        const held = new Promise<void>((done) => (load = done));
-        await page.route('**/rest/v1/subject_progress*', async (route) => {
-          await held;
-          await route.fallback();
-        });
-        await page.goto('/');
-        await page.getByText('Adam', { exact: true }).waitFor();
-        const square = page.locator('.city__view');
-        const before = await square.boundingBox();
-        const next = page.getByRole('navigation', { name: 'Next on your road' });
-        await expect(next).toHaveCount(0);
-        // Nour points at the line: nothing is ringed while there's no line to see. The ring's
-        // styles come with her card, so they're added here.
-        await page.addStyleTag({ path: 'src/core/guide/guide.css' });
-        await page.evaluate(() => (document.documentElement.dataset.guidePoint = 'compass'));
-        const room = page.locator('.square-next');
-        await expect(room).toHaveCSS('outline-style', 'none');
-        load();
-        await expect(next).toBeVisible();
-        await expect(room).toHaveCSS('outline-style', 'solid');
-        const text = await next.locator('.hall-next__words').evaluate((words) => {
-          const [heading, line] = words.children as unknown as [Element, Element];
-          const range = document.createRange();
-          range.selectNodeContents(line);
-          const rects = [...range.getClientRects()];
-          const box = words.getBoundingClientRect();
-          return {
-            rows: new Set(rects.map((r) => Math.round(r.top))).size,
-            above: heading.getBoundingClientRect().top - box.top,
-            below: box.bottom - line.getBoundingClientRect().bottom,
-          };
-        });
-        expect(text.rows).toBe(lines);
-        // Heading and step sit in the middle of the room kept for two lines of step.
-        expect(Math.abs(text.above - text.below)).toBeLessThan(2);
-        // A line that pushes the square down moves the signs from under a player’s thumb.
-        expect(await square.boundingBox()).toEqual(before);
-      },
-    );
-  }
+  const [width, lines] = [320, 2] as const;
+  test(
+    `the phone’s square holds still while a ${lines}-line step loads (#1127)`,
+    { tag: '@phone' },
+    async ({ page }) => {
+      test.skip(
+        test.info().project.name !== 'phone',
+        'a computer’s bar lies over the square, so it can’t move it',
+      );
+      await page.setViewportSize({ width, height: 839 });
+      await signedIn(page);
+      let load = () => {};
+      const held = new Promise<void>((done) => (load = done));
+      await page.route('**/rest/v1/subject_progress*', async (route) => {
+        await held;
+        await route.fallback();
+      });
+      await page.goto('/');
+      await page.getByText('Adam', { exact: true }).waitFor();
+      const square = page.locator('.city__view');
+      const before = await square.boundingBox();
+      const next = page.getByRole('navigation', { name: 'Next on your road' });
+      await expect(next).toHaveCount(0);
+      // Nour points at the line: nothing is ringed while there's no line to see. The ring's
+      // styles come with her card, so they're added here.
+      await page.addStyleTag({ path: 'src/core/guide/guide.css' });
+      await page.evaluate(() => (document.documentElement.dataset.guidePoint = 'compass'));
+      const room = page.locator('.square-next');
+      await expect(room).toHaveCSS('outline-style', 'none');
+      load();
+      await expect(next).toBeVisible();
+      await expect(room).toHaveCSS('outline-style', 'solid');
+      const text = await next.locator('.hall-next__words').evaluate((words) => {
+        const [heading, line] = words.children as unknown as [Element, Element];
+        const range = document.createRange();
+        range.selectNodeContents(line);
+        const rects = [...range.getClientRects()];
+        const box = words.getBoundingClientRect();
+        return {
+          rows: new Set(rects.map((r) => Math.round(r.top))).size,
+          above: heading.getBoundingClientRect().top - box.top,
+          below: box.bottom - line.getBoundingClientRect().bottom,
+        };
+      });
+      expect(text.rows).toBe(lines);
+      // Heading and step sit in the middle of the room kept for two lines of step.
+      expect(Math.abs(text.above - text.below)).toBeLessThan(2);
+      // A line that pushes the square down moves the signs from under a player’s thumb.
+      expect(await square.boundingBox()).toEqual(before);
+    },
+  );
 });
 
 test('a hall asked for while the line was down opens when it is back, without a reload (#1612)', async ({
@@ -125,20 +124,22 @@ test('a hall asked for while the line was down opens when it is back, without a 
 });
 
 // Inside a place the place's boundary asks for the reload, on a page of its own the outer one.
-for (const [path, file, role, shown] of [
-  ['/signal-tower', 'TowerHall', 'button', 'Chapter 1: Embers'],
-] as const) {
-  test(`${path} opens after one reload when a release removed its script (#990)`, async ({
-    page,
-  }) => {
-    expectCrash();
-    await signedIn(page);
-    const seen = await removedByRelease(page, `**/assets/${file}-*.js`);
-    await page.goto(path);
-    await expect(page.getByRole(role, { name: shown, exact: true })).toBeVisible();
-    expect(seen.loads).toBe(2);
-  });
-}
+const [path, file, role, shown] = [
+  '/signal-tower',
+  'TowerHall',
+  'button',
+  'Chapter 1: Embers',
+] as const;
+test(`${path} opens after one reload when a release removed its script (#990)`, async ({
+  page,
+}) => {
+  expectCrash();
+  await signedIn(page);
+  const seen = await removedByRelease(page, `**/assets/${file}-*.js`);
+  await page.goto(path);
+  await expect(page.getByRole(role, { name: shown, exact: true })).toBeVisible();
+  expect(seen.loads).toBe(2);
+});
 
 test('a script that stays missing reloads the page once, then says so (#990)', async ({ page }) => {
   expectCrash();

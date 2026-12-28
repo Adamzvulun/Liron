@@ -171,6 +171,23 @@ test.describe('Decorate saves (#442, #1029)', () => {
     },
   );
 
+  test('without a style of your own there is nothing to choose, and Cancel saves nothing', async ({
+    page,
+    isMobile,
+  }) => {
+    const sent = saves(page);
+    await openRoom(page);
+    await enter(page);
+    await expect(page.getByLabel('Wallpaper'), 'nothing to choose').toHaveCount(0);
+    await moveChest(page, isMobile);
+    await button(page, 'Cancel').click();
+    await stands(page, 'home:chest', [9, 3]);
+    await page.reload();
+    await arrived(page);
+    await stands(page, 'home:chest', [9, 3]);
+    expect(sent).toEqual([]);
+  });
+
   test('by keyboard: a piece from the tray, turned, and another stored, are saved as left', async ({
     page,
   }) => {
@@ -312,6 +329,54 @@ test.describe('Decorate saves (#442, #1029)', () => {
     const { pieces } = (await done(page)).p_layout;
     expect(pieces).not.toContainEqual(expect.objectContaining({ id: 'home-cushion' }));
     expect(pieces).toContainEqual(expect.objectContaining({ id: 'home:cupboard', facing: 'left' }));
+  });
+
+  test('after a save, on its way or landed, up and down show the new room and roof', async ({
+    page,
+    isMobile,
+  }) => {
+    const sent = saves(page);
+    await openRoom(page, { roof: ROOF_STARTER, owned: ['home-plant'] });
+    const climb = async (name: string, to: 'home' | 'roof') => {
+      await button(page, name).click();
+      await expect(scene(page)).toHaveAttribute('data-room', to);
+      await expect(page.locator('.corner__loading')).toHaveCount(0);
+    };
+    await enter(page);
+    await moveChest(page, isMobile);
+    let answer = await holdSave(page);
+    await button(page, 'Done').click();
+    // Decorate stays open until the server has it: no stairs to leave by.
+    await expect(button(page, 'Saving…')).toBeVisible();
+    await expect(button(page, 'Up to the roof')).toBeHidden();
+    answer();
+    await expect(button(page, 'Decorate')).toBeVisible();
+    await climb('Up to the roof', 'roof');
+    await climb('Down to your room', 'home');
+    await stands(page, 'home:chest', [6, 6]);
+
+    await climb('Up to the roof', 'roof');
+    await enter(page, 'roof');
+    await button(page, 'Pick up the plant').click();
+    await tapCell(page, isMobile, [6, 2]);
+    await expect(said(page, 'Set down the plant.')).toBeVisible();
+    answer = await holdSave(page);
+    await button(page, 'Done').click();
+    await expect(button(page, 'Saving…')).toBeVisible();
+    await expect(button(page, 'Down to your room')).toBeHidden();
+    answer();
+    await expect(button(page, 'Decorate')).toBeVisible();
+    await climb('Down to your room', 'home');
+    await climb('Up to the roof', 'roof');
+    await stands(page, 'home-plant', [6, 2]);
+    const roofSave = JSON.parse(sent.at(-1) ?? '{}') as { p_room: string; p_layout: Layout };
+    expect(roofSave.p_room).toBe('roof');
+    expect(roofSave.p_layout.pieces).toEqual([
+      expect.objectContaining({ id: 'home-plant', at: [6, 2] }),
+    ]);
+    await page.goto('/house#roof');
+    await expect(scene(page)).toHaveAttribute('data-room', 'roof');
+    await stands(page, 'home-plant', [6, 2]);
   });
 
   test('Decorate waits for the roof to be read, then saves the room', async ({ page }) => {

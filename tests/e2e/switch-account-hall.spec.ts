@@ -55,24 +55,24 @@ const skipPause = (page: Page) => () => page.clock.runFor(1200);
 /** Whether the round is still there to play on. */
 const stillThere = async (page: Page, path: string) => new URL(page.url()).pathname === path;
 
-for (const [hall, path, start, play] of [
-  ['the Signal Tower', '/signal-tower', startMorse, playMorse],
-] as const) {
-  test(`nothing from ${hall}, left open, is saved into the account switched to`, async ({
-    page,
-  }) => {
-    test.setTimeout(60_000);
-    await besideKeeper(page);
-    const writes = writesOf(page);
-    await start(page);
-    await switchesElsewhere(page);
-    if (await stillThere(page, path)) await play(page);
-    await page.waitForTimeout(500);
-    expect(writes.filter((w) => w.as !== 'Adam')).toEqual([]);
-    // The tab starts afresh, as the keeper.
-    await expect(page).toHaveURL(/:\d+\/$/);
-  });
-}
+const [hall, path, start, play] = [
+  'the Signal Tower',
+  '/signal-tower',
+  startMorse,
+  playMorse,
+] as const;
+test(`nothing from ${hall}, left open, is saved into the account switched to`, async ({ page }) => {
+  test.setTimeout(60_000);
+  await besideKeeper(page);
+  const writes = writesOf(page);
+  await start(page);
+  await switchesElsewhere(page);
+  if (await stillThere(page, path)) await play(page);
+  await page.waitForTimeout(500);
+  expect(writes.filter((w) => w.as !== 'Adam')).toEqual([]);
+  // The tab starts afresh, as the keeper.
+  await expect(page).toHaveURL(/:\d+\/$/);
+});
 
 test('a save that failed and waits is not sent into the account switched to', async ({ page }) => {
   test.setTimeout(90_000);
@@ -156,4 +156,31 @@ test('a round in play is kept while the account stays the same', async ({ page }
   await playMorse(page, skipPause(page)); // still on the first letter's card
   await expect.poll(() => writes.some((w) => w.what === 'save_session_on')).toBe(true);
   expect(writes.filter((w) => w.as !== 'Adam')).toEqual([]);
+});
+
+test('two tabs that switch back and forth each start afresh once a time', async ({ page }) => {
+  await besideKeeper(page);
+  await page.goto('/settings');
+  const other = await page.context().newPage();
+  await besideKeeper(other);
+  await other.goto('/settings');
+  const loads = [0, 0];
+  [page, other].forEach((tab, i) => tab.on('load', () => loads[i]++));
+  const settings = async (tab: Page) => {
+    await tab.bringToFront();
+    const gear = tab.getByRole('link', { name: 'Settings', exact: true });
+    if (await gear.isVisible()) await gear.click();
+    return tab.getByRole('button', { name: /^Switch to/ });
+  };
+  for (const [tab, into] of [
+    [page, KEEPER_ID],
+    [other, ADAM],
+    [page, KEEPER_ID],
+    [other, ADAM],
+  ] as const) {
+    await (await settings(tab)).click();
+    await expect.poll(() => who(tab)).toBe(into);
+    await tab.waitForTimeout(1500); // both settle
+  }
+  expect(loads).toEqual([4, 4]);
 });

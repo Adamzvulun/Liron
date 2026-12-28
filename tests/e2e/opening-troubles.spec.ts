@@ -15,7 +15,7 @@ import {
 } from './opening.ts';
 
 // What the opening screen does when something is wrong (#1619, ask #1599): a bad connection, a
-// script that never comes or is broken, storage that is blocked.
+// script that never comes.
 
 const CODE = 'ab'.repeat(32);
 const signs = (page: Page) => page.getByRole('link', { name: /Signal Tower/ }).first();

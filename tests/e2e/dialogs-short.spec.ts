@@ -31,41 +31,41 @@ async function inSight(dialog: Locator, things: Locator) {
 
 // The longest a chest can hold (open_chest; loot.ts): the most gold and gems, the widest item a
 // chest can give (never rank gear) new or already owned, and a shield paid in gold, at its price.
-for (const [item, itemGold] of [['wallpaper-rose-stripe', 180]] as const)
-  test(
-    `the longest loot is whole: ${item}, ${itemGold} gold`,
-    { tag: '@phone' },
-    async ({ page }) => {
-      await signedIn(page, [], [], null, [], {
-        chests: [{ id: 'c1', kind: 'jeweled', source: 'streak', source_key: '2026-11-02:30' }],
-      });
-      await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/open_chest`, (route) =>
-        route.fulfill({
-          json: {
-            id: 'c1',
-            kind: 'jeweled',
-            gold: 150,
-            gems: 2,
-            item,
-            item_gold: itemGold,
-            shield: true,
-            shield_gold: 120,
-            already_open: false,
-            wallet: { gold: 999, gems: 9, streak_shields: 2 },
-          },
-        }),
-      );
-      await page.goto('/notice-board');
-      await page
-        .getByRole('region', { name: 'Chests' })
-        .getByRole('button', { name: 'Open' })
-        .click();
-      const dialog = page.getByRole('dialog', { name: 'Jeweled chest' });
-      const loot = dialog.getByRole('list', { name: 'Inside' }).getByRole('listitem');
-      await expect(loot).toHaveCount(4);
-      await inSight(dialog, loot);
-    },
-  );
+const [item, itemGold] = ['wallpaper-rose-stripe', 180] as const;
+test(
+  `the longest loot is whole: ${item}, ${itemGold} gold`,
+  { tag: '@phone' },
+  async ({ page }) => {
+    await signedIn(page, [], [], null, [], {
+      chests: [{ id: 'c1', kind: 'jeweled', source: 'streak', source_key: '2026-11-02:30' }],
+    });
+    await page.route(`${FAKE_SUPABASE_URL}/rest/v1/rpc/open_chest`, (route) =>
+      route.fulfill({
+        json: {
+          id: 'c1',
+          kind: 'jeweled',
+          gold: 150,
+          gems: 2,
+          item,
+          item_gold: itemGold,
+          shield: true,
+          shield_gold: 120,
+          already_open: false,
+          wallet: { gold: 999, gems: 9, streak_shields: 2 },
+        },
+      }),
+    );
+    await page.goto('/notice-board');
+    await page
+      .getByRole('region', { name: 'Chests' })
+      .getByRole('button', { name: 'Open' })
+      .click();
+    const dialog = page.getByRole('dialog', { name: 'Jeweled chest' });
+    const loot = dialog.getByRole('list', { name: 'Inside' }).getByRole('listitem');
+    await expect(loot).toHaveCount(4);
+    await inSight(dialog, loot);
+  },
+);
 
 // "Delete your account?" (#1209): its title, its messages and its buttons' words, on short screens
 // and large text.

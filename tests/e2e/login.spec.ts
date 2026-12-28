@@ -49,6 +49,16 @@ test('"forgot your password?" opens its own step, which confirms without saying 
   await expect(page.getByRole('heading', { name: 'Reset your password' })).toBeVisible();
   await expect(page).toHaveTitle('Reset your password – Waymark');
   await expect(page.getByLabel('Email')).toHaveValue('someone@example.com');
+  // With no email typed, nothing is sent.
+  const asked: string[] = [];
+  page.on('request', (r) => {
+    if (r.url().includes('/auth/v1/recover')) asked.push(r.url());
+  });
+  await page.getByLabel('Email').fill('');
+  await page.getByRole('button', { name: 'Send reset email' }).click();
+  await expect(page.getByLabel('Email')).toBeFocused();
+  expect(asked).toEqual([]);
+  await page.getByLabel('Email').fill('someone@example.com');
   await page.getByRole('button', { name: 'Send reset email' }).click();
   // Supabase's own mail reaches only the projects' owner, so friends are told who can help (#324).
   await expect(page.getByRole('status')).toHaveText(
@@ -129,67 +139,63 @@ test('a sign-out in another tab takes this one to the front page the same way', 
 });
 
 // Offline on an iPhone, or Stop: the page stays, so it must still offer a way back in.
-for (const from of ['/settings']) {
-  test(`signed out with no way to leave ${from}, the sign-in form comes`, async ({
-    page,
-    context,
-  }) => {
-    await page.clock.install();
-    const other = await context.newPage();
-    await signedIn(page);
-    await signedIn(other);
-    await page.goto('/login');
-    await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
-    if (from === '/settings') await page.getByRole('link', { name: 'Settings' }).click();
-    await other.goto('/login');
-    await other.getByRole('link', { name: 'Settings' }).click();
-    let tried = false;
-    await page.route(
-      (url) => url.pathname === '/',
-      (route) => {
-        tried = true;
-        return route.abort('aborted');
-      },
-    );
-    await other.getByRole('button', { name: 'Sign out' }).click();
-    await expect.poll(() => tried).toBe(true);
-    await expect(page.getByText('Opening the gates…')).toBeVisible();
-    await page.clock.fastForward(10_000);
-    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
-  });
-}
+test('signed out with no way to leave /settings, the sign-in form comes', async ({
+  page,
+  context,
+}) => {
+  await page.clock.install();
+  const other = await context.newPage();
+  await signedIn(page);
+  await signedIn(other);
+  await page.goto('/login');
+  await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await other.goto('/login');
+  await other.getByRole('link', { name: 'Settings' }).click();
+  let tried = false;
+  await page.route(
+    (url) => url.pathname === '/',
+    (route) => {
+      tried = true;
+      return route.abort('aborted');
+    },
+  );
+  await other.getByRole('button', { name: 'Sign out' }).click();
+  await expect.poll(() => tried).toBe(true);
+  await expect(page.getByText('Opening the gates…')).toBeVisible();
+  await page.clock.fastForward(10_000);
+  await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
+});
 
-for (const type of ['recovery'] as const) {
-  test(`a ${type} email link asks for a new password twice, then opens the lobby`, async ({
-    page,
-  }) => {
-    const updates: unknown[] = [];
-    await fakeSupabase(page, updates);
-    await page.goto(`/${emailLinkFragment(type)}`);
-    await expect(page.getByRole('heading', { name: 'Set your password' })).toBeVisible();
-    // Which account it's for, also for the browser's password manager.
-    await expect(page.getByText('Enter a new password for adam@example.com.')).toBeVisible();
-    await expect(page.locator('input[autocomplete="username"]')).toHaveValue('adam@example.com');
-    // The rule is said up front, not only by the browser after a try.
-    const fresh = page.getByLabel('New password', { exact: true });
-    const again = page.getByLabel('Confirm password', { exact: true });
-    await expect(fresh).toHaveAccessibleDescription('At least 8 characters.');
-    await fresh.fill('short');
-    await page.getByRole('button', { name: 'Save new password' }).click();
-    await expect(page.getByRole('heading', { name: 'Set your password' })).toBeVisible();
-    expect(updates).toEqual([]);
-    // Two that differ are caught before anything is saved (Adam, 2026-11-19).
-    await fresh.fill('a long new password');
-    await again.fill('a long new passwort');
-    await page.getByRole('button', { name: 'Save new password' }).click();
-    await expect(page.getByText('Passwords do not match.')).toBeVisible();
-    expect(updates).toEqual([]);
-    await again.fill('a long new password');
-    await page.getByRole('button', { name: 'Save new password' }).click();
-    await expect(page.getByRole('heading', { name: 'Signal Tower' })).toBeVisible();
-    expect(updates).toEqual([expect.objectContaining({ password: 'a long new password' })]);
-  });
-}
+test('a recovery email link asks for a new password twice, then opens the lobby', async ({
+  page,
+}) => {
+  const updates: unknown[] = [];
+  await fakeSupabase(page, updates);
+  await page.goto(`/${emailLinkFragment('recovery')}`);
+  await expect(page.getByRole('heading', { name: 'Set your password' })).toBeVisible();
+  // Which account it's for, also for the browser's password manager.
+  await expect(page.getByText('Enter a new password for adam@example.com.')).toBeVisible();
+  await expect(page.locator('input[autocomplete="username"]')).toHaveValue('adam@example.com');
+  // The rule is said up front, not only by the browser after a try.
+  const fresh = page.getByLabel('New password', { exact: true });
+  const again = page.getByLabel('Confirm password', { exact: true });
+  await expect(fresh).toHaveAccessibleDescription('At least 8 characters.');
+  await fresh.fill('short');
+  await page.getByRole('button', { name: 'Save new password' }).click();
+  await expect(page.getByRole('heading', { name: 'Set your password' })).toBeVisible();
+  expect(updates).toEqual([]);
+  // Two that differ are caught before anything is saved (Adam, 2026-11-19).
+  await fresh.fill('a long new password');
+  await again.fill('a long new passwort');
+  await page.getByRole('button', { name: 'Save new password' }).click();
+  await expect(page.getByText('Passwords do not match.')).toBeVisible();
+  expect(updates).toEqual([]);
+  await again.fill('a long new password');
+  await page.getByRole('button', { name: 'Save new password' }).click();
+  await expect(page.getByRole('heading', { name: 'Signal Tower' })).toBeVisible();
+  expect(updates).toEqual([expect.objectContaining({ password: 'a long new password' })]);
+});
 
 // A save that rejects (the sign-in can't be stored) must not leave the button busy (#1191).
 test('a new password that can’t be kept says so, and the button works again', async ({ page }) => {
@@ -207,4 +213,28 @@ test('a new password that can’t be kept says so, and the button works again', 
   await save.click();
   await expect(page.getByText('Couldn’t save the password. Try again.')).toBeVisible();
   await expect(save).toBeEnabled();
+});
+
+test('a password can be shown while typed, and Caps Lock is pointed out (2026-11-19)', async ({
+  page,
+}) => {
+  await fakeSupabase(page);
+  await page.goto('/login');
+  const password = page.getByLabel('Password', { exact: true });
+  await password.fill('secret words');
+  await expect(password).toHaveAttribute('type', 'password');
+  await page.getByRole('button', { name: 'Show password' }).click();
+  await expect(password).toHaveAttribute('type', 'text');
+  await expect(page.getByRole('button', { name: 'Hide password' })).not.toHaveAttribute(
+    'aria-pressed',
+  );
+  await page.getByRole('button', { name: 'Hide password' }).click();
+  await expect(password).toHaveAttribute('type', 'password');
+  // Headless Chromium doesn't lock Caps from a key press: the key events carry the state.
+  await password.focus();
+  await password.dispatchEvent('keydown', { key: 'A', modifierCapsLock: true });
+  await expect(page.getByText('Caps Lock is on.')).toBeVisible();
+  await expect(password).toHaveAccessibleDescription('Caps Lock is on.');
+  await password.dispatchEvent('keydown', { key: 'b', modifierCapsLock: false });
+  await expect(page.getByText('Caps Lock is on.')).toHaveCount(0);
 });

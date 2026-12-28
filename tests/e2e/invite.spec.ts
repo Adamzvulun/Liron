@@ -29,6 +29,13 @@ async function fill(page: Page, again = PASSWORD) {
 test.describe('invite links (ADR 0052)', () => {
   test('an inviter creates a link in Settings and copies it', async ({ page, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.addInitScript(() => {
+      const w = window as unknown as { shared: unknown[] };
+      w.shared = [];
+      navigator.share = async (data) => {
+        if (w.shared.push(data) === 1) throw new DOMException('no sheet', 'NotAllowedError');
+      };
+    });
     const made: string[] = [];
     await signedIn(page, [], [], null, [], { invites: { inviter: true, made } });
     await page.goto('/');
@@ -43,6 +50,17 @@ test.describe('invite links (ADR 0052)', () => {
     await page.getByRole('button', { name: 'Copy link' }).click();
     await expect(page.getByText('Link copied.')).toBeVisible();
     expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(await link.inputValue());
+    // The phone’s share sheet gets the words and the link; one that fails says to copy it.
+    const share = page.getByRole('button', { name: 'Share' });
+    await share.click();
+    await expect(page.getByText('Couldn’t share. Use Copy link.')).toBeVisible();
+    await share.click();
+    const shared = await page.evaluate(() => (window as unknown as { shared: unknown[] }).shared);
+    expect(shared[1]).toEqual({
+      title: 'Join me on Waymark',
+      text: 'Join me on Waymark',
+      url: await link.inputValue(),
+    });
     // Another link is another code.
     await page.getByRole('button', { name: 'Create another link' }).click();
     await expect.poll(() => made.length).toBe(2);
@@ -94,5 +112,62 @@ test.describe('invite links (ADR 0052)', () => {
     await create.click();
     await expect(page.getByText('your account may have been created')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+  });
+
+  test('only an inviter is offered a link, and only where links are set up', async ({ page }) => {
+    await signedIn(page);
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Settings' }).click();
+    await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Invite a friend' }),
+      'not an inviter',
+    ).toHaveCount(0);
+    // On a site without the secret key, an inviter is told, and no link is made.
+    await signedIn(page, [], [], null, [], { invites: { inviter: true } });
+    await page.route('**/api/join', (route) =>
+      route.fulfill({ status: 503, json: { error: 'not-set-up' } }),
+    );
+    await page.reload();
+    await page.getByRole('button', { name: 'Invite a friend' }).click();
+    await expect(
+      page.getByText('Invite links aren’t set up on this site yet', { exact: false }),
+    ).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Create invite link' })).toHaveCount(0);
+  });
+
+  test('a used link, a taken email, no answer and a failed sign-in each say so', async ({
+    page,
+  }) => {
+    await fakeSupabase(page);
+    let open = false;
+    let joined: object = { error: 'email-taken' };
+    await page.route('**/api/join', (route) =>
+      route.request().postDataJSON().action === 'check'
+        ? route.fulfill({ json: { open, from: 'Adam' } })
+        : route.fulfill({ status: 'error' in joined ? 409 : 200, json: joined }),
+    );
+    await page.goto(`/join#${CODE}`);
+    await expect(page.getByRole('heading', { name: 'Invite link expired' })).toBeVisible();
+    open = true;
+    await page.reload();
+    await expect(page.getByText('Adam invited you to Waymark.')).toBeVisible();
+    const create = page.getByRole('button', { name: 'Create account' });
+    await fill(page);
+    await create.click();
+    await expect(
+      page.getByText('An account with this email already exists. Sign in instead.'),
+    ).toBeVisible();
+    joined = { error: 'unsure' };
+    await create.click();
+    await expect(page.getByText('your account may have been created')).toBeVisible();
+    // Made, but this password doesn't sign in.
+    joined = { ok: true };
+    await page.getByLabel('Password', { exact: true }).fill('another good one');
+    await page.getByLabel('Confirm password', { exact: true }).fill('another good one');
+    await create.click();
+    await expect(page.getByRole('heading', { name: 'Your account is ready' })).toBeVisible();
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('heading', { name: 'Sign in' })).toBeVisible();
   });
 });

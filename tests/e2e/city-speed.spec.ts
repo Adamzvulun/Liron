@@ -4,9 +4,6 @@ import { signedIn } from './fake-supabase.ts';
 
 // The square's frame budget (#123, ADR 0025 amended). The square was slow because small
 // animations ran under full-stage blend modes and hovering re-filtered a whole building.
-// The first test checks the rules that keep it fast. The second times it against a reference
-// scene drawn on the same machine in the same minutes, because a shared CI runner can be slow
-// for a whole test, and only a comparison tells the square's cost from the machine's.
 
 async function openSquare(page: Page) {
   await signedIn(page);

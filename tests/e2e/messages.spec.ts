@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
+import { STARTER } from '../../src/core/home/layout.ts';
 import { expect, fadesDone, test } from './fixtures.ts';
-import { KEEPER_ID, PASSWORD } from './fake-supabase.ts';
+import { friendCard, KEEPER_ID, PASSWORD } from './fake-supabase.ts';
 import { start, type Row } from './message-server.ts';
+import { doublePress } from './second-tap.ts';
 import { besideKeeper, who } from './two-accounts.ts';
 
 // A problem or an idea, sent from Settings, and Adam's answer read there (#1515).
@@ -158,6 +160,7 @@ test('by keyboard alone, at 320 px and 200% text', async ({ page }) => {
   await expect(kindList(page).locator('option:checked')).toHaveText('An idea or a fix');
   await tabTo(page, box(page));
   await page.keyboard.type('A louder bell, please');
+  await expect(box(page)).toHaveAttribute('dir', 'auto'); // Arabic reads right to left
   await tabTo(page, sendButton(page));
   await page.keyboard.press('Enter');
   await expect(said(page, SENT)).toBeVisible();
@@ -172,6 +175,7 @@ test('a lost answer or a failing server keeps the words, and Send again makes on
   page,
 }) => {
   const server = await start(page);
+  server.listDown = true; // the list can’t be read: it still sends
   await page.goto('/settings');
   await reportRow(page).click();
   for (const [how, words] of [
@@ -182,7 +186,7 @@ test('a lost answer or a failing server keeps the words, and Send again makes on
     server.next = [how];
     await box(page).fill(words);
     await sendButton(page).click();
-    await expect(said(page, /try again/i)).toBeVisible();
+    await expect(said(page, 'Couldn’t send it. Try again.')).toBeVisible();
     await expect(box(page)).toHaveValue(words);
     await keptFocus(page);
     await sendButton(page).click();
@@ -376,4 +380,48 @@ test('the next account on the device never sees the words: a switch, then a sign
   await settingsLink(page).click();
   await reportRow(page).click();
   await expect(box(page)).toHaveValue('');
+});
+
+test('blank words aren’t sent, and two quick taps on Send make one message', async ({
+  page,
+  hasTouch,
+}) => {
+  const server = await start(page);
+  let answer = () => {};
+  server.hold = new Promise((done) => (answer = done));
+  await page.goto('/settings');
+  await reportRow(page).click();
+  await box(page).fill('  \n  ');
+  await sendButton(page).click({ force: true }); // it may be disabled
+  await box(page).fill('Two taps');
+  await doublePress(page, sendButton(page), hasTouch);
+  answer();
+  await expect(said(page, SENT)).toBeVisible();
+  await keptFocus(page);
+  expect(server.calls[0]?.p_body).toBe('Two taps');
+  expect(new Set(server.calls.map((c) => c.p_id)).size).toBe(1);
+  expect(server.rows).toHaveLength(1);
+});
+
+test('a friend’s name never goes along; your own house is a place', async ({ page }) => {
+  const basma = '00000000-0000-4000-8000-0000000000b1';
+  const server = await start(page, [], {
+    fellowship: { friends: [friendCard(basma, 'Basma')], homes: { [basma]: STARTER } },
+  });
+  await page.goto('/');
+  await page.getByRole('link', { name: /^Your House:/ }).click();
+  await expect(page.getByRole('group', { name: /^Your room/ })).toBeVisible();
+  await page.goBack();
+  await page.getByRole('link', { name: 'Basma, a friend: visit their house' }).click();
+  await expect(page.getByRole('group', { name: /^Basma’s room/ })).toBeVisible();
+  await page.goBack();
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await reportRow(page).click();
+  await expect(goesAlong(page)).toContainText(/visited \([^)]*house[^)]*\)/i);
+  await expect(goesAlong(page)).not.toContainText('Basma');
+  await box(page).fill('The chair floats');
+  await sendButton(page).click();
+  await expect(said(page, SENT)).toBeVisible();
+  expect(server.calls[0]?.p_place).toMatch(/house/i);
+  expect(server.calls[0]?.p_place).not.toMatch(/basma|visit|0000/i);
 });

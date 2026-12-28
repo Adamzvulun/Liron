@@ -96,44 +96,43 @@ const morse = {
   recognition: { best: 31, rounds: 9, avgMs: {} },
 };
 
-for (const width of [320]) {
-  test(
-    `the Ledger’s words are whole at 200% text, ${width} px (#1459)`,
-    { tag: '@phone' },
-    async ({ page }) => {
-      await page.setViewportSize({ width, height: 844 });
-      await signedIn(page, [], [], morse);
-      await page.goto('/house#ledger');
-      await expect(page.getByRole('region', { name: 'Signal Tower' })).toContainText('24 of 41');
-      await doubled(page);
-      expect(await faults(page, 'Ledger')).toEqual([]);
-      if (process.env.SHOT)
-        await page.screenshot({ path: `${process.env.SHOT}-ledger-${width}.png`, fullPage: true });
-    },
-  );
+const width = 320;
+test(
+  `the Ledger’s words are whole at 200% text, ${width} px (#1459)`,
+  { tag: '@phone' },
+  async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await signedIn(page, [], [], morse);
+    await page.goto('/house#ledger');
+    await expect(page.getByRole('region', { name: 'Signal Tower' })).toContainText('24 of 41');
+    await doubled(page);
+    expect(await faults(page, 'Ledger')).toEqual([]);
+    if (process.env.SHOT)
+      await page.screenshot({ path: `${process.env.SHOT}-ledger-${width}.png`, fullPage: true });
+  },
+);
 
-  test(
-    `the friend code is whole at 200% text, ${width} px (#1459)`,
-    { tag: '@phone' },
-    async ({ page }) => {
-      await page.setViewportSize({ width, height: 844 });
-      await signedIn(page, [], [], undefined, [], {
-        fellowship: {
-          friends: [friendCard('00000000-0000-0000-0000-0000000000b2', 'Basma', { streak: 12 })],
-        },
+test(
+  `the friend code is whole at 200% text, ${width} px (#1459)`,
+  { tag: '@phone' },
+  async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await signedIn(page, [], [], undefined, [], {
+      fellowship: {
+        friends: [friendCard('00000000-0000-0000-0000-0000000000b2', 'Basma', { streak: 12 })],
+      },
+    });
+    await page.goto('/house#fellowship');
+    const code = page.getByLabel('Your friend code: K 7 Q M 4 R X A');
+    await expect(code).toHaveText('K7QM-4RXA');
+    await doubled(page);
+    expect(await faults(page, 'Fellowship')).toEqual([]);
+    // Still one code to a copy, however it breaks.
+    await expect(code).toHaveText('K7QM-4RXA', { useInnerText: true });
+    if (process.env.SHOT)
+      await page.screenshot({
+        path: `${process.env.SHOT}-fellowship-${width}.png`,
+        fullPage: true,
       });
-      await page.goto('/house#fellowship');
-      const code = page.getByLabel('Your friend code: K 7 Q M 4 R X A');
-      await expect(code).toHaveText('K7QM-4RXA');
-      await doubled(page);
-      expect(await faults(page, 'Fellowship')).toEqual([]);
-      // Still one code to a copy, however it breaks.
-      await expect(code).toHaveText('K7QM-4RXA', { useInnerText: true });
-      if (process.env.SHOT)
-        await page.screenshot({
-          path: `${process.env.SHOT}-fellowship-${width}.png`,
-          fullPage: true,
-        });
-    },
-  );
-}
+  },
+);

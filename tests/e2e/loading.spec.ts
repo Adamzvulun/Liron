@@ -2,8 +2,7 @@ import { expect, test } from './fixtures.ts';
 import { openStation } from './inn.ts';
 import { deckWord, signedIn } from './fake-supabase.ts';
 
-// Faster loading (#124): a hall's code loads when you enter it, a session's recordings are
-// signed in one request, and the deck downloads once, then comes from the browser.
+// What the browser keeps of the deck, and a hall whose records can’t be read (#124).
 
 // Lesson-1 words under deck ids the reviewed lesson-1 list uses (content/arabic/lesson-words.json).
 const WORDS = [

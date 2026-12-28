@@ -45,5 +45,8 @@ test.describe('Guild ranks (#174)', () => {
     await expect(card.getByRole('alert')).toHaveText(
       'Not saved yet. Your rank saves by itself once you’re online.',
     );
+    // And again each time it is tried.
+    await card.getByRole('button', { name: 'Take the rank' }).click();
+    await expect(card.getByRole('alert')).toBeInViewport();
   });
 });

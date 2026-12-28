@@ -3,7 +3,7 @@ import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 
 // The city's sounds (task 4.6, docs/design/sound.md): nothing before the first tap, the sliders
-// in Settings stay as set across reloads, and off means no sound is made at all.
+// in Settings keep sound off across a reload, and off means no sound is made at all.
 
 /** Counts audio contexts made and tones started on the page. */
 async function countSound(page: Page) {
