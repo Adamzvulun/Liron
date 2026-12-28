@@ -917,6 +917,8 @@ async function releaseNotes(verdicts: Verdict[]) {
       const start = Math.max(Date.parse(pull.created_at), Number(brought.slice(41)) * 1000);
       // What players don’t get, by the rule that lets a piece through beside the notes.
       const unseen = new RegExp(ruleIn('merge-when-green.sh', /grep -qvE '([^']+)'/));
+      // shortcut: merged pieces only, so a piece still waiting is added by a later run; count the
+      // open ones too when a day’s numbers must not change after the report.
       const beside = merged.filter(
         (p) => p !== pull && mergedAt(p) > start && Date.parse(p.created_at) < end,
       );
@@ -993,7 +995,7 @@ console.log(
       'only faults somebody wrote down are known, and none is written down for this time',
     ),
     ...section(
-      'Release notes, and the finished pieces that stood still beside them',
+      'Release notes, and the finished pieces that stood still beside them (merged pieces only, so far)',
       held ?? undefined,
       'no release’s notes were merged in this time',
     ),

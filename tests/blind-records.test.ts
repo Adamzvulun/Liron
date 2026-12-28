@@ -468,6 +468,9 @@ describe('blind', () => {
       held('2026-12-26', [line(3, 7)]),
     ]);
     expect(kept.left).toEqual([]);
+    // Saved reports from before the part: nothing is added, nothing is said to be left out.
+    for (const text of blind([day('2026-12-25'), day('2026-12-26')]).records)
+      expect(text).not.toContain('## Release notes');
     expect(kept.records[0]).toContain(
       `${HEADINGS[4]}\nopen 40 min, 2 finished piece(s) stood still: 9 min of pieces for players, 0 min of pieces players don’t see; 1 of them an upper limit\nopen 80 min, `,
     );

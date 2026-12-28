@@ -156,7 +156,8 @@ const TITLES = {
   rounds: '## Rounds, piece by piece',
   waits: '## Waits for a place',
   found: '## Found after a merge (issues with a line “Brought by: #N”, and repairs that name one)',
-  notes: '## Release notes, and the finished pieces that stood still beside them',
+  notes:
+    '## Release notes, and the finished pieces that stood still beside them (merged pieces only, so far)',
 };
 type Section = keyof typeof TITLES;
 // why-lost's line on one release's notes, without which release and when; all else is kept.
