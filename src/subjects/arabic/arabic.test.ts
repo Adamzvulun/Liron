@@ -11,7 +11,7 @@ import {
   lookalikes,
 } from './letters.ts';
 import { inHebrewVowelled } from './marks.ts';
-import { applySession, NEW_PROGRESS, parseProgress } from './progress.ts';
+import { applyOnly, applySession, NEW_PROGRESS, parseProgress } from './progress.ts';
 import { NO_REVIEW, readableWith, spokenHebrew, wordsFrom } from './words.ts';
 import {
   dotSwaps,
@@ -458,6 +458,17 @@ describe('progress: 90% twice in a row, on different days, passes a lesson', () 
     const p = { ...NEW_PROGRESS, lesson: 8, streak: 1, done: true };
     expect(applySession(p, 1, []).passed).toBe(false);
     expect(applySession(applySession(p, 1, []).next, 1, []).passed).toBe(false);
+  });
+});
+
+describe('the fountain and the storyteller, one skill alone', () => {
+  it('counts the round for its road step and passes no lesson', () => {
+    const p = { ...NEW_PROGRESS, streak: 1, sessions: 1 };
+    expect(applyOnly(p, 'listen', true)).toEqual({
+      ...p,
+      sessions: 2,
+      only: { ...p.only, listen: p.only.listen + 1 },
+    });
   });
 });
 

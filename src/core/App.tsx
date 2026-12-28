@@ -91,7 +91,7 @@ import type { Layout, RoomId } from './home/layout.ts';
 import { functionServices } from './services.ts';
 import { fetchPlaceCodeWhenQuiet, views } from './placeCode.ts';
 import { ASSUMED_FACTS, readFacts, RoadFactsContext, type RoadFacts } from './road/facts.ts';
-import { functionSpeech } from './speech.ts';
+import { functionSpeech, supabaseSendChoice } from './speech.ts';
 import { armSound, cue, setAmbient } from './sound/sound.ts';
 import { PlaceWait } from './ui/PlaceWait.tsx';
 import { Reload } from './ui/Reload.tsx';
@@ -165,6 +165,9 @@ const accessToken = (client: NonNullable<typeof supabase>) => async () =>
 
 /** The "understood" check (ADR 0014), signed in as the current learner. */
 const speechOf = (client: NonNullable<typeof supabase>) => functionSpeech(accessToken(client));
+
+/** May recordings go to Groq (#1791): read and saved for Say it and for Settings. */
+const sendChoice = supabase ? supabaseSendChoice(supabase) : undefined;
 
 /** The AI partner (E15, ADR 0036), signed in as the current learner. */
 const partnerOf = (client: NonNullable<typeof supabase>) =>
@@ -306,6 +309,7 @@ const apis = new Map(
               supabase ? partnerOf(supabase) : null,
               challenges ?? undefined,
               wire ?? undefined,
+              sendChoice,
             ),
           ] as const,
       )
@@ -1107,6 +1111,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     onSubjectChange: player.setSubject,
     onPasswordChange: changePassword,
     sharing,
+    recordings: sendChoice,
     invites,
     switching,
     onSignOut: () => {

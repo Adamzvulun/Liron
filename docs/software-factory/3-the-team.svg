@@ -285,10 +285,8 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <path d="M780 548H1856" class="hair"/>
 <rect x="780" y="571" width="132" height="32" rx="4" class="agent"/>
 <text x="846" y="593" class="sc">Planner</text>
-<text x="936" y="571" class="b">Says what goes in which release, in the</text>
-<text x="936" y="593" class="b">owner’s order.</text>
-<use href="#built" x="923" y="609.1" class="built"/>
-<text x="936" y="615" class="b">With no deadlines.</text>
+<text x="936" y="582" class="b">Says what goes in which release, in the</text>
+<text x="936" y="604" class="b">owner’s order.</text>
 <text x="1320" y="593" class="b">Never cuts tests or review to be ready sooner.</text>
 <text x="1766" y="593" class="b">Sonnet 5.6</text>
 <path d="M780 626H1856" class="hair"/>

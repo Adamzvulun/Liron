@@ -232,7 +232,6 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <text x="1445.7" y="459" class="l">Nothing is released</text>
 <text x="1445.7" y="482" class="l">without the owner’s</text>
 <text x="1445.7" y="505" class="l">word.</text>
-<use href="#built" x="1432.7" y="525.7" class="built"/>
 <text x="1445.7" y="532" class="l">At most one a day.</text>
 <!-- Live -->
 <path d="M1676 240V340A90 10 0 0 0 1856 340V240A90 10 0 0 0 1676 240A90 10 0 0 0 1856 240" class="place"/>
@@ -319,9 +318,9 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <path d="M804 940H1340" class="hair"/>
 <path d="M815 956H957L968 981L957 1006H815L804 981Z" class="auto"/>
 <text x="886" y="987" class="sc">Limits</text>
-<use href="#built" x="985" y="969.7" class="built"/>
-<text x="998" y="976" class="l">on tests, on the team’s own tools, and</text>
-<text x="998" y="999" class="l">on releases a day.</text>
+<text x="998" y="976" class="l">on releases a day, and</text>
+<use href="#built" x="985" y="992.7" class="built"/>
+<text x="998" y="999" class="l">on tests and the team’s own tools.</text>
 
 <!-- What only the owner decides -->
 <rect x="1384" y="620" width="500" height="424" rx="6" class="zone"/>
