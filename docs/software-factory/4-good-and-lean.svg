@@ -234,7 +234,6 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <text x="1246" y="407" class="s">one batch a week</text>
 <text x="1480" y="407" class="b">only what is broken or unsafe goes first</text>
 <path d="M944 424H1856" class="hair"/>
-<use href="#built" x="931" y="447" class="built"/>
 <text x="944" y="453" class="b">Releases</text>
 <text x="1246" y="453" class="s">one a day</text>
 <text x="1480" y="453" class="b">only something broken for users goes first</text>
@@ -293,8 +292,7 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <text x="64" y="914" class="b"><tspan class="s">What the auditors let stand, because it caught something:</tspan> the review (on December 28 it sent</text>
 <text x="64" y="936" class="b">back 20 of 46), the full run of tests (8 of 95 failed) and the tests of a draft (20 of 183 failed).</text>
 <use href="#built" x="51" y="960.1" class="built"/>
-<text x="64" y="966" class="b"><tspan class="s">What goes:</tspan> the evaluation twice a day, the daily memory test, the release deadlines, tools and tests</text>
-<text x="64" y="988" class="b">nobody needs.</text>
+<text x="64" y="966" class="b"><tspan class="s">What goes:</tspan> the evaluation twice a day, the daily memory test, tools and tests nobody needs.</text>
 
 <!-- The numbers -->
 <rect x="916" y="540" width="968" height="504" rx="6" class="zone"/>
@@ -328,8 +326,7 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <text x="944" y="838" class="b">release notes, on December 26</text>
 <text x="1330" y="827" class="b"><tspan class="s">1,219</tspan></text>
 <text x="1466" y="827" class="b">none</text>
-<use href="#built" x="1647" y="821" class="built"/>
-<text x="1660" y="827" class="b">measured when it is in</text>
+<text x="1660" y="827" class="b">not measured</text>
 <path d="M944 852H1856" class="hair"/>
 <text x="944" y="877" class="b">The team’s own tools among finished</text>
 <text x="944" y="899" class="b">changes, in two days</text>

@@ -24,7 +24,7 @@ Vercel's project configuration has `git.deploymentEnabled`. It maps branch patte
 2. **Claude's working habits, to spend fewer of the rest:**
    - Fewer, larger PRs into `dev`, since each merge deploys the dev site once.
    - Docs that follow a merge (STATUS, HANDOFF, "released") ride in the next PR rather than their own.
-   - A release's notes and version number go in the feature's last PR, so a release costs two deploys (the merge into `dev` and the release into `main`), not four.
+   - A release's notes and version number go in the feature's last PR, so a release costs two deploys (the merge into `dev` and the release into `main`), not four. *(Amended 2026-12-28, #1817: they go on the [release’s branch](../process/DEPLOY.md#releasing), which doesn’t deploy; the two deploys are the release into `main` and `main` back into `dev`.)*
 
 ## Consequences
 
