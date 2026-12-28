@@ -235,7 +235,8 @@ function SayCheck({
     });
   };
 
-  if (step === 'reading') return slow ? <p className="arabic__note">One moment…</p> : null;
+  if (step === 'reading')
+    return slow ? <p className="arabic__note arabic__loading">One moment…</p> : null;
   if (step === 'unread')
     return (
       <p className="arabic__note" role="alert">
