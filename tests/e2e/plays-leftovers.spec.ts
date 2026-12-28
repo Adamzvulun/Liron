@@ -1067,6 +1067,12 @@ for (const [width, height, font] of [
     const words = '.square-next .hall-next__line';
     await expect.poll(() => unreadable(page, words, words)).toEqual([]);
     await warning.getByRole('button', { name: 'Reload' }).click({ trial: true, timeout: 3000 });
+    // Another machine’s letters can make the bar taller: the card still ends above it.
+    await page.addStyleTag({ content: '.square-next * { letter-spacing: 0.06em !important }' });
+    await expect.poll(() => unreadable(page, words, words)).toEqual([]);
+    const foot = await card.evaluate((el) => el.getBoundingClientRect().bottom);
+    const bar = page.locator('.square-next');
+    expect(foot).toBeLessThanOrEqual(await bar.evaluate((el) => el.getBoundingClientRect().top));
     // And Nour can still be read and answered.
     await expect.poll(() => unreadable(page, '.guide', '.guide [role="status"]')).toEqual([]);
     await card.getByRole('button', { name: 'Show me around' }).click();

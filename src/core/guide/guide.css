@@ -226,11 +226,32 @@
   }
 }
 
-/* Much larger text on a sideways phone, with a warning in the bar: the card ends above the bar, so
-   the warning and its “Reload” stay clear, and scrolls (#1700). In em, so never at ordinary sizes. */
+/* Much larger text on a sideways phone, with a warning in the bar: the bar takes a row under
+   everything else, so the card ends above it however tall its words are, and scrolls (#1700).
+   In em, so never at ordinary sizes. */
 @media (max-height: 14em) {
+  .city:not(.city--pan):has(.square-next__again):has(.guide--meet) {
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  }
+
+  .city:not(.city--pan):has(.square-next__again):has(.guide--meet) .city__overlay {
+    position: relative;
+    grid-area: 1 / 1;
+  }
+
+  .city:not(.city--pan):has(.square-next__again):has(.guide--meet) .square-next {
+    position: relative;
+    grid-area: 2 / 1;
+    justify-self: center;
+    inset: auto;
+    translate: none;
+    margin-bottom: 4px;
+  }
+
   .city:not(.city--pan):has(.square-next__again) .guide.guide--meet {
-    max-height: calc(100dvh - 4px - 2.6em);
+    position: absolute;
+    max-height: calc(100% - 8px);
   }
 
   /* Her buttons are whole beside the words as the card opens. */
