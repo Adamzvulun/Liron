@@ -746,8 +746,10 @@ export function CornerRoom({
     };
   }, []);
 
-  useLostSave(where, !visiting && !!layout && !decorating, () =>
-    setCozier(`Your last changes to the ${place.word} couldn’t be saved.`),
+  useLostSave(where, !visiting && !!layout && !decorating, (unanswered) =>
+    setCozier(
+      `Your last changes to the ${place.word} ${unanswered ? 'may not have been' : 'couldn’t be'} saved.`,
+    ),
   );
   const save = (room: Layout) => sendRoom(where, room, async () => onSave?.(room, where));
   // What Decorate starts from, when that is a save still unanswered and not the room shown.

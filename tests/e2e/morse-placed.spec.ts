@@ -3,6 +3,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, fadesDone, lineEndsSoon, pastDoubleTap, test } from './fixtures.ts';
 import characters from '../../content/morse/characters.json' with { type: 'json' };
 import {
+  award,
   listenForMorse,
   morseRuns,
   signedIn,
@@ -632,4 +633,24 @@ test('the question and the skipped chapters pass an accessibility scan and fit 3
   await expect(button(page, FACE_1)).toBeVisible();
   expect(await problems()).toEqual([]);
   expect(await sideways()).toBeLessThanOrEqual(0);
+});
+
+test('a skipped trial’s result says the contract its save paid (#1414, 99)', async ({ page }) => {
+  test.setTimeout(90_000);
+  await readyToRun(page);
+  await signedIn(page, [], [], PLACED);
+  await page.route('**/rest/v1/rpc/save_session_on', (route) =>
+    route.fulfill({
+      json: {
+        duplicate: false,
+        award: award(0, 1),
+        contracts_paid: ['habit-sessions'],
+        state_kept: true,
+        save_id: route.request().postDataJSON().p_session,
+      },
+    }),
+  );
+  await page.goto('/signal-tower?open=skipped');
+  await copy(page, 'Face the trial', false);
+  await expect(page.getByText('Daily contract done: +10 gold.')).toBeVisible();
 });

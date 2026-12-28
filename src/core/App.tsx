@@ -30,6 +30,8 @@ import { MessageForm } from './messages/MessageForm.tsx';
 import { MessageIcon } from './messages/MessageIcon.tsx';
 import { ErrorBoundary, PlaceBoundary, QuietBoundary } from './ErrorBoundary.tsx';
 import { Link } from './Link.tsx';
+import { lazyAgain } from './lazyAgain.tsx';
+import { loadAgain } from './loadAgain.ts';
 import { navigate, useHistoryState, usePath } from './router.ts';
 import { chestShelf } from './player/chests.ts';
 import { GoalReached } from './player/GoalReached.tsx';
@@ -61,6 +63,7 @@ import { guardButtons } from './player/useDialogFocus.ts';
 import { levelOf, openRoom } from './admin/room.ts';
 import { SETTINGS_PATH } from './player/path.ts';
 import { NEWS_PATH } from './news/path.ts';
+import { adminPart } from './admin/adminPart.ts';
 import { KeeperSheet } from './admin/KeeperSheet.tsx';
 import { useAdminListed } from './admin/keeper.ts';
 import { GUIDEBOOK_PATH, GuideContext } from './guide/context.ts';
@@ -107,22 +110,23 @@ if (nobodyIn) loadGateScreens().catch(() => {});
 
 const Welcome = lazy(() => import('./guide/Welcome.tsx').then((m) => ({ default: m.Welcome })));
 const PlaceCard = lazy(() => import('./guide/Welcome.tsx').then((m) => ({ default: m.PlaceCard })));
-const Guidebook = lazy(() =>
-  import('./guide/Guidebook.tsx').then((m) => ({ default: m.Guidebook })),
-);
+// The pages behind an ErrorBoundary: asked for again after a lost connection (#1414).
+const guidebookPart = loadAgain(() => import('./guide/Guidebook.tsx'), true);
+const Guidebook = lazyAgain(() => guidebookPart().then((m) => m.Guidebook));
 // With what its last rows call (#500): your data as a file, and deleting the account.
-const SettingsPage = lazy(() =>
-  Promise.all([import('./player/Settings.tsx'), import('./account/account.ts')]).then(([m, a]) => {
+const settingsPart = loadAgain(() => import('./player/Settings.tsx'), true);
+const accountPart = loadAgain(() => import('./account/account.ts'));
+const SettingsPage = lazyAgain(() =>
+  Promise.all([settingsPart(), accountPart()]).then(([m, a]) => {
     const account = supabase ? a.supabaseAccount(supabase) : undefined;
-    return {
-      default: (props: Parameters<typeof m.SettingsPage>[0]) => (
-        <m.SettingsPage account={account} {...props} />
-      ),
-    };
+    return (props: Parameters<typeof m.SettingsPage>[0]) => (
+      <m.SettingsPage account={account} {...props} />
+    );
   }),
 );
-const WhatsNew = lazy(() => import('./news/WhatsNew.tsx').then((m) => ({ default: m.WhatsNew })));
-const Admin = lazy(() => import('./admin/Admin.tsx').then((m) => ({ default: m.Admin })));
+const newsPart = loadAgain(() => import('./news/WhatsNew.tsx'), true);
+const WhatsNew = lazyAgain(() => newsPart().then((m) => m.WhatsNew));
+const Admin = lazyAgain(() => adminPart().then((m) => m.Admin));
 const Introduce = lazy(() => import('./guide/Welcome.tsx').then((m) => ({ default: m.Introduce })));
 const FirstPage = lazy(() =>
   import('./player/FirstPage.tsx').then((m) => ({ default: m.FirstPage })),
@@ -1090,15 +1094,13 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     return (
       <>
         <ErrorBoundary key="guidebook" inApp>
-          <Suspense fallback={null}>
-            <Guidebook
-              subjects={subjects}
-              onTour={() => {
-                navigate('/');
-                setAsked('welcome');
-              }}
-            />
-          </Suspense>
+          <Guidebook
+            subjects={subjects}
+            onTour={() => {
+              navigate('/');
+              setAsked('welcome');
+            }}
+          />
         </ErrorBoundary>
         {celebrations}
       </>
@@ -1127,9 +1129,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     return (
       <>
         <ErrorBoundary key="settings" inApp>
-          <Suspense fallback={null}>
-            <SettingsPage state={state} subjects={subjects} {...settingsActions} />
-          </Suspense>
+          <SettingsPage state={state} subjects={subjects} {...settingsActions} />
         </ErrorBoundary>
         {celebrations}
       </>
@@ -1139,9 +1139,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     return (
       <>
         <ErrorBoundary key="whats-new" inApp>
-          <Suspense fallback={null}>
-            <WhatsNew player={player} />
-          </Suspense>
+          <WhatsNew player={player} />
         </ErrorBoundary>
         {celebrations}
       </>
@@ -1151,12 +1149,10 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   if (path === ADMIN_PATH && !listed) {
     return (
       <ErrorBoundary key="admin" inApp>
-        <Suspense fallback={null}>
-          {/* The room without its sheet: the same guard against a double tap. */}
-          <div style={{ display: 'contents' }} onClickCapture={guardButtons}>
-            <Admin client={supabase ?? null} lost={<Lost />} services={services} />
-          </div>
-        </Suspense>
+        {/* The room without its sheet: the same guard against a double tap. */}
+        <div style={{ display: 'contents' }} onClickCapture={guardButtons}>
+          <Admin client={supabase ?? null} lost={<Lost />} services={services} />
+        </div>
       </ErrorBoundary>
     );
   }

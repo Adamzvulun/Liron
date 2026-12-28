@@ -124,6 +124,21 @@ for (const type of ['recovery', 'invite']) {
   });
 }
 
+test('with unsaved runs in two other tabs, it speaks of tabs (#1414, 123)', async ({ page }) => {
+  const other = await twoTabs(page);
+  const second = await page.context().newPage();
+  watchForCrashes(second);
+  await fakeSupabase(second, [], [], [], played, WORDS);
+  for (const tab of [page, second]) {
+    await tab.bringToFront();
+    if (tab === second) await tab.goto('/');
+    await unsavedRun(tab);
+  }
+  await other.bringToFront();
+  await other.goto(link('recovery'));
+  await expect(other.getByText(/Your progress in other tabs isn’t all saved yet/)).toBeVisible();
+});
+
 test('it asks about an Arabic lesson that didn’t save', async ({ page }) => {
   const other = await twoTabs(page, null);
   await cut(page);
