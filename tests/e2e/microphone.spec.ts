@@ -31,6 +31,8 @@ interface Mic {
   recorder: string[];
   /** The address of every recording played. */
   played: string[];
+  /** Every recording played, to see which still sound. */
+  sounds: HTMLMediaElement[];
   /** A recording goes on until it is stopped, so a take stays on. */
   loop: boolean;
   /** The focus was on the page's body at some frame since `watchFocus`. */
@@ -48,6 +50,7 @@ test.beforeEach(async ({ page }) => {
       tracks: [],
       recorder: [],
       played: [],
+      sounds: [],
       loop: false,
       lost: false,
     };
@@ -76,6 +79,7 @@ test.beforeEach(async ({ page }) => {
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
       mic.played.push(this.src);
+      mic.sounds.push(this);
       if (mic.loop) this.loop = true;
       return play.call(this);
     };
@@ -89,6 +93,8 @@ const read = (page: Page) =>
     const live = tracks.filter((t) => t.readyState === 'live').length;
     return { asked, recorder, played, lost, given: tracks.length, live };
   });
+const sounding = (page: Page) =>
+  page.evaluate(() => (window as unknown as MicWindow).mic.sounds.filter((a) => !a.paused).length);
 const asked = async (page: Page) => (await read(page)).asked;
 const recorder = async (page: Page) => (await read(page)).recorder;
 const played = async (page: Page) => (await read(page)).played;
@@ -486,6 +492,24 @@ test('Shadowing: “Stop”, then “Shadow” again while the browser still ask
   await expect.poll(() => live(page)).toBe(0);
 });
 
+test('Shadowing: “Stop” while the browser still asks also ends a “Hear it” that is playing', async ({
+  page,
+}) => {
+  await atShadowing(page);
+  await loopSound(page);
+  await page.getByRole('button', { name: /^▶ Hear it/ }).click();
+  await expect.poll(() => sounding(page)).toBe(1);
+  await asking(page);
+  await stopButton(page).click();
+  await expect.poll(() => sounding(page)).toBe(0);
+
+  await allowLate(page);
+  expect(await sounding(page)).toBe(0);
+  expect(await played(page), 'only “Hear it”').toHaveLength(1);
+  await expect(listenBack(page)).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'How did it go?' })).toHaveCount(0);
+});
+
 // 3. Leaving while the browser still asks.
 test('Shadowing: leave for the hall while the browser asks, then allow: silence, microphone off', async ({
   page,
@@ -509,7 +533,28 @@ test('Shadowing: leave for the hall while the browser asks, then allow: silence,
   expect(await played(page)).toHaveLength(1);
 });
 
-// 4. “Recording” only once it records.
+// 4. Nothing about the speaker while the browser asks: none plays yet.
+for (const fail of [null, 'NotReadableError'])
+  test(`Shadowing: “speak along” waits for the microphone’s answer (${fail ?? 'allowed'})`, async ({
+    page,
+  }) => {
+    await atShadowing(page);
+    await loopSound(page);
+    if (fail) await failNext(page, fail);
+    await asking(page);
+    await drawn(page);
+    await expect(page.getByText(/speak along with the speaker/i)).toHaveCount(0);
+    // The line comes into a live region that is already there, so it is read out.
+    const region = page.locator('.echo__shadow p[aria-live="polite"]');
+    await expect(region).toBeAttached();
+    await region.evaluate((p) => p.setAttribute('data-waited', ''));
+    await allow(page);
+    await expect(page.locator('p[data-waited]')).toHaveText(
+      fail ? 'Speak along with the speaker.' : RECORDING,
+    );
+  });
+
+// “Recording” only once it records.
 test('Shadowing: “Recording” isn’t said until the microphone is on', async ({ page }) => {
   await atShadowing(page);
   await loopSound(page);

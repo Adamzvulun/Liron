@@ -197,7 +197,9 @@ function ShadowCard({
   };
 
   const stop = () => {
-    if (rec.state !== 'starting') return player.stop();
+    // Either way: a “Hear it” pressed before Shadow may still be playing.
+    player.stop();
+    if (rec.state !== 'starting') return;
     // No speaker yet: this press of Shadow is over.
     run.current++;
     rec.stop();
@@ -249,9 +251,10 @@ function ShadowCard({
       )}
       {shadowing && (
         <p className="arabic__note" aria-live="polite">
+          {/* Nothing while the browser asks: no speaker plays yet (#1708). */}
           {rec.state === 'recording'
             ? 'Recording: speak along with the speaker.'
-            : 'Speak along with the speaker.'}
+            : rec.state !== 'starting' && 'Speak along with the speaker.'}
         </p>
       )}
       {!shadowing && takes === 0 && (
