@@ -37,6 +37,11 @@ test(
         'Your name, email, progress, settings, activity and the messages you send Adam, never your notes, recordings or pasted lyrics. Adam can also change your name, your daily goal and the stories you follow, give you gold or gems, and put you back at the start of a subject. Adam can block you from signing in, let you back in, and delete your account.',
       ),
     ).toBeVisible();
+    // No browser-blue flash on a tap (#1143).
+    await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCSS(
+      '-webkit-tap-highlight-color',
+      'rgba(0, 0, 0, 0)',
+    );
   },
 );
 
@@ -70,6 +75,10 @@ test('at 320 px with 200% text nothing scrolls sideways and no switch’s title 
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 800 });
+  // Before the text grows: at 200% every row is tall whatever it asks for.
+  await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible();
+  for (const row of await page.locator('.settings__row').all())
+    expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   await page.addStyleTag({
     content: ':root { font-size: 225%; }' /* twice the city's own 112.5% */,
   });
@@ -87,8 +96,6 @@ test('at 320 px with 200% text nothing scrolls sideways and no switch’s title 
     }),
   );
   expect(broken).toEqual([]);
-  for (const row of await page.locator('.settings__row').all())
-    expect((await row.boundingBox())?.height).toBeGreaterThanOrEqual(44);
   const closed = page.locator('main [aria-expanded="false"]');
   while (await closed.count()) await closed.first().click();
   await page.getByRole('button', { name: 'Create invite link' }).click();
