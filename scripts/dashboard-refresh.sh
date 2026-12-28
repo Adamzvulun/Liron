@@ -13,8 +13,11 @@
 #     and lists the files to publish, and those of the page to remove. A hard failure exits 1 and leaves
 #     <page> as it was. A chat that got no answer marks the page as not read only if it is listed or on
 #     the page; the others are counted on a line of their own.
+#     It also works out the workflow's scorecard for the last whole UTC day (scorecard.py, which runs
+#     why-lost.ts once a day); what it couldn't read is said and tried again, and stops nothing.
 #
 # words.json, each key optional: summary {done, now, stuck, next, you}; names, waitingWords,
-# issueTitles, issueKinds {number: text}; doing {chat id: text}; waitingExtra [{title, question, url}].
+# issueTitles, issueKinds {number: text}; doing {chat id: text}; waitingExtra [{title, question, url}];
+# judges "the blind judges' last verdict in one line", kept until the next.
 # The transcript is this project's newest one (run it from the chat's own directory) or --transcript.
 exec python3 -I "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/dashboard-refresh/main.py" "$@"

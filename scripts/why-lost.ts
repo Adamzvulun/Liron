@@ -4,7 +4,8 @@
 // It only reads. It also lists the faults found after a merge and the piece that brought each, as far
 // as somebody wrote it down: a new issue of the owner's with a line `Brought by: #N`, or a red
 // checkpoint's repair with the same line. And for each release's notes merged in that time, how long
-// finished pieces stood still while they were open (#1750).
+// finished pieces stood still while they were open (#1750). The summary's "Runs a merged piece" and
+// "Open to merge" lines and "Red dev" are read by the dashboard's scorecard (dashboard-refresh/).
 //   node scripts/why-lost.ts [YYYY-MM-DD | HOURS]    a day, or the last HOURS; 24 if nothing is said
 // Times are UTC. Exit 0, or 2 when something couldn't be read: what wasn't read is said, never 0.
 // GitHub calls: two or three per piece, one per CI run, one per failed job and a few lists. A finished
@@ -266,6 +267,11 @@ function spent(run: Run, jobs: Job[]) {
     return 'minutes unknown';
   return `${mins(times.reduce((n, t) => n + Math.max(0, t.end - t.start), 0))} job min`;
 }
+
+const median = (sorted: number[]) =>
+  ((sorted[Math.floor((sorted.length - 1) / 2)] ?? 0) +
+    (sorted[Math.ceil((sorted.length - 1) / 2)] ?? 0)) /
+  2;
 
 // --- the pieces ---
 
@@ -548,6 +554,7 @@ async function rounds(seen: ReturnType<typeof verdicts> | null) {
   let mergedRuns = 0;
   let merged = 0;
   let reds = 0;
+  const open: number[] = [];
   await Promise.all(
     scope.map(async (p) => {
       // A piece opened before the window has runs the window's list doesn't.
@@ -584,6 +591,7 @@ async function rounds(seen: ReturnType<typeof verdicts> | null) {
       if (isMerged) {
         merged++;
         mergedRuns += runs.length;
+        open.push(mergedAt(p) - Date.parse(p.created_at));
       }
       reds += read.filter((x) => x.failed).length;
       const count = (k: string) => read.filter((x) => x.kind === k).length;
@@ -652,9 +660,15 @@ async function rounds(seen: ReturnType<typeof verdicts> | null) {
     !seen || !seen.all.length
       ? 'Reviews and plays: unknown, none is recorded yet.'
       : `Reviews and plays: ${reviews.length} recorded, ${back} sent back${kinds.length ? ` (${kinds.join(', ')})` : ''}${seen.first > from ? `; unknown before ${at(seen.first)}, when the record starts` : ''}.`;
+  open.sort((a, b) => a - b);
+  // The slowest tenth: the last tenth of the list, one piece at least.
+  const slow = open[open.length - Math.ceil(open.length / 10)] ?? 0;
   return {
     summary: [
       `Runs a merged piece: ${merged ? `${(mergedRuns / merged).toFixed(1)} (${mergedRuns} runs, ${merged} pieces)` : 'no piece was merged'}; ${reds} red run(s) on the pieces listed.`,
+      merged
+        ? `Open to merge: middle ${hours(median(open))} h, slowest tenth from ${hours(slow)} h (${merged} pieces).`
+        : 'Open to merge: no piece was merged.',
       recorded,
     ],
     lines: [...pieces.flatMap((p) => p.lines), ...loose],
@@ -749,11 +763,7 @@ function waits() {
     .sort((a, b) => b.end - a.end);
   const times = mine.filter((w) => w.how === 'given').map((w) => w.end - w.asked);
   times.sort((a, b) => a - b);
-  const mid = times.length
-    ? ((times[Math.floor((times.length - 1) / 2)] ?? 0) +
-        (times[Math.ceil((times.length - 1) / 2)] ?? 0)) /
-      2
-    : 0;
+  const mid = median(times);
   const lost = mine.filter((w) => w.how !== 'given');
   const since = first > from ? ` Unknown before ${at(first)}, when the line’s history starts.` : '';
   const summary = times.length

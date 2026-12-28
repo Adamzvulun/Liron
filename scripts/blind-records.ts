@@ -202,7 +202,7 @@ function counted(line: string) {
 function parse(report: string) {
   const lines = report.split('\n').filter((l) => l && !l.startsWith('GitHub calls:'));
   if (!lines.shift()?.startsWith('Why time was lost, ')) throw new Error('not a why-lost report');
-  const summary = { red: '', runs: '', reviews: '', waits: '' };
+  const summary = { red: '', runs: '', open: '', reviews: '', waits: '' };
   const sections: Record<Section, string[]> = {
     red: [],
     rounds: [],
@@ -218,6 +218,7 @@ function parse(report: string) {
     } else if (at) sections[at].push(line);
     else if (line.startsWith('Red dev:')) summary.red = line;
     else if (line.startsWith('Runs a merged piece:')) summary.runs = line;
+    else if (line.startsWith('Open to merge:')) summary.open = line;
     else if (line.startsWith('Reviews and plays:')) summary.reviews = line;
     else if (line.startsWith('Waits for a place:')) summary.waits = line;
     else throw new Error(`a line this script doesn’t know: ${line}`);
@@ -420,6 +421,7 @@ export function blind(days: [Day, Day]) {
       ...(left.length ? [unjudged] : []),
       ...(out.red ? [] : [m.mask(summary.red)]),
       m.mask(summary.runs).replace(/\d+(?= red run\(s\))/, String(work.reds)),
+      m.mask(summary.open),
       ...(out.reviews ? [] : [m.mask(summary.reviews)]),
       ...(out.waits ? [] : [m.mask(summary.waits)]),
       ...(out.red
