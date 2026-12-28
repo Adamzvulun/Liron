@@ -56,7 +56,7 @@ On a pull request into `dev`, `scripts/browser-scope.sh` skips the browser steps
 A release and the checkpoint skip nothing. A list that can’t be made fails the job. Before adding to it, check that neither the build, `playwright.config.ts` nor a spec reads the file.
 
 ## Tests of the team’s own tools (#1816)
-The test files named in `scripts/tool-tests.sh` judge only the scripts, hooks and workflows. A pull request into `dev`, and the test of a merge into it, leave them out when every changed file is in `src/`, `content/`, `api/`, `supabase/`, `public/`, `art/` or `welcome/`, or is `index.html`, `vercel.json` or `playwright.config.ts`, and none is a `tsconfig` or `.gitignore`. Anything else, a pull request into `main`, the checkpoint and a list that can’t be read run all. A new test file runs until it is named there.
+The test files named in `scripts/tool-tests.sh` judge only the scripts, hooks and workflows. A pull request into `dev`, and the test of a merge into it, leave them out when every changed file is in `src/`, `content/`, `api/`, `supabase/`, `public/`, `art/`, `welcome/` or `docs/` (not `docs/process/` or `docs/archive/`), is `index.html`, `vercel.json` or `playwright.config.ts`, or is a test in `tests/` that isn’t on the list (`*.test.ts`, `tests/e2e/*.spec.ts`). Anything else (a helper or configuration in `tests/`, a `tsconfig`, `.gitignore`), a pull request into `main`, the checkpoint and a list that can’t be read run all. A new test file runs until it is named there.
 
 ## When `dev` has moved since the green run (#1236)
 When `dev` has moved, `scripts/merge-when-green.sh` makes the merge of today’s `dev` and the reviewed commit, pushes it to `claude/premerge-<pr>` and waits for `check` and `races` on it (`premerge.yml`).

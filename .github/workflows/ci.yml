@@ -72,7 +72,7 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
-      # A change to the game alone leaves out the tests of the team's own tools (scripts/tool-tests.sh),
+      # A change to the game, its docs or other tests alone leaves out the tests of the team's own tools (scripts/tool-tests.sh),
       # on a pull request into dev and on premerge.yml's merge into dev (its first parent is dev's tip).
       - id: unit
         env:

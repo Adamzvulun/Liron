@@ -71,6 +71,13 @@ describe('scripts/tool-tests.sh', () => {
     'index.html',
     'vercel.json',
     'playwright.config.ts',
+    // And, since they can't turn a listed test red: the game's docs and the other tests.
+    'docs/game/guide-words.md',
+    'docs/decisions/0001-a.md',
+    'docs/README.md',
+    'tests/version.test.ts',
+    'tests/a-new-one.test.ts',
+    'tests/e2e/a.spec.ts',
   ])('leaves the listed tests out when only %s changed', (file) => {
     merged(file);
     expect(ask().stdout).toBe(excludes);
@@ -79,11 +86,17 @@ describe('scripts/tool-tests.sh', () => {
 
   it.each([
     'scripts/places.sh',
-    'tests/a.test.ts',
-    'tests/e2e/a.spec.ts',
+    'tests/pulse.test.ts',
+    'tests/tool-tests.test.ts',
+    'tests/polled.ts',
+    'tests/e2e/fake-supabase.ts',
+    'tests/rough-hands/playwright.config.ts',
     '.claude/hooks/a.sh',
     '.github/workflows/ci.yml',
     'docs/process/CI.md',
+    // delete-branches.test.ts reads the real list there.
+    'docs/archive/branches-2026-12-26.md',
+    'docs/tsconfig.json',
     'plugins/a/b.ts',
     'package.json',
     'package-lock.json',
@@ -176,11 +189,14 @@ describe('ci.yml’s unit test step', () => {
   });
 });
 
-// The guard on the list: no named test reads the game. It sees the usual ways, not every one.
-const GAME = String.raw`(?:(?:src|content|api|supabase|public|art|welcome|playwright\.config|vite\.config)\b|index\.html|vercel\.json)`;
+// The guard on the list: no named test reads what may change without it. It sees the usual ways,
+// not every one. A helper such as ./polled.ts may be imported: it isn't a test, so it runs all.
+const GAME = String.raw`(?:(?:src|content|api|supabase|public|art|welcome|playwright\.config|vite\.config)\b|index\.html|vercel\.json|docs(?!\W+(?:process|archive)\b)\b|tests(?:['"]|/e2e['"]|/[\w./-]*\.(?:test|spec)\.ts))`;
+const READ = String.raw`\b(?:readFileSync|readdirSync|globSync|copyFileSync|cpSync|resolve)\(\s*'`;
 const READS = [
   String.raw`(?:from|import\()\s*'\.\./${GAME}`,
-  String.raw`\b(?:readFileSync|readdirSync|globSync|copyFileSync|cpSync|resolve)\(\s*'${GAME}`,
+  String.raw`(?:from|import\()\s*'\./[\w./-]*\.(?:test|spec)\b`,
+  String.raw`${READ}${GAME}`,
   String.raw`\bjoin\((?:root|import\.meta\.dirname, '\.\.'),\s*'${GAME}`,
 ].map((pattern) => new RegExp(pattern));
 const readsGame = (source: string) => READS.some((pattern) => pattern.test(source));
@@ -192,16 +208,36 @@ describe('the list', () => {
     expect(listed.filter((file) => !existsSync(file))).toEqual([]);
   });
 
-  it('names none that reads the game', () => {
-    expect(listed.filter((file) => readsGame(readFileSync(file, 'utf8')))).toEqual([]);
+  it('names none that reads the game, its docs or another test', () => {
+    // Not this file: its samples below are what the guard refuses.
+    const others = listed.filter((file) => file !== 'tests/tool-tests.test.ts');
+    expect(others.filter((file) => readsGame(readFileSync(file, 'utf8')))).toEqual([]);
   });
 
-  // The tests that do read it show that the guard sees them.
-  it.each(['step-numbers', 'milestone-probe', 'phone-specs', 'endings', 'version'])(
-    'would refuse %s',
-    (name) => {
-      expect(readsGame(readFileSync(`tests/${name}.test.ts`, 'utf8'))).toBe(true);
-      expect(listed).not.toContain(`tests/${name}.test.ts`);
-    },
-  );
+  // Written out here: a listed test may not read the tests that really do this.
+  it.each([
+    `import { a } from '../src/core/a';`,
+    `await import('../playwright.config');`,
+    `readFileSync('content/a.json')`,
+    `join(root, 'docs', 'game', 'guide-words.md')`,
+    `readFileSync('docs/decisions/0001-a.md')`,
+    `readdirSync('docs')`,
+    `readFileSync('tests/version.test.ts')`,
+    `readdirSync('tests')`,
+    `resolve('tests/e2e/a.spec.ts')`,
+    `join(import.meta.dirname, '..', 'tests', 'e2e')`,
+    `import { a } from './version.test';`,
+  ])('would refuse %s', (line) => {
+    expect(readsGame(line)).toBe(true);
+  });
+
+  it.each([
+    `import { POLLED } from './polled.ts';`,
+    `readFileSync('docs/process/CI.md')`,
+    `join(root, 'docs', 'process')`,
+    `readFileSync('.github/workflows/ci.yml')`,
+    `readFileSync('docs/archive/branches.md')`,
+  ])('lets %s be', (line) => {
+    expect(readsGame(line)).toBe(false);
+  });
 });

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# The tests in tests/ that judge only the team's own tools (#1816): no change to the game can turn
-# one red, so they are left out when nothing else changed. A test not named here always runs.
+# The tests in tests/ that judge only the team's own tools (#1816): no change to the game, its docs
+# or another test can turn one red, so they are left out when nothing else changed. A test not named here always runs.
 # tests/tool-tests.test.ts fails a named one that starts to read the game's files.
-# Prints an `--exclude` for each when every file changed from <base> to <head> is the game's, else
+# Prints an `--exclude` for each when every file changed from <base> to <head> is one of those, else
 # nothing: all tests run. So does a list of changes that is empty or can't be read.
 # usage: tool-tests.sh <base> [<head>]
 set -uo pipefail
@@ -15,11 +15,16 @@ TOOL_TESTS=(
 changed=$(git diff --name-only --no-renames "${1:?usage: tool-tests.sh <base> [<head>]}" "${2:-HEAD}" --) || exit 0
 [ -n "$changed" ] || exit 0
 while IFS= read -r file; do
-  # Only the game's own paths: whatever else changed, or a path nobody thought of, runs everything.
+  # Only what no named test reads: whatever else changed, or a path nobody thought of, runs
+  # everything. In tests/ that is another test; a helper or a configuration runs everything.
   case $file in
-    *tsconfig*.json | *.gitignore) exit 0 ;;
+    *tsconfig*.json | *.gitignore | docs/process/* | docs/archive/* | tests/*config*) exit 0 ;;
+    tests/*.test.ts)
+      name=${file#tests/}
+      [[ " ${TOOL_TESTS[*]} " != *" ${name%.test.ts} "* ]] || exit 0
+      ;;
     src/* | content/* | api/* | supabase/* | public/* | art/* | welcome/* | index.html | \
-      vercel.json | playwright.config.ts) ;;
+      vercel.json | playwright.config.ts | docs/* | tests/e2e/*.spec.ts) ;;
     *) exit 0 ;;
   esac
 done <<<"$changed"
