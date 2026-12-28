@@ -5,7 +5,7 @@ import { expect, fadesDone, test } from './fixtures.ts';
 import { lessonWord, signedIn } from './fake-supabase.ts';
 
 // Four volume sliders in Settings (#1531). Loudness is read where it sounds: the peak of what
-// reaches the speakers, a recording's `volume`, and the YouTube player's `setVolume`.
+// reaches the speakers, and a recording's `volume`. The YouTube player's is in youtube.test.ts.
 
 // Chromium's fake microphone, for the player's own recordings.
 test.use({

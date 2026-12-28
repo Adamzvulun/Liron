@@ -289,14 +289,11 @@ test('Shadowing: leave for the hall while the browser asks, then allow: silence,
   expect(await played(page)).toHaveLength(1);
 });
 
-/** Recordings can't be loaded while `broken`. */
+/** From now on, recordings can't be loaded. */
 async function breakRecordings(page: Page) {
-  const state = { broken: true };
-  await page.route('**/storage/v1/object/sign/private-media/**', (route) => {
-    if (!state.broken || route.request().method() !== 'GET') return route.fallback();
-    return route.abort('internetdisconnected');
-  });
-  return state;
+  await page.route('**/storage/v1/object/sign/private-media/**', (route) =>
+    route.request().method() === 'GET' ? route.abort('internetdisconnected') : route.fallback(),
+  );
 }
 
 /** A take whose speaker couldn't play: its recorder is done, and the screen has caught up. */

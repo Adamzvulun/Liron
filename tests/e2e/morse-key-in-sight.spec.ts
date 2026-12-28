@@ -1,12 +1,16 @@
 import type { Locator, Page } from '@playwright/test';
 import { codeFor } from '../../src/subjects/morse/code.ts';
 import { safari } from './engine.ts';
-import { expect, test } from './fixtures.ts';
-import { signedIn } from './fake-supabase.ts';
+import { expect, pastDoubleTap, test } from './fixtures.ts';
+import { wireRelay } from './fake-realtime.ts';
+import { friendCard, signedIn } from './fake-supabase.ts';
+import { messageServer } from './message-server.ts';
+import { movableClock, moveClock } from './moved-clock.ts';
 
 // The key is in sight wherever a player keys (#1557, docs/design/morse-key-v0): the key, the
 // letter to key now, what the tower read and Done stand on one screen with no scroll, and a long
-// text moves along instead of pushing the key down.
+// text moves along instead of pushing the key down. Also here: what a thumb that slips off the key,
+// or the message form, must not lose.
 
 const KOCH = 'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X';
 const beginner = { unlocked: 6, met: [...'KMURES'], trials: [], sending: { drills: 0, ditMs: 60 } };
@@ -82,8 +86,8 @@ async function settled(page: Page, check: () => Promise<string[]>) {
   return found;
 }
 
-async function openDrill(page: Page) {
-  await signedIn(page, [], [], beginner);
+async function openDrill(page: Page, state: object = beginner) {
+  await signedIn(page, [], [], state);
   await page.goto('/signal-tower?open=sending');
   await button(page, 'Sit at the key').click();
   await expect(letter(page)).toBeVisible();
@@ -192,8 +196,14 @@ test('the Lamp Signal on the smallest phone: key, letter, reading and Done on on
       expect.soft(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(43.5);
       boxes.push(box);
     }
-    const [, , last, pad] = boxes;
-    if (!last || !pad) throw new Error('four boxes');
+    const [, hear, last, pad] = boxes;
+    if (!hear || !last || !pad) throw new Error('four boxes');
+    // A thumb that slips off the bottom of the key lands on Hear it, which loses nothing (#1598).
+    const [x, y] = [pad.x + pad.width / 2, pad.y + pad.height + 30];
+    expect(
+      x >= hear.x && x <= hear.x + hear.width && y >= hear.y && y <= hear.y + hear.height,
+      'Hear it is under the middle of the key',
+    ).toBe(true);
     const apart = Math.max(
       pad.x - (last.x + last.width),
       last.x - (pad.x + pad.width),
@@ -276,4 +286,78 @@ test('a save that fails while you key says so, doesn’t push the key, and Try a
   await page.getByRole('button', { name: 'Try again' }).dispatchEvent('click');
   await expect(page.getByText('It’s saved now.')).toBeVisible();
   expect.soft(await stand(), 'once it is saved').toEqual(before);
+});
+
+// Where there is no Hear it, nothing is under the middle of the key (#1598, reached the live site).
+// A finger, not a mouse: a phone gives a tap near a button to that button.
+test('on the wire, a tap just under the middle of the key keeps your line and sends nothing', async ({
+  page,
+}) => {
+  const relay = wireRelay();
+  await relay.connect(page);
+  await signedIn(page, [], [], listener, [], {
+    fellowship: {
+      friends: [friendCard('00000000-0000-0000-0000-0000000000b2', 'Basma')],
+    },
+  });
+  await page.goto('/signal-tower?open=wire');
+  await button(page, 'Open a line to Basma').click();
+  await expect(page.getByRole('status').filter({ hasText: 'Waiting for Basma' })).toBeVisible();
+  const mine = page.locator('.send__desk .send__read-text');
+  await page.keyboard.press('Space', { delay: 80 });
+  await expect(mine).toHaveText('E');
+  const sent = relay.sent.length;
+  await key(page).evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  const pad = await key(page).boundingBox();
+  if (!pad) throw new Error('no key');
+  await page.touchscreen.tap(pad.x + pad.width / 2, pad.y + pad.height + 30);
+  await page.waitForTimeout(300);
+  await expect(button(page, 'Hang up')).toBeVisible();
+  await expect(mine).toHaveText('E');
+  expect(relay.sent.length).toBe(sent);
+});
+
+/** A slow hand's dit, so that a player can reach the form and back within a letter's gap. */
+const SLOW = 280;
+
+// The message form stops a lesson's clock (#1574, reached the live site).
+test('a letter half keyed on the brass key is there after the message form (#1574)', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await movableClock(page);
+  await messageServer(page);
+  // K and M only: whatever the line starts with has two presses or more.
+  await openDrill(page, { unlocked: 2, met: ['K', 'M'], sending: { drills: 0, ditMs: 60 } });
+  // Past the double tap a screen just opened takes no press in.
+  await pastDoubleTap(page);
+  const mine = page.locator('.send__desk .send__read-text');
+  await expect(mine).toHaveText('…');
+  const line = (await page.locator('.send__target').getAttribute('aria-label')) ?? '';
+  const asked = line.replace('Key: ', '')[0] ?? '';
+  const code = [...(codeFor(asked) ?? '')];
+  expect(code.length, `“${asked}” has two presses`).toBeGreaterThan(1);
+  await key(page).scrollIntoViewIfNeeded();
+  const pad = await key(page).boundingBox();
+  if (!pad) throw new Error('no key');
+  await page.mouse.move(pad.x + pad.width / 2, pad.y + pad.height / 2);
+  const press = async (element: string) => {
+    await page.mouse.down();
+    await page.waitForTimeout(element === '.' ? SLOW : 3 * SLOW);
+    await page.mouse.up();
+  };
+  for (const [i, element] of code.slice(0, -1).entries()) {
+    if (i) await page.waitForTimeout(SLOW);
+    await press(element);
+  }
+  const form = page.getByRole('dialog', { name: 'Report a problem or send an idea' });
+  await page.locator('.message-icon').click();
+  await expect(form).toBeVisible();
+  await moveClock(page, 600_000);
+  await form.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(form).toHaveCount(0);
+  await page.mouse.move(pad.x + pad.width / 2, pad.y + pad.height / 2);
+  await press(code.at(-1) ?? '');
+  // One letter, and the one asked: not the start of it read as one, and the rest as another.
+  await expect(mine).toHaveText(asked);
 });

@@ -401,7 +401,7 @@ test('on a small phone every card fits, and the longest round’s keys are all i
   page,
 }) => {
   test.setTimeout(120_000);
-  await player(page);
+  const sent = await player(page);
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('/signal-tower?open=koch');
   await expect(button(page, OFFER)).toBeVisible();
@@ -430,4 +430,7 @@ test('on a small phone every card fits, and the longest round’s keys are all i
   await press(page, button(page, EARLIER));
   await expect(theBeginning(page)).toBeVisible();
   await fits(page);
+  // The very beginning is a new player’s place: the space they tried isn’t kept.
+  await startAt(page, theBeginning(page));
+  await savedOnce(page, sent, at(0, 10));
 });

@@ -1,8 +1,23 @@
+import type { Page } from '@playwright/test';
 import { MORSE_CHARS } from '../../src/subjects/morse/code.ts';
 import { expect, lineEndsSoon, test } from './fixtures.ts';
 import { signedIn, type SubjectCall } from './fake-supabase.ts';
 import { doubleOntoResult } from './second-tap.ts';
 import { hiddenKeys } from './phone-keys.ts';
+
+/** Presses `key` the moment `words` are first drawn, before anything that runs after painting. */
+const pressAsItAppears = (page: Page, words: string, key: string) =>
+  page.evaluate(
+    ([words, key]) => {
+      const seen = new MutationObserver(() => {
+        if (!document.body.textContent?.includes(words)) return;
+        seen.disconnect();
+        window.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+      });
+      seen.observe(document.body, { childList: true, subtree: true, characterData: true });
+    },
+    [words, key] as const,
+  );
 
 test('a short round: words play, you copy them, the round is saved', async ({ page }) => {
   test.setTimeout(60_000);
@@ -18,13 +33,16 @@ test('a short round: words play, you copy them, the round is saved', async ({ pa
     .click();
   await expect(page.getByRole('heading', { name: 'The Codebook' })).toBeVisible();
   await expect(page.getByText(/\d+ words open/)).toBeVisible();
+  // The first letter is typed the moment it is asked for: it is kept (#1360).
+  await pressAsItAppears(page, 'type what you heard', 'a');
   await page.getByRole('button', { name: 'Start a round' }).click();
 
   for (let i = 1; i <= 3; i++) {
     await expect(page.getByText(`Word ${i} of 3 · type what you heard`)).toBeVisible({
       timeout: 10_000,
     });
-    await page.keyboard.press('a');
+    if (i === 1) await expect(page.getByTestId('copied')).toHaveText('A');
+    else await page.keyboard.press('a');
     await page.keyboard.press('Enter');
     await expect(page.getByText(/^Right\.|You copied A\./)).toBeVisible();
     await page.keyboard.press('Enter');
@@ -71,6 +89,7 @@ test('the callsign rush opens with a digit, and saves its score', async ({ page 
   await signedIn(page, [], calls, { unlocked: 24, met: [...koch], trials: [1, 2] });
   await lineEndsSoon(page, 0.5);
   await page.goto('/signal-tower?open=words&run=short');
+  await pressAsItAppears(page, 'type the call', 'k');
   await page.getByRole('button', { name: 'Start the rush' }).click();
 
   for (let i = 1; i <= 3; i++) {
@@ -79,7 +98,8 @@ test('the callsign rush opens with a digit, and saves its score', async ({ page 
     ).toBeVisible({
       timeout: 10_000,
     });
-    await page.keyboard.press('k');
+    if (i === 1) await expect(page.getByTestId('copied')).toHaveText('K');
+    else await page.keyboard.press('k');
     await page.keyboard.press('5');
     await page.keyboard.press('Enter');
   }
@@ -142,5 +162,16 @@ test.describe('the Codebook with every letter, on the smallest phone', () => {
       timeout: 10_000,
     });
     expect(await hiddenKeys(page, ['.words__typed', '.words__send'])).toEqual([]);
+
+    await test.step('the rush too, with the line about the last call', async () => {
+      await page.goto('/signal-tower?open=words');
+      await page.getByRole('button', { name: 'Start the rush' }).click();
+      const key = page.locator('.lesson__pad').getByRole('button', { name: 'K', exact: true });
+      await expect(key).toBeEnabled({ timeout: 10_000 });
+      await key.click();
+      await page.getByRole('button', { name: 'Answer' }).click();
+      await expect(page.locator('.words__flash')).toBeVisible();
+      expect(await hiddenKeys(page, ['.words__flash', '.words__send'])).toEqual([]);
+    });
   });
 });

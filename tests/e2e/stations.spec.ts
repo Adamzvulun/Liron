@@ -61,7 +61,8 @@ const doubled = (page: Page) =>
 const wordRows = (pack.items[0]?.data.words ?? []).slice(0, 8).map((w, i) => ({
   ...deckWord(
     i + 1,
-    ['نعم', 'لا', 'شكرا', 'عفوا', 'آسف', 'مرحبا', 'صباح', 'أهلا'][i] ?? '',
+    // The widest words of the lexicon, as the big word and as answers (#1208).
+    ['فَلَسْطِينِي', 'مُسْتَشْفَى', 'المايْكْروْويْف', 'مُوسِيقَى', 'شَخْصِيِّة', 'مُسَاعَدِة', 'مُسْتَقْبَل', 'مَوْضُوع'][i] ?? '',
     w.gloss,
   ),
   item_id: w.deck,
@@ -185,13 +186,20 @@ test('the chat’s Arabic keys hold their letters, and the line shows what you t
 /** The first set's phrases, each met, at 200% text on the smallest phone, up to the first question. */
 async function toUnderstand(page: Page) {
   await page.setViewportSize({ width: 320, height: 839 });
-  await signedIn(page, [], [], { phraseSet: 1 }, GREETINGS);
+  // One of the deck’s ten is a wide word (#1208).
+  const rows = GREETINGS.map((row, i) =>
+    i === 0 ? { ...row, data: { ...row.data, arabic: 'المايْكْروْويْف' } } : row,
+  );
+  await signedIn(page, [], [], { phraseSet: 1 }, rows);
   await page.goto('/caravanserai?open=phrases');
   await page.getByRole('button', { name: 'Meet the phrases' }).click();
   await textAt(page, 200);
   // Quick paging is no double tap: every press of "Next" is taken.
-  for (let i = 1; i <= 15; i++)
+  for (let i = 1; i <= 15; i++) {
+    await expect(page.getByText(`Meet a phrase · ${i} of 15`)).toBeVisible();
+    await fits(page, `meet ${i}`);
     await page.getByRole('button', { name: i < 15 ? 'Next' : 'Start practice' }).click();
+  }
   await expect(page.getByText('Understand · 1 of 15')).toBeVisible();
 }
 
