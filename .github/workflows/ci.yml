@@ -72,8 +72,22 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
+      # A change to the game alone leaves out the tests of the team's own tools (scripts/tool-tests.sh),
+      # on a pull request into dev and on premerge.yml's merge into dev (its first parent is dev's tip).
       - id: unit
-        run: npm test
+        env:
+          UNIT_ONLY: ${{ inputs.unit-only }}
+        run: |
+          leave=''
+          if { [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$GITHUB_BASE_REF" = dev ]; } ||
+            { [ "$UNIT_ONLY" = true ] && [[ $(git log -1 --format=%s) == *' into dev' ]]; }; then
+            # HEAD is a merge commit and its first parent the base; with none to read, everything runs.
+            if git rev-parse -q --verify 'HEAD^2' >/dev/null; then
+              leave=$(bash scripts/tool-tests.sh 'HEAD^1')
+            fi
+          fi
+          # shellcheck disable=SC2086 # one argument to a line, no spaces
+          npm test -- $leave
       # The checkpoint again, fourteen hours ahead: a test that counts days in UTC fails there.
       - if: github.event_name == 'push' && !inputs.unit-only
         run: npm test

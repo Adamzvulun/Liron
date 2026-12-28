@@ -6,7 +6,7 @@ What runs on GitHub and what you run yourself. The numbers and history behind th
 
 | Job | What | PR that [can’t reach the app](#what-skips-the-browser-1109) |
 |---|---|---|
-| `check` | `npm audit` on what ships (high or critical fails; [RUNNING](RUNNING.md#updating-dependencies)), lint, types, unit and database tests, [the new tests on the old code](#new-tests-fail-on-the-old-code-first-1088), changed tests in a far time zone, a build, the [first load’s limit](SPEED.md) | runs |
+| `check` | `npm audit` on what ships (high or critical fails; [RUNNING](RUNNING.md#updating-dependencies)), lint, types, unit and database tests ([not always those of the team’s tools](#tests-of-the-teams-own-tools-1816)), [the new tests on the old code](#new-tests-fail-on-the-old-code-first-1088), changed tests in a far time zone, a build, the [first load’s limit](SPEED.md) | runs |
 | `browser (1 of 8)` to `(8 of 8)` | the browser tests but `@timing`, with [one more try](#no-hidden-retries-1087); [how they are split](#cost) | skipped |
 | `browser (timing)` | the `@timing` tests, alone on one worker | skipped |
 | `browser (changed specs …)` | the changed spec files, [five times each](#no-hidden-retries-1087): 2 jobs, 3 on a draft; [not again after a green draft](#a-draft-runs-less-1393) | skipped |
@@ -54,6 +54,9 @@ On a pull request into `dev`, `scripts/browser-scope.sh` skips the browser steps
 - `scripts/why-lost.ts`, `scripts/blind-records.ts`, `scripts/dashboard-refresh/` and `.github/workflows/delete-branches.yml`.
 
 A release and the checkpoint skip nothing. A list that can’t be made fails the job. Before adding to it, check that neither the build, `playwright.config.ts` nor a spec reads the file.
+
+## Tests of the team’s own tools (#1816)
+The test files named in `scripts/tool-tests.sh` judge only the scripts, hooks and workflows. A pull request into `dev`, and the test of a merge into it, leave them out when every changed file is in `src/`, `content/`, `api/`, `supabase/`, `public/`, `art/` or `welcome/`, or is `index.html`, `vercel.json` or `playwright.config.ts`, and none is a `tsconfig` or `.gitignore`. Anything else, a pull request into `main`, the checkpoint and a list that can’t be read run all. A new test file runs until it is named there.
 
 ## When `dev` has moved since the green run (#1236)
 When `dev` has moved, `scripts/merge-when-green.sh` makes the merge of today’s `dev` and the reviewed commit, pushes it to `claude/premerge-<pr>` and waits for `check` and `races` on it (`premerge.yml`).

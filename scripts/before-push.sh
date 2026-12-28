@@ -95,6 +95,11 @@ unit() {
     fi
   fi
   files=$(printf '%s\n' "$more" "$reached" | sed "s|^$PWD/||; /^$/d" | sort -u)
+  # As GitHub: a change to the game alone leaves out the tests of the team's own tools (#1816).
+  local leave from
+  from=$(git merge-base origin/dev HEAD) && commit || return 1
+  leave=$(bash scripts/tool-tests.sh "$from" "$head" | sed 's/^--exclude=//') || return 1
+  if [ -n "$leave" ]; then files=$(grep -vxF "$leave" <<<"$files") || [ $? = 1 ] || return 1; fi
   # With no file named, vitest would run the whole suite.
   [ -n "$files" ] || return 0
   # shellcheck disable=SC2086 # test paths have no spaces
