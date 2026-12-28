@@ -44,6 +44,16 @@ describe('the Night Watch (#179)', () => {
     );
   });
 
+  it('a first watch that fails leaves the trial unpassed', async () => {
+    const saveSession = vi.fn<SubjectApi['saveSession']>().mockResolvedValue(undefined);
+    const api = { saveSession } as unknown as SubjectApi;
+    const fail = watchResult(attempts(17));
+    const next = applyWatch(NEW_PROGRESS, fail);
+    expect(next.rankTrials).toEqual(NEW_PROGRESS.rankTrials);
+    await reportWatch(api, NEW_PROGRESS, next, fail, 60);
+    expect(saveSession.mock.calls[0]?.[0]).toMatchObject({ xp: 10, events: [] });
+  });
+
   it('saves a first pass with its event and 60 XP; later watches earn 10', async () => {
     const saveSession = vi.fn<SubjectApi['saveSession']>().mockResolvedValue(undefined);
     const api = { saveSession } as unknown as SubjectApi;
