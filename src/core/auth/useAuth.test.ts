@@ -114,6 +114,30 @@ it('a link that waited still leads to “Set your password”', async () => {
   await vi.waitFor(() => expect(set).toHaveBeenCalledWith({ status: 'setPassword', session }));
 });
 
+it('a tab left on “Set your password” ends the kept copy only as its link opens (#1111)', async () => {
+  vi.stubGlobal('window', {
+    location: { hash: '' },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  });
+  const device = new Map([[KEPT, entry('B')]]);
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => device.get(k) ?? null,
+    setItem: (k: string, v: string) => void device.set(k, v),
+    removeItem: (k: string) => void device.delete(k),
+  });
+  const session = { user: { id: 'B' } };
+  page.linked = true;
+  page.getSession = async () => ({ data: { session } });
+  useAuth();
+  await vi.waitFor(() => expect(set).toHaveBeenCalledWith({ status: 'setPassword', session }));
+  expect(device.size).toBe(0);
+  // Another tab keeps that account again; this one only hears of its session.
+  device.set(KEPT, entry('B', 'later'));
+  page.hear('TOKEN_REFRESHED', session);
+  expect(device.size).toBe(1);
+});
+
 // auth-js tells every tab of a reset link opened in one of them (#1440).
 it('a reset link opened in another tab doesn’t ask this one for a password', async () => {
   vi.stubGlobal('window', {

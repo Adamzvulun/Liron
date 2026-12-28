@@ -144,8 +144,9 @@ PLACES='def n: type == "number" and . == floor and . >= 0 and . < 1e12;
   def clock: strftime("%H:%M UTC");'
 
 # The `Rests until` line, judged for keep-going.sh and pulse.sh: "" without one, {until} while it
-# holds (at most 55 minutes ahead, and it names what for), else {unfit}: what is wrong with it. The
-# line is GitHub text: matched and compared, never run, and only the matched time comes out.
+# holds (it names what for, at most 2 hours ahead: the chat’s report loop ends by then and wakes it),
+# else {unfit}: what is wrong with it. The line is GitHub text: matched and compared, never run, and
+# only the matched time comes out.
 REST='def rest($now): if . == "" or . == null then "" else
   (capture("^(?<until>[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}) UTC(?<for>$|,.*)") // null) as $m
   # A date that doesn’t exist fails here, or comes back as another one.
@@ -154,7 +155,7 @@ REST='def rest($now): if . == "" or . == null then "" else
   | if $end == null then {unfit: "can’t be read (write `YYYY-MM-DD HH:MM UTC, for <what>`)"}
     elif $m.for | test("^, for .*[[:alnum:]]") | not then {unfit: "names nothing to wait for after `for`"}
     elif $end <= $now then {unfit: "has passed"}
-    elif $end - $now > 3300 then {unfit: "is more than 55 minutes ahead"}
+    elif $end - $now > 7200 then {unfit: "is more than 2 hours ahead"}
     else {until: "\($m.until) UTC"} end end;'
 # A clock that can’t be read is 0: every line is then too far ahead, and holds nobody.
 clock() {
