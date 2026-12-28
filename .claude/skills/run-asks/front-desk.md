@@ -42,14 +42,14 @@ Private repository `waymark-memory`, beside this one (`scripts/memory.sh`: its h
 - **`decisions.md`:** Adam's words with the question, under `## YYYY-MM-DD HH:MM UTC`, saved before anything acts on them, and in the ask too. Only ever added to.
 - **`history/`:** the rest, searched when needed.
 
-Save with `scripts/memory.sh save "<message>"`. Mend a wrong or missing fact at once, noting why it was missed. It is tested at the first three clearings and when the chat is replaced (both below), not daily.
+Save with `scripts/memory.sh save "<message>"`. Mend a wrong or missing fact at once, noting why it was missed. It is tested at each clearing and when the chat is replaced (both below), not daily.
 
 **The chat clears itself** (Adam, 2026-12-27) at an automatic compaction, if all is saved (`.claude/hooks/clear-itself.sh`): it is told so, and goes on from *In flight* in `now.md`, not to a new chat. Keep there the step in hand and the next, whom you wait for, and what you promised, and rewrite it whenever that changes.
 
-**Each of the first three clearings is tested,** before anything that can't be undone:
+**Each clearing is tested,** before anything that can't be undone:
 1. A `fact-checker` writes twenty questions, at least five on the work in hand, from the sources and the chat's log from before the clearing (its brief names the time). The brief says: report only the questions, and keep the answers to yourself until mine come.
 2. Answer them from what you know, and send that to the same `fact-checker` (`SendMessage`) for the job *Score*.
-3. Log it with `scripts/memory.sh asked`, and note `Clearing <n> of 3 tested` in `now.md`.
+3. Log it with `scripts/memory.sh asked`, and note `Clearing <n> tested` in `now.md`.
 4. Under 20 right: mend each missing fact at its source, and ask it again. Under 18 twice: make an empty file `no-clearing` in the memory's folder and save, which brings back the ordinary summary, and tell Adam.
 
 ## Replace the front desk or the dispatcher
