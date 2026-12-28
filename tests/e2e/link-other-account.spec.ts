@@ -167,7 +167,22 @@ test('it asks about an Arabic lesson not saved, and one half done, and speaks of
   await wentOn(page, other);
 });
 
-test('it asks about a half-done Morse run, and goes on once it is left', async ({ page }) => {
+test('it asks about a half-done Morse run, and goes on once that is finished', async ({ page }) => {
+  const other = await twoTabs(page);
+  await go(page, '/signal-tower?open=koch&run=short');
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await page.locator('.lesson__key', { hasText: /^K$/ }).click();
+  await mark(page);
+  await other.goto(link('invite'));
+  await asks(page, other);
+  for (const c of 'MKMKK')
+    await page.locator('.lesson__key', { hasText: new RegExp(`^${c}$`) }).click();
+  await wentOn(page, other);
+});
+
+test('it asks about a Morse letter being met only once answered, and goes on once it is left', async ({
+  page,
+}) => {
   const other = await twoTabs(page, null);
   await go(page, '/signal-tower?open=koch&run=short');
   await page.getByRole('button', { name: 'Begin' }).click();
@@ -412,6 +427,17 @@ async function pressedAndHeld(page: Page, nth: number) {
   await third.evaluate(() => Object.assign(window, { letGo: true }));
   return { other, third, release: opening.release };
 }
+
+test('a second waiting link waits for one that is still on its way in', async ({ page }) => {
+  const { other, third, release } = await pressedAndHeld(page, 2);
+  // Long enough for a link that didn’t wait to be in.
+  await third.waitForTimeout(2500);
+  release();
+  await expect(setPassword(other)).toBeVisible();
+  await expect(heading(third)).toBeVisible();
+  await expect(third.getByRole('alert')).toContainText('A different account has signed in');
+  expect(await who(third)).toBe(KEEPER_ID);
+});
 
 test('a tab that hangs on the way in holds no other link up for good', async ({ page }) => {
   test.slow();
