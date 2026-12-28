@@ -39,11 +39,6 @@ const keeper = async (page: Page, { requests = 0, players = 3 } = {}) => {
   await page.route('**/rest/v1/rpc/admin_requests', (route) =>
     route.fulfill({ json: server.waiting }),
   );
-  await page.route('**/rest/v1/rpc/admin_decline_request', (route) => {
-    const id = (route.request().postDataJSON() as { p_id: string }).p_id;
-    server.waiting = server.waiting.filter((r) => r.id !== id);
-    return route.fulfill({ status: 204, body: '' });
-  });
   await page.route('**/rest/v1/rpc/admin_players', (route) =>
     route.fulfill({ json: count(players, player) }),
   );

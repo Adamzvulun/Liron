@@ -146,8 +146,8 @@ test('a load that failed says so, and Try again loads it', async ({ page }) => {
   await expect(here.getByText(/Couldn’t (load|check)/)).toHaveCount(0);
 });
 
-const boardWith = (page: Page, json: unknown, status = 200) =>
-  page.route('**/rest/v1/announcements*', (route) => route.fulfill({ status, json }));
+const boardWith = (page: Page, json: unknown) =>
+  page.route('**/rest/v1/announcements*', (route) => route.fulfill({ json }));
 
 test(`Post over a message that is up asks first, Keep sends nothing, and Yes sends once`, async ({
   page,
@@ -286,5 +286,7 @@ test('after a lost Switch off the list is read again, and an older read can’t 
   const late = page.waitForResponse('**/rest/v1/rpc/admin_players');
   answer();
   await (await late).finished();
+  // The page shows nothing of a read it drops: give it the time it would take to use it.
+  await page.waitForTimeout(500);
   await expect(people.getByText(/· Access off/)).toBeVisible();
 });

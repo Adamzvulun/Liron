@@ -104,6 +104,7 @@ test('the code: asked for, a wrong one says so, one with a space opens the tabs;
   await sheet.getByRole('button', { name: 'Verify' }).click();
   // Done reloads the same sheet to the sections.
   await expect(sheet.getByRole('tab')).toHaveCount(4);
+  await expect(page.getByRole('button', { name: 'Close the keeper’s room' })).toBeFocused();
   await expect(page.getByLabel('6-digit code')).toHaveCount(0);
 });
 
@@ -743,6 +744,11 @@ test('an invite with no answer can be pressed again or declined, and a row alrea
   // The server's own "no answer" from the mail call is none here either.
   await page.getByRole('button', { name: 'Accept Lee' }).click();
   await expect.poll(() => open.length).toBe(1);
+  // While it sends, a later press on that card sends nothing more.
+  await pastDoubleTap(page);
+  await card('Lee').getByText('Sending…').click({ force: true });
+  await page.waitForTimeout(500); // a second invite would be on its way by now
+  expect(open).toHaveLength(1);
   await open[0]?.fulfill({ status: 504, json: { error: 'timeout' } });
   await expect(answer('Lee')).toHaveText('No answer yet. The invite may have gone out.');
   // Pressed again, and the row is gone: the first press got through.
@@ -1115,6 +1121,10 @@ test('a gift: a refusal is said beside Give; then it sends once and the gold abo
   answer();
   const done = sheet.getByText('Gave 100 gold.');
   await expect(done).toBeVisible();
+  // A second press on the emptied form keeps the answer on screen.
+  await pastDoubleTap(page);
+  await give.click({ force: true });
+  await expect(done).toBeVisible();
   await besideGive(done, give);
   expect(await readOut(done), 'a screen reader hears it').toBe(true);
   await expect(sheet.getByText(/no wallet/)).toHaveCount(0);
@@ -1181,9 +1191,9 @@ const fillGift = async (gold: Locator, why: Locator) => {
 /** Answers the first gift only when `answer` is called; later ones at once. */
 const heldGift = async (page: Page) => {
   let answer = () => {};
-  const held = new Promise<void>((done) => (answer = done));
   const keys = await gifts(page, async (route, n) => {
-    if (n === 0) await held;
+    // The first and third gifts wait for `answer`.
+    if (n === 0 || n === 2) await new Promise<void>((done) => (answer = done));
     return given(route);
   });
   return { keys, answer: () => answer() };
@@ -1195,6 +1205,22 @@ test('a gift that went through after the keeper closed the room is not paid agai
   const { keys, answer } = await heldGift(page);
   await fillGift(gold, why);
   await again(give, keys, 1);
+  // Answered while its tab is hidden, then seen on coming back: it is forgotten.
+  await sheet.getByRole('tab', { name: 'Home' }).click();
+  const hidden = page.waitForResponse('**/rest/v1/rpc/admin_gift');
+  answer();
+  await (await hidden).finished();
+  await pastDoubleTap(page);
+  await sheet.getByRole('tab', { name: 'People' }).click();
+  const gave = sheet.getByText('Gave 100 gold.');
+  await gave.scrollIntoViewIfNeeded();
+  await expect(gave).toBeInViewport();
+  await fillGift(gold, why);
+  await again(give, keys, 2);
+  expect(keys[1]).not.toBe(keys[0]);
+  await expect(gold).toHaveValue('');
+  await fillGift(gold, why);
+  await again(give, keys, 3);
   await sheet.getByRole('button', { name: 'Close' }).click();
   const done = page.waitForResponse('**/rest/v1/rpc/admin_gift');
   answer();
@@ -1208,20 +1234,20 @@ test('a gift that went through after the keeper closed the room is not paid agai
   // A second tap finds an empty form: a later one than the room’s guard stops.
   await pastDoubleTap(page);
   await give.click({ force: true });
-  expect(keys).toHaveLength(1);
+  expect(keys).toHaveLength(3);
   // Typed again, it is a second gift, and is paid.
   await fillGift(gold, why);
-  await again(give, keys, 2);
+  await again(give, keys, 4);
   await expect(sheet.getByText('Gave 100 gold.')).toBeVisible();
-  expect(keys[1]).not.toBe(keys[0]);
+  expect(keys[3]).not.toBe(keys[2]);
 });
 
 /** The room with 25 sign-ups and 40 players; an Accept is answered at once. */
-const crowded = async (page: Page, requests = 25) => {
+const crowded = async (page: Page) => {
   await listed(page, true);
   await page.route('**/rest/v1/rpc/admin_requests', (route) =>
     route.fulfill({
-      json: Array.from({ length: requests }, (_, i) => ({
+      json: Array.from({ length: 25 }, (_, i) => ({
         id: `r${i + 1}`,
         name: `Asker ${i + 1}`,
         email: `asker${i + 1}@example.com`,
@@ -1245,10 +1271,9 @@ const crowded = async (page: Page, requests = 25) => {
       })),
     }),
   );
-  await page.route('**/api/admin', (route) => route.fulfill({ json: { ok: true } }));
   await page.goto('/admin');
   await page.getByRole('tab', { name: 'People' }).click();
-  await expect(page.getByRole('heading', { name: `${requests} waiting` })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '25 waiting' })).toBeVisible();
 };
 
 // One guard for the whole room: the second of a double tap presses nothing more.

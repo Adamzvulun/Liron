@@ -25,20 +25,17 @@ const held = () => {
 };
 
 /** The made-up database: a write changes what is read next, and adds its line to the history.
- * `write` and `read` answer instead, to fail or wait; `save` is the write itself. */
+ * `write` answers instead, to fail or wait; `save` is the write itself. */
 const keeper = async (
   page: Page,
   {
     write,
-    read,
-    ...start
-  }: Partial<Settings> & {
+  }: {
     write?: (route: Route, save: () => Promise<void>, n: number) => Promise<unknown>;
-    read?: (route: Route, now: Settings) => Promise<unknown>;
   } = {},
 ) => {
   await listed(page, true);
-  const now: Settings = { name: 'Noa', goal: 15, off: [], ...start };
+  const now: Settings = { name: 'Noa', goal: 15, off: [] };
   const history = { ...playerHistory(), events: [] as object[], more: false };
   const writes: Write[] = [];
   const rpc = (fn: string, answer: (route: Route) => unknown) =>
@@ -65,7 +62,7 @@ const keeper = async (
       ],
     }),
   );
-  await rpc('admin_player_settings', (r) => (read ? read(r, now) : r.fulfill({ json: now })));
+  await rpc('admin_player_settings', (r) => r.fulfill({ json: now }));
   await rpc('admin_set_player', (route) => {
     const body = route.request().postDataJSON() as Write;
     writes.push(body);
@@ -124,11 +121,11 @@ const done = (page: Page) =>
     .filter({ hasText: /^(Changed|Switched)\b/ });
 const alert = (page: Page) => people(page).getByRole('alert');
 
-const openNoa = async (page: Page, name = 'Noa') => {
+const openNoa = async (page: Page) => {
   await page.goto('/admin');
   await room(page).getByRole('tab', { name: 'People' }).click();
-  await inList(page, name === '(no name)' ? '\\(no name\\)' : name).click();
-  await expect(title(page, name)).toBeFocused();
+  await inList(page, 'Noa').click();
+  await expect(title(page, 'Noa')).toBeFocused();
 };
 
 /** A tap or click that isn't hard on the heels of the last (#1194). */

@@ -74,6 +74,12 @@ test('signed out, the bare address lands on the landing page, which asks Supabas
     await page.locator('#diff-title').evaluate((el) => el.scrollIntoView({ block: 'start' }));
     await expect(page.locator('[data-stop="diff"] .say')).toContainText('Try the medallions');
     await expect(page.locator('.say.is-on')).toHaveCount(1);
+    const nour = page.getByRole('button', { name: 'Talk to Nour, the lamplighter' });
+    await expect
+      .poll(() => nour.locator('img').evaluate((i: HTMLImageElement) => i.naturalWidth))
+      .toBeGreaterThan(0);
+    await nour.click();
+    await expect(page.locator('[data-stop="diff"] .say')).toContainText('No energy bar here');
     await page.locator('#join-title').evaluate((el) => el.scrollIntoView({ block: 'start' }));
     await expect(page.locator('[data-stop="join"] .say')).toHaveClass(/is-on/);
     await form.getByLabel('Name', { exact: true }).fill('Dana Levi');
@@ -239,7 +245,6 @@ test('an email the server would refuse: the field says what to correct, and noth
   expect(asked, 'requests sent').toBe(1);
 });
 
-// Takes the old #1155 check in: the last answer is gone while the next request is on its way.
 test('the sign-up form sends what was typed, only with consent, and says how a refusal went', async ({
   page,
 }) => {
@@ -276,6 +281,7 @@ test('the sign-up form sends what was typed, only with consent, and says how a r
   );
 });
 
+// Takes the old #1155 check in: the last answer is gone while the next request is on its way.
 test('a request on its way says so, the first time and the next, and a double press sends once (#1180)', async ({
   page,
 }) => {

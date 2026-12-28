@@ -20,20 +20,10 @@ const compassLine = (page: import('@playwright/test').Page) => page.locator('.sq
 // The welcome's four steps in order (#962): the words, what is ringed, and the button on.
 const MEET =
   'I’m Nour. I light the lamps in Waymark, and I show new travelers around. Whenever you wonder what something is, tap me, here by the compass.';
-const STEPS = [
-  { text: MEET, point: 'nour', button: 'Show me around' },
-  { text: 'This line always says what to do next.', point: 'compass', button: 'Next' },
-  {
-    text: 'Up top: your level, your gold and gems, and your streak, the days in a row you’ve met your daily goal.',
-    point: 'top-bar',
-    button: 'Next',
-  },
-  {
-    text: 'Every building is a place you can go into. I’ll show you each one when it’s useful.',
-    point: 'places',
-    button: 'Got it',
-  },
-] as const;
+const TOP_BAR =
+  'Up top: your level, your gold and gems, and your streak, the days in a row you’ve met your daily goal.';
+const PLACES =
+  'Every building is a place you can go into. I’ll show you each one when it’s useful.';
 
 test.describe('Nour’s welcome', () => {
   test('after "Look around the square first", four steps meet Nour and point the way, then it is saved', async ({
@@ -76,11 +66,11 @@ test.describe('Nour’s welcome', () => {
     await expect(card.getByRole('button')).toHaveText(['Skip', 'Next']);
     await expect(button('Next')).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(status).toHaveText(STEPS[2].text);
+    await expect(status).toHaveText(TOP_BAR);
     expect(await point(page)).toBe('top-bar');
     await expect(button('Next')).toBeFocused();
     await page.keyboard.press('Enter');
-    await expect(status).toHaveText(STEPS[3].text);
+    await expect(status).toHaveText(PLACES);
     expect(await point(page)).toBe('places');
     // The last line has no Skip: there is nothing left to skip.
     await expect(card.getByRole('button', { name: 'Skip' })).toHaveCount(0);

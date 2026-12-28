@@ -76,16 +76,7 @@ test('switches to the other account and back, and forgetting removes it', async 
 });
 
 test('signing out leaves the other account kept, and the next sign-in works', async ({ page }) => {
-  await signedIn(page);
-  await page.addInitScript(
-    ([key, token, id]) => {
-      localStorage.setItem(
-        key,
-        JSON.stringify({ userId: id, name: 'Keeper', access_token: token, refresh_token: 'r' }),
-      );
-    },
-    [KEPT, keeperToken, KEEPER_ID] as const,
-  );
+  await besideKeeper(page);
   await page.goto('/');
   await page.getByRole('link', { name: 'Settings' }).click();
   await page.getByRole('button', { name: 'Sign out' }).click();

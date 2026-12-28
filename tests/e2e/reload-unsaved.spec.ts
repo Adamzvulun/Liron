@@ -30,7 +30,6 @@ const stayed = (page: Page) =>
   page.evaluate(() => 'stayed' in window).catch(() => null);
 
 type Where = {
-  name: string;
   /** Makes it fail to open. */
   breaks: (page: Page) => Promise<unknown>;
   path: string;
@@ -41,7 +40,6 @@ type Where = {
 
 const WHERE: Where[] = [
   {
-    name: 'a screen that crashed',
     breaks: (page) => page.route('**/assets/Guidebook-*.js', (route) => route.abort()),
     path: '/guidebook',
     alert: /Something went wrong on this screen/,
@@ -49,7 +47,6 @@ const WHERE: Where[] = [
     crash: true,
   },
   {
-    name: 'records that couldn’t be read',
     breaks: (page) =>
       page.route(`${FAKE_SUPABASE_URL}/rest/v1/profiles*`, (route) =>
         route.fulfill({ status: 500, json: { message: 'down' } }),
