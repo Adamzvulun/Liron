@@ -111,4 +111,33 @@ describe('judge: which words were heard', () => {
     expect(verdict.understood).toBe(true);
     expect(verdict.words[0]?.heard).toBe(false);
   });
+
+  it('hears a one-letter word joined to the next, though the next has a slip to spare', () => {
+    expect(marks('عالسوق', 'عَ السّوق')).toEqual(['عَ +', 'السّوق +']);
+    expect(marks('والقهوة', 'و القهوة')).toEqual(['و +', 'القهوة +']);
+    expect(marks('بالسيارة', 'ب السيارة')).toEqual(['ب +', 'السيارة +']);
+    expect(marks('للمدرسة', 'ل المدرسة')).toEqual(['ل +', 'المدرسة +']);
+    // With a slip in the joined word too.
+    expect(marks('عالسوء', 'عَ السّوق')).toEqual(['عَ +', 'السّوق +']);
+    expect(marks('وبالمستشفه', 'وب المستشفى')).toEqual(['وب +', 'المستشفى +']);
+    expect(marks('عالمستشفيا', 'عَ المستشفى')).toEqual(['عَ +', 'المستشفى +']);
+    expect(marks('السوق', 'عَ السّوق')).toEqual(['عَ -', 'السّوق +']);
+  });
+
+  it('knows how the speech model spells some short words', () => {
+    expect(marks('على السوق', 'عَ السّوق')).toEqual(['عَ +', 'السّوق +']);
+    expect(marks('انتي منيحة', 'إنتِ منيحة')).toEqual(['إنتِ +', 'منيحة +']);
+    expect(marks('عليكي', 'عليكِ')).toEqual(['عليكِ +']);
+  });
+
+  it('hears a word said with the article the phrase doesn’t have', () => {
+    expect(marks('بدي القهوة', 'بدي قهوة')).toEqual(['بدي +', 'قهوة +']);
+    expect(marks('والقهوة', 'و قهوة')).toEqual(['و +', 'قهوة +']);
+    expect(marks('القهوة', 'قهوة قهوة')).toEqual(['قهوة +', 'قهوة -']);
+    expect(marks('القهوة', 'قهوة القهوة')).toEqual(['قهوة -', 'القهوة +']);
+    // اللي and الله aren’t لي and له with the article.
+    expect(marks('اللي', 'لي')).toEqual(['لي -']);
+    expect(marks('الله', 'له')).toEqual(['له -']);
+    expect(marks('الو', 'و')).toEqual(['و -']);
+  });
 });

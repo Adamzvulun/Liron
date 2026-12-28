@@ -133,32 +133,76 @@ const wordsOf = (text: string) =>
   );
 
 /**
+ * Other spellings the model writes for a word said well, for the marks only: على for ع, a final ي
+ * after ت or ك, and the article added (not to لي or له: اللي and الله are other words).
+ */
+function otherSpellings(word: string): string[] {
+  const forms = word === 'ع' ? ['علي'] : [];
+  if (/[تك]$/.test(word)) forms.push(`${word}ي`);
+  if (word.length > 1 && !word.startsWith('ال') && !/^ل.$/.test(word)) forms.push(`ال${word}`);
+  return forms;
+}
+
+/** Neighbors written as one word: ل before the article drops its alef (للسوق). */
+const asOne = (words: string[]) =>
+  words.reduce((all, w) => all + (all.endsWith('ل') && w.startsWith('ال') ? w.slice(1) : w), '');
+
+/** The most neighbors looked for as one written word. */
+const AS_ONE = 4;
+
+/**
  * Which of the phrase's words are whole words of the transcript, each of which counts once: لا
  * inside هلا isn't heard, nor is a second copy that was said once. One word may be written as
  * several, and several neighbors as one.
  */
 function wholeWords(words: string[], heard: string[]): boolean[] {
+  // Every way a word, or a few neighbors, could be a run of the transcript's words.
+  const readings: {
+    i: number;
+    size: number;
+    from: number;
+    to: number;
+    slips: number;
+    other: number;
+  }[] = [];
+  for (let size = 1; size <= Math.min(AS_ONE, words.length); size++) {
+    for (let i = 0; i + size <= words.length; i++) {
+      const group = words.slice(i, i + size);
+      const allowed = group.reduce((sum, w) => sum + slipsIn(w), 0);
+      // As written, and with one word of the group at a time in its other spelling.
+      const forms = [
+        asOne(group),
+        ...group.flatMap((w, j) => otherSpellings(w).map((o) => asOne(group.with(j, o)))),
+      ];
+      forms.forEach((form, f) => {
+        const length = [...form].length;
+        for (let from = 0; from < heard.length; from++) {
+          let run = '';
+          for (let to = from; to < heard.length; to++) {
+            run += heard[to];
+            const n = [...run].length;
+            if (n > length + allowed) break;
+            if (n < length - allowed) continue;
+            const slips = distance(form, run);
+            if (slips <= allowed)
+              readings.push({ i, size, from, to: to + 1, slips, other: f && 1 });
+          }
+        }
+      });
+    }
+  }
+  // Closest reading first: fewest slips, then as written, then a word on its own before a group. So
+  // a word can't use a slip to swallow its neighbor.
+  readings.sort(
+    (a, b) =>
+      a.slips - b.slips || a.other - b.other || a.size - b.size || a.i - b.i || a.from - b.from,
+  );
   const found = words.map(() => false);
   const used = heard.map(() => false);
-  // Words on their own first, then the ever longer groups the transcript may have written as one.
-  for (let size = 1; size <= words.length; size++) {
-    for (let i = 0; i + size <= words.length; i++) {
-      if (found.slice(i, i + size).includes(true)) continue;
-      const group = words.slice(i, i + size);
-      const joined = group.join('');
-      const slips = group.reduce((sum, w) => sum + slipsIn(w), 0);
-      search: for (let from = 0; from < heard.length; from++) {
-        let run = '';
-        for (let to = from; to < heard.length && !used[to]; to++) {
-          run += heard[to];
-          if ([...run].length > [...joined].length + slips) break;
-          if (distance(joined, run) > slips) continue;
-          used.fill(true, from, to + 1);
-          found.fill(true, i, i + size);
-          break search;
-        }
-      }
-    }
+  for (const { i, size, from, to } of readings) {
+    if (found.slice(i, i + size).includes(true) || used.slice(from, to).includes(true)) continue;
+    found.fill(true, i, i + size);
+    used.fill(true, from, to);
   }
   return found;
 }
