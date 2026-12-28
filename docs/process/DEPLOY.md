@@ -75,7 +75,7 @@ Branches: [ADR 0015](../decisions/0015-branches-and-environments.md). Releases c
 8. **Bring `main` back into `dev`** by a pull request from a `claude/` branch cut from `main` (a conflict with `dev` can’t be mended on `main` itself), merged with a merge commit: it brings the notes, the version and the repairs, and needs its review and play like any piece. Here GitHub too runs a repair’s new tests on the old code and repeats its changed specs, now on top of `dev`.
 9. Adam signs in on the live site, and [STATUS](STATUS.md) says what is released.
 
-A problem found **after** the merge is a Z fix: steps 3 to 9 on a `claude/release-vX.Y.Z` cut from `main`, so that it gets its backup too. The fix is a repair on that branch, with step 5’s two checks.
+A problem found **after** the merge is a Z fix: steps 3 to 9 on a `claude/release-vX.Y.Z` cut from `main`, so that it gets its backup too. The fix is a repair on that branch, with step 5’s two checks. If it needs a migration, it goes through `dev` first and its commits are then brought to that branch, but only while `dev` holds no other migration that isn’t live: an older one [would be refused later](CI.md). Otherwise the release is cut from `dev`.
 
 ### The first real release, v1.0.0
 Done 2026-11-17; kept for its one-time steps.
