@@ -31,12 +31,13 @@ import { useSound, type Play } from './useSound.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { REPLAY_NOT_SAVED, usePlayingAgain, useDoneBefore } from '../../../core/road/replay.ts';
 import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
-import { guardTap } from '../../../core/player/useDialogFocus.ts';
+import { guardPage, guardTap } from '../../../core/player/useDialogFocus.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { NoDeck } from '../NoDeck.tsx';
 import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 import { useAfresh } from '../../../core/road/roadHere.ts';
+import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
 
 type Stage =
   | { kind: 'meet'; index: number }
@@ -109,6 +110,14 @@ export function ScriptLesson({
     (stage?.kind === 'practice' && stage.questions.length > 0);
   useEffect(() => (inRound ? api.holdRound() : undefined), [api, inRound]);
   const play = useAudio(api, stage?.kind === 'practice' ? sessionAudio(stage.questions) : []);
+  // As in the word lessons: a card that takes its button with it hands the focus to the new title.
+  const view =
+    stage && 'index' in stage ? `${stage.kind} ${stage.index}` : (stage?.kind ?? 'start');
+  useEffect(() => {
+    // A held key that changed the view presses nothing on the new one (#1412).
+    if (view !== 'start') guardPage(true);
+    if (isLost(document.activeElement)) moveFocus(document.querySelector('section.lesson h2'));
+  }, [view]);
 
   useEffect(() => {
     let live = true;
@@ -493,9 +502,9 @@ function Meet({
   }, [words, letter, known]);
   return (
     <div className="lesson__card wood-board arabic__meet">
-      <p className="lesson__kicker">
+      <h2 className="lesson__kicker">
         Meet a letter · {index + 1} of {count}
-      </p>
+      </h2>
       <div className="arabic__hero">
         <Ar className="arabic__big">{letter.letter}</Ar>
         <div>
@@ -589,9 +598,9 @@ function MeetMark({
   }, [words, mark, known]);
   return (
     <div className="lesson__card wood-board arabic__meet">
-      <p className="lesson__kicker">
+      <h2 className="lesson__kicker">
         Meet a vowel mark · {index + 1} of {count}
-      </p>
+      </h2>
       <div className="arabic__hero">
         <Ar className="arabic__big">{onLetter('ب')}</Ar>
         <div>
@@ -697,6 +706,10 @@ export function Practice({
   // The last fade: no choices. Read it aloud, hear it, and say whether you had it (index 0).
   const aloud = question.kind === 'read' && question.script === 'say';
   const [heardIt, setHeardIt] = useState(false);
+  // “Next” takes the focus: not for the Enter that answered, still held (#1412).
+  useEffect(() => {
+    if (picked !== null) guardPage(true);
+  }, [picked]);
   const spoken = spokenHebrew(word);
   const right = aloud
     ? 0
@@ -995,7 +1008,7 @@ function Result({
   if (!answers.length)
     return (
       <div className="lesson__card wood-board lesson__start">
-        <p className="lesson__kicker">Session done</p>
+        <h2 className="lesson__kicker">Session done</h2>
         <p>Nothing was graded: every question was skipped. Your progress is as it was.</p>
         <NextStep onHere={onAgain} />
         {!replay && <Button onClick={onAgain}>Practice again</Button>}
@@ -1005,7 +1018,7 @@ function Result({
   const missed = missedLetters(answers.filter((a) => a.kind === 'listen'));
   return (
     <div className="lesson__card wood-board lesson__start">
-      <p className="lesson__kicker">Session done</p>
+      <h2 className="lesson__kicker">Session done</h2>
       <p className="arabic__pct">{pct}%</p>
       <p>
         {/* After the last lesson every session is practice: no pass is left to promise
