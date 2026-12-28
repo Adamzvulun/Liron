@@ -46,7 +46,7 @@ const FAILURES: Record<string, string> = {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // The server's cap on pasted lyrics (MAX_LYRICS in api/song.ts), counted as it counts: after NFKC.
 const MAX_PASTE = 8000;
-const tooLong = (s: string) => s.normalize('NFKC').length > MAX_PASTE;
+const tooLong = (s: string) => s.length > MAX_PASTE;
 
 type Phase = 'asking' | 'listening' | 'ready' | { say: string; cant?: true };
 

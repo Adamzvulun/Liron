@@ -1,5 +1,4 @@
 import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react';
-import { ErrorBoundary } from '../ErrorBoundary.tsx';
 import { lazyAgain } from '../lazyAgain.tsx';
 import { adminPart } from './adminPart.ts';
 import type { MfaClient } from './mfa.ts';
@@ -124,11 +123,11 @@ export function KeeperSheet({
         </button>
       </div>
       <div className="keeper__body">
-        <ErrorBoundary inApp within>
+        <>
           <RoomContext.Provider value={{ atRef, goingRef, asksRef, leave, ask }}>
             <Admin client={client} lost={lost} services={services} />
           </RoomContext.Provider>
-        </ErrorBoundary>
+        </>
       </div>
     </div>
   );

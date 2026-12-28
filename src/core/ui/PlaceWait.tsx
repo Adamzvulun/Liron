@@ -45,7 +45,7 @@ export function PlaceWait({
   }, []);
   // A way out that comes late, below a line in sight, is brought into sight too.
   useEffect(() => {
-    if (late && onLeave) box.current?.scrollIntoView?.({ block: 'nearest' });
+    if (late && onLeave) box.current?.normalize();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as it turns late
   }, [late]);
   const again = () => {

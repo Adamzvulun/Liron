@@ -400,6 +400,9 @@ test('pasted lyrics that can’t be saved say why and are kept, and those that m
   await page.getByRole('button', { name: 'I have the lyrics' }).click();
   const box = page.getByLabel('The lyrics, pasted here');
   await expect(box).toHaveAttribute('lang', 'ar');
+  // Counted as the server counts, after NFKC: one ligature unfolds into 18 letters.
+  await box.fill('ﷺ'.repeat(500));
+  await expect(page.getByText('Too long: 8,000 letters at most.')).toBeVisible();
   // Too long is said, not cut off. In words, as lyrics are: one 8,001-letter word is slow to lay out.
   await box.fill('بيت '.repeat(2000) + 'ب');
   await expect(page.getByText('Too long: 8,000 letters at most.')).toBeVisible();

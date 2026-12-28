@@ -578,22 +578,6 @@
   }
 }
 
-/* Large text on an upright phone: Nour’s Skip and Next don’t fit beside her name, so they take a
-   row of their own, as on the narrowest (#1700). */
-@media (max-width: 19em) {
-  .city--pan .guide:not(.guide--meet) .guide__buttons {
-    grid-area: 3 / 1 / auto / -1;
-    flex-wrap: wrap;
-  }
-
-  /* Under the portrait too (44 px and the gap), where she stands beside them: one row. */
-  @container (min-width: 310px) {
-    .city--pan .guide:not(.guide--meet) .guide__buttons {
-      margin-left: -52px;
-    }
-  }
-}
-
 /* A sideways phone: less frame above and below, so three lines end above the signs (#1472). */
 .city--short .guide.wood-board:not(.guide--meet) {
   padding-block: 4px;
