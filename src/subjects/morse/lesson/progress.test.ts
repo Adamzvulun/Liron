@@ -145,6 +145,23 @@ describe('Morse progress', () => {
     expect(next.recent).toEqual([0.95]);
   });
 
+  it('keeps every other record through a Koch run', () => {
+    const saved = parseProgress({
+      unlocked: 24,
+      trials: [1, 2],
+      recognition: { best: 30, rounds: 5, avgMs: { K: 400 } },
+      words: { rounds: 12, best: 10 },
+      sending: { drills: 20, ditMs: 60 },
+      rush: { runs: 5, best: 20, topWpm: 30 },
+      ranks: ['listener', 'keyer'],
+      rankTrials: ['lamp-signal'],
+    });
+    const kept = ({ recognition, words, sending, rush, ranks, rankTrials, trials }: typeof saved) =>
+      ({ recognition, words, sending, rush, ranks, rankTrials, trials }) as const;
+    expect(kept(saved)).not.toEqual(kept(NEW_PROGRESS));
+    expect(kept(applyRun(saved, run('KMKMK', 'KMKMK'), at).next)).toEqual(kept(saved));
+  });
+
   it('pays about 1 XP per 5 right, plus 10 for a new lamp', () => {
     expect(xpFor(run('KKKKKKKKKK', 'KKKKKKKKKK'), false)).toBe(2);
     expect(xpFor(run('KKKKKKKKKK', 'KKKKKKKKKK'), true)).toBe(12);
