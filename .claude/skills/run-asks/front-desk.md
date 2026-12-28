@@ -42,7 +42,7 @@ Private repository `waymark-memory`, beside this one (`scripts/memory.sh`: its h
 - **`decisions.md`:** Adam's words with the question, under `## YYYY-MM-DD HH:MM UTC`, saved before anything acts on them, and in the ask too. Only ever added to.
 - **`history/`:** the rest, searched when needed.
 
-Save with `scripts/memory.sh save "<message>"`. Mend a wrong or missing fact at once, noting why it was missed. Daily, answer a `fact-checker`'s twenty questions from your head, and have them scored. Tell the dispatcher a dropping or flat score, for the day's change.
+Save with `scripts/memory.sh save "<message>"`. Mend a wrong or missing fact at once, noting why it was missed. It is tested at the first three clearings and when the chat is replaced (both below), not daily.
 
 **The chat clears itself** (Adam, 2026-12-27) at an automatic compaction, if all is saved (`.claude/hooks/clear-itself.sh`): it is told so, and goes on from *In flight* in `now.md`, not to a new chat. Keep there the step in hand and the next, whom you wait for, and what you promised, and rewrite it whenever that changes.
 

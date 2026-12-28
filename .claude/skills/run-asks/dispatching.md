@@ -6,7 +6,7 @@ You run the work, never build ([Who hears what](SKILL.md#who-hears-what)). Handl
 
 **Beside a release’s notes** (#1750), pieces players don’t see do their full runs and merge together while the notes are written, reviewed and played: GitHub’s places are free then, and one checkpoint covers them all. Only with every verdict in, and none that changes `ci.yml`. The notes’ writer sends you the time their full run should start: pass it on to each session with such a piece. In the last 25 minutes before it none starts a full run or merges; the rest wait until the notes are merged. The repair of a red `dev` never waits.
 
-**At most one factory change a day,** for the biggest waste or a dropping or flat score, naming the number it should move. Next day's scores decide if it stays. One that loosens a rule or a check waits for Adam.
+**At most one factory change a day,** for the biggest waste, naming the number it should move. The next day's numbers decide if it stays. One that loosens a rule or a check waits for Adam.
 
 ## Open a work session
 
