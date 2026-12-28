@@ -353,6 +353,20 @@
   line-height: 1.35;
 }
 
+/* Large text with a warning in the bar leaves her less room than her words take: the card stops
+   at the top of the screen and scrolls (#1700). In em, so never at ordinary sizes. */
+@container (max-height: 25em) {
+  .city--pan:has(.square-next__again) .guide {
+    align-items: flex-start; /* centered words would start above where a scroll reaches */
+    max-height: 100%;
+    overflow-y: auto;
+  }
+
+  .city--pan:has(.square-next__again) .guide:not(.guide--meet) {
+    padding: 5px; /* room for the focus ring: a scrolling card clips at its edge */
+  }
+}
+
 /* A very narrow upright phone (a small one zoomed in): her face and name, then the words and the
    buttons on rows of their own, and the card scrolls if it is higher than its room. */
 @container (max-width: 309px) {

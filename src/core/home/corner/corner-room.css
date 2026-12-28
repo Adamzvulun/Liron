@@ -478,8 +478,9 @@
 }
 
 /* A window a few lines high (#1700): the line takes the coziness line's place, under the top
-   buttons, and scrolls past what still doesn't fit. Beside a warning it has the strip. */
-@container (max-height: 17em) {
+   buttons, and scrolls past what still doesn't fit. Beside a warning it has the strip. The second
+   half is large text only: at the ordinary size 17em is under 320px. */
+@container (max-height: 12em) or ((max-height: 17em) and (min-height: 320px)) {
   .corner:not(:has(.corner__failed, :where(.corner__foot--upright) > .first-visit))
     .corner__bar:has(.corner__said:not(:empty))
     .room-cozy__line:not(.corner__sample) {

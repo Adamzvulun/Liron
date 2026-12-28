@@ -63,6 +63,7 @@ import { guardButtons } from './player/useDialogFocus.ts';
 import { levelOf, openRoom } from './admin/room.ts';
 import { SETTINGS_PATH } from './player/path.ts';
 import { NEWS_PATH } from './news/path.ts';
+import { adminPart } from './admin/adminPart.ts';
 import { KeeperSheet } from './admin/KeeperSheet.tsx';
 import { useAdminListed } from './admin/keeper.ts';
 import { GUIDEBOOK_PATH, GuideContext } from './guide/context.ts';
@@ -125,7 +126,6 @@ const SettingsPage = lazyAgain(() =>
 );
 const newsPart = loadAgain(() => import('./news/WhatsNew.tsx'), true);
 const WhatsNew = lazyAgain(() => newsPart().then((m) => m.WhatsNew));
-const adminPart = loadAgain(() => import('./admin/Admin.tsx'), true);
 const Admin = lazyAgain(() => adminPart().then((m) => m.Admin));
 const Introduce = lazy(() => import('./guide/Welcome.tsx').then((m) => ({ default: m.Introduce })));
 const FirstPage = lazy(() =>

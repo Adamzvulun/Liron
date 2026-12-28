@@ -2,7 +2,7 @@ import type { Locator, Page } from '@playwright/test';
 import { pixels } from './contrast.ts';
 import { button, diamonds, lift, said, stands, steppedBack, tapCell } from './decorating.ts';
 import { cantKeep } from './cant-keep.ts';
-import { expect, expectCrash, lineEndsSoon, test } from './fixtures.ts';
+import { expect, expectCrash, lineEndsSoon, pastDoubleTap, test } from './fixtures.ts';
 import { deckWord, friendCard, GUIDE_SAID, signedIn } from './fake-supabase.ts';
 import corePack from '../../content/arabic/core-words.json' with { type: 'json' };
 import { arabicSeed } from '../../src/subjects/arabic/road.ts';
@@ -1117,6 +1117,16 @@ test('Settings offline says it is the connection, and opens once it is back (#14
   expectCrash();
   await onSquare(page);
   await settingsOffline(page);
+  await expect(page.getByRole('heading', { name: 'This page didn’t load' })).toBeFocused();
+  const again = page.getByRole('button', { name: 'Try again' });
+  await again.focus();
+  // A new history entry’s state redraws the whole app, on the same page.
+  await page.evaluate(() => {
+    history.replaceState({ redraw: 1 }, '');
+    dispatchEvent(new PopStateEvent('popstate', { state: { redraw: 1 } }));
+  });
+  await page.evaluate(() => new Promise((done) => requestAnimationFrame(done)));
+  await expect(again).toBeFocused();
   await onlineAgain(page);
 });
 
@@ -1162,4 +1172,105 @@ test('with a round unsaved, Settings opens once online and the round is kept (#1
   await settingsOffline(page);
   await onlineAgain(page);
   expect(await page.evaluate(() => 'stayed' in window), 'the page wasn’t loaded afresh').toBe(true);
+});
+
+// ------------------------------- #1414, #1700: the keeper’s room, Nour’s steps, the house
+
+test('the keeper’s room offline says so inside the room, and opens once back (#1414)', async ({
+  page,
+}) => {
+  test.skip(onPhone(), 'one device is enough');
+  expectCrash();
+  await signedIn(page, [], [], played);
+  for (const fn of ['is_admin', 'admin_listed'])
+    await page.route(`**/rest/v1/rpc/${fn}`, (r) => r.fulfill({ json: true }));
+  for (const fn of ['admin_messages', 'admin_requests'])
+    await page.route(`**/rest/v1/rpc/${fn}`, (r) => r.fulfill({ json: [] }));
+  await page.goto('/');
+  await squareDrawn(page);
+  const key = page.getByRole('button', { name: 'Keeper’s room' });
+  await expect(key).toBeVisible();
+  await page.context().setOffline(true);
+  const room = page.getByRole('dialog', { name: 'Keeper’s room' });
+  const close = room.getByRole('button', { name: 'Close the keeper’s room' });
+  const again = room.getByRole('button', { name: 'Try again' });
+  for (const way of ['Escape', 'button']) {
+    await key.click();
+    await expect(room.getByText('This page didn’t load')).toBeVisible();
+    await expect(again).toBeVisible();
+    await expect(close).toBeFocused();
+    await expect(page.getByText('Something went wrong')).toHaveCount(0);
+    await pastDoubleTap(page);
+    if (way === 'Escape') await page.keyboard.press('Escape');
+    else await close.click();
+    await expect(room).toHaveCount(0);
+  }
+  await key.click();
+  await expect(again).toBeVisible();
+  await page.context().setOffline(false);
+  await again.click();
+  await expect(room.getByRole('tab', { name: 'Tools' })).toBeVisible();
+  // The button left: focus stays in the room, where Escape is heard.
+  await expect(close).toBeFocused();
+  await pastDoubleTap(page);
+  await page.keyboard.press('Escape');
+  await expect(room).toHaveCount(0);
+});
+
+test('at 320x568, 36px text, Nour’s welcome stays on the screen over the records warning (#1700, 9)', async ({
+  page,
+}) => {
+  test.skip(!onPhone(), 'a small phone');
+  await page.setViewportSize({ width: 320, height: 568 });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 36 } });
+  await signedIn(page, [], [], played, [], {
+    guideSeen: GUIDE_SAID.filter((s) => s !== 'welcome'),
+  });
+  await page.route('**/rest/v1/subject_progress*', (r) =>
+    r.fulfill({ status: 500, json: { message: 'down' } }),
+  );
+  await page.goto('/');
+  const card = page.locator('.guide');
+  await card.getByRole('button', { name: 'Show me around' }).click();
+  for (const step of [2, 3, 4]) {
+    // The card holds presses for a moment after each.
+    await page.waitForTimeout(600);
+    const top = () => card.evaluate((c) => c.getBoundingClientRect().top);
+    await expect.poll(top, `step ${step}`).toBeGreaterThanOrEqual(0);
+    await expect.poll(() => unreadable(page, '.guide', '.guide [role="status"]')).toEqual([]);
+    const next = card.getByRole('button').last();
+    await next.scrollIntoViewIfNeeded();
+    await expect(next).toBeInViewport({ ratio: 0.99 });
+    await next.click();
+  }
+});
+
+test('a save with no answer in Decorate names the connection and what to do (#1700, 6)', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(isMobile, 'one device is enough');
+  const { answer } = await savingToSilence(page, isMobile);
+  answer();
+  await expect(page.locator('.deco__say')).toHaveText(
+    'No answer came, so your room may not be saved. Check your connection, then press Done again.',
+  );
+});
+
+test('at the ordinary text size a low sideways phone keeps the house’s line where it was (#1700, 10)', async ({
+  page,
+}) => {
+  test.skip(!onPhone(), 'a phone held sideways');
+  // Under the browser’s bars.
+  await page.setViewportSize({ width: 568, height: 270 });
+  await signedIn(page, [], [], null, [], { home: STARTER, gems: 20 });
+  await page.route('**/rest/v1/rpc/my_home', (r) =>
+    r.request().postData()?.includes('roof') ? r.fulfill({ status: 500, json: {} }) : r.fallback(),
+  );
+  await page.goto('/house');
+  const line = page.locator('.corner__said');
+  await expect(line).toContainText('Couldn’t read your roof.');
+  // In the taller window’s place, not the few-lines-high one’s, which is in the row’s flow.
+  await expect(line).toHaveCSS('position', 'absolute');
 });

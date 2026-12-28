@@ -551,13 +551,13 @@ export function CornerDecorate({
       // A newer press has its own answer to come.
       if (turn !== attempt.current) return;
       // With no answer it may have landed: don’t say it didn’t (#1700). Done again is harmless.
-      const unanswered = error instanceof Unreachable;
-      if (!here.current) return saveLost(where, unanswered);
+      const silent = error instanceof Unreachable;
+      if (!here.current) return saveLost(where, silent);
       setSaving(false);
       if (!late) next.current = 'done';
       tell(
-        unanswered
-          ? `Your ${place.word} may have been saved: no answer came. Press Done to make sure.`
+        silent
+          ? `No answer came, so your ${place.word} may not be saved. Check your connection, then press Done again.`
           : `Couldn’t save your ${place.word}. Try again in a moment.`,
       );
       return;
