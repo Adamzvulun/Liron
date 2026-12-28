@@ -78,7 +78,7 @@ Never try a refused step another way: the front desk tells Adam; the old chat wo
 
 ## A chat that is dead
 
-**The dispatcher:** on every wake and message from Adam, the front desk checks it by [the hourly check](dispatching.md#the-hourly-check)'s step 2, with two hours for silence. If dead, and no better after a message: set its issue's `Session` to `none`, tell it to stop, and do steps 2, 4, `take over`, 6 and 7. The new one starts from the issue's `Next` and the memory.
+**The dispatcher:** on every wake and message from Adam, the front desk checks it by [the regular check](dispatching.md#the-regular-check)'s step 2, with three hours for silence. If dead, and no better after a message: set its issue's `Session` to `none`, tell it to stop, and do steps 2, 4, `take over`, 6 and 7. The new one starts from the issue's `Next` and the memory.
 
 **The front desk:** the dispatcher can't replace it, so it says so in the dashboard's `you` line: Adam opens a chat and says it is the front desk. That chat reads memory and issue, sets `Session` to `none`, claims it, is tested as in step 4, and tells the old one to stop.
 
@@ -87,6 +87,6 @@ Never two front desks or dispatchers at work: one its issue no longer names stop
 ## The dispatcher's schedules
 
 Only the front desk can make them. One, with `create_trigger`, the dispatcher's id as `persistent_session_id`, `initiation` `human_request`:
-- `Waymark hourly check`, `33 * * * *`: `Hourly check: do "The hourly check" in the skill run-asks (dispatching.md).`
+- `Waymark regular check`, `33 */4 * * *`: `Regular check: do "The regular check" in the skill run-asks (dispatching.md).`
 
 `list_triggers` must show it waking the new dispatcher. Only then switch the old one off: `update_trigger`, `enabled` false; never `delete_trigger`, which deletes the chats a schedule started.
