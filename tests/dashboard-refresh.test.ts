@@ -315,19 +315,81 @@ describe('dashboard-refresh.sh which', () => {
   });
 
   const DAY = 24 * HOUR;
+  // Open when last read, and begun before the oldest chat the list reaches.
+  const elsewhere = (more: object = {}) => ({
+    ...row('elsewhere', then, { ended: false, running: false, readAt: then - 2 * DAY, ...more }),
+    created: iso(then - 3 * DAY),
+  });
   it.each([
-    ['not seen for a day', { ended: false, readAt: then - 2 * DAY }, true],
-    ['seen today', { ended: false, readAt: then - 2 * DAY, seenAt: then }, false],
-    ['not seen for over a week: gone', { ended: false, readAt: then - 8 * DAY }, false],
-    ['ended', { ended: true, readAt: then - 2 * DAY }, false],
-    ['never read as open', { readAt: undefined }, false],
-  ])('asks for a longer list for an open chat left off it, %s', (_, more, said) => {
-    const old = { ...row('elsewhere', then, more), created: iso(then - 3 * DAY) };
-    const t = setup(world(), { rows: [old] });
+    ['not seen for a day', {}, true],
+    ['seen today', { seenAt: then }, false],
+    ['not seen for over a week: gone', { readAt: then - 8 * DAY }, false],
+    ['ended', { ended: true }, false],
+    ['never read as open', { ended: undefined, readAt: undefined }, false],
+  ])('names an open chat left off the list, without a longer one, %s', (_, more, named) => {
+    const t = setup(world(), { rows: [elsewhere(more)] });
     t.talk(listed([chat('a')], {}, undefined, true));
     const out = t.refresh('which');
     expect(out.status, out.stderr).toBe(0);
-    expect(out.stdout.includes('note:')).toBe(said);
+    expect(ids(out.stdout)).toEqual(['session_a', ...(named ? ['session_elsewhere'] : [])]);
+    expect(out.stdout).not.toContain('note:');
+  });
+
+  it('names it, and still asks for a longer list when this one doesn’t reach back', () => {
+    const t = setup(world(), { rows: [elsewhere()] });
+    t.talk(listed([chat('a', { created_at: iso(then + 5) })], {}, undefined, true));
+    const out = t.refresh('which');
+    expect(out.status, out.stderr).toBe(0);
+    expect(ids(out.stdout)).toEqual(['session_a', 'session_elsewhere']);
+    expect(out.stdout).toContain('note:');
+  });
+
+  it.each([
+    ['still open', {}, false],
+    ['ended', archived, true],
+  ])('takes the answer about it as seen, %s', (_, more, ended) => {
+    const t = setup(world(), { rows: [elsewhere()] });
+    // Another project’s, so that it stays off the page: the page’s own open ones are always named.
+    const other = got(full('elsewhere', more, usage, 'Made/other'));
+    const calls = [listed([chat('a')]), got(full('a')), other];
+    t.talk(...calls);
+    expect(ids(t.refresh('which').stdout)).not.toContain('session_elsewhere');
+    const out = t.refresh('run');
+    expect(out.status, out.stderr).toBe(0);
+    expect(out.stdout).not.toContain('not read, chats');
+    const rows = json(join(t.page, 'source', 'rows.json'));
+    const kept = rows.find((r: { id: string }) => r.id === 'session_elsewhere');
+    expect(kept).toMatchObject({ readAt: start, ended });
+    t.talk(listed([chat('a')], {}, later()));
+    expect(ids(t.refresh('which').stdout)).not.toContain('session_elsewhere');
+  });
+
+  const unanswered = 'no answer for chats off the list and the page, asked again next time: 1';
+
+  it('marks nothing on the page when nobody answers for it, says so, and names it again', () => {
+    const t = setup(world(), { rows: [elsewhere()] });
+    t.talk(listed([chat('a')]), got(full('a')));
+    const out = t.refresh('run');
+    expect(out.status, out.stderr).toBe(0);
+    expect(out.stdout.split('\n')).toContain(unanswered);
+    expect(out.stdout).not.toContain('not read');
+    expect(data(t.page).failed).toBeUndefined();
+    t.talk(listed([chat('a')], {}, later()));
+    expect(ids(t.refresh('which').stdout)).toContain('session_elsewhere');
+  });
+
+  it('counts as not read only the unanswered chats that are in the list or on the page', () => {
+    const t = setup(world(), {
+      rows: [elsewhere()],
+      data: { chats: [kept('desk', { running: true, open: true })] },
+    });
+    t.talk(listed([chat('a')]));
+    const out = t.refresh('run');
+    expect(out.status, out.stderr).toBe(0);
+    expect(out.stdout.split('\n')).toEqual(
+      expect.arrayContaining(['not read, chats: 2 chats not read', unanswered]),
+    );
+    expect(data(t.page).failed).toEqual([{ source: 'chats', last: then }]);
   });
 
   it('skips an idle chat that hasn’t moved since it was read idle, never a running one', () => {
