@@ -1,3 +1,4 @@
+import { drawing } from './opening.ts';
 import places from '../../src/assets/places/places.json' with { type: 'json' };
 import type { Locator, Page } from '@playwright/test';
 import {
@@ -694,4 +695,62 @@ test('with the furniture in, a screen reader still hears only the room’s name'
   expect(await page.locator('.corner__room').ariaSnapshot()).toBe(
     '- group "Your room, seen from the corner. Tap the floor, or use the arrow keys, to walk."',
   );
+});
+
+// #1017, left from the corner room: lamplight showed in the notch above the back corner.
+test('no lamplight shows above the back corner, where there is no wall', async ({ page }) => {
+  await open(page);
+  await expect(page.locator('.corner__loading')).toHaveCount(0);
+  // Not photographed through the opening drawing.
+  await expect(drawing(page)).toHaveCount(0);
+  // The walls' picture, and the screen just above the back corner.
+  const light = scene(page).locator('image[width="520"]');
+  await expect(light).not.toHaveAttribute('visibility', 'hidden');
+  const clip = await scene(page).evaluate((svg: SVGSVGElement, [x, y]) => {
+    const m = svg.getScreenCTM() as DOMMatrix;
+    const a = new DOMPoint(x - 40, y - 320).matrixTransform(m);
+    const b = new DOMPoint(x + 40, y - 220).matrixTransform(m);
+    const top = Math.max(0, Math.floor(a.y));
+    return {
+      x: Math.floor(a.x),
+      y: top,
+      width: Math.ceil(b.x - a.x),
+      height: Math.ceil(b.y) - top,
+    };
+  }, CORNER);
+  const lit = (await page.screenshot({ clip, scale: 'css' })).toString('base64');
+  await light.evaluate((el) => el.setAttribute('visibility', 'hidden'));
+  const unlit = (await page.screenshot({ clip, scale: 'css' })).toString('base64');
+  // Where the unlit screen is the bare page's color, the lit one must be too.
+  const glowing = await page.evaluate(
+    async ([lit, unlit]) => {
+      const read = async (data: string) => {
+        const image = new Image();
+        image.src = `data:image/png;base64,${data}`;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = image.naturalWidth;
+        canvas.height = image.naturalHeight;
+        const g = canvas.getContext('2d') as CanvasRenderingContext2D;
+        g.drawImage(image, 0, 0);
+        return g.getImageData(0, 0, canvas.width, canvas.height).data;
+      };
+      const [a, b] = [await read(lit ?? ''), await read(unlit ?? '')];
+      const ground = getComputedStyle(document.querySelector('.corner') as Element)
+        .backgroundColor.match(/\d+/g)
+        ?.map(Number) ?? [0, 0, 0];
+      let bare = 0;
+      let changed = 0;
+      for (let i = 0; i < b.length; i += 4) {
+        if (![0, 1, 2].every((c) => Math.abs((b[i + c] ?? 0) - (ground[c] ?? 0)) <= 1)) continue;
+        bare++;
+        if ([0, 1, 2].some((c) => Math.abs((a[i + c] ?? 0) - (b[i + c] ?? 0)) > 2)) changed++;
+      }
+      return { bare, changed };
+    },
+    [lit, unlit],
+  );
+  expect(glowing.bare, 'bare page seen above the corner').toBeGreaterThan(0);
+  // A pixel or two on the outline's soft edge is not the diamond, which is hundreds.
+  expect(glowing.changed, 'bare pixels the lamplight falls on').toBeLessThan(20);
 });

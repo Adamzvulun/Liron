@@ -1,3 +1,9 @@
+import { BARE } from './decorating.ts';
+import { diamond } from './decorating.ts';
+import { heldEnter } from './second-tap.ts';
+import { piece } from './decorating.ts';
+import { ROOF_STARTER } from '../../src/core/home/layout.ts';
+import { editing } from './decorating.ts';
 import type { Page } from '@playwright/test';
 import { FURNITURE_PIECES, STARTER, STYLES, type Layout } from '../../src/core/home/layout.ts';
 import {
@@ -15,6 +21,12 @@ import {
 } from './decorating.ts';
 import { expect, expectCrash, test } from './fixtures.ts';
 import { signedIn, type Extras } from './fake-supabase.ts';
+
+const CHAIR: Layout = { ...BARE, pieces: [...BARE.pieces, at('home-chair', 2, 6)] };
+
+const UNSURE = 'Your room may not be saved yet. Check your connection.';
+
+const toSquare = (page: Page) => page.getByRole('link', { name: '← Back to the square' });
 
 // What the full check and the later plays found in Your House, its roof and the Wardrobe
 // (#1417, #1441, #1387, #1418, #1458, #1411).
@@ -158,6 +170,30 @@ test.describe('E: the room shows what is being saved (#1441)', () => {
     await expect(said(page, LOST_ROOM)).toBeVisible();
     await stands(page, 'home:chest', [9, 3]);
   });
+
+  for (const from of ['room'] as ('room' | 'roof')[]) {
+    test(`a piece set out in the ${from} isn’t offered in the other place meanwhile`, async ({
+      page,
+      isMobile,
+    }) => {
+      await house(
+        page,
+        { home: STARTER, roof: ROOF_STARTER },
+        from === 'roof' ? '#roof' : undefined,
+      );
+      await enter(page);
+      await button(page, 'Pick up the chair').click();
+      await tapCell(page, isMobile, [6, 7]);
+      await expect(said(page, 'Set down the chair.')).toBeVisible();
+      await holdSave(page);
+      await doneAndLeave(page);
+      await button(page, from === 'room' ? 'Up to the roof' : 'Down to your room').click();
+      await enter(page);
+      // Another thing is in the tray, so it is read before the chair is looked for.
+      await expect(button(page, 'Pick up the cushion')).toBeVisible();
+      await expect(button(page, 'Pick up the chair')).toHaveCount(0);
+    });
+  }
 });
 
 test('M1: while “Saving…”, the room takes no move that the answer would drop (#1441)', async ({
@@ -316,3 +352,100 @@ test('D: a roof purchase with no answer says so after 10 seconds (#1417)', async
   await answer(true);
   await expect(page.getByRole('heading', { name: 'Your roof', exact: true })).toBeVisible();
 });
+
+test('A: a roof that couldn’t be read is said, with a way to try again (#1417)', async ({
+  page,
+}) => {
+  let answer = () => {};
+  await house(page, {}, '', async () => (answer = await roofRead(page, true)));
+  await expect(page.getByText(/Couldn’t read your roof/)).toBeVisible();
+  await expect(button(page, 'Decorate')).toBeVisible();
+  const again = page.getByRole('button', { name: /try again|reload/i });
+  await expect(again).toBeVisible();
+  answer();
+  await again.click();
+  await expect(button(page, 'The roof…')).toBeVisible();
+});
+
+test('F: two “couldn’t be saved” lines clear the top buttons at 320 with 200% text (#1441)', async ({
+  page,
+  isMobile,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await house(page);
+  await moveChest(page, isMobile);
+  const room = await holdSave(page);
+  const look = await holdLook(page);
+  await doneAndLeave(page);
+  await doubled(page);
+  await saveLookAndClose(page);
+  await room(false);
+  await look(false);
+  await expect(said(page, LOST_ROOM)).toBeVisible();
+  await expect(said(page, LOST_LOOK)).toBeVisible();
+  const covered = () =>
+    page.evaluate(() => {
+      const line = document.querySelector('.corner__said')?.getBoundingClientRect();
+      if (!line) return ['no line'];
+      const tops = document.querySelectorAll(
+        '.corner__ways > *, .corner__things > button, .corner > .message-icon, .corner > button',
+      );
+      return [...tops].flatMap((el) => {
+        const r = el.getBoundingClientRect();
+        const over =
+          r.width > 0 &&
+          r.left < line.right &&
+          r.right > line.left &&
+          r.top < line.bottom - 1 &&
+          r.bottom > line.top + 1;
+        return over ? [el.textContent?.trim() || el.className] : [];
+      });
+    });
+  await expect.poll(covered).toEqual([]);
+});
+
+test('F: a save landing late leaves the focus on “Back to the square” (#1441)', async ({
+  page,
+  isMobile,
+}) => {
+  await page.clock.install();
+  await house(page);
+  await moveChest(page, isMobile);
+  const answer = await holdSave(page);
+  await button(page, 'Done').click();
+  await expect(button(page, 'Saving…')).toBeVisible();
+  await page.clock.runFor(10_000);
+  await expect(page.locator('.deco__say')).toHaveText(UNSURE);
+  await toSquare(page).focus();
+  await answer(true);
+  await expect(editing(page)).toHaveCount(0);
+  await aMoment(page);
+  await expect(toSquare(page)).toBeFocused();
+});
+
+test('H: a tray button can be seen whole at 320 × 180, 400% zoom (#1387)', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 180 });
+  await house(page);
+  await enter(page);
+  const first = button(page, 'Pick up the chair');
+  await first.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect(first).toBeInViewport({ ratio: 0.99 });
+});
+
+// The double press that happened was on Store (#1458).
+for (const name of ['Store the chair']) {
+  test(`J: Enter held on “${name}” does it once (#1458)`, async ({ page }) => {
+    await house(page, { home: CHAIR });
+    await enter(page);
+    await diamond(page, [2, 6]).press('Enter');
+    await expect(button(page, name)).toBeVisible();
+    await heldEnter(page, button(page, name));
+    // Nothing is in the hand again.
+    await expect(button(page, 'Put it back')).toHaveCount(0);
+    if (name === 'Put it back') await stands(page, 'home-chair', [2, 6]);
+    else {
+      await expect(button(page, 'Pick up the chair')).toBeVisible();
+      await expect(piece(page, 'home-chair')).toHaveCount(0);
+    }
+  });
+}

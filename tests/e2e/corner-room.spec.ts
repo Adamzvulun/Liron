@@ -1,3 +1,4 @@
+import { fromTheSquare } from './opening.ts';
 import type { Page } from '@playwright/test';
 import { floorPoint } from '../../src/core/home/corner/grid.ts';
 import { STARTER } from '../../src/core/home/layout.ts';
@@ -190,3 +191,28 @@ for (const [width, height] of [[560, 501]] as const)
     await page.getByRole('button', { name: 'Got it' }).click();
     await expect(card).toHaveCount(0);
   });
+
+test('while the room is read there is no list and no coziness; both come with the room (#1387)', async ({
+  page,
+  isMobile,
+}) => {
+  test.skip(!isMobile, 'the same on both');
+  await signedIn(page);
+  let arrive = () => {};
+  const held = new Promise<void>((done) => (arrive = done));
+  await page.route('**/rest/v1/rpc/my_home', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  const kept = heldRead(page);
+  await fromTheSquare(page, '/house?view=corner');
+  await expect(page.getByText('Opening the doors…')).toBeVisible();
+  await (await kept).finished();
+  await viewSet(page);
+  await expect(listButton(page)).toHaveCount(0);
+  await expect(coziness(page)).toHaveCount(0);
+  arrive();
+  await expect(listButton(page)).toBeVisible();
+  await expect(coziness(page)).toBeVisible();
+  await expect(page.getByText('Opening the doors…')).toHaveCount(0);
+});

@@ -1,3 +1,4 @@
+import { friendCard } from './fake-supabase.ts';
 import type { Locator, Page } from '@playwright/test';
 import { COLS, floorPoint, ROWS } from '../../src/core/home/corner/grid.ts';
 import {
@@ -579,6 +580,41 @@ test.describe('what the review found', () => {
     await hangs(page, 'home-clock', 0);
     await expect(page.getByRole('button', { name: /^Left wall/ })).toHaveCount(0);
   });
+
+  // Held by a back square, a press on the focused diamond would put the piece's front row there.
+  for (const [id, back, keys, refused, stays, on] of [
+    [
+      'home:chest',
+      [9, 3],
+      Array<string>(7).fill('ArrowLeft'),
+      'The travel chest would stand on the bed.',
+      [2, 3],
+      [3, 3],
+    ],
+  ] as const) {
+    test(`Enter twice on a refused spot leaves the ${DEFS.get(id)?.name} where it is`, async ({
+      page,
+    }) => {
+      await decorate(page);
+      await keyTo(page, [...back]);
+      await page.keyboard.press('Enter');
+      await expect(said(page, holding(DEFS.get(id)?.name ?? id))).toBeVisible();
+      for (const key of keys) await page.keyboard.press(key);
+      const heard = await linesSaid(page, '.deco__say');
+      for (let i = 0; i < 2; i++) {
+        await page.keyboard.press('Enter');
+        await expect(said(page, refused)).toBeVisible();
+        // Put in afresh each time, or a screen reader says nothing the second time (#1387).
+        await expect
+          .poll(async () => (await heard()).filter((l) => l.includes(refused)))
+          .toHaveLength(i + 1);
+        await expect(button(page, 'Put it back')).toBeVisible();
+        await stands(page, id, [...stays]);
+      }
+      await page.keyboard.press('ArrowRight');
+      await stands(page, id, [...on]);
+    });
+  }
 });
 
 test.describe('the lines', () => {
@@ -640,10 +676,33 @@ test.describe('Decorate, heard', () => {
     await page.keyboard.press('ArrowDown');
     await expect.poll(fits).toBe(before + 1);
   });
+
+  test('a piece set down is followed by where it went, out of sight', async ({
+    page,
+    isMobile,
+  }) => {
+    test.skip(isMobile, 'the same on both');
+    await decorate(page, CHAIR);
+    const line = page.locator('.deco__say');
+    await keyTo(page, [2, 6]);
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await expect(line).toHaveText(/^Set down the chair\.\s*Column 4, row 7/);
+    expect(await unseen(line.getByText(/Column 4, row 7/))).toBe(true);
+    await expect(line.getByText('Set down the chair.')).toBeVisible();
+    await tabTo(page, button(page, 'Pick up the clock'));
+    await page.keyboard.press('Enter');
+    await expect(button(page, 'Left wall, place 1')).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(line).toHaveText(/^Set down the clock\.\s*Left wall, place 1/);
+  });
 });
 
 // The browser’s Back in Decorate, and a save that fails once you have left (#1387).
 test.describe('Back from Decorate', () => {
+  const toSquare = (page: Page) => page.getByRole('link', { name: '← Back to the square' });
+
   const UNSAVED =
     'Your changes aren’t saved. Press Done to keep them, or go back again to leave without them.';
   const LOST = (word: string) => `Your last changes to the ${word} couldn’t be saved.`;
@@ -750,7 +809,6 @@ test.describe('Back from Decorate', () => {
       },
     );
 
-  const toSquare = (page: Page) => page.getByRole('link', { name: '← Back to the square' });
   /** The second press by key: a click on the same spot this soon is a double tap’s. */
   const again = (page: Page) => toSquare(page).press('Enter');
 
@@ -894,6 +952,10 @@ test.describe('Back from Decorate', () => {
 
 // What the review of #1387 found.
 test.describe('a save that outlasts its Decorate', () => {
+  const toSquare = (page: Page) => page.getByRole('link', { name: '← Back to the square' });
+
+  const BASMA = '00000000-0000-0000-0000-0000000000b2';
+
   test.beforeEach(({ isMobile }) => {
     test.skip(!isMobile, 'the same on both');
   });
@@ -989,4 +1051,55 @@ test.describe('a save that outlasts its Decorate', () => {
         await page.screenshot({ path: `test-results/lost-both-${first}.png` });
       },
     );
+
+  test('a lost save is told in your own room, never in a friend’s', async ({ page }) => {
+    await page.clock.install();
+    const lost = page.getByText('Your last changes to the room couldn’t be saved.');
+    const answer = await sendChest(page, {
+      fellowship: { friends: [friendCard(BASMA, 'Basma')] },
+    });
+    await toSquare(page).click();
+    await expect(page.locator('.deco__say')).toContainText('is still being saved');
+    await toSquare(page).press('Enter');
+    await expect(page).toHaveURL(/\/$/);
+    await answer(false);
+    // Within the page, or the line would be forgotten.
+    const go = (path: string) =>
+      page.evaluate((path) => {
+        history.pushState(null, '', path);
+        dispatchEvent(new PopStateEvent('popstate'));
+      }, path);
+    await go(`/house/visit/${BASMA}`);
+    await expect(page.getByRole('group', { name: /^Basma’s room/ })).toBeVisible();
+    await page.clock.runFor(2_000);
+    await expect(lost).toHaveCount(0);
+    await go('/house?view=corner');
+    await expect(button(page, 'Decorate')).toBeVisible();
+    await page.clock.runFor(2_000);
+    await expect(lost).toBeVisible();
+  });
+
+  test('a save that lands while you are at a friend’s leaves their room as it is', async ({
+    page,
+  }) => {
+    const answer = await sendChest(page, {
+      fellowship: { friends: [friendCard(BASMA, 'Basma')] },
+    });
+    await leaveDecorate(page);
+    // Within the page, as the app's own links go.
+    const go = (path: string) =>
+      page.evaluate((path) => {
+        history.pushState(null, '', path);
+        dispatchEvent(new PopStateEvent('popstate'));
+      }, path);
+    await go(`/house/visit/${BASMA}`);
+    await expect(page.getByRole('group', { name: /^Basma’s room/ })).toBeVisible();
+    await stands(page, 'home:chest', [9, 3]);
+    await answer(true);
+    // A turn of the page after the answer, so what it would draw is drawn.
+    await page.getByRole('button', { name: 'In this room', exact: true }).click();
+    await stands(page, 'home:chest', [9, 3]);
+    await go('/house?view=corner');
+    await stands(page, 'home:chest', [6, 6]);
+  });
 });

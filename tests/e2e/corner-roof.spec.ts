@@ -147,6 +147,8 @@ test.describe('up there and back', () => {
 });
 
 test.describe('opening the roof', () => {
+  const UNREAD = 'Couldn’t read your roof. Try again in a moment.';
+
   test('opens once for 15 gems, from the room, and stays open', async ({ page }) => {
     await open(page, { gems: 20 });
     await arrivedIn(page, 'home');
@@ -298,7 +300,10 @@ test.describe('opening the roof', () => {
       }
     });
 
-  for (const [what, answer] of [['read', { status: 500, json: { message: 'boom' } }]] as const)
+  for (const [what, answer] of [
+    ['read', { status: 500, json: { message: 'boom' } }],
+    ['understood', { status: 200, json: { v: 99 } }],
+  ] as const)
     test(`a roof that can’t be ${what} is said, not sold`, async ({ page }) => {
       await open(page, { gems: 20 });
       await page.route('**/rest/v1/rpc/my_home', (route) =>
@@ -314,6 +319,36 @@ test.describe('opening the roof', () => {
       await button(page, 'Done').click();
       await expect(said(page, 'Couldn’t read your roof. Try again in a moment.')).toBeVisible();
     });
+
+  test('paid, the answer lost and the roof unread: it says so, by no dead button (#1387)', async ({
+    page,
+  }) => {
+    const account: Extras = { owned: OWNED, gems: 20 };
+    await signedIn(page, [], [], null, [], account);
+    await page.goto('/house?view=corner');
+    await arrivedIn(page, 'home');
+    await page.route('**/rest/v1/rpc/open_roof', async (route) => {
+      Object.assign(account, { gems: 5, roof: ROOF_STARTER });
+      await page.route('**/rest/v1/rpc/my_home', (r) => r.abort());
+      await route.abort();
+    });
+    await button(page, 'The roof…').click();
+    await button(page, 'Open the roof for 15 gems').click();
+    await expect(said(page, UNREAD)).toBeVisible();
+    await expect(button(page, 'The roof…')).toHaveCount(0);
+    await expect(page.getByText('Try again in a moment.', { exact: false })).toHaveCount(1);
+  });
+
+  test('“Decorate it” isn’t said where there is no Decorate (#1387)', async ({ page }) => {
+    await page.route(/\/assets\/roof-[\w-]+\.avif$/, (route) => route.abort());
+    await open(page, { gems: 20 });
+    await arrivedIn(page, 'home');
+    await button(page, 'The roof…').click();
+    await button(page, 'Open the roof for 15 gems').click();
+    await expect(page.getByRole('alert')).toContainText('The roof’s pictures couldn’t be loaded.');
+    await expect(button(page, 'Decorate')).toHaveCount(0);
+    await expect(said(page, 'The roof is yours.')).toHaveText('The roof is yours.');
+  });
 });
 
 test.describe('walking on the roof', () => {

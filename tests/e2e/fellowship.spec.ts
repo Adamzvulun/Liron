@@ -388,10 +388,39 @@ test.describe('a friend’s house (task 3.2)', () => {
     await expect(page.getByRole('link', { name: '← Back to your house' })).toBeVisible();
     await expect(page.getByRole('link', { name: /^← / })).toHaveCount(1);
   });
+
+  test('a note you left today is remembered, and her letterbox says so', async ({ page }) => {
+    await signedIn(
+      page,
+      [],
+      [],
+      undefined,
+      [],
+      withFellowship({ friends: [friendCard(BASMA, 'Basma')], left: { [BASMA]: 'cul' } }),
+    );
+    // An old link to the corner view opens the same house.
+    await page.goto(`/house/visit/${BASMA}?view=corner`);
+    await page.getByRole('button', { name: 'In this room', exact: true }).click();
+    await page.getByRole('button', { name: 'Letterbox: leave a note' }).click();
+    const letterbox = page.getByRole('dialog', { name: 'Basma’s letterbox' });
+    await expect(letterbox.getByRole('status')).toHaveText(
+      'Today you left Basma a note: See you later',
+    );
+    await expect(letterbox.getByRole('button', { name: /CUL/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+  });
 });
 
 // The answer to a pressed phrase stands at that phrase, in the window (#1397).
 test.describe('leaving a note says in sight what became of it', () => {
+  const nth = (held: Route[], i: number): Route => {
+    const route = held[i];
+    if (!route) throw new Error(`no try ${i}`);
+    return route;
+  };
+
   const SENDING = 'Sending…';
   const SENT = 'Your note is in Basma’s letterbox.';
   const SILENT = 'Your note may not have been sent. Check your connection and try again.';
@@ -544,6 +573,50 @@ test.describe('leaving a note says in sight what became of it', () => {
     await seenAt(box, phrases.nth(1), SENT);
     expect(await ringOn(1)).toBeGreaterThanOrEqual(1);
   });
+
+  test('an old try that lands over a newer one is told as it now is', async ({ page }) => {
+    const held: Route[] = [];
+    const { box, phrases } = await letterboxAt(page, PHONE, (route) => void held.push(route));
+    const [first, last] = [phrases.first(), phrases.last()];
+    await first.click();
+    await page.clock.fastForward(10_000);
+    await last.click();
+    await expect.poll(() => held.length).toBe(2);
+    // The database takes the newer one first, and the older one after it.
+    await nth(held, 1).fallback();
+    await expect(box.getByRole('status')).toHaveText(SENT);
+    await nth(held, 0).fallback();
+    await seenAt(box, last, 'Today you left Basma a note: The tea is very hot.');
+    await expect(first).toHaveAttribute('aria-pressed', 'true');
+    await expect(last).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  for (const [width, height, text, name] of [[390, 844, 200, 'Christopher Robinson']] as const) {
+    test(
+      `a double tap at the end of the list sends one note, at ${width}x${height}, ${text}% text`,
+      { tag: '@phone' },
+      async ({ page, hasTouch }) => {
+        const sent: unknown[] = [];
+        const { box, phrases } = await letterboxAt(
+          page,
+          { width, height, text },
+          (route) => {
+            sent.push(route.request().postDataJSON().p_note);
+            return route.fulfill({ json: null });
+          },
+          name,
+          { [BASMA]: 'window' },
+        );
+        await expect(box.getByRole('status')).toHaveText(
+          `Today you left ${name} a note: I sat a while by your window.`,
+        );
+        await box.evaluate((el) => (el.scrollTop = el.scrollHeight));
+        await doublePress(page, phrases.filter({ hasText: 'I liked your room.' }), hasTouch);
+        await expect(box.getByRole('status')).toHaveText(`Your note is in ${name}’s letterbox.`);
+        expect([...new Set(sent)]).toEqual(['liked']);
+      },
+    );
+  }
 });
 
 test.describe('the party feed and sharing (task 3.3)', () => {
