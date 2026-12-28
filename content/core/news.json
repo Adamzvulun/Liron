@@ -1,6 +1,46 @@
 {
   "releases": [
     {
+      "version": "2.9.2",
+      "groups": [
+        {
+          "title": "Your password from an email link",
+          "lines": [
+            "A link from an invite or password email could open the square and not “Set your password”. That is mended."
+          ]
+        },
+        {
+          "title": "Checks of your speech",
+          "lines": [
+            "“Say it”, “Say your line” and “Sing it” now share one count, with no daily number for each player: alone, you can use every check there is. There are up to 90, and they come back slowly.",
+            "When 30 or fewer are left and others are practicing too, those who have used fewer go first.",
+            "At the inn, everyone together now has 70 written lines a day, down from 150."
+          ]
+        },
+        {
+          "title": "The Radio Room",
+          "lines": [
+            "What the operators say live is now written by Groq alone, so the news you key no longer goes to Google. Everyone together has 80 such lines a day, down from 500."
+          ]
+        },
+        {
+          "title": "Your place by keyboard",
+          "lines": [
+            "Arabic letter lessons, and the end of a word lesson, now keep your place from card to card.",
+            "In a song’s review, starting a recording no longer loses your place: you’re on “■ Stop” once it records."
+          ]
+        },
+        {
+          "title": "More things mended",
+          "lines": [
+            "In Shadowing, “■ Stop” pressed while the microphone is still starting now stops.",
+            "In the monthly check, a double tap on an Arabic word’s choices answers one word, and each guild’s check is saved once.",
+            "On an upright phone, the square is no longer first drawn too low."
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.9.1",
       "groups": [
         {
