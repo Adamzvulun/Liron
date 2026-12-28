@@ -15,6 +15,7 @@ import {
   hung,
   scene,
   piece,
+  diamond,
   diamonds,
   lineInSight,
   button,
@@ -201,6 +202,14 @@ test.describe('the way in and back', () => {
       await focusKept(page);
       await tapCell(page, isMobile, [1, 3]);
       await expect(said(page, 'The travel chest would stand on the bed.')).toBeVisible();
+      // Refused again in the same words, it is read again each time (#1387).
+      const heard = await linesSaid(page, '.deco__say');
+      for (let i = 1; i <= 2; i++) {
+        await diamond(page, [1, 3]).press('Enter');
+        await expect
+          .poll(async () => (await heard()).filter((l) => l.includes('would stand on the bed')))
+          .toHaveLength(i);
+      }
       await button(page, 'Store the travel chest').click();
       await expect(said(page, 'Stored the travel chest in the tray.')).toBeVisible();
       await expect(piece(page, 'home:chest')).toHaveCount(0);
@@ -426,8 +435,20 @@ test.describe('what the review found', () => {
 test.describe('the lines', () => {
   test('at 320 × 568 and 200% text, a held wall piece’s line is seen whole', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
-    await decorate(page, BARE);
+    await decorate(page, BARE, { owned: [...OWNED, 'wallpaper-zellige'] });
     await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    // The Wallpaper box stays on the screen, and a tray button can be seen whole (#1387).
+    const box = page.getByRole('combobox', { name: /^Wallpaper/ });
+    await expect
+      .poll(() => box.evaluate((el) => Math.round(el.getBoundingClientRect().right)))
+      .toBeLessThanOrEqual(320);
+    const slides = await page
+      .locator('.deco__side, .deco__more')
+      .evaluateAll((all) => all.map((el) => el.scrollWidth - el.clientWidth));
+    expect(Math.max(...slides)).toBeLessThanOrEqual(1);
+    const first = button(page, 'Pick up the Crossing banner');
+    await first.scrollIntoViewIfNeeded();
+    await expect(first).toBeInViewport({ ratio: 0.99 });
     await button(page, 'Pick up the Crossing banner').click();
     await lineInSight(page, 'Holding the Crossing banner.');
     for (const name of ['Done', 'Cancel', 'Store the Crossing banner', 'Put it back']) {
@@ -484,8 +505,8 @@ test.describe('Decorate, heard', () => {
     // Set down, where it went follows the line, out of sight (#1387).
     await page.keyboard.press('Enter');
     const line = page.locator('.deco__say');
-    await expect(line).toHaveText(/^Set down the chair\.\s*Column \d+, row \d+/);
-    expect(await unseen(line.getByText(/Column \d+, row \d+/))).toBe(true);
+    await expect(line).toHaveText(/^Set down the chair\.\s*Column 1, row 6/);
+    expect(await unseen(line.getByText(/Column 1, row 6/))).toBe(true);
     await expect(line.getByText('Set down the chair.')).toBeVisible();
     await tabTo(page, button(page, 'Pick up the clock'));
     await page.keyboard.press('Enter');
@@ -853,6 +874,27 @@ test.describe('a save that outlasts its Decorate', () => {
       // Whole on a small phone.
       await expect(line).toBeInViewport({ ratio: 1 });
       await page.screenshot({ path: 'test-results/lost-both-look.png' });
+      // At 200% text the two lines still clear the top buttons (#1441).
+      await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+      const covered = () =>
+        page.evaluate(() => {
+          const said = document.querySelector('.corner__said')?.getBoundingClientRect();
+          if (!said) return ['no line'];
+          const tops = document.querySelectorAll(
+            '.corner__ways > *, .corner__things > button, .corner > .message-icon, .corner > button',
+          );
+          return [...tops].flatMap((el) => {
+            const r = el.getBoundingClientRect();
+            const over =
+              r.width > 0 &&
+              r.left < said.right &&
+              r.right > said.left &&
+              r.top < said.bottom - 1 &&
+              r.bottom > said.top + 1;
+            return over ? [el.textContent?.trim() || el.className] : [];
+          });
+        });
+      await expect.poll(covered).toEqual([]);
     },
   );
 

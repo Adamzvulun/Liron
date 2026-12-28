@@ -307,6 +307,13 @@ test('a save that fails after you have left is told in the room, each time (#139
       await expect(told).toHaveCount(0);
     }
   }
+  // A step in the room cleared it: it stays gone (#1441).
+  await page.getByRole('button', { name: 'Decorate' }).click();
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  await expect(page.getByRole('button', { name: 'Decorate' })).toBeVisible();
+  // Past the wait before the room says a line (useTold).
+  await aMoment(page);
+  await expect(told).toHaveCount(0);
 });
 
 test('a look saved after all is not told as lost (#1398)', async ({ page }) => {

@@ -184,16 +184,20 @@ test.describe('opening the roof', () => {
         if (paid) Object.assign(account, { gems: 5, roof: ROOF_STARTER });
         return route.abort();
       });
+      // The connection that dropped takes the roof’s pictures too.
+      if (paid) await page.route(/\/assets\/roof-[\w-]+\.avif$/, (route) => route.abort());
       await page.goto('/house?view=corner');
       await arrivedIn(page, 'home');
       await button(page, 'The roof…').click();
       await button(page, 'Open the roof for 15 gems').click();
       await expect(ask(page)).toHaveCount(0);
       if (paid) {
-        await arrivedIn(page, 'roof');
-        await expect(
-          said(page, 'The roof is yours. Decorate it with anything you own.'),
-        ).toBeVisible();
+        await expect(page.getByRole('alert')).toContainText(
+          'The roof’s pictures couldn’t be loaded.',
+        );
+        // “Decorate it” isn’t said where there is no Decorate (#1387).
+        await expect(button(page, 'Decorate')).toHaveCount(0);
+        await expect(said(page, 'The roof is yours.')).toHaveText('The roof is yours.');
       } else {
         await expect(
           said(page, 'We couldn’t reach Waymark. Check your connection and try again.'),
@@ -479,6 +483,8 @@ test.describe('Decorate up there', () => {
         await expect(button(page, gone)).toBeHidden();
       await leaveBy(page, how);
       await expect(button(page, 'Down to your room')).toBeVisible();
+      // The roof’s list by its own name (#1417).
+      await expect(button(page, 'On the roof')).toBeVisible();
       await stands(page, 'home-chair', [2, 2]);
     }
     // Each Done sent the roof as it was; Cancel sent nothing.

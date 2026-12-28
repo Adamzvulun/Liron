@@ -13,6 +13,7 @@ import {
   button,
   diamond,
   diamonds,
+  editing,
   lift,
   piece,
   press,
@@ -21,13 +22,17 @@ import {
   steppedBack,
   tapCell,
 } from './decorating.ts';
-import { expect, test } from './fixtures.ts';
+import { expect, expectCrash, test } from './fixtures.ts';
 import { signedIn, type Extras } from './fake-supabase.ts';
 
 const CHAIR: Layout = { ...BARE, pieces: [...BARE.pieces, at('home-chair', 2, 6)] };
 
+const UNSURE = 'Your room may not be saved yet. Check your connection.';
+
+const toSquare = (page: Page) => page.getByRole('link', { name: '← Back to the square' });
+
 // What the full check and the later plays found in Your House, its roof and the Wardrobe
-// (#1417, #1441, #1387, #1418, #1458).
+// (#1417, #1441, #1387, #1418, #1458, #1411).
 
 const OWNED = FURNITURE_PIECES.map((d) => d.id);
 const LOST_ROOM = 'Your last changes to the room couldn’t be saved.';
@@ -281,6 +286,28 @@ test('I: a piece that fails to load is said in the Wardrobe, with a way to try a
   await expect.poll(() => mirror.innerHTML()).not.toBe(before);
 });
 
+test('K: the house that couldn’t open offline has a way back to the square (#1411)', async ({
+  page,
+  context,
+}) => {
+  // The house's code fails on purpose: the card below is what a player gets.
+  expectCrash();
+  await signedIn(page);
+  await page.goto('/');
+  const door = page.getByRole('link', { name: /Your House/ }).first();
+  await expect(door).toBeVisible();
+  await context.setOffline(true);
+  await door.click();
+  await expect(page.getByRole('alert').filter({ hasText: 'couldn’t open' })).toBeVisible();
+  const back = page
+    .getByRole('link', { name: /Back to the square/ })
+    .or(page.getByRole('button', { name: /Back to the square/ }));
+  await expect(back).toBeVisible();
+  await back.click();
+  await expect(page).toHaveURL(/\/$/);
+  await expect(door).toBeVisible();
+});
+
 test('D: a roof purchase with no answer says so after 10 seconds (#1417)', async ({ page }) => {
   await page.clock.install();
   await house(page, { gems: 50 });
@@ -296,6 +323,34 @@ test('D: a roof purchase with no answer says so after 10 seconds (#1417)', async
   // Late, the answer still counts.
   await answer(true);
   await expect(page.getByRole('heading', { name: 'Your roof', exact: true })).toBeVisible();
+});
+
+test('F: a save landing late leaves the focus on “Back to the square” (#1441)', async ({
+  page,
+  isMobile,
+}) => {
+  await page.clock.install();
+  await house(page);
+  await moveChest(page, isMobile);
+  const answer = await holdSave(page);
+  await button(page, 'Done').click();
+  await expect(button(page, 'Saving…')).toBeVisible();
+  await page.clock.runFor(10_000);
+  await expect(page.locator('.deco__say')).toHaveText(UNSURE);
+  await toSquare(page).focus();
+  await answer(true);
+  await expect(editing(page)).toHaveCount(0);
+  await aMoment(page);
+  await expect(toSquare(page)).toBeFocused();
+});
+
+test('H: a tray button can be seen whole at 320 × 180, 400% zoom (#1387)', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 180 });
+  await house(page);
+  await enter(page);
+  const first = button(page, 'Pick up the chair');
+  await first.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  await expect(first).toBeInViewport({ ratio: 0.99 });
 });
 
 // The double press that happened was on Store (#1458).

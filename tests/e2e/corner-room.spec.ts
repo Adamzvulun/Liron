@@ -1,3 +1,4 @@
+import { fromTheSquare } from './opening.ts';
 import type { Page } from '@playwright/test';
 import { floorPoint } from '../../src/core/home/corner/grid.ts';
 import { STARTER } from '../../src/core/home/layout.ts';
@@ -109,12 +110,23 @@ test('a room that can’t be read says so, with no starter room or coziness, its
 }) => {
   test.setTimeout(60_000);
   await signedIn(page);
-  await page.route('**/rest/v1/rpc/my_home', (route) => route.fulfill({ status: 500, json: {} }));
+  let fail = () => {};
+  const held = new Promise<void>((done) => (fail = done));
+  await page.route('**/rest/v1/rpc/my_home', async (route) => {
+    await held;
+    await route.fulfill({ status: 500, json: {} });
+  });
   const warned = page.waitForEvent('console', (m) => m.text().includes('couldn’t be read'));
   const kept = heldRead(page);
-  await page.goto('/house?view=corner');
-  await warned;
+  await fromTheSquare(page, '/house?view=corner');
   await (await kept).finished();
+  // While the room is still being read there is no list and no coziness (#1387).
+  await expect(page.getByText('Opening the doors…')).toBeVisible();
+  await viewSet(page);
+  await expect(listButton(page)).toHaveCount(0);
+  await expect(coziness(page)).toHaveCount(0);
+  fail();
+  await warned;
   await expect(page.getByRole('alert')).toContainText('Your room couldn’t be loaded');
   await viewSet(page);
   const images = scene(page).locator('> image');
@@ -147,6 +159,9 @@ test('a room that can’t be read says so, with no starter room or coziness, its
     timeout: 30_000,
   });
   await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible();
+  // No house is painted behind the line.
+  await page.waitForLoadState('networkidle');
+  await expect(page.locator('.hall-backdrop')).toHaveCount(0);
 });
 
 test('the room shows a gold ring with a dark line when the keyboard reaches it', async ({
