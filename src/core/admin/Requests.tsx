@@ -4,7 +4,7 @@ import { ownSession } from '../auth/pageAccount.ts';
 import type { Db } from '../auth/db.ts';
 import { supabase } from '../auth/supabase.ts';
 import { dayText, initials } from './players.ts';
-import { SIGNED_OUT, trouble } from './noAnswer.ts';
+import { SIGNED_OUT, trouble, waiting, within } from './noAnswer.ts';
 import { SignInAgain } from './SignInAgain.tsx';
 import { acceptRequest, declineRequest, loadRequests, type SignUp } from './requests.ts';
 
@@ -72,8 +72,8 @@ export function RequestsView({
   onRetry?: () => void;
   rows: SignUp[] | null | 'error';
   asking: string | null;
-  /** A decline that didn’t go through; 'out' when the sign-in ran out. */
-  failed: boolean | 'out';
+  /** A decline that didn’t go through; 'out' when the sign-in ran out, 'maybe' with no answer. */
+  failed: boolean | 'out' | 'maybe';
   /** How each card's Accept went. */
   answers?: Partial<Record<string, Answer>>;
   /** Whether every card shows, or only the first two. */
@@ -100,7 +100,9 @@ export function RequestsView({
         <p role="alert">
           {failed === 'out'
             ? `${SIGNED_OUT}, so nothing was declined.`
-            : 'Couldn’t do that one. Try again.'}
+            : failed === 'maybe'
+              ? 'No answer. It may have been declined.'
+              : 'Couldn’t do that one. Try again.'}
         </p>
       )}
       <SignInAgain after={failed === 'out' ? SIGNED_OUT : ''} />
@@ -214,7 +216,7 @@ export function Requests({
 }) {
   const [rows, setRows] = useState<SignUp[] | null | 'error'>(null);
   const [asking, setAsking] = useState<string | null>(null);
-  const [failed, setFailed] = useState<boolean | 'out'>(false);
+  const [failed, setFailed] = useState<boolean | 'out' | 'maybe'>(false);
   const [all, setAll] = useState(false);
   const [dropped, setDropped] = useState<ReadonlySet<string>>(new Set());
   const [answers, setAnswers] = useState<Partial<Record<string, Answer>>>({});
@@ -278,12 +280,15 @@ export function Requests({
   /** Whether focus is on this card's buttons, which may be about to go. */
   const onCard = (id: string) =>
     ['accept', 'decline', 'yes'].some((b) => document.activeElement?.id === `req-${b}-${id}`);
-  const refresh = () => {
+  const refresh = (say = true) => {
     if (!client) return;
     loadRequests(client).then(
       (fresh) =>
         setRows((old) => (Array.isArray(old) ? readAgain(old, fresh, latest.current) : fresh)),
-      () => setFailed(true),
+      (e: unknown) => {
+        console.warn('requests: reading them again', e);
+        if (say) setFailed(true);
+      },
     );
   };
   const ask = (id: string | null, back?: string) => {
@@ -296,21 +301,39 @@ export function Requests({
     setAsking(null);
     setFailed(false);
     setFocus({ id: 'req-heading' });
-    declineRequest(client, id)
+    const drop = () => setRows((r) => (Array.isArray(r) ? r.filter((x) => x.id !== id) : r));
+    /** Cleared, though not by an answer to this press. */
+    const cleared = () => {
+      // An unanswered Accept cleared it: say so, or the card would be kept as still waiting.
+      if (latest.current[id] === 'silent') {
+        put(id, 'gone');
+        setFocus({ id: `req-name-${id}` });
+        return;
+      }
+      put(id, undefined);
+      drop();
+      // Declined elsewhere: show what is really there. The card is gone even if that read fails.
+      refresh(false);
+    };
+    declineRequest(client, id, waiting())
       .then(() => {
         put(id, undefined);
-        setRows((r) => (Array.isArray(r) ? r.filter((x) => x.id !== id) : r));
+        drop();
       })
       .catch((e: unknown) => {
+        console.warn('requests: decline', e);
         const message = e instanceof Error ? e.message : '';
-        if (!message.includes('no such request'))
-          setFailed(trouble(message) === 'signedOut' ? 'out' : true);
-        // An unanswered Accept cleared it: say so, or the card would be kept as still waiting.
-        else if (latest.current[id] === 'silent') {
-          put(id, 'gone');
-          setFocus({ id: `req-name-${id}` });
-          // Declined elsewhere: show what is really there.
-        } else refresh();
+        if (message.includes('no such request')) return cleared();
+        const why = trouble(message);
+        if (why !== 'noAnswer') return setFailed(why === 'signedOut' ? 'out' : true);
+        // The list tells: a request that left it was declined.
+        within(loadRequests(client), waiting()).then(
+          (fresh) => (fresh.some((r) => r.id === id) ? setFailed('maybe') : cleared()),
+          (again: unknown) => {
+            console.warn('requests: reading them again', again);
+            setFailed('maybe');
+          },
+        );
       });
   };
   const accept = (id: string) => {
