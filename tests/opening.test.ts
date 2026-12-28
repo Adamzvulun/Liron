@@ -14,6 +14,7 @@ const AFTER_A_PRESS = [
   'Loading the stack',
   'Opening…',
   'Opening the check',
+  'Saving…',
   'Setting out the words',
   'Tuning the radio',
   'Reading the stall',
