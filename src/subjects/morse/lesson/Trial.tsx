@@ -18,6 +18,7 @@ import { Review, Run } from './Lesson.tsx';
 import { replayResult, type RunScore } from './score.ts';
 import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 import './lesson.css';
+import { ContractPaid } from '../../../core/player/ContractPaid.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { REPLAY_NOT_SAVED, usePlayingAgain, useDoneBefore } from '../../../core/road/replay.ts';
 import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
@@ -226,6 +227,7 @@ export function Trial({
                   </div>
                 </>
               )}
+              <ContractPaid />
             </>
           ) : stage.passed ? (
             <>

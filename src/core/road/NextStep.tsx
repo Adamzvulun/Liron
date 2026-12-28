@@ -225,7 +225,6 @@ export function NextStep({
           {again}
         </Button>
       )}
-      {/* Last: it comes with the save’s answer, and moves no button. */}
       <ContractPaid />
     </>
   );

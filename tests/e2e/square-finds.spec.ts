@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import type { Locator, Page } from '@playwright/test';
+import { expect, roundOver, test } from './fixtures.ts';
 import {
   award,
   deckWord,
@@ -386,10 +386,9 @@ test('unsaved rounds in two other tabs: the warning speaks of tabs (#1414, 123)'
   await expect(warning).toContainText(/other tabs/);
 });
 
-test('a round that pays a contract says so on its result (#1414, 99)', async ({ page }) => {
-  await signedIn(page, [], [], { unlocked: 2, met: ['K', 'M'], runs: 1 });
-  // The database pays a finished contract inside the round’s own save, and names it there.
-  await page.route('**/rest/v1/rpc/save_session_on', (route) =>
+/** Pays `habit-sessions` in every save from here on, as the database does inside one. */
+const payContract = (page: Page) =>
+  page.route('**/rest/v1/rpc/save_session_on', (route) =>
     route.fulfill({
       json: {
         duplicate: false,
@@ -400,6 +399,84 @@ test('a round that pays a contract says so on its result (#1414, 99)', async ({ 
       },
     }),
   );
+
+/** The line comes late: every button of its card is where it would be without it, and above it. */
+async function movesNoButton(said: Locator) {
+  const off = await said.evaluate((line: HTMLElement) => {
+    const buttons = () =>
+      [...(line.closest('.lesson__card') as Element).querySelectorAll('.btn')].map((b) => {
+        const r = b.getBoundingClientRect();
+        return { name: b.textContent, x: r.x, y: r.y, bottom: r.bottom };
+      });
+    const shown = buttons();
+    const under = Math.max(...shown.map((b) => b.bottom)) <= line.getBoundingClientRect().top;
+    line.style.display = 'none';
+    const without = buttons();
+    line.style.display = '';
+    return { under, shown, without };
+  });
+  expect(off.shown.length).toBeGreaterThan(0);
+  expect(off.shown).toEqual(off.without);
+  expect(off.under, 'the line is under every button').toBe(true);
+}
+
+test('the line moves no button in a row of them: the Key drill (#1414, 99)', async ({ page }) => {
+  await signedIn(page, [], [], { unlocked: 8, met: [...'KMURESNA'], runs: 3 });
+  await payContract(page);
+  await page.goto('/signal-tower?open=sending');
+  await page.getByRole('button', { name: 'Sit at the key' }).click();
+  await page.keyboard.press('Space', { delay: 80 });
+  await page.getByRole('button', { name: 'Done', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Next: / })).toBeVisible();
+  const said = page.getByText('Daily contract done: +10 gold.');
+  await expect(said).toBeVisible();
+  await movesNoButton(said);
+});
+
+test('the line moves no button under the way on: Instant Recognition (#1414, 99)', async ({
+  page,
+}) => {
+  await signedIn(page);
+  await payContract(page);
+  await page.clock.install();
+  await page.goto('/signal-tower?run=short');
+  await page.getByRole('button', { name: /Instant Recognition/ }).click();
+  await page.getByRole('button', { name: 'Start round' }).click();
+  await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
+  await page.getByRole('button', { name: 'K', exact: true }).click();
+  await roundOver(page);
+  await expect(page.getByRole('button', { name: /^Next: / })).toBeVisible({ timeout: 10_000 });
+  const said = page.getByText('Daily contract done: +10 gold.');
+  await expect(said).toBeVisible();
+  await movesNoButton(said);
+});
+
+test('a contract paid with no result up isn’t said on the next door’s (#1414, 99)', async ({
+  page,
+}) => {
+  const koch = 'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X';
+  await signedIn(page, [], [], { unlocked: 41, met: [...koch], trials: [1, 2, 3, 4, 5] });
+  // Only the rank’s save pays: taken in the hall, where no result is up.
+  await payContract(page);
+  await page.clock.install();
+  await page.goto('/signal-tower?run=short');
+  const card = page.getByRole('dialog', { name: 'Listener' });
+  await card.getByRole('button', { name: 'Take the rank' }).click();
+  await expect(card).toHaveCount(0);
+  await page.unroute('**/rest/v1/rpc/save_session_on');
+  await page.getByRole('button', { name: /Instant Recognition/ }).click();
+  await page.getByRole('button', { name: 'Start round' }).click();
+  await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
+  await page.getByRole('button', { name: 'K', exact: true }).click();
+  await roundOver(page);
+  await expect(page.getByRole('button', { name: /^Next: / })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText(/contract done/)).toHaveCount(0);
+});
+
+test('a round that pays a contract says so on its result (#1414, 99)', async ({ page }) => {
+  await signedIn(page, [], [], { unlocked: 2, met: ['K', 'M'], runs: 1 });
+  // The database pays a finished contract inside the round’s own save, and names it there.
+  await payContract(page);
   await page.goto('/');
   await go(page, '/signal-tower?open=koch&run=short');
   await page.getByRole('button', { name: 'Begin' }).click();
@@ -407,9 +484,8 @@ test('a round that pays a contract says so on its result (#1414, 99)', async ({ 
     await page.locator('.lesson__key', { hasText: new RegExp(`^${c}$`) }).click();
   const said = page.getByText('Daily contract done: +10 gold.');
   await expect(said).toBeVisible({ timeout: 20_000 });
-  // Under the buttons, so its late arrival moves none of them.
+  await movesNoButton(said);
   const next = page.getByRole('button', { name: 'Next run' });
-  expect((await said.boundingBox())?.y).toBeGreaterThan((await next.boundingBox())?.y ?? 0);
   // The next run’s result doesn’t repeat it.
   await page.unroute('**/rest/v1/rpc/save_session_on');
   await page.waitForTimeout(500); // the double-tap guard
