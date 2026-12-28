@@ -15,6 +15,6 @@ On the production build, in a phone-sized window, the CPU slowed 4×. The script
 
 - **The yardstick** is a fixed piece of work timed on the same page (about 350 ms), because a shared runner can be slow. Best of four rounds, on one worker.
 - **Never raise a ceiling to get green** without writing the reason here.
-- **The first load is over:** `npx vite build && node scripts/first-load.ts` lists it. Often it is a library that came along: no static import of `zod/mini` on the way from `main.tsx`, and never the full `zod` in `src/`.
+- **The first load is over:** `npx vite build && node scripts/first-load.ts` lists it (build with the `VITE_` values in `playwright.config.ts`). Often it is a library that came along: no static import of `zod/mini` on the way from `main.tsx`, and never the full `zod` in `src/`.
 - **A time is over:** the log line `load budget: …` has every round. One number rose and the yardstick didn’t: find what the piece added.
 - **Most specs don’t paint the opening drawing** (#1619): `tests/e2e/painted.ts` names those that do.
