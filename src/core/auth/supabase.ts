@@ -3,7 +3,7 @@ import { PostgrestClient } from '@supabase/postgrest-js';
 import { loadAgain } from '../loadAgain.ts';
 import { reloadIfStale } from '../staleTab.ts';
 import { deviceStorage, signedInId } from './accounts.ts';
-import { readSupabaseConfig, type SupabaseConfig } from './config.ts';
+import { needsNewPassword, readSupabaseConfig, type SupabaseConfig } from './config.ts';
 import type { Db } from './db.ts';
 import { isOwn, linkForAnother, ownSession, pageFetch } from './pageAccount.ts';
 
@@ -18,6 +18,13 @@ export const waitingLink =
   globalThis.navigator && 'locks' in navigator
     ? linkForAnother(globalThis.window?.location.hash ?? '')
     : '';
+
+// Read as the page opens: auth-js clears the fragment once the sign-in service has answered, which
+// can come before the app's first screen (#1780).
+let byLink = needsNewPassword(globalThis.window?.location.hash ?? '');
+/** Whether the page was opened by an emailed link that still wants a password. */
+export const openedByLink = () => byLink;
+export const linkDone = () => void (byLink = false);
 
 /**
  * The account signed in as the page opened, which that link waits behind (#1440). Read here: the

@@ -57,8 +57,9 @@ addEventListener('animationend', function (e) {
 addEventListener('click', function (e) {
   if (e.target.closest && e.target.closest('.opening button')) location.reload();
 });
-// The build puts the app's stylesheet after the drawing, which then paints without it. Its place
-// is in the head, before the styles of code loaded later, which must win over it: a copy goes
+// The build puts the app’s stylesheet after the drawing, which then paints without it (WebKit
+// waits for it all the same, #1780). Its place is in
+// the head, before the styles of code loaded later, which must win over it: a copy goes
 // there (cached, so no second download), before the title, where the drawing's own is or was, and
 // the first one leaves once the copy is in.
 addEventListener('DOMContentLoaded', function () {

@@ -1,4 +1,5 @@
 import type { Locator, Page, Route } from '@playwright/test';
+import { safari } from './engine.ts';
 import { expect } from './fixtures.ts';
 
 // What the specs of the opening screen share (#1599: the gold drawing that stands on the wood
@@ -109,9 +110,18 @@ export async function watch(page: Page) {
       const real = document.querySelector('.city__stage');
       if (real) seen.appAt ??= now;
       if (document.querySelector('.city .place-picture--in')) seen.pictureAt ??= now;
+      place(opening, real);
+    };
+    const place = (opening: Element | null, real: Element | null) => {
       if (opening && real)
         seen.atLast = { drawn: [...opening.querySelectorAll('.stage')].map(box), real: box(real) };
     };
+    // Also as the way out starts: a slow machine can paint no frame between that and its end
+    // (WebKit on CI), and the event comes before public/first.js takes the drawing out.
+    addEventListener('animationstart', (e) => {
+      if (e.animationName === 'opening-gone')
+        place(document.querySelector('.opening'), document.querySelector('.city__stage'));
+    });
     painted.port1.onmessage = look;
     nextFrame(frame);
   });
@@ -136,13 +146,19 @@ export async function isUp(page: Page) {
   await expect.poll(() => covers(page)).toBe(true);
 }
 
-/** It was there, it covered, and it has been taken out of the page. */
-export async function hasLeft(page: Page) {
+/**
+ * It was there, it covered, and it has been taken out of the page. `reloaded`: the page was loaded a
+ * second time, when the drawing leaves in the next frame; WebKit can paint its first one later.
+ */
+export async function hasLeft(page: Page, { reloaded = false } = {}) {
   // First that it was there: a page not yet read has no drawing either.
-  await expect
-    .poll(async () => (await seen(page)).drew, { message: 'the drawing was never on the screen' })
-    .toBe(true);
-  await expect(drawing(page)).toHaveCount(0);
+  if (!(safari && reloaded))
+    await expect
+      .poll(async () => (await seen(page)).drew, { message: 'the drawing was never on the screen' })
+      .toBe(true);
+  else await expect(page.locator('#root > *').first()).toBeVisible();
+  // WebKit on CI paints in software: the 0.4 s way out has taken over 5 s there.
+  await expect(drawing(page)).toHaveCount(0, { timeout: safari ? 20_000 : 5_000 });
   expect((await seen(page)).back, 'the drawing came back').toBe(false);
 }
 

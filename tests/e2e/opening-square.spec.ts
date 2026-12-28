@@ -73,6 +73,9 @@ test('opening Waymark draws the square, then shows it, and the drawing is gone f
 });
 
 test('the drawing is painted before the app’s own styles come', async ({ page }) => {
+  // WebKit paints nothing while a stylesheet is on its way, wherever it stands (#1780: with it held
+  // 4 s, the first paint came at 4.1 s).
+  test.skip(safari, 'WebKit waits for every stylesheet before its first paint');
   await signedIn(page);
   const styles = await hold(page, APP_STYLES);
   await page.goto('/', { waitUntil: 'commit' });
@@ -92,7 +95,10 @@ function liesOnIt(at: Seen['atLast']) {
   expect(at?.drawn.length).toBeGreaterThan(0);
   for (const drawn of at?.drawn ?? [])
     for (const side of ['left', 'top', 'right', 'bottom'] as const)
-      expect(Math.abs(drawn[side] - (at?.real[side] ?? NaN)), side).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(drawn[side] - (at?.real[side] ?? NaN)),
+        `${side} ${JSON.stringify(at)}`,
+      ).toBeLessThanOrEqual(1);
 }
 
 async function opensOnItsPlace(page: Page, extras: Extras = {}) {
@@ -161,6 +167,19 @@ test.describe('the drawing lies on the real square', () => {
 
   test('for a new player, whose first page covers the square', async ({ page }) => {
     await opensOnItsPlace(page, { firstPage: true });
+  });
+
+  // The dock and the bar take from the view as the layout is picked: the square must not wait for
+  // the observer's note to make room for them (a frame painted too low, #1780). Here none comes.
+  test('before any note of a new size', async ({ page }) => {
+    await page.addInitScript(() => {
+      window.ResizeObserver = class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      };
+    });
+    await opensOnItsPlace(page);
   });
 
   test('for a player with every story off', async ({ page }) => {
@@ -353,7 +372,7 @@ test('the drawing, its late words and its button break nothing under the live se
   app.open();
   await again(page).click();
   await expect(picture(page)).toHaveClass('place-picture--in');
-  await hasLeft(page);
+  await hasLeft(page, { reloaded: true });
   expect(violations).toEqual([]);
 });
 
@@ -401,14 +420,21 @@ test.describe('the picture’s 1.5 seconds are over and the drawing is fading', 
           shows.push(visibility === 'hidden' ? 0 : Number(opacity));
         };
         requestAnimationFrame(look);
+        // Stopped before it starts: a slow machine can tell of the start and the end of the 0.3 s
+        // together (WebKit on CI), too late to stop it there.
+        let fade: Animation | undefined;
+        const soon = setInterval(() => {
+          fade = document
+            .getAnimations()
+            .find((a) => (a as CSSAnimation).animationName === 'opening-fade');
+          if (!fade) return;
+          clearInterval(soon);
+          fade.pause();
+          fade.currentTime = 1650;
+        }, 20);
+        // Only once public/first.js, told first, has marked it as begun.
         addEventListener('animationstart', (e) => {
-          if (e.animationName !== 'opening-fade') return;
-          for (const a of document.getAnimations())
-            if ((a as CSSAnimation).animationName === 'opening-fade') {
-              a.pause();
-              a.currentTime = 1650;
-              Object.assign(window, { halfway: a });
-            }
+          if (e.animationName === 'opening-fade') Object.assign(window, { halfway: fade });
         });
       },
       { back },
@@ -548,12 +574,8 @@ test('a browser without @property still sees the drawing leave', async ({ page }
 test('a browser without :has() gets the plain wood, never a drawing that can’t leave', async ({
   page,
 }) => {
-  await signedIn(page);
-  const app = await hold(page, APP_SCRIPT);
-  await page.goto('/', { waitUntil: 'commit' });
-  // This browser has `:has()`, and draws.
-  await isUp(page);
-  // The same page for one that doesn't: no rule or question about it means anything.
+  // The page as one that doesn't have it reads it: no rule or question about it means anything.
+  // From the first load on, as WebKit hands a reload the sheet it already has.
   await page.route('**/*.css', async (route) => {
     const response = await route.fetch();
     const css = (await response.text()).replaceAll(':has(', ':lacks-has(');
@@ -563,9 +585,22 @@ test('a browser without :has() gets the plain wood, never a drawing that can’t
     const supports = CSS.supports.bind(CSS) as (...args: string[]) => boolean;
     CSS.supports = (...args: string[]) => !args.join().includes(':has(') && supports(...args);
   });
-  await page.reload({ waitUntil: 'commit' });
+  await signedIn(page);
+  const app = await hold(page, APP_SCRIPT);
+  await page.goto('/', { waitUntil: 'commit' });
   await app.asked();
   await expect(page.locator('#root')).toBeAttached();
+  // The changed styles are the ones in the page.
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        [...document.styleSheets]
+          .filter((s) => s.href?.includes('/opening'))
+          .flatMap((s) => [...s.cssRules].map((r) => r.cssText))
+          .join(' '),
+      ),
+    )
+    .toContain('lacks-has');
   await expect(drawing(page)).toBeHidden();
   await app.arrive();
   await expect(picture(page)).toHaveClass('place-picture--in');
