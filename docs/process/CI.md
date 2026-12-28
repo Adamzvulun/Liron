@@ -88,7 +88,7 @@ The job `proof` puts one table in the run’s summary (`scripts/proof-summary.ts
 `safari.yml` runs the browser tests on WebKit as an iPhone, for the full check (#978). A failed test leaves it green, so read the summaries; red means no report or no pass, and a merge of that commit waits for it. **To start it,** push a change to that file on a branch `claude/safari-<anything>`. “CDP session is only available in Chromium” and “Unknown permission” there aren’t faults of the app. It isn’t a real iPhone: it shows nothing of its memory, sound, microphone or keyboard.
 
 ## Cost
-The limit of 20 minutes for a browser part, and the number of parts, are Adam’s to change (#1640). When the parts drift apart, set each of `PWTEST_SHARD_WEIGHTS` in `ci.yml` to the old weight × the parts’ average test-step time ÷ that part’s, over several full runs.
+The limit of 25 minutes for each of the eight parts (`timing`: 20), and their number, are Adam’s to change (#1573, #1640). When the parts drift apart, set each of `PWTEST_SHARD_WEIGHTS` in `ci.yml` to the old weight × the parts’ average test-step time ÷ that part’s, over several full runs.
 
 On a pull request into `dev` the phone runs only `PHONE_SPECS` in `playwright.config.ts`: those with phone-only steps or that measure the screen. A release and the checkpoint run every spec on both (`PHONE_ALL=1`), and the accessibility checks ([ADR 0051](../decisions/0051-accessibility-checks-on-release.md)).
 
