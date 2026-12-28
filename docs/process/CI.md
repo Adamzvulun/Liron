@@ -106,7 +106,7 @@ On a pull request into `dev` the phone runs only `PHONE_SPECS` in `playwright.co
 
 ## Planted bugs the tests must catch (#1089, [ADR 0073](../decisions/0073-planted-bugs.md))
 [StrykerJS](https://stryker-mutator.io/) puts one small bug at a time into the rules for rewards, XP, dates, saves and ranks, and runs their tests.
-- **Run it:** `scripts/planted-bugs.sh`, or with `<file>…`. `before-push.sh` runs the listed files whose code or tests changed; GitHub runs all; the limit is 5 minutes: trim before adding more.
+- **Run it:** `scripts/planted-bugs.sh`, or with `<file>…`. `before-push.sh --all` runs the listed files whose code or tests changed; GitHub runs all; the limit is 5 minutes: trim before adding more.
 - **Which files:** the list at the top of the script, each with its floor. A new rule file joins it. Only the file’s own tests count.
 - **Read it:** each file ends `ok` or `LOW`; each `[Survived]` shows the line before (`-`) and with the bug (`+`).
 - **A survivor,** a bug no test noticed, is a missing test (write one for what a player would notice) or a change that makes no difference (leave it). Never lower a floor to get green. An error counts as missed, and an `Ignored` one fails the run.
@@ -133,7 +133,7 @@ Nobody runs the same suite twice on one commit. (GitHub’s full run does repeat
 
 The lead runs no suite again.
 
-- **`bash scripts/before-push.sh`** (in the background, or with a 10-minute limit): types, lint, format, the tests the change can reach, planted bugs, the first load’s limit, the new tests on the old code and in a far time zone. It lists what failed. Uncommitted work counts; a `No behavior change` line not yet in a commit goes in as its argument. It runs no `npm audit` and no browser test.
+- **`bash scripts/before-push.sh`** (in the background, or with a 10-minute limit): types, lint, format, the first load’s limit, the unit tests the change reaches by imports, the changed test files and the one in `tests/` named like a changed file. The draft’s run does the rest; `--all` (in the background: it can pass 10 minutes) runs that here too, to repeat a red draft: the tests that guard files, the new tests on the old code, the far time zone, planted bugs. It lists what failed, and how long each test step waited for the other builders. Uncommitted work counts; with `--all`, a `No behavior change` line not yet in a commit goes in as an argument. It runs no `npm audit` and no browser test.
 - **Push once a round,** with `scripts/places.sh push <pr>`: all findings of a review or a play in one push, docs in before the review. Take `dev` in only for a conflict, or when another piece touched the same files or interfaces.
 - **Browser tests of a code change:** `npx playwright test --only-changed=origin/dev --trace off`, and the area’s specs (`npx playwright test tests/e2e/<area>*.spec.ts --trace off`). The shell, routing or shared UI: also `--project=phone` whole, and `tests/e2e/accessibility.spec.ts --project=desktop`.
 - **Every browser run:** `CHROMIUM_HEADLESS_SHELL=playwright` in front, for GitHub’s own version; never `playwright install`. A test that counts colors hides the words first (#1700).
