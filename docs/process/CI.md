@@ -2,16 +2,16 @@
 
 What runs on GitHub and what you run yourself. The numbers and history behind these rules, word for word: [the page as it was on 2026-12-28](../archive/CI-2026-12-28.md).
 
-`.github/workflows/ci.yml` runs on every pull request ([branches](../decisions/0015-branches-and-environments.md)), whole at [the checkpoint](#the-checkpoint-on-dev-1109), and in part before a merge when [`dev` has moved](#when-dev-has-moved-since-the-green-run-1236). Its jobs run side by side:
+`.github/workflows/ci.yml` runs on every pull request ([branches](../decisions/0015-branches-and-environments.md)), whole at [the checkpoint](#the-checkpoint-on-dev-1109) on `dev`, and in part before a merge when [`dev` has moved](#when-dev-has-moved-since-the-green-run-1236). Its jobs run side by side:
 
 | Job | What | PR that [can’t reach the app](#what-skips-the-browser-1109) |
 |---|---|---|
-| `check` | `npm audit` on what ships (high or critical fails; [RUNNING](RUNNING.md#updating-dependencies)), lint, types, unit and database tests ([not always those of the team’s tools](#tests-of-the-teams-own-tools-1816)), [the new tests on the old code](#new-tests-fail-on-the-old-code-first-1088), changed tests in a far time zone, a build, the [first load’s limit](SPEED.md) | runs |
+| `check` | `npm audit` on what ships (high or critical fails; [RUNNING](RUNNING.md#updating-dependencies)), lint, types, unit and database tests ([not always those of the team’s tools](#tests-of-the-teams-own-tools-1816)), [the new tests on the old code](#new-tests-fail-on-the-old-code-first-1088), changed tests in a far time zone (every unit test into `main` and at the checkpoint), a build, the [first load’s limit](SPEED.md) | runs |
 | `browser (1 of 8)` to `(8 of 8)` | the browser tests but `@timing`, with [one more try](#no-hidden-retries-1087); [how they are split](#cost) | skipped |
 | `browser (timing)` | the `@timing` tests, alone on one worker | skipped |
 | `browser (changed specs …)` | the changed spec files, [five times each](#no-hidden-retries-1087): 2 jobs, 3 on a draft; [not again after a green draft](#a-draft-runs-less-1393) | skipped |
 | `planted bugs` | [planted bugs](#planted-bugs-the-tests-must-catch-1089-adr-0073) in the listed rule files [the change can move](#planted-bugs-the-tests-must-catch-1089-adr-0073) (every file into `main` and on `dev`); [not again after a green draft](#a-draft-runs-less-1393) | runs |
-| `races` | the [race tests](#races-two-calls-at-once-1091-adr-0075), when `supabase/`, `vitest.races.config.ts`, `ci.yml` or `package-lock.json` changed | the same |
+| `races` | the [race tests](#races-two-calls-at-once-1091-adr-0075), into `main` and on `dev` always; else when `supabase/`, `vitest.races.config.ts`, `ci.yml` or `package-lock.json` changed | the same |
 | `all checks` | last; fails unless every job above ended in `success` | runs |
 
 “Skipped” is a job’s steps: the job ends in `success`. A new job goes into `needs` of `all checks`, and into `full` and `whole` in `scripts/merge-when-green.sh` (`tests/ci-all-checks.test.ts`).
@@ -64,9 +64,12 @@ When `dev` has moved, `scripts/merge-when-green.sh` makes the merge of today’s
 - **Moved again meanwhile:** it tests again, and gives up after 3 runs. When in doubt, `dev` counts as moved. An answer it can’t read refuses.
 
 ## The checkpoint on `dev` (#1109)
-Each push to `dev` runs everything a release runs (`checkpoint.yml`): phone and computer, accessibility, and the unit tests again in a far time zone. A running one is never cancelled; of those waiting, only the newest runs. `merge-when-green.sh` refuses every merge but a `Fixes dev:` while the last one is red or being run again.
+At most every three hours if something changed (#1824), `checkpoint.yml` runs everything a release runs on `dev`: phone and computer, accessibility, and the unit tests again in a far time zone.
+- **What asks:** each push to `dev`, and a timed run every three hours for what is left over (GitHub starts it late). `scripts/checkpoint-due.sh` says yes when the last run of everything began three hours ago or more, is red (so a repair is tested at once) or can’t be read, and on every re-run. A timed run also needs a commit the last one didn’t have.
+- **A run that isn’t due is no result:** its `checkpoint` job is skipped, and it is neither green nor red.
+- A running one is never cancelled; of those waiting, only the newest runs. `merge-when-green.sh` refuses every merge but a `Fixes dev:` while the last result is red or being run again.
 
-**Red: repaired within 30 minutes (#1370).** One session does it, in a pull request with a line `Fixes dev:`, and `Brought by: #<pull request>` when that is known. No repair by then:
+**Red: repaired within 30 minutes (#1370).** The refusal names what was merged since the last green run; the session with the first of them does it, and finds the guilty merge by running the failing test at each (`git bisect --first-parent`), not by guessing. It repairs in a pull request with a line `Fixes dev:`, and `Brought by: #<pull request>` when that is known. No repair by then:
 - **One merge clearly brought it** (it fails again on that merge, not before it): a normal, reviewed `Fixes dev:` pull request takes it out (its migration stays: they only go forward), and it is mended on its own branch.
 - **No merge can be shown to be the cause:** stop hunting and tell the front desk what is known; it brings Adam one decision.
 
@@ -133,7 +136,7 @@ Nobody runs the same suite twice on one commit. (GitHub’s full run does repeat
 | [Draft](#a-draft-runs-less-1393) | GitHub | all but the browser tests; of those the changed specs |
 | Ready, into `dev` | GitHub | all but accessibility, the phone half of most specs and the planted bugs the change can’t move |
 | Merge, when `dev` has moved | GitHub | [`check` and `races` on the result](#when-dev-has-moved-since-the-green-run-1236) |
-| After a merge; a release | GitHub | everything |
+| On `dev`, [at most every three hours](#the-checkpoint-on-dev-1109); a release | GitHub | everything |
 
 The lead runs no suite again.
 
