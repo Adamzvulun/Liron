@@ -57,10 +57,13 @@ describe('the prepared database', { timeout: 30_000 }, () => {
       rmSync(join(temp, file));
   });
 
-  it('is built again when a migration changes, and says which one is broken', async () => {
+  it('is built again when a migration changes', async () => {
     write('create table public.later (x int);');
     const db = await prepared();
     await expect(db.query('select * from public.later')).resolves.toMatchObject({ rows: [] });
+  });
+
+  it('says which one is broken', async () => {
     write('create table public.broken (x nonsense);');
     const error = '1.sql did not run: type "nonsense" does not exist';
     await expect(prepared()).rejects.toThrow(error);
