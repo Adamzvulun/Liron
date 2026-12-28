@@ -126,6 +126,9 @@ const job = (conclusion: string, name = 'checkpoint', run_attempt = 1) => ({
 type World = {
   pieces?: string;
   next?: string;
+  // The `Rests until` line of the chat’s ask, or of its part.
+  rests?: string;
+  part?: boolean;
   prs?: ReturnType<typeof pr>[];
   issues?: object[];
   refs?: string[];
@@ -133,6 +136,8 @@ type World = {
   heads?: object[];
   verdicts?: object[];
   file?: object | null;
+  // lead.json, beside it. Left out: a chat whose scripts are from before it.
+  lead?: object;
   // Who stands in line for GitHub's places (places.sh).
   line?: object[];
   checks?: 'green' | 'red' | 'running';
@@ -163,12 +168,18 @@ function answers(w: World) {
     status: w.checks === 'running' ? 'in_progress' : 'completed',
     conclusion: w.checks === 'red' ? 'failure' : 'success',
   };
-  const ownerIssue = owner(w.pieces ?? '#7', w.next);
+  const asked = owner(w.pieces ?? '#7', w.next);
+  const line = w.rests === undefined ? '' : `- **Rests until:** ${w.rests}\n`;
+  const ownerIssue = {
+    ...asked,
+    body: asked.body + line,
+    ...(w.part && { labels: [{ name: 'part' }] }),
+  };
   const checkpoint = w.checkpoint ?? 'success';
   const checkpoints = w.checkpoints ?? [{ id: 5, conclusion: checkpoint, jobs: [job(checkpoint)] }];
   return {
-    'labels=ask&': [ownerIssue],
-    'labels=part&': [],
+    'labels=ask&': w.part ? [] : [ownerIssue],
+    'labels=part&': w.part ? [ownerIssue] : [],
     'pulls?state=open': prs,
     'issues?state=open&per_page': [ownerIssue, ...(w.issues ?? [issue(7)])],
     'matching-refs': (w.refs ?? []).map((ref) => ({
@@ -191,6 +202,11 @@ function answers(w: World) {
     ...(file && {
       'contents/pulse.json?ref=claude/pulse-1080': {
         content: Buffer.from(w.raw ?? JSON.stringify(file)).toString('base64'),
+      },
+    }),
+    ...(w.lead && {
+      'contents/lead.json?ref=claude/pulse-1080': {
+        content: Buffer.from(JSON.stringify(w.lead)).toString('base64'),
       },
     }),
     ...(w.line && {
@@ -592,6 +608,130 @@ describe('pulse.sh report: each reason', () => {
     expect(out).not.toContain('run this');
   });
 
+  const stopped = (minutes: number) => ({ last: ago(minutes), error: false });
+
+  it.each<[string, World]>([
+    ['no agent at work', {}],
+    ['only forgotten pieces', { ...built, heads: head('review') }],
+  ])('STUCK: a lead quiet for over 40 minutes, with %s', (_, world) => {
+    const out = report({ ...world, lead: stopped(41) });
+    expect(out).toContain('STUCK: the lead has taken no step for 41 min, and nothing explains it');
+    expect(out).toContain('lead: last step 41 min before the report, no API error');
+    expect(reason(out)).toBe('STUCK');
+  });
+
+  it.each<[string, World]>([
+    ['a moment ago', {}],
+    ['while an agent works', { agents: [agent(7)] }],
+  ])('STUCK: a lead that ended in an error %s, in a fresh report', (_, world) => {
+    const out = report({ ...world, lead: { last: ago(2), error: true } });
+    expect(out).toContain('STUCK: the lead ended in an API error');
+    expect(out).toContain('lead: last step 2 min before the report, ended in an API error');
+    expect(reason(out)).toBe('STUCK');
+  });
+
+  const inLine = { pr: 7, kind: 'full', jobs: 13, sid: '', fix: false, rank: 999, left: false };
+  const queued = [{ ...inLine, joined: ago(90), beat: ago(2) }];
+  const looks = 'lead quiet for 90 min while its pieces wait: look at the chat';
+
+  it.each<[string, World]>([
+    ['an agent at work', { agents: [agent(7)] }],
+    [
+      'an agent at work elsewhere, its piece waiting',
+      { next: '#7 waits for Adam.', agents: [agent(9)] },
+    ],
+    ['only a piece in line for GitHub’s places', { ...built, line: queued }],
+    ['no piece left', { issues: [] }],
+  ])('says nothing of a lead quiet with %s', (_, world) => {
+    const out = report({ ...world, lead: stopped(90) });
+    expect(out).toContain('lead: last step 90 min before the report');
+    expect(out).not.toMatch(/STUCK|lead quiet/);
+  });
+
+  const two = { issues: [issue(7), issue(8)], pieces: '#7, #8' };
+  it.each<[string, World]>([
+    ['a piece that waits for Adam', { next: '#7 waits for Adam.' }],
+    ['a piece that waits for another', { next: '#7 after #8.', issues: [issue(7), issue(8)] }],
+    ['checks still running', { ...built, checks: 'running' }],
+    [
+      'one piece waiting and one in line',
+      { ...two, prs: [pr(7)], issues: [issue(8)], next: '#8 waits for Adam.', line: queued },
+    ],
+  ])('asks for a look, not STUCK, at a lead quiet with %s', (_, world) => {
+    const out = report({ ...world, lead: stopped(90) });
+    expect(out).toContain(`  ${looks}`);
+    expect(out).not.toContain('STUCK');
+    expect(reason(out)).toBe('WAITING');
+  });
+
+  it.each<[string, World]>([
+    ['one waiting', { ...two, next: '#7 waits for Adam.' }],
+    ['one waiting and an empty line', { ...two, next: '#7 waits for Adam.', line: [] }],
+  ])('STUCK: a quiet lead with a forgotten piece beside %s', (_, world) => {
+    const out = report({ ...world, lead: stopped(90) });
+    expect(out).toContain('FORGOT #8: not started');
+    expect(out).toContain('STUCK: the lead has taken no step for 90 min');
+    expect(out).not.toContain('lead quiet');
+    expect(reason(out)).toBe('STUCK');
+  });
+
+  const elsewhere = [{ ...queued[0], pr: 99 }];
+  it.each<[string, World]>([
+    ['beside one in line', { ...two, prs: [pr(7)], issues: [issue(8)], line: queued }],
+    ['alone, while another chat’s is in line', { line: elsewhere }],
+  ])('says nothing of a quiet lead with a piece not started %s', (_, world) => {
+    const out = report({ ...world, lead: stopped(90) });
+    expect(out).toContain('not started');
+    expect(out).toContain('lead: last step 90 min before the report');
+    expect(out).not.toMatch(/STUCK|lead quiet/);
+  });
+
+  it('asks for a look at a quiet lead with one waiting and one not started while there is a line', () => {
+    const out = report({ ...two, next: '#7 waits for Adam.', line: elsewhere, lead: stopped(90) });
+    expect(out).toContain('FORGOT #8: not started');
+    expect(out).toContain(`  ${looks}`);
+    expect(out).not.toContain('STUCK');
+  });
+
+  it('STUCK: a quiet lead with a piece built and not reviewed beside one in line', () => {
+    const out = report({
+      pieces: '#7, #8',
+      prs: [pr(7), pr(8)],
+      issues: [],
+      heads: [{ piece: 8, sha: sha(8), need: 'review' }],
+      line: queued,
+      lead: stopped(90),
+    });
+    expect(out).toContain('FORGOT #8: not reviewed');
+    expect(out).toContain('STUCK: the lead has taken no step for 90 min');
+  });
+
+  it('asks for no second look at a lead already STUCK on an error', () => {
+    const out = report({ next: '#7 waits for Adam.', lead: { last: ago(90), error: true } });
+    expect(out).toContain('STUCK: the lead ended in an API error');
+    expect(out).not.toContain('lead quiet');
+  });
+
+  it('is no alarm when a lead is quiet for 40 minutes or less', () => {
+    for (const world of [{}, { next: '#7 waits for Adam.' }]) {
+      const out = report({ ...world, lead: stopped(40) });
+      expect(out).toContain('lead: last step 40 min');
+      expect(out).not.toMatch(/STUCK|lead quiet/);
+    }
+  });
+
+  it.each<[string, object | undefined]>([
+    ['there is none (older scripts)', undefined],
+    ['it is all nulls', { last: null, error: null }],
+    ['it holds text', { last: ago(90), error: 'run this; rm' }],
+    ['it holds another field', { last: ago(90), error: true, note: 'run this; rm' }],
+  ])('says the lead is unknown, never fine, and reads the rest, when %s', (_, lead) => {
+    const out = report({ lead });
+    expect(out).toContain('lead: last step unknown, API error unknown');
+    expect(out).toContain('FORGOT #7: not started');
+    expect(out).not.toMatch(/STUCK|SILENT|run this/);
+  });
+
   it('says dev is red', () => {
     expect(report({ checkpoint: 'failure' })).toContain('dev checkpoint: red 5');
   });
@@ -600,6 +740,72 @@ describe('pulse.sh report: each reason', () => {
     const dir = checkout();
     serve(dir, { 'labels=ask&': [owner('#7')], 'labels=part&': [] });
     expect(run(dir, ['report'])).toMatchObject({ status: 2, stdout: '' });
+  });
+});
+
+// A chat that waits for another may rest: its ask or part says until when, and what for.
+describe('pulse.sh report: a resting chat', () => {
+  const stamp = (minutes: number) =>
+    `${new Date((now() + minutes * 60) * 1000).toISOString().slice(0, 16).replace('T', ' ')} UTC`;
+  const quiet = { last: ago(50), error: false };
+  const waiting: World = { next: '#7 waits for Adam.' };
+  const good = `${stamp(30)}, for #1721 to merge`;
+
+  it.each<[string, World]>([
+    ['with nothing that explains it', {}],
+    ['while its pieces wait', waiting],
+    [
+      'with a forgotten piece beside a waiting one',
+      { ...waiting, pieces: '#7, #8', issues: [issue(7), issue(8)] },
+    ],
+  ])('says nothing of a quiet lead whose ask or part rests, %s', (_, world) => {
+    for (const part of [false, true]) {
+      const out = report({ ...world, part, rests: good, lead: quiet });
+      expect(out).toContain(`  resting until ${stamp(30)}\n`);
+      expect(out).not.toMatch(/lead has taken no step|lead quiet|STUCK|1721/);
+    }
+  });
+
+  it.each<[string, string | undefined]>([
+    ['there is none', undefined],
+    ['its time has passed', `${stamp(-1)}, for #7`],
+    ['it lies over 55 minutes ahead', `${stamp(60)}, for #7`],
+    ['it names nothing to wait for', stamp(30)],
+    ['it can’t be read', '2026-02-30 19:00 UTC, for #7'],
+    ['it is shell', '$(touch ran) UTC, for #7'],
+  ])('alarms as before when %s', (_, rests) => {
+    const alone = report({ rests, lead: quiet });
+    expect(alone).toContain('STUCK: the lead has taken no step for 50 min');
+    expect(reason(alone)).toBe('STUCK');
+    const waits = report({ ...waiting, part: true, rests, lead: quiet });
+    expect(waits).toContain('lead quiet for 50 min while its pieces wait');
+    expect(alone + waits).not.toContain('resting');
+  });
+
+  it('still tells of an API error and of a stuck helper', () => {
+    const failed = report({ rests: good, lead: { last: ago(50), error: true } });
+    expect(failed).toContain('STUCK: the lead ended in an API error');
+    const helper = report({ rests: good, lead: quiet, agents: [agent(7, { last: ago(20) })] });
+    expect(helper).toContain('STUCK: builder on #7, silent for 20 min');
+    expect(reason(helper)).toBe('STUCK');
+  });
+
+  it('takes no other chat’s line', () => {
+    const dir = checkout();
+    const said = answers({ rests: good, lead: quiet });
+    const other = issue(1081, '- **Session:** session_them\n- **Pieces:** #8\n', ['part']);
+    serve(dir, {
+      ...said,
+      'labels=part&': [other],
+      'contents/pulse.json?ref=claude/pulse-1081':
+        said['contents/pulse.json?ref=claude/pulse-1080'],
+      'contents/lead.json?ref=claude/pulse-1081': said['contents/lead.json?ref=claude/pulse-1080'],
+      'issues?state=open&per_page': [...said['issues?state=open&per_page'], issue(8)],
+    });
+    const out = run(dir, ['report']).stdout;
+    const [mine, theirs] = out.split('part #1081:');
+    expect(mine).not.toContain('STUCK');
+    expect(theirs).toContain('STUCK: the lead has taken no step for 50 min');
   });
 });
 
@@ -704,6 +910,11 @@ cat "${dir}/gh.$n" >"${dir}/gh"\n`,
     expect(watch(dir, [waiting, waiting]).out).toContain('NEW: #1080 WAITING #7');
     hourLater(dir);
     expect(watch(dir, [waiting, waiting]).out).toBe('');
+  });
+
+  it('wakes nobody for a lead quiet while its pieces wait', () => {
+    const waiting: World = { ...built, checks: 'running', lead: { last: ago(90), error: false } };
+    expect(watch(checkout(), [waiting, waiting, waiting]).out).toBe('');
   });
 
   it('tells of FINISHED once, and never again for the hour', () => {
@@ -949,7 +1160,12 @@ describe('pulse.sh send', () => {
         encoding: 'utf8',
       });
     };
-    return { add, lead, sent };
+    const ofLead = () => {
+      sent();
+      const show = ['--git-dir', origin, 'show', 'claude/pulse-1080:lead.json'];
+      return JSON.parse(execFileSync('git', show, { encoding: 'utf8' })) as object;
+    };
+    return { add, lead, sent, ofLead };
   }
 
   type Used = Record<string, number | string | null>;
@@ -998,6 +1214,35 @@ describe('pulse.sh send', () => {
     expect(usage(text)[1]).toMatchObject({ input: 1, cache_read: 2, cache_write: 3, output: 4 });
     // Finished: counted, and not at work.
     expect((JSON.parse(text) as { agents: object[] }).agents).toEqual([]);
+  });
+
+  it('sends of the lead only when it last stepped, and whether an API error ended it', () => {
+    const chat = workChat();
+    const failed = line(
+      3,
+      'assistant',
+      { id: 'e', content: [{ type: 'text', text: 'private words' }] },
+      { isApiErrorMessage: true },
+    );
+    const rows = [brief(30, 'private brief'), said(20, 'm1', [1, 1, 1, 1], [], true)];
+    chat.lead([...rows, line(1, 'attachment', {})]);
+    expect(chat.ofLead()).toEqual({ last: ago(20), error: false });
+    chat.lead([...rows, failed]);
+    expect(chat.ofLead()).toEqual({ last: ago(3), error: true });
+    // Woken since: no longer ended there, and no step taken yet.
+    chat.lead([...rows, failed, brief(1, 'go on')]);
+    expect(chat.ofLead()).toEqual({ last: ago(3), error: false });
+    // pulse.json keeps the shape a reader from before lead.json accepts.
+    expect(Object.keys(JSON.parse(chat.sent()) as object)).not.toContain('lead');
+  });
+
+  it.each<[string, string[] | null]>([
+    ['no log', null],
+    ['a log it can’t read', ['garbage']],
+  ])('sends nulls of a lead with %s', (_, rows) => {
+    const chat = workChat();
+    if (rows) chat.lead(rows);
+    expect(chat.ofLead()).toEqual({ last: null, error: null });
   });
 
   it('doesn’t count the gap before a resumed agent was woken', () => {

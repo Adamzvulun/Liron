@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { guardTap } from '../player/useDialogFocus.ts';
 import { reloadIfStale } from '../staleTab.ts';
 import type { MilestoneKit, SubjectApi, SubjectInfo } from '../subject.ts';
@@ -14,11 +14,17 @@ export interface CheckSubject {
   api: SubjectApi<any>;
 }
 
-/** A step just come to: its heading takes the focus and is brought into sight. */
-const arrive = (heading: HTMLElement | null) => {
-  moveFocus(heading);
-  heading?.scrollIntoView({ block: 'start' });
+/**
+ * A step just come to, or its waiting line: it takes the focus, and the check is brought into sight
+ * from its title, which so is never half under the way back (#1700).
+ */
+const arrive = (line: HTMLElement | null) => {
+  moveFocus(line);
+  line?.closest('.milestone')?.scrollIntoView({ block: 'start' });
 };
+
+/** A slow save shows: brought into sight if it isn't, and the focus stays. */
+const inSight = (line: HTMLElement | null) => line?.scrollIntoView({ block: 'nearest' });
 
 /**
  * The milestone check (docs/game/milestone-check.md), in Your House beside the ledger: for each
@@ -41,6 +47,8 @@ export function MilestoneCheck({
   const [failed, setFailed] = useState<string[]>([]);
   const [skipped, setSkipped] = useState<string[]>([]);
   const [done, setDone] = useState(false);
+  /** At least one guild's check was saved in this run. */
+  const [saved, setSaved] = useState(false);
   const current = at === null ? undefined : queue[at];
   const next = () => {
     // The next step puts other controls under the finger: a double tap’s second presses nothing.
@@ -62,6 +70,7 @@ export function MilestoneCheck({
           onSave={async (answers, probe) => {
             try {
               await onSave(current.info.id, answers, probe);
+              setSaved(true);
             } catch {
               setFailed((f) => [...f, current.info.place]);
             }
@@ -80,7 +89,7 @@ export function MilestoneCheck({
         <>
           <p className="ledger__note" ref={done ? arrive : undefined}>
             {done
-              ? 'Finished. Any new points are on the ledger above.'
+              ? `Finished.${saved ? ' Any new points are on the ledger above.' : ''}`
               : 'About five minutes, once a month. Say what you can do, then show it. Nothing here changes your reviews or ratings.'}
           </p>
           {failed.length > 0 && (
@@ -100,8 +109,11 @@ export function MilestoneCheck({
           <p className="ledger__note">
             One check a day for each guild is kept: a second one on the same day isn’t saved.
           </p>
+          {/* The first statement comes under the finger: a double tap’s second picks nothing. */}
           <Button
             onClick={() => (
+              guardTap(),
+              setSaved(false),
               setDone(false),
               setFailed([]),
               setSkipped([]),
@@ -134,6 +146,14 @@ function Step({
   const [failed, setFailed] = useState(false);
   const [answers, setAnswers] = useState<(number | undefined)[]>([]);
   const [probing, setProbing] = useState(false);
+  // A step ends once: with its score on the way, however slowly, nothing saves or leaves again.
+  const over = useRef(false);
+  const [saving, setSaving] = useState(false);
+  const end = (how: () => void) => {
+    if (over.current) return;
+    over.current = true;
+    how();
+  };
   useEffect(() => {
     let live = true;
     void subject.info.milestone?.().then(
@@ -151,13 +171,13 @@ function Step({
   }, [subject]);
   if (failed || (!kit && !subject.info.milestone))
     return (
-      <p className="ledger__note">
+      <p className="ledger__note" ref={arrive}>
         This guild’s check couldn’t be loaded. <Button onClick={onFail}>Go on</Button>
       </p>
     );
   if (!kit)
     return (
-      <p className="ledger__note" role="status">
+      <p className="ledger__note" role="status" ref={arrive}>
         Opening the check…
       </p>
     );
@@ -169,15 +189,27 @@ function Step({
         </h4>
         <kit.Probe
           api={subject.api}
-          onSkip={onSkip}
-          onFail={onFail}
+          busy={saving}
+          onSkip={() => end(onSkip)}
+          onFail={() => end(onFail)}
           onDone={(percent) =>
-            void onSave(
-              answers.map((a) => a ?? 0),
-              percent,
-            )
+            end(() => {
+              setSaving(true);
+              void onSave(
+                answers.map((a) => a ?? 0),
+                percent,
+              );
+            })
           }
         />
+        {/* Always there, so a screen reader hears the words come. Below, so no button moves. */}
+        <p className="ledger__note" role="status">
+          {saving && (
+            <span className="milestone__saving" ref={inSight}>
+              Saving…
+            </span>
+          )}
+        </p>
       </>
     );
   const ready = answers.filter((a) => a !== undefined).length === STATEMENTS;

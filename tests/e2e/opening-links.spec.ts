@@ -20,6 +20,7 @@ import {
   openBehindIt,
   readOut,
   seen,
+  skipTo,
   turnsLate,
   watch,
 } from './opening.ts';
@@ -186,6 +187,7 @@ test.describe('every link shows the drawing, then the page', () => {
         const [url, words] = held;
         await (link.signedOut ? stranger : member)(page);
         await watch(page);
+        await page.clock.install();
         const late = await hold(page, url);
         await page.goto(link.path, { waitUntil: 'domcontentloaded' });
         await late.asked();
@@ -193,13 +195,37 @@ test.describe('every link shows the drawing, then the page', () => {
         if (words) await expect(page.locator('#root')).toContainText(words);
         await isUp(page);
         // It waits for as long as it takes, unlike for the square's picture (1.5 s).
-        await page.waitForTimeout(2_000);
+        // Two seconds more, without sitting them out: the page's timers run on by as much, and so
+        // does each of the drawing's style animations, from where it is.
+        await page.clock.runFor(2_000);
+        await skipTo(page, 2_000, true);
         await isUp(page);
         await late.arrive();
         await nothingBetween(page, link.content(page));
       });
     }
   }
+
+  // The service can answer, and auth-js clear the address, before the app's first screen (#1780):
+  // here React is kept from starting until it has.
+  test('a reset link answered before the first screen still asks for a password', async ({
+    page,
+  }) => {
+    await stranger(page);
+    await page.addInitScript(() => {
+      // How React asks for its next turn.
+      const post = MessagePort.prototype.postMessage;
+      MessagePort.prototype.postMessage = function (this: MessagePort, message: unknown) {
+        const later = () => {
+          if (location.hash) setTimeout(later, 20);
+          else post.call(this, message);
+        };
+        later();
+      };
+    });
+    await page.goto(`/${emailLinkFragment('recovery')}`);
+    await expect(page.getByRole('heading', { name: 'Set your password' })).toBeVisible();
+  });
 
   test('a kept sign-in that must be renewed first', async ({ page }) => {
     await member(page);
@@ -361,7 +387,7 @@ test.describe('something that fails shows its error, not the drawing', () => {
     await page.goto('/market', { waitUntil: 'domcontentloaded' });
     await expect.poll(() => loads, { message: 'the app never loaded itself again' }).toBe(2);
     await expect(page.getByRole('alert').filter({ hasText: 'couldn’t open' })).toBeVisible();
-    await hasLeft(page);
+    await hasLeft(page, { reloaded: true });
     expect(loads, 'it kept loading itself').toBe(2);
   });
 });

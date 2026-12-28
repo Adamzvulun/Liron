@@ -295,6 +295,23 @@ describe('two calls at once', () => {
     expect(first.waited && second.waited).toBe(true);
   });
 
+  it('two asks for the last speech check: one gets it (ADR 0078)', async () => {
+    const [first, second] = [await player(), await player()];
+    // Failures here are left to the expectations below, on a database from before 0078 too.
+    await rows(`update speech_pool set checks = 1, given_at = now()`).catch(() => {});
+    const call: [string] = ['select claim_speech_check()'];
+    const b = await overlap(await as(first), call, await as(second));
+    expect(b.waited).toBe(true);
+    const asks = await rows(
+      `select user_id, given from speech_asks where user_id in ($1, $2) order by given desc`,
+      [first, second],
+    ).catch((e: Error) => e.message);
+    expect(asks).toEqual([
+      { user_id: first, given: true },
+      { user_id: second, given: false },
+    ]);
+  });
+
   it('a gift sent twice with one key pays once; another key pays again', async () => {
     const admin = await player();
     const uid = await player();

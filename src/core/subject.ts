@@ -145,6 +145,8 @@ export interface MilestoneKit {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each subject has its own state
     api: SubjectApi<any>;
     onDone: (percent: number | null) => void;
+    /** The score is being saved: the probe’s buttons show that they take no press. */
+    busy: boolean;
     /** The learner left: nothing is saved for this guild. */
     onSkip: () => void;
     /** What the probe asks about couldn't be loaded: not the same as the player leaving. */
@@ -326,7 +328,7 @@ export interface SubjectApi<State extends object = Record<string, unknown>> {
    */
   transcribe(audio: Blob, use?: 'song'): Promise<Heard>;
   /**
-   * The AI partner (E15, ADR 0036): one line a character says, written by Gemini (or Groq) through
+   * The AI partner (E15, ADR 0036): one line a character says, written by Groq through
    * our own function. Fails with a `PartnerError`, e.g. when today's replies are used up; every
    * caller keeps a scripted line to fall back on.
    */

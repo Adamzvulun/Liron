@@ -23,6 +23,12 @@ export class RecorderCore {
   private stream: MediaStream | null = null;
   private rec: MediaRecorder | null = null;
   private busy = false;
+  /** The start still waiting for the browser. */
+  private pending: Promise<boolean> | null = null;
+  /** Stopped while still starting: the stream is let go as it arrives. */
+  private unwanted = false;
+  /** This take is thrown away: the one before it stays. */
+  private discarded = false;
   private unfollow = () => {};
   private letGo = () => {};
   private disposed = false;
@@ -35,18 +41,34 @@ export class RecorderCore {
   ) {}
 
   /** True once it records. */
-  async start(): Promise<boolean> {
-    if (this.busy || this.disposed) return false;
+  start(): Promise<boolean> {
+    // Asked again after a Stop: the browser’s one question answers this press too.
+    if (this.unwanted && this.pending && !this.disposed) {
+      this.unwanted = false;
+      return this.pending;
+    }
+    if (this.busy || this.disposed) return Promise.resolve(false);
     this.busy = true;
+    this.discarded = false;
+    this.pending = this.open().finally(() => {
+      this.pending = null;
+      this.unwanted = false;
+    });
+    return this.pending;
+  }
+
+  private async open(): Promise<boolean> {
     this.onState('starting');
     let stream: MediaStream | null = null;
     // Kept here until there is a stream: leaving while the question is open must not let go.
     const letGo = holdForRecording();
     try {
       stream = await this.media.getUserMedia({ audio: true });
-      if (this.disposed) {
+      if (this.disposed || this.unwanted) {
         release(stream);
         letGo();
+        this.busy = false;
+        if (!this.disposed) this.onState('idle');
         return false;
       }
       const rec = this.make(stream);
@@ -55,7 +77,7 @@ export class RecorderCore {
       rec.onstop = () => {
         this.release();
         if (this.disposed) return;
-        this.onRecording(new Blob(chunks, { type: rec.mimeType }));
+        if (!this.discarded) this.onRecording(new Blob(chunks, { type: rec.mimeType }));
         this.onState('idle');
       };
       this.stream = stream;
@@ -86,9 +108,12 @@ export class RecorderCore {
     }
   }
 
-  stop(): void {
-    if (this.rec && this.rec.state !== 'inactive') this.rec.stop();
-    else this.release();
+  stop(discard = false): void {
+    if (this.pending) this.unwanted = true;
+    else if (this.rec && this.rec.state !== 'inactive') {
+      this.discarded = discard;
+      this.rec.stop();
+    } else this.release();
   }
 
   dispose(): void {
@@ -154,12 +179,16 @@ export function useRecorder() {
     if (recording) guardTap();
     return recording;
   }, []);
-  const stop = useCallback(() => {
+  const end = useCallback((discard: boolean) => {
     guardPage();
     guardTap();
-    core.current?.stop();
+    core.current?.stop(discard);
   }, []);
+  // No argument: both are click handlers too.
+  const stop = useCallback(() => end(false), [end]);
+  /** Ends a take that doesn’t count: an earlier one stays. */
+  const discard = useCallback(() => end(true), [end]);
   const reset = useCallback(() => setTake(null), []);
 
-  return { state, url, blob: take?.blob ?? null, start, stop, reset };
+  return { state, url, blob: take?.blob ?? null, start, stop, discard, reset };
 }

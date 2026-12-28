@@ -69,7 +69,7 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
   - **Only if billing lapses, the free tier:** `gemini-3.5-flash-lite` first, then `gemini-flash-lite-latest`. `gemini-3.6-flash` allows only 20 requests a day per project, so it's kept for the second listen on songs without lyrics, with our own count stopping at 15 a day.
 - **One attempt per server call.** The corner's retries drive the next attempt, so no call outlives Vercel's time limit.
 - **One listen at a time, game-wide** (a lease in `claim_song()`), so two friends pasting the same new song don't pay for it twice, and bursts don't hit the per-minute limits.
-- **The songs' calls use their own Google Cloud project** (limits are per project), so a busy evening of songs never uses up the Radio Room's Gemini quota.
+- **The songs' calls use their own Google Cloud project** (limits are per project), so a busy evening of songs never uses up the Gemini quota of the regulars' voices.
 - **If all are busy,** the song is saved as *listening* in the shared songbook. The corner says "The singer is learning this one…" with a small animation.
   - It retries on its own: at 30 s, 1, 2, 4 and 8 minutes while the page is open.
   - Then whenever anyone opens the corner.
@@ -112,7 +112,7 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
 - **Privacy.**
   - The song's title goes to LRCLIB, to look up its lyrics (the length is compared on our server).
   - The video's link and any lyrics go to Gemini, which listens. The lines go to Claude, with Gemini and Groq as backups, to be explained. Never anything the player typed goes, except a word a player fixes or lyrics they paste, which become part of the song.
-  - When a player sings a kept line back (#785), the recording goes to Groq Whisper to be written down, through the same `api/understood.ts` as Say it (ADR 0014), with its own cap of 30 a day (`claim_song_check`, any signed-in player). Nothing is stored; the browser judges the text and shows heard or not heard.
+  - When a player sings a kept line back (#785), the recording goes to Groq Whisper to be written down, through the same `api/understood.ts` as Say it (ADR 0014), from the same count as Say it, shared by priority ([ADR 0078](../decisions/0078-speech-checks-by-priority.md); `claim_song_check`, any signed-in player). Nothing is stored; the browser judges the text and shows heard or not heard.
   - YouTube gets the link and sees the video play, in its own player.
   - Both facts go on the guidebook’s songs page (with 15.4; there is no separate privacy page).
 - **Speed.**

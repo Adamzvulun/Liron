@@ -12,7 +12,7 @@ source "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/asks.sh" || exit 2
 die() { echo "parts: $*" >&2; exit 2; }
 ASKS_TIMEOUT=${ASKS_TIMEOUT:-30}
 
-# [{name, part, next, session, line, pieces: [{n, branch}]}]
+# [{name, part, next, rests, session, line, pieces: [{n, branch}]}]
 owners() {
   local a p
   a=$(asks) || return 1
@@ -20,7 +20,7 @@ owners() {
   jq -cs --arg prefix "$branch_prefix" '(.[0] | map(.number)) as $asks
     | [(.[0][] | select(.state == "working") | . + {part: false}),
        (.[1][] | select(.number | IN($asks[]) | not) | . + {part: true})]
-    | map({ name: ((if .part then "part #" else "#" end) + (.number | tostring)), part, next,
+    | map({ name: ((if .part then "part #" else "#" end) + (.number | tostring)), part, next, rests,
         session: (.session | split(" ")[0] // "" | sub("^cse_"; "session_")), line: .pieces,
         pieces: ([.pieces | split(",")[]
           | ([scan("[A-Za-z0-9._/-]*[A-Za-z0-9_]") | . as $word | index($prefix) | select(. != null) | $word[.:]

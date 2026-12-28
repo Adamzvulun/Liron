@@ -8,6 +8,7 @@ import { Button } from '../../../core/ui/Button.tsx';
 import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 import { lessonNow } from '../../../core/pause.ts';
 import { judge } from '../phrases/understood.ts';
+import { guardPage } from '../../../core/player/useDialogFocus.ts';
 import { MIC_FAILED, useRecorder } from '../phrases/useRecorder.ts';
 import { seeded } from '../lesson/questions.ts';
 import type { SongLine } from './api.ts';
@@ -99,7 +100,8 @@ async function loadCards(db: Db, api: SubjectApi): Promise<{ cards: Card[]; wait
 }
 
 const SING_PROBLEM: Record<string, string> = {
-  'daily-limit': 'That’s all the singing checks for today.',
+  'others-first':
+    'Others are practicing too, and today’s last checks go to them first. Go on without it, and try again later.',
   'site-limit': 'The listening is used up for everyone today.',
   busy: 'The listening is busy. Try again in a moment.',
   'too-big': 'That was too long. Sing just this line.',
@@ -124,12 +126,16 @@ function SingCheck({ api, line }: { api: SubjectApi; line: string }) {
     api.transcribe(blob, 'song').then(
       (heard) => {
         if (!live) return;
+        // A key still held from “Listening…” starts no take (#1708).
+        guardPage(true);
         setBusy(false);
         reset();
         setNote(judge(heard.text, line).understood ? 'Heard it' : 'Not heard yet: try again');
       },
       (e: unknown) => {
         if (!live) return;
+        // A key still held from “Listening…” starts no take (#1708).
+        guardPage(true);
         setBusy(false);
         reset();
         const problem = e instanceof SpeechError ? e.problem : 'failed';
@@ -146,7 +152,8 @@ function SingCheck({ api, line }: { api: SubjectApi; line: string }) {
     <div>
       <Button
         kind="plain"
-        disabled={busy || rec.state === 'starting'}
+        // Not `disabled`: the keyboard keeps its place while it starts and listens (#1708).
+        busy={busy || rec.state === 'starting'}
         aria-pressed={recording}
         onClick={() => {
           setNote('');
@@ -157,7 +164,9 @@ function SingCheck({ api, line }: { api: SubjectApi; line: string }) {
         {busy ? 'Listening…' : recording ? '■ Stop' : '🎙 Sing it'}
       </Button>
       {rec.state === 'denied' && (
-        <p className="song__small">The microphone is off for this site.</p>
+        <p className="song__small" role="alert">
+          The microphone is off for this site.
+        </p>
       )}
       {rec.state === 'missing' && (
         <p className="song__small" role="alert">

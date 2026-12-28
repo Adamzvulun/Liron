@@ -74,6 +74,22 @@ const world = (more: Answers = {}): Answers => ({
   ...more,
 });
 
+// What why-lost.ts says of a day, made up.
+const WHY = [
+  'Red dev: 1.5 h of 24.0 h, 1.5 h of it with a known cause; 1 red checkpoint(s).',
+  'Runs a merged piece: 3.0 (12 runs, 4 pieces); 0 red run(s) on the pieces listed.',
+  'Open to merge: middle 1.1 h, slowest tenth from 4.0 h (4 pieces).',
+].join('\n');
+// A `node` that answers for why-lost.ts from why.txt and notes the day asked; all else is node’s.
+function fakeNode(home: string) {
+  writeFileSync(join(home, 'why.txt'), WHY);
+  writeFileSync(
+    join(home, 'node'),
+    `#!/bin/sh\ncase "$1" in\n*why-lost.ts) echo "$2" >>"${home}/why-asked"; cat "${home}/why.txt"; exit 0 ;;\nesac\nexec "${process.execPath}" "$@"\n`,
+  );
+  chmodSync(join(home, 'node'), 0o755);
+}
+
 class GhError {
   constructor(readonly said: string) {}
 }
@@ -95,6 +111,7 @@ function project(answers: Answers) {
     `#!/bin/sh\n[ $# = 2 ] && [ "$1" = api ] || { echo "$*" >>"${home}/not-a-get"; exit 1; }\ncase "$2" in\n${cases.join('\n')}\n*) echo "gh: down" >&2; exit 1 ;;\nesac\n`,
   );
   chmodSync(join(home, 'gh'), 0o755);
+  fakeNode(home);
   return { home, dir };
 }
 
@@ -199,7 +216,9 @@ fs.writeFileSync(out,fs.readFileSync(__dirname+'/template.html','utf8')
   put(
     'source/check.txt',
     `require('./fake.js');const d=require(require('path').resolve(process.argv[2]));
-if(d.failed||d.names.break){console.log('ok   one');console.log('FAIL the made check');process.exit(1)}`,
+if(d.failed||d.names.break){console.log('ok   one');console.log('FAIL the made check');process.exit(1)}
+if(d.names.crash){console.log('ok   one');throw new Error("no option in '#pick'\\nCall log:\\n\\x1b[2m  - waiting\\x07\\x1b[22m")}
+if(d.names.text)throw 'a plain '+'x'.repeat(400);`,
   );
   put('source/fake.txt', 'module.exports = 1;');
   put('source/sample.json', {});
@@ -315,19 +334,104 @@ describe('dashboard-refresh.sh which', () => {
   });
 
   const DAY = 24 * HOUR;
+  // Open when last read, and begun before the oldest chat the list reaches.
+  const elsewhere = (more: object = {}) =>
+    row('elsewhere', then, {
+      created: iso(then - 3 * DAY),
+      ended: false,
+      running: false,
+      readAt: then - 2 * DAY,
+      ...more,
+    });
   it.each([
-    ['not seen for a day', { ended: false, readAt: then - 2 * DAY }, true],
-    ['seen today', { ended: false, readAt: then - 2 * DAY, seenAt: then }, false],
-    ['not seen for over a week: gone', { ended: false, readAt: then - 8 * DAY }, false],
-    ['ended', { ended: true, readAt: then - 2 * DAY }, false],
-    ['never read as open', { readAt: undefined }, false],
-  ])('asks for a longer list for an open chat left off it, %s', (_, more, said) => {
-    const old = { ...row('elsewhere', then, more), created: iso(then - 3 * DAY) };
-    const t = setup(world(), { rows: [old] });
+    ['not seen for a day', {}, true],
+    ['seen today', { seenAt: then }, false],
+    ['not seen for over a week: gone', { readAt: then - 8 * DAY }, false],
+    ['ended', { ended: true }, false],
+    ['never read as open', { ended: undefined, readAt: undefined }, false],
+    ['begun after the oldest listed one', { created: iso(then) }, false],
+  ])('names an open chat left off the list, without a longer one, %s', (_, more, named) => {
+    const t = setup(world(), { rows: [elsewhere(more)] });
     t.talk(listed([chat('a')], {}, undefined, true));
     const out = t.refresh('which');
     expect(out.status, out.stderr).toBe(0);
-    expect(out.stdout.includes('note:')).toBe(said);
+    expect(ids(out.stdout)).toEqual(['session_a', ...(named ? ['session_elsewhere'] : [])]);
+    expect(out.stdout).not.toContain('note:');
+  });
+
+  // Unseen for `ago`, and by then still for `still` seconds.
+  it.each([
+    ['still for ten days, two days later', 10 * DAY, 2 * DAY, false],
+    ['still for ten days, eleven days later', 10 * DAY, 11 * DAY, true],
+    ['still for ten days, seventeen days later: gone', 10 * DAY, 17 * DAY, false],
+    ['moved just before, a day later', 60, DAY + HOUR, true],
+    ['with no time of its last move, two days later', null, 2 * DAY, true],
+  ])('waits as long as a chat had stood still: %s', (_, still, ago, named) => {
+    const seen = then - ago;
+    const updated = still === null ? undefined : iso(seen - still);
+    const more = { created: iso(then - 60 * DAY), readAt: seen, updated };
+    const t = setup(world(), { rows: [elsewhere(more)] });
+    t.talk(listed([chat('a')]));
+    const out = t.refresh('which');
+    expect(out.status, out.stderr).toBe(0);
+    expect(ids(out.stdout).includes('session_elsewhere')).toBe(named);
+  });
+
+  it('names it, and still asks for a longer list when this one doesn’t reach back', () => {
+    const t = setup(world(), { rows: [elsewhere()] });
+    t.talk(listed([chat('a', { created_at: iso(then + 5) })], {}, undefined, true));
+    const out = t.refresh('which');
+    expect(out.status, out.stderr).toBe(0);
+    expect(ids(out.stdout)).toEqual(['session_a', 'session_elsewhere']);
+    expect(out.stdout).toContain('note:');
+  });
+
+  it.each([
+    ['still open', {}, false],
+    ['ended', archived, true],
+  ])('takes the answer about it as seen, %s', (_, more, ended) => {
+    const t = setup(world(), { rows: [elsewhere()] });
+    // Another project’s, so that it stays off the page: the page’s own open ones are always named.
+    const other = got(full('elsewhere', more, usage, 'Made/other'));
+    const calls = [listed([chat('a')]), got(full('a')), other];
+    t.talk(...calls);
+    expect(ids(t.refresh('which').stdout)).not.toContain('session_elsewhere');
+    const out = t.refresh('run');
+    expect(out.status, out.stderr).toBe(0);
+    expect(out.stdout).not.toContain('not read, chats');
+    const rows = json(join(t.page, 'source', 'rows.json'));
+    const kept = rows.find((r: { id: string }) => r.id === 'session_elsewhere');
+    expect(kept).toMatchObject({ readAt: start, ended });
+    t.talk(listed([chat('a')], {}, later()));
+    expect(ids(t.refresh('which').stdout)).not.toContain('session_elsewhere');
+  });
+
+  const unanswered = 'no answer for chats off the list and the page, asked again next time: 1';
+
+  it('marks nothing on the page when nobody answers for it, says so, and names it again', () => {
+    const t = setup(world(), { rows: [elsewhere()] });
+    t.talk(listed([chat('a')]), got(full('a')));
+    const out = t.refresh('run');
+    expect(out.status, out.stderr).toBe(0);
+    expect(out.stdout.split('\n')).toContain(unanswered);
+    expect(out.stdout).not.toContain('not read');
+    expect(data(t.page).failed).toBeUndefined();
+    t.talk(listed([chat('a')], {}, later()));
+    expect(ids(t.refresh('which').stdout)).toContain('session_elsewhere');
+  });
+
+  it('counts as not read only the unanswered chats that are in the list or on the page', () => {
+    const t = setup(world(), {
+      rows: [elsewhere()],
+      data: { chats: [kept('desk', { running: true, open: true })] },
+    });
+    t.talk(listed([chat('a')]));
+    const out = t.refresh('run');
+    expect(out.status, out.stderr).toBe(0);
+    expect(out.stdout.split('\n')).toEqual(
+      expect.arrayContaining(['not read, chats: 2 chats not read', unanswered]),
+    );
+    expect(data(t.page).failed).toEqual([{ source: 'chats', last: then }]);
   });
 
   it('skips an idle chat that hasn’t moved since it was read idle, never a running one', () => {
@@ -696,6 +800,24 @@ describe('dashboard-refresh.sh run', () => {
     expect(snapshot(t.page)).toEqual(before);
   });
 
+  // Node ends a crash with its own version, which says nothing.
+  it.each([
+    ['an error', 'crash', "Error: no option in '#pick' Call log: - waiting"],
+    ['something that is no error, cut short', 'text', `a plain ${'x'.repeat(292)}`],
+    // Node marks the token with one `^` for each of its letters.
+    ['a syntax error', 'syntax', "SyntaxError: Unexpected token 'const'"],
+  ])('says what the page’s check threw: %s', (_, how, said) => {
+    const t = setup();
+    if (how === 'syntax')
+      writeFileSync(join(t.page, 'source', 'check.txt'), 'const a = 1 const b = 2;');
+    t.talk(listed([chat('a')]), got(full('a')));
+    const before = snapshot(t.page);
+    const out = t.refresh('run', t.words({ names: { [how]: 'x' } }));
+    expect(out.stderr).toBe(`dashboard-refresh: the page’s check failed: ${said}\n`);
+    expect(out.status).toBe(1);
+    expect(snapshot(t.page)).toEqual(before);
+  });
+
   it('refuses a page whose history file is missing, rather than start it over', () => {
     const t = setup();
     t.talk(...answers());
@@ -769,6 +891,221 @@ describe('dashboard-refresh.sh run', () => {
     expect(out.status, out.stdout).toBe(1);
     expect(out.stderr).toContain('not ignored');
     expect([snapshot(t.page), readFileSync(moved, 'utf8')]).toEqual(before);
+  });
+});
+
+// scorecard.py alone, so that every day is the test’s own: January 1, 2027, after the first days.
+describe('the scorecard', () => {
+  const t = (day: string, hour = 0) => Date.parse(`${day}T00:00:00Z`) / 1000 + hour * HOUR;
+  const row = (id: string, from: number, to: number, cost: number, more: object = {}) => ({
+    id,
+    created: iso(from),
+    updated: iso(to),
+    repo: ['Made/Up'],
+    title: 'Made · at work',
+    tags: [],
+    usage: { cost_usd: cost },
+    ...more,
+  });
+  const desk = { title: 'Made · front desk (talk here)' };
+  const rows = [
+    // The first days: 500 of work and 100 of coordination over December 23 to 27, ten pieces.
+    row('a', t('2026-12-23'), t('2026-12-28'), 500),
+    row('b', t('2026-12-23'), t('2026-12-28'), 100, desk),
+    // January 1: 90 of work, 30 of coordination, and half of a chat that ran over midnight.
+    row('c', t('2027-01-01', 1), t('2027-01-01', 2), 60),
+    row('d', t('2027-01-01', 3), t('2027-01-01', 4), 30, { tags: ['dispatcher'] }),
+    row('e', t('2027-01-01', 23), t('2027-01-02', 1), 60),
+    row('f', t('2027-01-01'), t('2027-01-01', 1), 999, { repo: ['Made/other'] }),
+  ];
+  const piece = (day: string, hour: number) => ({ at: t(day, hour) });
+  const done = [
+    ...Array.from({ length: 10 }, (_, i) => piece('2026-12-25', i)),
+    ...Array.from({ length: 4 }, (_, i) => piece('2027-01-01', i)),
+    // The day that isn’t over.
+    piece('2027-01-02', 1),
+  ];
+
+  type Card = {
+    day: string;
+    now: Record<string, number | null>;
+    first: Record<string, number>;
+    judges: unknown;
+  };
+  function made(over: { done?: object[]; rows?: object[]; chats?: object[]; extra?: object } = {}) {
+    const home = mkdtempSync(join(tmp, 'score-'));
+    fakeNode(home);
+    const data = {
+      at: t('2027-01-02', 10),
+      project: { repository: 'Made/Up' },
+      chats: over.chats ?? [],
+      done: over.done ?? done,
+    };
+    const files = [data, over.extra ?? {}, over.rows ?? rows].map((value, i) => {
+      writeFileSync(join(home, `${i}.json`), JSON.stringify(value));
+      return join(home, `${i}.json`);
+    });
+    const why = (text: string) => writeFileSync(join(home, 'why.txt'), text);
+    const asked = () => {
+      try {
+        return readFileSync(join(home, 'why-asked'), 'utf8').trim().split('\n');
+      } catch {
+        return [];
+      }
+    };
+    const score = (...lacking: string[]) => {
+      const out = spawnSync(
+        'python3',
+        ['-I', join(script, '..', 'dashboard-refresh', 'scorecard.py'), ...files, ...lacking],
+        { env: { PATH: `${home}:${process.env.PATH}` }, encoding: 'utf8', timeout: 60_000 },
+      );
+      expect(out.status, out.stderr).toBe(0);
+      return { out: out.stdout, card: json(files[0] as string).scorecard as Card };
+    };
+    return { score, why, asked };
+  }
+
+  it('gives each number of the last whole day beside the first days', () => {
+    const { score, asked } = made();
+    const { out, card } = score();
+    expect(out).toBe('');
+    expect(asked()).toEqual(['2027-01-01']);
+    expect(card.day).toBe('2027-01-01');
+    // 60 a piece at first; on the day (60 + 30 + 30 of the chat over midnight) / 4 = 30.
+    expect(card.now).toEqual({ index: 50, share: 25, runs: 3, mid: 1.1, slow: 4, red: 1.5 });
+    expect(card.first).toMatchObject({ index: 100, share: 17, runs: 3.9 });
+  });
+
+  it('shares a chat’s total over time by the page’s readings, its role and higher total', () => {
+    // A dispatcher that nothing on its row says is one, and whose row is behind the page: 10 up to
+    // 23:00, 60 more up to 02:00 (two thirds of it on the day), 30 more up to 04:00.
+    const g = row('g', t('2026-12-31', 20), t('2027-01-01', 8), 40);
+    const chat = {
+      id: 'g',
+      stream: 'dispatcher',
+      start: t('2026-12-31', 20),
+      end: t('2027-01-01', 4),
+      usd: 100,
+      readings: [
+        [t('2026-12-31', 23), 10],
+        [t('2027-01-01', 2), 70],
+      ],
+    };
+    const { card } = made({ rows: [...rows, g], chats: [chat] }).score();
+    // 120 without it, 30 of that coordination; 70 more of its own, over 4 pieces at 60 at first.
+    expect(card.now).toMatchObject({ index: 79, share: 53 });
+  });
+
+  it('says nothing about waiting when the day’s usage is kept already', () => {
+    const { score } = made();
+    score();
+    const { out, card } = score('chats');
+    expect(out).toBe('');
+    expect(card.now).toMatchObject({ index: 50, share: 25 });
+  });
+
+  it('reads a finished day once', () => {
+    const { score, why, asked } = made();
+    const first = score().card.now;
+    why('');
+    expect(score().card.now).toEqual(first);
+    expect(asked()).toHaveLength(1);
+  });
+
+  it('leaves out a number it couldn’t read, never 0, and tries it again', () => {
+    const { score, why, asked } = made();
+    why(WHY.replace(/^Runs a merged.*\nOpen to merge.*$/m, 'Runs and reviews: couldn’t be read.'));
+    const { out, card } = score();
+    expect(out).toContain('SOFT scorecard ');
+    expect(card.now).toEqual({ index: 50, share: 25, red: 1.5 });
+    why(WHY);
+    expect(score().card.now).toMatchObject({ runs: 3, mid: 1.1, slow: 4 });
+    expect(asked()).toHaveLength(2);
+  });
+
+  it.each(['chats', 'done'])('waits with the usage while %s weren’t all read', (lacking) => {
+    const { score } = made();
+    const { out, card } = score(lacking);
+    expect(out).toContain('SOFT scorecard ');
+    expect(Object.keys(card.now).sort()).toEqual(['mid', 'red', 'runs', 'slow']);
+    expect(card.first).not.toHaveProperty('share');
+    expect(score().card.now).toMatchObject({ index: 50, share: 25 });
+  });
+
+  it('says there is none when no piece was merged', () => {
+    const { score, why, asked } = made({ done: done.slice(0, 10) });
+    why(
+      WHY.replace(
+        /^Runs a merged.*$/m,
+        'Runs a merged piece: no piece was merged; 0 red run(s).',
+      ).replace(/^Open to merge.*$/m, 'Open to merge: no piece was merged.'),
+    );
+    expect(score().card.now).toMatchObject({ index: null, runs: null, mid: null, slow: null });
+    score();
+    expect(asked()).toHaveLength(1);
+  });
+
+  it('keeps the first days’ base once it is worked out', () => {
+    const { score } = made({ extra: { scorecard: { base: { per: 30, share: 9 } } } });
+    const { card } = score();
+    expect(card.now.index).toBe(100);
+    expect(card.first.share).toBe(9);
+  });
+});
+
+describe('dashboard-refresh.sh run, the scorecard', () => {
+  it('waits with the usage when a chat got no answer', () => {
+    const midnight = start - (start % (24 * HOUR));
+    const yesterday = {
+      id: 'session_gone',
+      created: iso(midnight - 12 * HOUR),
+      updated: iso(midnight - 11 * HOUR),
+      repo: ['Made/Up'],
+      ended: true,
+      read: true,
+      usage,
+    };
+    const t = setup(world(), { rows: [yesterday] });
+    t.talk(listed([chat('a')]));
+    const out = t.refresh('run');
+    expect(out.status, out.stderr).toBe(0);
+    expect(out.stdout).toContain('not read, scorecard: usage waits');
+    const { now } = data(t.page).scorecard;
+    expect(now).not.toHaveProperty('index');
+    expect(now).not.toHaveProperty('share');
+  });
+
+  it('keeps the judges’ last verdict until a newer one is given', () => {
+    const t = setup();
+    const again = () => t.talk(listed([chat('a')], {}, later()), got(full('a'), later()));
+    again();
+    expect(t.refresh('run', t.words({ judges: 'The new way\nis better.' })).status).toBe(0);
+    again();
+    const out = t.refresh('run');
+    expect(out.status, out.stderr).toBe(0);
+    expect(data(t.page).scorecard.judges).toMatchObject({ text: 'The new way is better.' });
+  });
+
+  it('puts the page in place when why-lost.ts fails, and says what wasn’t read', () => {
+    const t = setup();
+    writeFileSync(join(t.home, 'why.txt'), 'broken');
+    t.talk(listed([chat('a')]), got(full('a')));
+    const out = t.refresh('run');
+    expect(out.status, out.stderr).toBe(0);
+    expect(out.stdout).toContain('not read, scorecard: why-lost.ts');
+    const d = data(t.page);
+    expect(d.scorecard.now).not.toHaveProperty('runs');
+    expect(d.failed).toBeUndefined();
+  });
+
+  it('refuses a verdict that isn’t text', () => {
+    const t = setup();
+    t.talk(listed([chat('a')]));
+    const before = snapshot(t.page);
+    const out = t.refresh('run', t.words({ judges: ['better'] }));
+    expect(out.status, out.stdout).toBe(1);
+    expect(out.stderr).toContain('judges is one line of text');
+    expect(snapshot(t.page)).toEqual(before);
   });
 });
 

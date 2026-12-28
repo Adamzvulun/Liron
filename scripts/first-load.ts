@@ -1,4 +1,4 @@
-// The first page's script limit (#137, #315, #1380; docs/process/CI.md): the entry script and every
+// The first page's script limit (#137, #315, #1380; docs/process/SPEED.md): the entry script and every
 // script index.html preloads with it, gzipped. ci.yml's `check` job builds and runs it, so the test
 // of a merge (premerge.yml) has it too.
 //   node scripts/first-load.ts [DIST]    after a build; DIST is `dist` when left out

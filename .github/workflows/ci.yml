@@ -14,7 +14,7 @@
 # two or three machines. Each job pays its own set-up, so the total minutes stay about what one long
 # job cost, while the wait is the longest job's (then `proof` writes its summary). On a PR into `dev` the phone runs only the
 # specs that check the phone (PHONE_SPECS in playwright.config.ts); a release PR into `main`
-# and the checkpoint run every spec on both. Numbers in docs/process/CI.md.
+# and the checkpoint run every spec on both. Numbers in docs/archive/CI-2026-12-28.md.
 name: CI
 
 on:
@@ -98,6 +98,12 @@ jobs:
           git rev-parse -q --verify 'HEAD^2' >/dev/null ||
             { echo "::error::HEAD is not the pull request's merge commit"; exit 1; }
           node scripts/red-then-green.ts 'HEAD^1' HEAD
+      # The test files the PR changed, fourteen hours ahead, before the checkpoint does (#1539).
+      - if: ${{ !cancelled() && steps.unit.outcome != 'skipped' && github.event_name == 'pull_request' && github.base_ref != 'main' }}
+        run: |
+          git rev-parse -q --verify 'HEAD^2' >/dev/null ||
+            { echo "::error::HEAD is not the pull request's merge commit"; exit 1; }
+          node scripts/red-then-green.ts --zone 'HEAD^1' HEAD
       # The first page's script limit (scripts/first-load.ts), here so that premerge.yml has it too.
       # The browser tests' build, fake Supabase address and all (playwright.config.ts), without the
       # `tsc -b` that `typecheck` has done. Also after a failed test, so one run says both.
@@ -186,7 +192,7 @@ jobs:
   browser:
     if: ${{ !inputs.unit-only }}
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: ${{ startsWith(matrix.part, 'changed specs') && 60 || 20 }}
+    timeout-minutes: ${{ startsWith(matrix.part, 'changed specs') && 60 || matrix.part == 'timing' && 20 || 25 }}
     strategy:
       fail-fast: false
       matrix:
@@ -293,6 +299,8 @@ jobs:
         env:
           CI: true
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/browser.json
+          # One weight a part, so each takes about as long (#1573); how to set them again: docs/process/CI.md.
+          PWTEST_SHARD_WEIGHTS: 869:900:810:1220:835:897:887:980
           PHONE_ALL: ${{ (github.base_ref == 'main' || github.event_name == 'push') && '1' || '' }}
       # The same projects as above (the config picks them). The @timing tests again alone on one
       # worker; a spec may have tests of only one kind, hence --pass-with-no-tests.

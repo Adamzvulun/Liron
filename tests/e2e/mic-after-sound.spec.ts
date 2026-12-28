@@ -520,7 +520,7 @@ test.describe('a held Enter at the microphone', () => {
     await expect(stopButton(page)).toBeVisible();
   });
 
-  // Some browsers keep the focus on the disabled button; here it is put back by hand.
+  // The focus is put there by hand: a key still held must end nothing wherever it came from.
   test('a key still held as “Record yourself” turns to “Stop” doesn’t end the take', async ({
     page,
   }) => {

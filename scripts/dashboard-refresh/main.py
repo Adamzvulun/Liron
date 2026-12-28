@@ -190,10 +190,14 @@ def newest_transcript():
 
 # ---------------------------------------------------------------- which chats
 
-def wanted(rows, chats, listed):
+def wanted(rows, chats, listed, since):
     """Listed and not archived or changed since its row was last read; and any the page has as open or
     running that the list left out (a short list drops old chats). An ended chat already read: never.
-    Nor an idle one that was read idle, hasn’t moved and is on the page as that."""
+    Nor an idle one that was read idle, hasn’t moved and is on the page as that. Also one last read as
+    open that began before the oldest listed chat, out of the list’s sight: once it has been unseen as
+    long as it had stood still when last seen (a day at least), and for six days from then (after that
+    it is gone), counted to when the page was built (`since`). Each answer about a still chat so
+    doubles its wait; one that comes back to life is read when its turn comes, its total whole."""
     out = []
     for i, c in listed.items():
         r, k = rows.get(i), chats.get(i) or {}
@@ -206,8 +210,17 @@ def wanted(rows, chats, listed):
         if (c['status'] != ARCHIVED or not r or not (r.get('read') or r.get('known')) or not r.get('updated')
                 or ts(c['updated']) > ts(r['updated']) or k.get('running') or k.get('open')):
             out.append(i)
-    return out + [i for i, k in chats.items() if i not in listed and (k.get('running') or k.get('open'))
-                  and not rows.get(i, {}).get('ended')]
+    out += [i for i, k in chats.items() if i not in listed and (k.get('running') or k.get('open'))
+            and not rows.get(i, {}).get('ended')]
+    oldest = min((ts(c['created']) for c in listed.values()), default=since)
+    def due(r):
+        seen = max(r.get('seenAt', 0), r.get('readAt', 0))
+        wait = max(DAY, seen - ts(r['updated'])) if r.get('updated') else DAY
+        return wait < since - seen < wait + 6 * DAY
+
+    return out + [i for i, r in rows.items()
+                  if r.get('ended') is False and i not in listed and i not in chats and ts(r['created']) < oldest
+                  and due(r)]
 
 
 def gather(rows, full, since):
@@ -288,10 +301,12 @@ def read_words(path):
         return {}
     w = load(path)
     maps = ('names', 'doing', 'waitingWords', 'issueTitles', 'issueKinds')
-    if not isinstance(w, dict) or set(w) - {'summary', 'waitingExtra', *maps}:
+    if not isinstance(w, dict) or set(w) - {'summary', 'waitingExtra', 'judges', *maps}:
         raise Refused('words: not an object with the known keys')
     if not all(text_map(w[k]) for k in maps if k in w):
         raise Refused('words: each of ' + ', '.join(maps) + ' maps to text')
+    if not isinstance(w.get('judges', ''), str):
+        raise Refused('words: judges is one line of text')
     s = w.get('summary', {})
     if not text_map(s) or set(s) - {'done', 'now', 'stuck', 'next', 'you'}:
         raise Refused('words: summary has done, now, stuck, next and you, each text')
@@ -306,6 +321,9 @@ def merge_words(extra, words, at):
     for k in ('names', 'doing', 'waitingWords', 'issueTitles', 'issueKinds'):
         extra[k] = {**extra.get(k, {}), **words.get(k, {})}
     extra['names'].setdefault('dispatcher', 'Dispatcher')  # else the page labels that stream “#dispatcher”
+    verdict = ' '.join(words.get('judges', '').split())
+    if verdict:  # the last one stays until a newer one is given
+        extra['judges'] = dict(text=verdict[:300], at=at)
     extra['waitingExtra'] = words.get('waitingExtra', extra.get('waitingExtra', []))
     items = [dict(k=k, text=words.get('summary', {})[k].strip()) for k in ('done', 'now', 'stuck', 'next', 'you')
              if words.get('summary', {}).get(k, '').strip()]
@@ -315,15 +333,28 @@ def merge_words(extra, words, at):
 
 # ---------------------------------------------------------------- the run
 
+def error_of(done):
+    """A failed step in one short line: its FAIL line, else its error’s message, else its last line."""
+    said = (done.stdout + done.stderr).strip().splitlines()
+    line = next((x for x in said if x.startswith('FAIL')), None)
+    if line is None:
+        # Node ends a crash with its own version: the message stands after the `^`, before the first frame.
+        err = done.stderr.splitlines()
+        frame = next((i for i, x in enumerate(err) if re.match(r'\s+at ', x)), 0)
+        caret = max((i + 1 for i, x in enumerate(err[:frame]) if re.fullmatch(r'\s*\^+\s*', x)), default=0)
+        said = [x for x in said if x and not x.startswith(('Node.js v', '(Use `node '))]
+        line = ' '.join(err[caret:frame]).strip() or (said[-1] if said else '')
+    line = ''.join(c if c.isprintable() else ' ' for c in re.sub(r'\x1b\[[0-9;]*m', '', line))
+    return ' '.join(line.split())[:300] or f'exit {done.returncode}'
+
+
 def child(what, args, **how):
     try:
         done = subprocess.run(args, capture_output=True, text=True, timeout=420, **how)
     except (OSError, subprocess.TimeoutExpired) as e:
         raise Refused(f'{what}: {type(e).__name__}')
     if done.returncode:
-        said = (done.stdout + done.stderr).strip().splitlines()
-        first = next((x for x in said if x.startswith('FAIL')), said[-1] if said else f'exit {done.returncode}')
-        raise Refused(f'{what}: {first[:200]}')
+        raise Refused(f'{what}: {error_of(done)}')
     return done.stdout
 
 
@@ -355,16 +386,10 @@ def which(a):
     print('summary: none' if written is None else f'summary: {max(0, int(time.time() - written)) // 60} min old')
     gather(rows, full, data['at'])   # an ended chat answered already needs no second call
     chats = {c['id']: c for c in data['chats']}
-    for i in wanted(rows, chats, listed):
+    for i in wanted(rows, chats, listed, data['at']):
         print(i)
-    # A list that reaches back past the page has every chat begun since. One read as open and older
-    # than the list is out of its sight: asked for after a day unseen, and given up after a week (it is
-    # gone, or past any limit), so the note can’t stay for good.
-    oldest = min((ts(c['created']) for c in listed.values()), default=data['at'])
-    unseen = any(r.get('ended') is False and i not in listed and i not in chats and ts(r['created']) < oldest
-                 and DAY < data['at'] - max(r.get('seenAt', 0), r.get('readAt', 0)) < 7 * DAY
-                 for i, r in rows.items())
-    if more and (unseen or all(ts(c['created']) > data['at'] for c in listed.values())):
+    # A list that reaches back past the page has every chat begun since.
+    if more and all(ts(c['created']) > data['at'] for c in listed.values()):
         print('note: there are chats past this list that may have changed: list again with a higher limit')
 
 
@@ -416,9 +441,13 @@ def run(a):
                     facts[key] = [w for w in facts[key] or [] if 'number' in w]
         now = ts(facts['at'])
 
-        before = wanted(rows, {c['id']: c for c in data['chats']}, listed)
+        before = wanted(rows, {c['id']: c for c in data['chats']}, listed, data['at'])
         fresh = gather(rows, full, data['at'])
         missed = [i for i in before if not (i in full and full[i]['at'] > data['at'])]
+        # One that is neither listed nor on the page (maybe deleted) takes nothing from what the page shows.
+        shown_ids = listed.keys() | {c['id'] for c in data['chats']}
+        unseen = [i for i in missed if i not in shown_ids]
+        missed = [i for i in missed if i in shown_ids]
         if listed_at is None or listed_at <= data['at']:
             soft['chats'] = 'no new list_sessions answer'
         elif missed:
@@ -457,6 +486,16 @@ def run(a):
                 if line.startswith('SOFT '):
                     _, shown, why = line.split(' ', 2)
                     soft[shown] = why
+
+        # The scorecard says itself which number it lacks, so its failures put no banner on the page.
+        unscored = []
+        lacking = [*(['chats'] if 'chats' in soft else []), *([] if said['done']['ok'] else ['done'])]
+        try:
+            out = child('the scorecard', ['python3', '-I', os.path.join(HERE, 'scorecard.py'), at('data.json'),
+                                          at('extra.json'), at('rows.json'), *lacking])
+            unscored = [x.split(' ', 2)[2] for x in out.splitlines() if x.startswith('SOFT scorecard ')]
+        except Refused as e:
+            unscored = [str(e)]
 
         new = load(at('data.json'))
         for c in new['chats']:   # words about a chat that wasn’t read this time
@@ -505,6 +544,10 @@ def run(a):
     print(f'built: {D.datetime.fromtimestamp(new["at"], ZoneInfo(new["zone"])):%Y-%m-%d %H:%M} {new["zone"]}')
     for shown, why in soft.items():
         print(f'not read, {shown}: {why[:160]}')
+    for why in unscored:
+        print(f'not read, scorecard: {why[:160]}')
+    if unseen:
+        print(f'no answer for chats off the list and the page, asked again next time: {len(unseen)}')
     if left:
         print(f'left off: {left} chats with no ask or part tag')
     print(f'publish {page}:', *changed, sep='\n')

@@ -55,7 +55,7 @@ export function servicesOf(env: Env): Services {
   return {
     say: groq,
     talk: groq,
-    radio: groq || Boolean(env.GEMINI_API_KEY),
+    radio: groq,
     voice: Boolean(
       env.GEMINI_API_KEY && env.VITE_SUPABASE_URL && env.VITE_SUPABASE_PUBLISHABLE_KEY,
     ),

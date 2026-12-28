@@ -1,6 +1,8 @@
 // @vitest-environment node
 import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 // GitHub's branch rule requires one check, `all checks` (#1085), so it must cover every CI job.
@@ -144,6 +146,51 @@ describe('the browser tests’ parts', () => {
   });
 });
 
+// Each part gets a share of the tests by its weight, so the parts take about as long (#1573).
+describe('the browser parts’ weights', () => {
+  it('are one a part, and reach the parts’ step alone', () => {
+    const lines = yml.match(/^(?![ \t]*#).*PWTEST_SHARD_WEIGHTS.*$/gm) ?? [];
+    expect(lines).toHaveLength(1);
+    const weights = /^ {10}PWTEST_SHARD_WEIGHTS: ([1-9]\d*(?::[1-9]\d*)*)$/.exec(
+      lines[0] ?? '',
+    )?.[1];
+    expect(weights?.split(':')).toHaveLength(
+      fullParts.filter((p) => /^\d+ of \d+$/.test(p)).length,
+    );
+    // In the step of the eight parts: the changed specs have two or three shards, and would fail.
+    const steps = (jobs.get('browser') ?? '').split(/^ {6}- /m);
+    const step = steps.filter((s) => s.includes('PWTEST_SHARD_WEIGHTS'));
+    expect(step).toHaveLength(1);
+    expect(step[0]).toContain("if: steps.scope.outputs.full == 'true' && !matrix.shard\n");
+  });
+
+  // It isn't in Playwright's help text, so an update could drop it without a word.
+  it('are still heeded by the installed Playwright', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'shards-'));
+    try {
+      const playwright = resolve('node_modules/@playwright/test');
+      writeFileSync(
+        join(dir, 'playwright.config.mjs'),
+        'export default { fullyParallel: true };\n',
+      );
+      writeFileSync(
+        join(dir, 'a.spec.mjs'),
+        `import { test } from '${playwright}/index.mjs';\n` +
+          'for (const n of [1, 2, 3, 4]) test(`t${n}`, () => {});\n',
+      );
+      const first = spawnSync(
+        process.execPath,
+        [join(playwright, 'cli.js'), 'test', '--list', '--reporter=list', '--shard=1/2'],
+        { cwd: dir, encoding: 'utf8', env: { ...process.env, PWTEST_SHARD_WEIGHTS: '3:1' } },
+      );
+      // An even split would list two.
+      expect(first.stdout).toContain('Total: 3 tests in 1 file');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 30_000);
+});
+
 // Three machines on a draft, two on a full run (#1567): each plays its share, none plays it all.
 describe('the changed specs’ parts', () => {
   const browser = jobs.get('browser') ?? '';
@@ -163,9 +210,20 @@ describe('the changed specs’ parts', () => {
       expect(run).toContain(' --repeat-each 5 --retries 0 --pass-with-no-tests');
       expect(run).toMatch(/ --shard \$\{\{ matrix\.shard \}\}$/);
     }
-    expect(browser).toContain(
-      "timeout-minutes: ${{ startsWith(matrix.part, 'changed specs') && 60 || 20 }}",
+  });
+});
+
+// The eight parts’ limit is Adam’s to change (#1573, docs/process/CI.md, Cost).
+describe('a browser part’s time limit', () => {
+  it('is 60 minutes for changed specs, 20 for `timing` and 25 for each of the eight parts', () => {
+    expect(jobs.get('browser')).toContain(
+      "timeout-minutes: ${{ startsWith(matrix.part, 'changed specs') && 60 || matrix.part == 'timing' && 20 || 25 }}",
     );
+    // The last is for every part that is neither: `timing` and the eight.
+    expect(fullParts.filter((p) => !p.startsWith('changed specs'))).toEqual([
+      ...Array.from({ length: 8 }, (_, i) => `${i + 1} of 8`),
+      'timing',
+    ]);
   });
 });
 

@@ -1,4 +1,5 @@
 import type { Locator, Page, Route } from '@playwright/test';
+import { safari } from './engine.ts';
 import { expect } from './fixtures.ts';
 
 // What the specs of the opening screen share (#1599: the gold drawing that stands on the wood
@@ -59,7 +60,9 @@ export interface Seen {
  * read just after it is painted: before that, the square may not yet have its final place.
  */
 export async function watch(page: Page) {
-  await page.addInitScript(() => {
+  // On the context, as page.clock.install() is: on WebKit a page's own scripts run after all of the
+  // context's, so the frames bound below would be the fake ones.
+  await page.context().addInitScript(() => {
     const WAITS =
       /Opening the (gates|doors)…|Lighting the lamps…|Setting out the wares…|Knocking at the door…|Checking your invite…|Reading the notices…/;
     const seen: Seen = { drew: false, waits: [], back: false };
@@ -70,8 +73,10 @@ export async function watch(page: Page) {
       return { left, top, right, bottom };
     };
     const painted = new MessageChannel();
+    // The browser's own frames, also where page.clock.install() comes after and fakes them.
+    const nextFrame = window.requestAnimationFrame.bind(window);
     const frame = () => {
-      requestAnimationFrame(frame);
+      nextFrame(frame);
       painted.port2.postMessage(null);
     };
     const look = () => {
@@ -105,11 +110,20 @@ export async function watch(page: Page) {
       const real = document.querySelector('.city__stage');
       if (real) seen.appAt ??= now;
       if (document.querySelector('.city .place-picture--in')) seen.pictureAt ??= now;
+      place(opening, real);
+    };
+    const place = (opening: Element | null, real: Element | null) => {
       if (opening && real)
         seen.atLast = { drawn: [...opening.querySelectorAll('.stage')].map(box), real: box(real) };
     };
+    // Also as the way out starts: a slow machine can paint no frame between that and its end
+    // (WebKit on CI), and the event comes before public/first.js takes the drawing out.
+    addEventListener('animationstart', (e) => {
+      if (e.animationName === 'opening-gone')
+        place(document.querySelector('.opening'), document.querySelector('.city__stage'));
+    });
     painted.port1.onmessage = look;
-    requestAnimationFrame(frame);
+    nextFrame(frame);
   });
 }
 
@@ -132,13 +146,19 @@ export async function isUp(page: Page) {
   await expect.poll(() => covers(page)).toBe(true);
 }
 
-/** It was there, it covered, and it has been taken out of the page. */
-export async function hasLeft(page: Page) {
+/**
+ * It was there, it covered, and it has been taken out of the page. `reloaded`: the page was loaded a
+ * second time, when the drawing leaves in the next frame; WebKit can paint its first one later.
+ */
+export async function hasLeft(page: Page, { reloaded = false } = {}) {
   // First that it was there: a page not yet read has no drawing either.
-  await expect
-    .poll(async () => (await seen(page)).drew, { message: 'the drawing was never on the screen' })
-    .toBe(true);
-  await expect(drawing(page)).toHaveCount(0);
+  if (!(safari && reloaded))
+    await expect
+      .poll(async () => (await seen(page)).drew, { message: 'the drawing was never on the screen' })
+      .toBe(true);
+  else await expect(page.locator('#root > *').first()).toBeVisible();
+  // WebKit on CI likely paints in software: the 0.4 s way out has taken over 5 s there.
+  await expect(drawing(page)).toHaveCount(0, { timeout: safari ? 20_000 : 5_000 });
   expect((await seen(page)).back, 'the drawing came back').toBe(false);
 }
 
@@ -155,14 +175,18 @@ export async function openBehindIt(page: Page, path: string) {
   await app.arrive();
 }
 
-/** Puts the drawing's own clock at `ms`: the styles' 10 seconds aren't the page clock's. The way
- * out waits, paused, and stays so: jumped to its end, the drawing would be seen through. */
-export const skipTo = (page: Page, ms: number) =>
-  page.evaluate((ms) => {
-    for (const a of document.getAnimations())
-      if (a.playState !== 'paused' && (a.effect as KeyframeEffect).target?.closest('.opening'))
-        a.currentTime = ms;
-  }, ms);
+/** Puts the drawing's own clock at `ms`, or `on` by it from where each part is: the styles' 10
+ * seconds aren't the page clock's. The way out waits, paused, and stays so: jumped to its end, the
+ * drawing would be seen through. */
+export const skipTo = (page: Page, ms: number, on = false) =>
+  page.evaluate(
+    ({ ms, on }) => {
+      for (const a of document.getAnimations())
+        if (a.playState !== 'paused' && (a.effect as KeyframeEffect).target?.closest('.opening'))
+          a.currentTime = (on ? Number(a.currentTime) : 0) + ms;
+    },
+    { ms, on },
+  );
 
 /** Painted solid: its own opacity and that of everything around it, which toBeVisible ignores. */
 export async function opaque(...parts: Locator[]) {

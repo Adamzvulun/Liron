@@ -98,6 +98,11 @@
   background: var(--plank);
 }
 
+.qso__choices label:has([aria-disabled='true']) {
+  color: var(--cream-soft);
+  cursor: default;
+}
+
 .qso__choices input {
   accent-color: var(--cream);
 }

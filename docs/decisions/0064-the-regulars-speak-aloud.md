@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (Adam, 2026-12-10: "All ok and confirmed", after listening to the five clips in [the TTS note](../research/gemini-tts-voices-2026-12.md) and answering its three questions). Built (#765–#768); ships in v1.17.0.
 - **Date:** 2026-12-10
+- **Changed by [0077](0077-the-radio-on-groq-alone.md)** (2026-12-28): the radio no longer uses Gemini, and Google’s terms on who may be served are corrected there.
 - **Issues:** #342, the epic: #765 the allowance, #766 the function, #767 the button, #768 the docs. #566 in part (see "The phrases the deck lacks").
 - **Builds on:** [0013](0013-speech-on-free-gemini.md) (free Gemini, TTS planned), [0036](0036-ai-partner-first-slice.md) (the partner function and its terms check), [0038](0038-talking-with-the-regulars.md) (talking at the inn), [0041](0041-fair-shares-of-the-free-ai.md) (the site's ceilings)
 - **Changes:** ADR 0013's "generate once and cache, never live per message", for the regulars' lines only (see Decision). ADR 0038's "never to Gemini's free tier", for the voice only.

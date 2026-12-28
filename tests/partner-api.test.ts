@@ -3,7 +3,6 @@ import {
   cleanArabic,
   cleanTips,
   firstLine,
-  GEMINI_MODEL,
   GROQ_MODEL,
   cleanVerdict,
   handle,
@@ -21,7 +20,7 @@ import {
   parseAsk,
   radioLine,
   radioPrompt,
-  REPLY_GEMINI_MS,
+  RADIO_TRY_MS,
   speakerOf,
   REPLY_RULES,
   type Env,
@@ -29,7 +28,8 @@ import {
 import { REGULARS } from '../src/subjects/arabic/questline.ts';
 import { WORD_CHAPTERS } from '../src/subjects/arabic/core/wordChapters.ts';
 
-const ENV: Env = {
+// Gemini's key too: the site has it for the voices, and the radio must leave it alone.
+const ENV: Env & { GEMINI_API_KEY?: string } = {
   GEMINI_API_KEY: 'gemini_test',
   GROQ_API_KEY: 'gsk_test',
   VITE_SUPABASE_URL: 'https://project.supabase.co',
@@ -54,22 +54,19 @@ function request(body: unknown = ASK, token: string | null = 'user-token', metho
   });
 }
 
-const geminiSays = (text: string) =>
-  Response.json({ candidates: [{ content: { parts: [{ text }] } }] });
 const groqSays = (text: string) => Response.json({ choices: [{ message: { content: text } }] });
 
-/** Fakes Supabase's claim_partner_reply, Gemini and Groq, and records what each was sent. */
+/** Fakes Supabase's claim_partner_reply and Groq, and records what each was sent. */
 function services({
   claim = () => Response.json(39),
-  gemini = () => geminiSays('CAT CAUGHT A MOUSE TODAY'),
   groq = () => groqSays('NEW ANTENNA IN THE GARDEN'),
-}: { claim?: () => Response; gemini?: () => Response; groq?: () => Response } = {}) {
+}: { claim?: () => Response; groq?: () => Response } = {}) {
   const calls: { url: string; init: RequestInit }[] = [];
   const fetchFn = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
     calls.push({ url: String(url), init: init ?? {} });
     const u = String(url);
     if (u.includes('supabase.co')) return claim();
-    return u.includes('googleapis.com') ? gemini() : groq();
+    return groq();
   }) as unknown as typeof fetch;
   return { calls, fetchFn };
 }
@@ -77,54 +74,95 @@ function services({
 const json = async (res: Response) => ({ status: res.status, body: await res.json() });
 
 describe('POST /api/partner (E15, ADR 0036)', () => {
-  it('claims a reply as the learner, asks Gemini flash-lite, and answers its line', async () => {
+  it('claims a reply as the learner, asks Groq, and answers its line', async () => {
     const { calls, fetchFn } = services();
-    expect(await json(await handle(request(), ENV, fetchFn))).toEqual({
-      status: 200,
-      body: { text: 'CAT CAUGHT A MOUSE TODAY', left: 39 },
-    });
-    const [claim, gemini] = calls;
-    expect(claim?.url).toBe('https://project.supabase.co/rest/v1/rpc/claim_partner_reply');
-    expect(claim?.init.headers).toMatchObject({ Authorization: 'Bearer user-token' });
-    expect(gemini?.url).toContain(`/models/${GEMINI_MODEL}:generateContent`);
-    expect(gemini?.url).not.toContain('gemini_test');
-    expect(gemini?.init.headers).toMatchObject({ 'x-goog-api-key': 'gemini_test' });
-    const sent = JSON.parse(String(gemini?.init.body)) as {
-      systemInstruction: { parts: { text: string }[] };
-      contents: { parts: { text: string }[] }[];
-    };
-    expect(sent.systemInstruction.parts[0]?.text).toContain('Never say you are an AI');
-    expect(sent.contents[0]?.parts[0]?.text).toContain('"MY CAT SAYS HI"');
-    expect(calls).toHaveLength(2);
-  });
-
-  it('asks Groq when Gemini fails, and only then', async () => {
-    const { calls, fetchFn } = services({ gemini: () => new Response('down', { status: 500 }) });
     expect(await json(await handle(request(), ENV, fetchFn))).toEqual({
       status: 200,
       body: { text: 'NEW ANTENNA IN THE GARDEN', left: 39 },
     });
-    const groq = calls[2];
+    const [claim, groq] = calls;
+    expect(claim?.url).toBe('https://project.supabase.co/rest/v1/rpc/claim_partner_reply');
+    expect(claim?.init.headers).toMatchObject({ Authorization: 'Bearer user-token' });
     expect(groq?.url).toBe('https://api.groq.com/openai/v1/chat/completions');
-    expect(JSON.parse(String(groq?.init.body))).toMatchObject({ model: GROQ_MODEL });
+    expect(groq?.init.headers).toMatchObject({ Authorization: 'Bearer gsk_test' });
+    const sent = JSON.parse(String(groq?.init.body)) as {
+      model: string;
+      messages: { content: string }[];
+    };
+    expect(sent.model).toBe(GROQ_MODEL);
+    expect(sent.messages[0]?.content).toContain('Never say you are an AI');
+    expect(sent.messages[1]?.content).toContain('"MY CAT SAYS HI"');
+    expect(calls).toHaveLength(2);
   });
 
-  it('works with only one of the two keys', async () => {
-    const { fetchFn } = services();
-    const res = await handle(request(), { ...ENV, GEMINI_API_KEY: undefined }, fetchFn);
-    expect((await json(res)).body.text).toBe('NEW ANTENNA IN THE GARDEN');
+  it('sends the radio nothing to Google, with both keys set (ADR 0077)', async () => {
+    for (const body of [ASK, { ...ASK, kind: 'radio-reply', heard: 'NEW JOB' }]) {
+      const { calls, fetchFn } = services();
+      await handle(request(body), ENV, fetchFn);
+      expect(calls.filter((c) => c.url.includes('googleapis.com'))).toEqual([]);
+    }
   });
 
-  it('says busy when both are rate-limited, failed when both break', async () => {
-    const limited = () => new Response('', { status: 429 });
-    const a = services({ gemini: limited, groq: limited });
-    expect((await handle(request(), ENV, a.fetchFn)).status).toBe(503);
-    const broken = () => new Response('', { status: 500 });
-    const b = services({ gemini: broken, groq: broken });
-    expect(await json(await handle(request(), ENV, b.fetchFn))).toEqual({
+  it('is not set up with only Gemini’s key, and claims nothing', async () => {
+    const { calls, fetchFn } = services();
+    const res = await handle(request(), { ...ENV, GROQ_API_KEY: undefined }, fetchFn);
+    expect(await json(res)).toEqual({ status: 503, body: { error: 'not-set-up' } });
+    expect(calls).toEqual([]);
+  });
+
+  it('asks once more after a failure or a line it can’t key, then gives up', async () => {
+    for (const first of [
+      () => new Response('', { status: 500 }),
+      () => groqSays('OK'),
+      () => {
+        throw new DOMException('', 'TimeoutError');
+      },
+    ]) {
+      let n = 0;
+      const once = services({ groq: () => (n++ === 0 ? first() : groqSays('CAT IS FINE')) });
+      expect((await json(await handle(request(), ENV, once.fetchFn))).body).toEqual({
+        text: 'CAT IS FINE',
+        left: 39,
+      });
+      expect(once.calls).toHaveLength(3);
+    }
+    const never = services({ groq: () => groqSays('OK') });
+    expect(await json(await handle(request(), ENV, never.fetchFn))).toEqual({
       status: 502,
       body: { error: 'failed' },
     });
+    expect(never.calls).toHaveLength(3);
+  });
+
+  it('says busy after one ask when Groq is rate-limited', async () => {
+    const { calls, fetchFn } = services({ groq: () => new Response('', { status: 429 }) });
+    expect(await json(await handle(request(), ENV, fetchFn))).toEqual({
+      status: 503,
+      body: { error: 'busy' },
+    });
+    expect(calls).toHaveLength(2);
+  });
+
+  it('says the day is used up when Groq asks for a minute or more, at every table', async () => {
+    const judge = { kind: 'inn-judge', turns: COACH.turns };
+    for (const body of [
+      ASK,
+      { ...ASK, kind: 'radio-reply', heard: 'NEW JOB' },
+      INN,
+      COACH,
+      judge,
+    ]) {
+      const groq = () => new Response('', { status: 429, headers: { 'retry-after': '864' } });
+      const { calls, fetchFn } = services({ groq });
+      expect(await json(await handle(request(body), ENV, fetchFn))).toEqual({
+        status: 429,
+        body: { error: 'site-limit' },
+      });
+      // One ask of Groq: a used-up day isn't asked twice.
+      expect(calls).toHaveLength(2);
+    }
+    const short = () => new Response('', { status: 429, headers: { 'retry-after': '7' } });
+    expect((await handle(request(INN), ENV, services({ groq: short }).fetchFn)).status).toBe(503);
   });
 
   it('stops at the daily cap without asking anyone', async () => {
@@ -151,7 +189,7 @@ describe('POST /api/partner (E15, ADR 0036)', () => {
     const { calls, fetchFn } = services();
     expect((await handle(request(ASK, null), ENV, fetchFn)).status).toBe(401);
     expect((await handle(request(ASK, 'x', 'GET'), ENV, fetchFn)).status).toBe(405);
-    const unset = { ...ENV, GEMINI_API_KEY: undefined, GROQ_API_KEY: undefined };
+    const unset = { ...ENV, GROQ_API_KEY: undefined };
     expect((await handle(request(), unset, fetchFn)).status).toBe(503);
     for (const bad of [
       { ...ASK, kind: 'essay' },
@@ -209,43 +247,20 @@ describe('the partner prompt', () => {
     expect(prompt).toContain('What they told you in past contacts, oldest first: "SICK"');
     const { calls, fetchFn } = services();
     expect((await handle(request(reply), ENV, fetchFn)).status).toBe(200);
-    const sent = JSON.parse(String(calls[1]?.init.body)) as {
-      systemInstruction: { parts: { text: string }[] };
-    };
-    expect(sent.systemInstruction.parts[0]?.text).toBe(REPLY_RULES);
+    const sent = JSON.parse(String(calls[1]?.init.body)) as { messages: { content: string }[] };
+    expect(sent.messages[0]?.content).toBe(REPLY_RULES);
     expect(parseAsk({ ...reply, news: undefined })).toMatchObject({ news: null });
   });
 
-  it('gives Gemini only a few seconds for an answer, then asks Groq', async () => {
-    const reply = { ...ASK, kind: 'radio-reply', heard: 'NEW JOB' };
-    const calls: string[] = [];
-    const fetchFn = (async (url: string | URL | Request, init?: RequestInit) => {
-      const u = String(url);
-      calls.push(u);
-      if (u.includes('supabase.co')) return Response.json(39);
-      if (u.includes('googleapis.com')) {
-        // Gemini hangs until the function gives up on it.
-        return new Promise<Response>((_, reject) =>
-          init?.signal?.addEventListener('abort', () => reject(new Error('aborted'))),
-        );
-      }
-      return groqSays('FB ON UR NEW JOB');
-    }) as typeof fetch;
-    // The limit it asks for is checked below; here it runs out at once.
-    const real = AbortSignal.timeout.bind(AbortSignal);
-    const timeout = vi
-      .spyOn(AbortSignal, 'timeout')
-      .mockImplementation((ms) => real(ms === REPLY_GEMINI_MS ? 10 : ms));
-    expect(await json(await handle(request(reply), ENV, fetchFn))).toEqual({
-      status: 200,
-      body: { text: 'FB ON UR NEW JOB', left: 39 },
-    });
-    expect(timeout).toHaveBeenCalledWith(REPLY_GEMINI_MS);
+  it('gives each radio try a short limit, so both fit in the room’s wait', async () => {
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    const { fetchFn } = services({ groq: () => new Response('', { status: 500 }) });
+    await handle(request(), ENV, fetchFn);
+    // The claim's limit first, then the two tries'.
+    expect(timeout.mock.calls.slice(1)).toEqual([[2500], [2500]]);
     timeout.mockRestore();
-    // A few seconds, not the other services’ longer limit.
-    expect(REPLY_GEMINI_MS).toBeLessThanOrEqual(3000);
-    expect(calls).toHaveLength(3);
-  }, 10_000);
+    expect(RADIO_TRY_MS).toBe(2500);
+  });
 
   it('keeps the first line of a reply, without thinking or quotes', () => {
     expect(firstLine('<think>hmm</think>\n"CAT IS FINE"\nmore')).toBe('CAT IS FINE');

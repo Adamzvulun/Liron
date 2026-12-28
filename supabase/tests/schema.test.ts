@@ -974,34 +974,18 @@ describe('private content (ADR 0023)', () => {
   });
 });
 
-describe('the daily cap on speech checks (ADR 0011 #4, ADR 0014)', () => {
+describe('who may check speech (ADR 0011 #4, ADR 0014, 0078)', () => {
   const claim = async (userId: string | null) =>
     ((await as(userId, () => rows(`select claim_speech_check() as left`)))[0] as { left: number })
       .left;
 
-  it('counts down from 100 a day and then refuses, taking nothing more', async () => {
-    expect(await claim(ADAM)).toBe(99);
-    expect(await claim(ADAM)).toBe(98);
-    await rows(`update speech_checks set checks = 99 where user_id = $1`, [ADAM]);
-    expect(await claim(ADAM)).toBe(0);
-    expect(await claim(ADAM)).toBe(-1);
-    expect(await claim(ADAM)).toBe(-1);
-    expect(await rows(`select checks from speech_checks where user_id = $1`, [ADAM])).toEqual([
-      { checks: 100 },
-    ]);
-  });
-
-  it('starts again each UTC day', async () => {
-    await rows(
-      `insert into speech_checks (user_id, day, checks)
-       values ($1, (now() at time zone 'utc')::date - 1, 100)`,
-      [ADAM],
-    );
-    expect(await claim(ADAM)).toBe(99);
+  it('counts down what the site has left', async () => {
+    expect(await claim(ADAM)).toBe(89);
+    expect(await claim(ADAM)).toBe(88);
   });
 
   it('is for the signed-in licensee only, never anonymous sessions or logged-out visitors', async () => {
-    expect(await claim(OTHER)).toBe(99);
+    expect(await claim(OTHER)).toBe(89);
     await rows(`delete from content_licensees where user_id = $1`, [OTHER]);
     await expect(claim(OTHER)).rejects.toThrow(/only the licensed learner/);
     await rows(`select set_config('request.jwt.claims', '{"is_anonymous": true}', true)`);
@@ -1013,8 +997,11 @@ describe('the daily cap on speech checks (ADR 0011 #4, ADR 0014)', () => {
   it('nobody reads or writes the counts through the API', async () => {
     for (const sql of [
       `select * from speech_checks`,
-      `insert into speech_checks (user_id, day, checks) values ('${ADAM}', '2026-01-01', 0)`,
-      `delete from speech_checks`,
+      `select * from speech_pool`,
+      `update speech_pool set checks = 90`,
+      `select * from speech_asks`,
+      `delete from speech_asks`,
+      `select take_speech_check('${ADAM}')`,
     ]) {
       await expect(as(ADAM, () => rows(sql))).rejects.toThrow(/permission denied/);
     }
@@ -2482,23 +2469,20 @@ describe('the site’s ceilings on the free AI (task 2.2, ADR 0041)', () => {
         `select site_ceiling('speech') as speech, site_ceiling('partner') as partner,
                 site_ceiling('chat') as chat, site_ceiling('voice') as voice`,
       ),
-    ).toEqual([{ speech: 1500, partner: 500, chat: 150, voice: 11 }]);
+    ).toEqual([{ speech: 90, partner: 80, chat: 70, voice: 11 }]);
   });
 
   it('counts every player’s claims into the site’s day', async () => {
     await claim('claim_chat_line', ADAM);
     await claim('claim_chat_line', OTHER);
     await claim('claim_partner_reply', OTHER);
-    await claim('claim_speech_check', ADAM);
-    expect([await site('chat'), await site('partner'), await site('speech')]).toEqual([2, 1, 1]);
+    expect([await site('chat'), await site('partner')]).toEqual([2, 1]);
   });
 
   for (const [fn, kind, cap, table, column] of [
-    ['claim_speech_check', 'speech', 1500, 'speech_checks', 'checks'],
-    ['claim_partner_reply', 'partner', 500, 'partner_replies', 'replies'],
-    ['claim_chat_line', 'chat', 150, 'chat_lines', 'lines'],
+    ['claim_partner_reply', 'partner', 80, 'partner_replies', 'replies'],
+    ['claim_chat_line', 'chat', 70, 'chat_lines', 'lines'],
     ['claim_voice_line', 'voice', 11, 'voice_lines', 'lines'],
-    ['claim_song_check', 'speech', 1500, 'song_checks', 'checks'],
   ] as const) {
     it(`${fn}: when the site’s day is spent, says so and takes nothing from the player`, async () => {
       await fill(kind, cap - 1);
@@ -2521,7 +2505,7 @@ describe('the site’s ceilings on the free AI (task 2.2, ADR 0041)', () => {
     expect(await site('chat')).toBe(0);
     await rows(
       `insert into site_usage (kind, day, used)
-       values ('chat', (now() at time zone 'utc')::date - 1, 150)`,
+       values ('chat', (now() at time zone 'utc')::date - 1, 70)`,
     );
     expect(await claim('claim_chat_line', OTHER)).toBe(59);
   });
@@ -2537,29 +2521,14 @@ describe('the site’s ceilings on the free AI (task 2.2, ADR 0041)', () => {
   });
 });
 
-describe('the daily cap on singing a line back (#785)', () => {
+describe('who may sing a line back (#785)', () => {
   const claim = async (userId: string | null) =>
     ((await as(userId, () => rows(`select claim_song_check() as left`)))[0] as { left: number })
       .left;
 
-  it('counts down from 30 a day, then refuses, separate from Say it’s checks', async () => {
-    expect(await claim(ADAM)).toBe(29);
-    await rows(`update song_checks set checks = 29 where user_id = $1`, [ADAM]);
-    expect(await claim(ADAM)).toBe(0);
-    expect(await claim(ADAM)).toBe(-1);
-    expect(await claim(ADAM)).toBe(-1);
-    expect(await rows(`select checks from song_checks where user_id = $1`, [ADAM])).toEqual([
-      { checks: 30 },
-    ]);
-    expect(await rows(`select checks from speech_checks where user_id = $1`, [ADAM])).toEqual([]);
-    expect(await as(ADAM, () => rows(`select claim_speech_check() as left`))).toEqual([
-      { left: 99 },
-    ]);
-  });
-
   it('is for signed-in players only, no licence needed, never anonymous or logged out', async () => {
     await rows(`delete from content_licensees where user_id = $1`, [OTHER]);
-    expect(await claim(OTHER)).toBe(29);
+    expect(await claim(OTHER)).toBe(89);
     await rows(`select set_config('request.jwt.claims', '{"is_anonymous": true}', true)`);
     await expect(claim(ADAM)).rejects.toThrow(/not signed in/);
     await rows(`select set_config('request.jwt.claims', '', true)`);

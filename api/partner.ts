@@ -10,9 +10,8 @@
  * shaped like `PartnerAsk` in src/core/partner.ts. Answers `{ text, left }`: the line and how many
  * replies are left today. Errors answer `{ error }` with one of the codes in `PartnerFailure`.
  *
- * The prompt lives here, not in the browser. For the radio, Gemini (`gemini-3.5-flash-lite`,
- * ADR 0013) is asked first, Groq (`qwen/qwen3.8-27b`) when Gemini fails. For the inn, only Groq
- * (`openai/gpt-oss-120b`, ADR 0038), so the learner's Arabic never reaches Gemini's free tier.
+ * The prompt lives here, not in the browser. Everything goes to Groq and no second company
+ * (ADR 0077): `qwen/qwen3.8-27b` for the radio, `openai/gpt-oss-120b` for the inn (ADR 0038).
  * Nothing is stored here; the Supabase call (claim_partner_reply, or claim_chat_line for the inn)
  * proves sign-in and takes one of today's replies.
  *
@@ -26,7 +25,6 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export interface Env {
-  GEMINI_API_KEY?: string;
   GROQ_API_KEY?: string;
   VITE_SUPABASE_URL?: string;
   VITE_SUPABASE_PUBLISHABLE_KEY?: string;
@@ -54,20 +52,16 @@ const STATUS: Record<PartnerFailure, number> = {
   failed: 502,
 };
 
-export const GEMINI_MODEL = 'gemini-3.5-flash-lite';
 export const GROQ_MODEL = 'qwen/qwen3.8-27b';
 /** The inn's model (ADR 0038): the best Palestinian Arabic of the free models in the spike. */
 export const INN_MODEL = 'openai/gpt-oss-120b';
-const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
 const GROQ_URL = 'https://api.groq.com/openai/v1/chat/completions';
-/** A provider that hasn't answered by then is skipped: the room falls back to its script. */
+/** A call that hasn't answered by then is given up: the caller falls back to its script. */
 const TIMEOUT_MS = 8000;
 /**
- * Gemini's time for an answer to the learner's news (ADR 0037). The room waits 6 s for it, and
- * Gemini took 5–8 s in the eval (scripts/partner-eval.ts, 2026-11-11) while Groq took under 1 s,
- * so Gemini gets 3 s and then Groq answers in time.
+ * Each of the radio's two tries (ADR 0077): the room waits 6 s for the claim and both of them.
  */
-export const REPLY_GEMINI_MS = 3000;
+export const RADIO_TRY_MS = 2500;
 /** The longest line passed back; the browser cuts it to what Morse can send. */
 const MAX_TEXT = 120;
 
@@ -591,37 +585,7 @@ export async function claim(
   return left < 0 ? 'daily-limit' : left;
 }
 
-type Said = string | 'busy' | null;
-
-async function askGemini(
-  key: string,
-  rules: string,
-  prompt: string,
-  f: typeof fetch,
-  timeout = TIMEOUT_MS,
-): Promise<Said> {
-  try {
-    const res = await f(GEMINI_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: rules }] },
-        contents: [{ role: 'user', parts: [{ text: prompt }] }],
-        generationConfig: { temperature: 1, maxOutputTokens: 60 },
-      }),
-      signal: AbortSignal.timeout(timeout),
-    });
-    if (res.status === 429) return 'busy';
-    if (!res.ok) return null;
-    const body = (await res.json().catch(() => null)) as {
-      candidates?: { content?: { parts?: { text?: unknown }[] } }[];
-    } | null;
-    const said = body?.candidates?.[0]?.content?.parts?.map((p) => p.text).join('');
-    return typeof said === 'string' && said.trim() ? said : null;
-  } catch {
-    return null;
-  }
-}
+type Said = string | 'busy' | 'site-limit' | null;
 
 type Message = { role: 'system' | 'user' | 'assistant'; content: string };
 
@@ -631,6 +595,7 @@ async function askGroq(
   f: typeof fetch,
   model: string = GROQ_MODEL,
   json = false,
+  timeout = TIMEOUT_MS,
 ): Promise<Said> {
   try {
     const res = await f(GROQ_URL, {
@@ -650,9 +615,12 @@ async function askGroq(
           ? { reasoning_effort: json ? 'medium' : 'low', include_reasoning: false }
           : {}),
       }),
-      signal: AbortSignal.timeout(TIMEOUT_MS),
+      signal: AbortSignal.timeout(timeout),
     });
-    if (res.status === 429) return 'busy';
+    // A minute or more to wait is Groq's day used up, not a busy minute.
+    if (res.status === 429) {
+      return Number(res.headers.get('retry-after')) >= 60 ? 'site-limit' : 'busy';
+    }
     if (!res.ok) return null;
     const body = (await res.json().catch(() => null)) as {
       choices?: { message?: { content?: unknown } }[];
@@ -847,7 +815,7 @@ export const firstLine = (said: string) =>
  * The first line of a reply that an operator could key: at least two words of letters or
  * figures, and not a preamble ("Sure! Here's a line:"). Characters Morse lacks are left for the
  * browser to drop, as it always has: "NAME: JIM" is a line (third review, 2026-11-19). Null when
- * there is none, so the next provider is asked instead of the browser dropping it.
+ * there is none, so the line is asked for again instead of the browser dropping it.
  */
 export function radioLine(said: string): string | null {
   for (const raw of said.replace(THINKING, '').split('\n')) {
@@ -868,8 +836,8 @@ export async function handle(
   if (request.method !== 'POST') return fail('method');
   const token = /^Bearer (\S+)$/.exec(request.headers.get('Authorization') ?? '')?.[1];
   if (!token) return fail('signed-out');
-  const { GEMINI_API_KEY, GROQ_API_KEY, VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY } = env;
-  if (!(GEMINI_API_KEY || GROQ_API_KEY) || !VITE_SUPABASE_URL || !VITE_SUPABASE_PUBLISHABLE_KEY) {
+  const { GROQ_API_KEY, VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY } = env;
+  if (!GROQ_API_KEY || !VITE_SUPABASE_URL || !VITE_SUPABASE_PUBLISHABLE_KEY) {
     return fail('not-set-up');
   }
   // Every field is capped by parseAsk; this only turns away a body past those caps. The most
@@ -895,8 +863,7 @@ export async function handle(
   if (!ask) return fail('bad-request');
 
   if (ask.kind === 'inn-coach') {
-    // The Coach, like the inn, talks only to Groq (ADR 0038), and costs one chat line.
-    if (!GROQ_API_KEY) return fail('not-set-up');
+    // The Coach costs one chat line.
     const left = await claim(
       VITE_SUPABASE_URL,
       VITE_SUPABASE_PUBLISHABLE_KEY,
@@ -907,7 +874,7 @@ export async function handle(
     if (typeof left !== 'number') return fail(left);
     for (let attempt = 0; attempt < 2; attempt++) {
       const said = await askGroq(GROQ_API_KEY, coachMessages(ask), fetchFn, INN_MODEL, true);
-      if (said === 'busy') return fail('busy');
+      if (said === 'busy' || said === 'site-limit') return fail(said);
       const tips = said ? cleanTips(said, ask) : null;
       if (tips) return answer({ text: JSON.stringify({ tips }), left });
     }
@@ -915,8 +882,7 @@ export async function handle(
   }
 
   if (ask.kind === 'inn-judge') {
-    // The judge, like the Coach, talks only to Groq and costs one chat line.
-    if (!GROQ_API_KEY) return fail('not-set-up');
+    // The judge, like the Coach, costs one chat line.
     const left = await claim(
       VITE_SUPABASE_URL,
       VITE_SUPABASE_PUBLISHABLE_KEY,
@@ -927,7 +893,7 @@ export async function handle(
     if (typeof left !== 'number') return fail(left);
     for (let attempt = 0; attempt < 2; attempt++) {
       const said = await askGroq(GROQ_API_KEY, judgeMessages(ask), fetchFn, INN_MODEL, true);
-      if (said === 'busy') return fail('busy');
+      if (said === 'busy' || said === 'site-limit') return fail(said);
       const verdict = said ? cleanVerdict(said) : null;
       if (verdict) return answer({ text: JSON.stringify(verdict), left });
     }
@@ -935,8 +901,6 @@ export async function handle(
   }
 
   if (ask.kind === 'inn-chat' || ask.kind === 'inn-story') {
-    // The inn talks only to Groq (ADR 0038): no key, no chat.
-    if (!GROQ_API_KEY) return fail('not-set-up');
     const left = await claim(
       VITE_SUPABASE_URL,
       VITE_SUPABASE_PUBLISHABLE_KEY,
@@ -945,59 +909,32 @@ export async function handle(
       'claim_chat_line',
     );
     if (typeof left !== 'number') return fail(left);
-    let busy = false;
     // A line that breaks the rules is asked for once more; then the regular has to go.
     for (let attempt = 0; attempt < 2; attempt++) {
       const messages = ask.kind === 'inn-story' ? storyMessages(ask) : innMessages(ask);
       const said = await askGroq(GROQ_API_KEY, messages, fetchFn, INN_MODEL);
-      if (said === 'busy') {
-        busy = true;
-        break;
-      }
+      if (said === 'busy' || said === 'site-limit') return fail(said);
       const line = said ? cleanArabic(said) : null;
       if (line) return answer({ text: line, left });
     }
-    return fail(busy ? 'busy' : 'failed');
+    return fail('failed');
   }
 
   const left = await claim(VITE_SUPABASE_URL, VITE_SUPABASE_PUBLISHABLE_KEY, token, fetchFn);
   if (typeof left !== 'number') return fail(left);
 
-  const prompt = radioPrompt(ask);
-  const rules = ask.kind === 'radio-reply' ? REPLY_RULES : RADIO_RULES;
-  let busy = false;
-  for (const provider of [
-    GEMINI_API_KEY
-      ? () =>
-          askGemini(
-            GEMINI_API_KEY,
-            rules,
-            prompt,
-            fetchFn,
-            ask.kind === 'radio-reply' ? REPLY_GEMINI_MS : TIMEOUT_MS,
-          )
-      : null,
-    GROQ_API_KEY
-      ? () =>
-          askGroq(
-            GROQ_API_KEY,
-            [
-              { role: 'system', content: rules },
-              { role: 'user', content: prompt },
-            ],
-            fetchFn,
-          )
-      : null,
-  ]) {
-    if (!provider) continue;
-    const said = await provider();
-    if (said === 'busy') busy = true;
-    else if (said) {
-      const line = radioLine(said);
-      if (line) return answer({ text: line, left });
-    }
+  const messages: Message[] = [
+    { role: 'system', content: ask.kind === 'radio-reply' ? REPLY_RULES : RADIO_RULES },
+    { role: 'user', content: radioPrompt(ask) },
+  ];
+  // A failure, or a line that can't be keyed, is asked for once more; then the script.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const said = await askGroq(GROQ_API_KEY, messages, fetchFn, GROQ_MODEL, false, RADIO_TRY_MS);
+    if (said === 'busy' || said === 'site-limit') return fail(said);
+    const line = said ? radioLine(said) : null;
+    if (line) return answer({ text: line, left });
   }
-  return fail(busy ? 'busy' : 'failed');
+  return fail('failed');
 }
 
 export default {

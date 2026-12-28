@@ -50,10 +50,6 @@ export function UsageView({
         );
       })}
       <p className="admin-stats__note">The tick on each bar marks 80%.</p>
-      <p className="admin-stats__note">
-        Players at their daily cap: {data.speech_at_cap} for Say it ({data.speech_cap} each),{' '}
-        {data.song_at_cap} for Sing it ({data.song_cap} each).
-      </p>
     </section>
   );
 }

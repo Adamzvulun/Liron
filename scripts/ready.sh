@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The only way a draft pull request is marked ready (#1488, docs/process/CI.md): its head commit has
-# the verdicts the merge needs (#1723; CI.md names the one exception), its draft run is green on that
-# exact commit, and every browser spec that went red on an earlier run of it passes here. Run right
-# after the push, it waits for the draft's run and ends NOT READY while a PASS is missing.
+# the verdicts the merge needs (#1723), its draft run is green on that exact commit, and every browser
+# spec that went red on an earlier run of it passes here. CI.md names the two exceptions: the repair
+# of a red dev needs no PASS, and the short way (#1783) neither a PASS nor the draft's run. Run right
+# after the push: on any other, it waits for the draft's run and ends NOT READY while a PASS is missing.
 # Then it takes a place among GitHub's jobs (places.sh), marks it ready, and waits for
 # the full run: the last line is its result, and the exit is non-zero unless green (#1538). Run it in
 # the PR's worktree, in the background: it waits.
@@ -36,9 +37,30 @@ read_pr() {
     --jq '"\(.state) \(.draft) \(.head.sha) \(.head.ref) \(.created_at) \(.mergeable) \(.base.ref)"') || no "couldn't read #$pr"
   read -r state draft now branch since mergeable base <<<"$found"
 }
+open_draft() {
+  [ "$state $draft" = 'open true' ] || no "#$pr isn't an open draft (state $state, draft $draft)"
+}
 look() {
   read_pr
-  [ "$state $draft" = 'open true' ] || no "#$pr isn't an open draft (state $state, draft $draft)"
+  open_draft
+}
+# Right after a push GitHub can still name the old commit for the pull request (#1756): the start waits
+# up to a minute for it to agree with the branch. A branch that moves meanwhile was pushed again.
+agreed() {
+  local found head first='' n=0
+  while :; do
+    read_pr
+    [ "$state" = open ] || return 0
+    found=$(tried timeout 30 git ls-remote origin "refs/heads/$branch") || no "couldn't read the branch $branch"
+    head=${found%%[[:space:]]*}
+    first=${first:-$head}
+    [ "$head" = "$first" ] || no "the head moved from $first to $head; run this again"
+    [ "$now" != "$head" ] || return 0
+    [ "$n" -lt 6 ] ||
+      no "after a minute #$pr still names $now and its branch is at ${head:-no commit}; run this again"
+    n=$((n + 1))
+    sleep 10
+  done
 }
 # The repair of a red dev, marked as places.sh and merge-when-green.sh know it.
 repair() {
@@ -46,6 +68,28 @@ repair() {
   body=$(tried gh api "repos/$repo/pulls/$pr" --jq '"read\n" + (.body // "")') && [[ $body == read* ]] ||
     no "couldn't read the text of #$pr"
   grep -q '^Fixes dev:' <<<"${body#read}"
+}
+# The short way (#1783, CI.md): decided by the files alone, the old path of a rename among them.
+# Whatever can't be read, or an empty list, is today's way.
+short() {
+  local from files file scope
+  # browser-scope.sh reads HEAD.
+  [ "$(git rev-parse HEAD)" = "$sha" ] || return 1
+  from=$(git merge-base "origin/$base" "$sha") || return 1
+  files=$(git diff --name-only --no-renames "$from" "$sha") && [ -n "$files" ] || return 1
+  # Never the gate's own files, a hook, the database or a workflow that acts on live data.
+  local never='scripts/(browser-scope|ready|merge-when-green|verdict-ok)\.sh$|\.claude/hooks/|supabase/'
+  never+='|\.github/workflows/(db-migrate|backup|tarab|keep-alive)\.yml$'
+  ! grep -qE "^($never)" <<<"$files" || return 1
+  scope=$(scripts/browser-scope.sh "$from") || return 1
+  [ "$scope" != false ] || return 0
+  while IFS= read -r file; do
+    case $file in
+      src/* | public/* | welcome/* | tests/e2e/* | docs/design/landing/copy.md) return 1 ;;
+      .github/workflows/* | tests/*.test.ts | docs/* | .claude/* | *.md) ;;
+      *) return 1 ;;
+    esac
+  done <<<"$files"
 }
 # The merge's own question (verdict-ok.sh, asked as merge-when-green.sh asks), so the two can't differ.
 # A PASS that is only missing is left in `lacks`; anything else it refuses ends here.
@@ -57,7 +101,7 @@ verdicts() {
   said=$(scripts/verdict-ok.sh "$sha" "origin/$base") && return
   said=${said#NOT MERGED: }
   [[ $said == 'no '*' PASS covers '* ]] || no "$said"
-  repair || lacks=$said
+  repair || short || lacks=$said
 }
 red_specs() { node scripts/second-tries.ts red "$branch" "$since"; }
 here() {
@@ -136,14 +180,14 @@ since_marked() {
     | if .status == \"completed\" then .conclusion else \"wait\" end"
 }
 
-read_pr
+agreed
 if [ "$state $draft" = 'open false' ]; then
   sha=$now
   [ "$(git rev-parse HEAD)" = "$sha" ] || no "#$pr is ready, and this checkout isn't at $sha, its head"
   echo "READY: #$pr at $sha (it was ready already)"
   outcome newest_run
 fi
-look
+open_draft
 sha=$now
 verdicts
 if [ -n "$lacks" ]; then
@@ -159,9 +203,14 @@ for spec in $specs; do
   if [ -f "$spec" ]; then run+=("$spec"); else echo "$spec went red earlier and is no longer there (deleted or renamed): not run here; the full run covers it"; fi
 done
 
-draft_run &
-waiting=$!
-trap 'kill "$waiting" 2>/dev/null || true' EXIT
+waiting=''
+if short; then
+  echo "The short way: the full run starts beside the review, without waiting for the draft's."
+else
+  draft_run &
+  waiting=$!
+  trap 'kill "$waiting" 2>/dev/null || true' EXIT
+fi
 
 if [ ${#run[@]} -gt 0 ]; then
   echo "Red on an earlier run of #$pr, run here on $sha: ${run[*]}"
@@ -177,7 +226,7 @@ else
   echo "No browser spec to run here."
 fi
 
-wait "$waiting" || exit 1
+[ -z "$waiting" ] || wait "$waiting" || exit 1
 # A run that was still going may have turned red meanwhile, and the head may have moved.
 unchanged() {
   later=$(tried red_specs 2>/dev/null) || no "$later"
@@ -203,6 +252,9 @@ before=$(tried gate '[.check_runs[].id] | max // 0') || no "couldn't read the ch
 # Asked again: a review may have asked for changes during the wait.
 verdicts
 [ -z "$lacks" ] || no "$lacks"
+# verdicts has just fetched the branch: the pull request's answer can be behind it.
+later=$(git rev-parse "origin/$branch")
+[ "$later" = "$sha" ] || no "the head moved from $sha to $later; run this again"
 gh api -X POST "repos/$repo/pulls/$pr/ccr/ready_for_review" >/dev/null || no "GitHub refused to mark #$pr ready"
 taken=''
 echo "READY: #$pr at $sha"

@@ -2,6 +2,7 @@
 
 - **Status:** Accepted (2026-11-10)
 - **Date:** 2026-11-10
+- **Changed by [0077](0077-the-radio-on-groq-alone.md)** (2026-12-28): the radio asks Groq alone, never Gemini, and the site’s ceiling is lower.
 - **Amends:** [0004](0004-free-llm-provider-agnostic.md) (the backup provider), and builds [0007](0007-partners-are-simulated-people.md)'s first live part.
 
 ## Context

@@ -1,10 +1,11 @@
 // @vitest-environment node
 import { spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync } from 'node:fs';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { POLLED } from './polled.ts';
 
 // The only way a draft is marked ready (#1488): scripts/ready.sh on a fake GitHub.
 const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
@@ -103,8 +104,14 @@ beforeEach(() => {
   fake = mkdtempSync(join(tmpdir(), 'ready-gh-'));
   mkdirSync(join(repo, 'scripts'));
   mkdirSync(join(repo, 'tests', 'e2e'), { recursive: true });
-  for (const name of ['ready.sh', 'verdict-ok.sh', 'second-tries.ts', 'untrusted.ts'])
-    copyFileSync(resolve('scripts', name), join(repo, 'scripts', name));
+  const copied = [
+    'ready.sh',
+    'verdict-ok.sh',
+    'browser-scope.sh',
+    'second-tries.ts',
+    'untrusted.ts',
+  ];
+  for (const name of copied) copyFileSync(resolve('scripts', name), join(repo, 'scripts', name));
   for (const name of ['ready.sh', 'verdict-ok.sh']) chmodSync(join(repo, 'scripts', name), 0o755);
   writeFileSync(join(repo, SPEC), '');
   // The line for GitHub's places has its own tests (places.test.ts); here it says what it was asked.
@@ -113,6 +120,7 @@ beforeEach(() => {
     `#!/bin/sh
 echo "$*" >>"${at('placed')}"
 [ "$1" = take ] || exit 0
+[ ! -f "${at('pushed')}" ] || git -C "${repo}" commit -qm pushed --allow-empty
 [ ! -f "${at('waited')}" ] || cp "${at('waited')}" "${at('pull')}"
 [ ! -f "${at('reddens')}" ] || cp "${at('reddens')}" "${at('log')}"
 [ ! -f "${at('sent-back')}" ] || cp "${at('sent-back')}" "${repo}/.git/waymark-verdicts/$(git -C "${repo}" rev-parse HEAD).reviewer"
@@ -138,20 +146,23 @@ echo "$*" >>"${at('placed')}"
     'gh',
     `cd "${fake}"
 for filter; do :; done
-# After the place is taken, as many calls that match the flaky pattern fail as are left.
+${POLLED}# After the place is taken, as many calls that match the flaky pattern fail as are left.
 if [ -f left ] && [ -f placed ] && [ "$(cat left)" -gt 0 ] && echo "$*" | grep -qe "$(cat flaky)"; then
   echo $(($(cat left) - 1)) >left
   exit 1
 fi
+# The repo's present HEAD, with no git to start at each poll.
+read -r head <"${repo}/.git/refs/heads/claude/x"
+[ ! -f checked ] || head=$(cat checked)
 case "$*" in
 *ready_for_review*) echo "$*" >>marked ;;
 */logs) cat log ;;
 */jobs\\?*) cat jobs ;;
 *workflows/ci.yml/runs*) cat runs ;;
-*actions/runs\\?head_sha=*) jq -r "$filter" commit-runs ;;
+*actions/runs\\?head_sha=*) polled commit-runs ;;
 *check_name=all*) # the full run's checks are there once it is marked ready
-  if [ -f marked ] || [ -f commit-runs ]; then jq -r "$filter" full; else jq -r "$filter" older 2>/dev/null || echo 0; fi ;;
-*commits/$(git -C "${repo}" rev-parse HEAD)/check-runs*) jq -r "$filter" checks ;;
+  if [ -f marked ] || [ -f commit-runs ]; then polled full; else jq -r "$filter" older 2>/dev/null || echo 0; fi ;;
+*commits/$head/check-runs*) polled checks ;;
 *check-runs*) echo '{"total_count":0,"check_runs":[]}' | jq -r "$filter" ;;
 *pulls/1*) jq -r "$filter" pull ;;
 *) exit 1 ;;
@@ -163,7 +174,8 @@ esac`,
 [ ! -f "${at('moves')}" ] || cp "${at('moves')}" "${at('pull')}"
 ! { [ -f "${at('red')}" ] && echo "$*" | grep -qF -e "$(cat "${at('red')}")"; }`,
   );
-  tool('sleep', ':');
+  // No shell to start at each of 270 polls.
+  writeFileSync(at('sleep'), '#!/usr/bin/true\n', { mode: 0o755 });
 });
 afterEach(() => {
   rmSync(repo, { recursive: true, force: true });
@@ -267,6 +279,70 @@ describe('ready.sh', () => {
       flaky(call, 99);
       expect(ready()).toEqual(refused(why));
       expect(read('placed')).toBe('take 1 full\ndrop 1\n');
+    });
+  });
+
+  describe('right after a push, the pull request can name the old commit (#1756)', () => {
+    const OLD = 'b'.repeat(40);
+    const stale = () => {
+      copyFileSync(at('pull'), at('right'));
+      pull({ head: { sha: OLD, ref: 'claude/x' } });
+    };
+    const slept = () => read('slept').split('\n').length - 1;
+
+    it('asks again, and goes on with the commit the branch is at', () => {
+      stale();
+      tool(
+        'sleep',
+        `echo >>"${at('slept')}"; [ $(wc -l <"${at('slept')}") -lt 2 ] || cp "${at('right')}" "${at('pull')}"`,
+      );
+      const done = ready();
+      expect(done).toMatchObject({ ok: true, marked: true });
+      expect(done.said).toContain(`READY: #1 at ${sha}`);
+      expect(slept()).toBe(2);
+    });
+
+    it('ends when they still disagree after a minute, taking no place', () => {
+      stale();
+      tool('sleep', `echo "$1" >>"${at('slept')}"`);
+      expect(ready()).toEqual(
+        refused(`after a minute #1 still names ${OLD} and its branch is at ${sha}`),
+      );
+      expect(read('slept')).toBe('10\n'.repeat(6));
+      expect(read('placed')).toBe('');
+    });
+
+    it('ends when the head moves during that wait', () => {
+      stale();
+      tool('sleep', `git -C "${repo}" commit -qm meanwhile --allow-empty`);
+      expect(ready()).toEqual(refused(`the head moved from ${sha} to `));
+      expect(read('placed')).toBe('');
+    });
+
+    it('marks nothing when the branch moves and the pull request doesn’t say so yet', () => {
+      answer('pushed', '');
+      expect(ready()).toEqual(refused(`the head moved from ${sha} to `));
+      expect(read('placed')).toBe('take 1 full\ndrop 1\n');
+    });
+
+    it.each([
+      [2, true],
+      [99, false],
+    ])('asks again for a branch it can’t read (%i failures)', (times, ok) => {
+      const real = spawnSync('which', ['git'], { encoding: 'utf8' }).stdout.trim();
+      answer('left', String(times));
+      answer('flaky', 'nothing of gh’s');
+      tool(
+        'git',
+        `if [ "$1" = ls-remote ] && [ "$(cat "${at('left')}")" -gt 0 ]; then
+  echo $(($(cat "${at('left')}") - 1)) >"${at('left')}"
+  exit 1
+fi
+exec ${real} "$@"`,
+      );
+      const done = ready();
+      expect(done).toMatchObject({ ok, marked: ok });
+      if (!ok) expect(done.said).toContain("couldn't read the branch claude/x");
     });
   });
 
@@ -399,7 +475,7 @@ describe('ready.sh', () => {
     });
 
     it('refuses when the branches can’t be fetched', () => {
-      git('remote', 'remove', 'origin');
+      git('branch', '-qD', 'dev');
       expect(ready()).toEqual(refused("couldn't fetch dev and claude/x"));
     });
 
@@ -420,6 +496,165 @@ describe('ready.sh', () => {
         ],
       });
       expect(ready().said).toContain('FULL RUN GREEN');
+    });
+  });
+
+  // #1783: a change to settings or our own tools alone runs its one full run beside its review.
+  describe('the short way', () => {
+    const write = (file: string) => {
+      mkdirSync(dirname(join(repo, file)), { recursive: true });
+      writeFileSync(join(repo, file), `# ${file}\n`, { flag: 'a' });
+    };
+    const commit = () => {
+      git('add', '-A');
+      git('commit', '-qm', 'piece');
+      sha = git('rev-parse', 'HEAD');
+      pull();
+    };
+    /** A piece with these files, its draft run still going for good, and no PASS. */
+    const piece = (...files: string[]) => {
+      files.forEach(write);
+      commit();
+      checks(['draft checks', null]);
+    };
+    const short = () => {
+      const done = ready();
+      expect(done).toMatchObject({ ok: true, marked: true });
+      expect(read('placed')).toBe('take 1 full\n');
+    };
+    const todays = () => {
+      const done = ready();
+      expect(done.marked).toBe(false);
+      expect(done.said).toContain("hasn't finished");
+      expect(read('placed')).toBe('');
+    };
+
+    it.each([
+      ['scripts/why-lost.ts'],
+      ['.github/workflows/ci.yml'],
+      ['.github/workflows/checkpoint.yml', 'tests/a.test.ts', 'docs/a.md', '.claude/a', 'A.md'],
+      ['scripts/places.sh', 'docs/a.md'],
+      ['src/core/a.test.ts'],
+    ])('marks ready with no PASS and no wait for the draft’s run: %s', (...files) => {
+      piece(...files);
+      short();
+    });
+
+    it('waits for no draft run with the PASS in either', () => {
+      piece('docs/a.md');
+      verdict('reviewer');
+      short();
+    });
+
+    it.each([
+      ['scripts/first-load.ts'],
+      ['scripts/a-new-tool.ts'],
+      ['src/a.ts'],
+      ['src/note.md'],
+      ['public/a.md'],
+      ['welcome/a.md'],
+      ['docs/design/landing/copy.md'],
+      ['tests/e2e/a.test.ts'],
+      ['tests/e2e/a.spec.ts'],
+      ['docs/a.md', 'content/a.json'],
+      ['.github/workflows/ci.yml', 'package.json'],
+      ['.github/workflows/ci.yml', 'scripts/places.sh'],
+      ['scripts/browser-scope.sh'],
+      ['scripts/ready.sh'],
+      ['scripts/merge-when-green.sh'],
+      ['scripts/verdict-ok.sh'],
+      ['.claude/hooks/lead-guard.sh'],
+      ['supabase/migrations/1.sql'],
+      ['supabase/tests/a.test.ts'],
+      ['.github/workflows/db-migrate.yml'],
+      ['.github/workflows/backup.yml'],
+      ['.github/workflows/tarab.yml'],
+      ['.github/workflows/keep-alive.yml'],
+    ])('takes today’s way for %s', (...files) => {
+      piece(...files);
+      todays();
+    });
+
+    it.each([
+      ['supabase/a.sql', 'docs/a.sql'],
+      ['.claude/hooks/a.sh', 'docs/a.sh'],
+      ['src/a.ts', 'docs/a.ts'],
+    ])('counts the old path of a file renamed from %s', (from, to) => {
+      write(from);
+      commit();
+      git('branch', '-qf', 'dev');
+      mkdirSync(join(repo, 'docs'), { recursive: true });
+      git('mv', from, to);
+      piece();
+      todays();
+    });
+
+    it('takes today’s way for a deleted database file', () => {
+      write('supabase/a.sql');
+      commit();
+      git('branch', '-qf', 'dev');
+      git('rm', '-q', 'supabase/a.sql');
+      piece('docs/a.md');
+      todays();
+    });
+
+    it.each([
+      ['fails', 'exit 1'],
+      ['is empty', 'exit 0'],
+    ])('takes today’s way when the list of files %s', (_, end) => {
+      const real = spawnSync('which', ['git'], { encoding: 'utf8' }).stdout.trim();
+      piece('docs/a.md');
+      tool(
+        'git',
+        `case "$*" in "diff --name-only --no-renames "*) ${end} ;; esac\nexec ${real} "$@"`,
+      );
+      todays();
+    });
+
+    it('is still stopped by changes asked for', () => {
+      piece('docs/a.md');
+      verdict('reviewer', 'CHANGES NEEDED');
+      expect(ready()).toEqual(refused('NOT READY: the reviewer asked for changes'));
+      expect(read('placed')).toBe('');
+    });
+
+    it('gives the place back when changes are asked for during the wait', () => {
+      piece('docs/a.md');
+      answer('sent-back', 'CHANGES NEEDED\n');
+      expect(ready()).toEqual(refused('NOT READY: the reviewer asked for changes'));
+      expect(read('placed')).toBe('take 1 full\ndrop 1\n');
+    });
+
+    it('takes today’s way from a checkout at another commit', () => {
+      piece('src/a.ts');
+      git('checkout', '-q', '--detach', 'dev');
+      write('docs/b.md');
+      git('add', '-A');
+      git('commit', '-qm', 'elsewhere');
+      todays();
+    });
+
+    // So that the never-list can't fall behind: GitHub's own token aside, a secret is live access.
+    const withSecrets = readdirSync(resolve('.github/workflows'))
+      .map((name) => `.github/workflows/${name}`)
+      .filter((file) =>
+        /\bsecrets(?!\.GITHUB_TOKEN\b)\s*[.[:]/.test(readFileSync(resolve(file), 'utf8')),
+      );
+
+    it('finds the workflows that hold a secret, however they name it', () => {
+      expect(withSecrets).toContain('.github/workflows/keep-alive.yml');
+      expect(withSecrets).toContain('.github/workflows/db-migrate.yml');
+    });
+
+    it.each(withSecrets)('takes today’s way for a workflow with a secret: %s', (file) => {
+      piece(file);
+      todays();
+    });
+
+    it('takes no words for it: only the files', () => {
+      piece('src/a.ts');
+      pull({ body: 'The short way: docs only.' });
+      todays();
     });
   });
 
@@ -461,10 +696,9 @@ describe('ready.sh', () => {
   });
 
   it('refuses when only an older commit had a green draft run', () => {
+    answer('checked', sha);
     git('commit', '-qm', 'more', '--allow-empty');
-    const newer = git('rev-parse', 'HEAD');
-    git('reset', '-q', '--hard', sha);
-    sha = newer;
+    sha = git('rev-parse', 'HEAD');
     verdict('reviewer');
     pull();
     expect(ready()).toEqual(refused('no draft run'));
@@ -572,6 +806,7 @@ describe('ready.sh', () => {
     });
 
     it('refuses a checkout at another commit', () => {
+      git('checkout', '-q', '--detach');
       git('commit', '-qm', 'local', '--allow-empty');
       expect(ready()).toEqual(refused("isn't at"));
     });
@@ -582,6 +817,7 @@ describe('ready.sh', () => {
     writeFileSync(join(repo, 'new.txt'), '');
     expect(ready()).toEqual(refused("isn't clean"));
     rmSync(join(repo, 'new.txt'));
+    git('checkout', '-q', '--detach');
     git('commit', '-qm', 'local', '--allow-empty');
     expect(ready()).toEqual(refused("isn't at"));
     expect(read('played')).toBe('');
