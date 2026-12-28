@@ -1,11 +1,11 @@
 // @vitest-environment node
 import { execFileSync } from 'node:child_process';
-import { readFileSync, statSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 // The team's own tools may not grow unseen (#1818): something new replaces something. Bytes, not
 // lines, which can be joined. The number goes up only with Adam's yes; whoever cuts lowers it.
-const LIMIT = 1_094_000;
+const LIMIT = 1_145_000;
 
 // In scripts/ but the game's own: they make or judge its content. Everything else there counts.
 const GAME = [
@@ -25,7 +25,7 @@ const GAME = [
   'voice-words-match.ts',
   'voice-words.ts',
 ].map((name) => `scripts/${name}`);
-const NOT_CODE = /\.(md|png|jpe?g|gif|webp|svg)$|[-.]lock\b/;
+const NOT_CODE = /\.(md|png|jpe?g|gif|webp|svg)$/;
 
 type Sized = [file: string, bytes: number];
 
@@ -40,36 +40,89 @@ function tooBig(files: Sized[], limit: number) {
     ...largest.map(([file, bytes]) => `  ${bytes}  ${file}`),
     'Take something out: something new replaces something. The number in tests/tool-size.test.ts goes',
     'up only with Adam’s yes; whoever cuts lowers it in the same change.',
+    'A script that makes or judges the game’s content is named in GAME in this file.',
   ].join('\n');
 }
 
-function counted(): Sized[] {
-  const tracked = execFileSync(
-    'git',
-    ['ls-files', '-z', 'scripts', '.claude/hooks', 'plugins/factory-dashboard'],
-    { encoding: 'utf8' },
-  )
-    .split('\0')
-    .filter((file) => file && !NOT_CODE.test(file))
-    .filter((file) => !GAME.some((g) => (g.endsWith('/') ? file.startsWith(g) : file === g)));
+/**
+ * The files that count: the tools among `tracked`, the tests TOOL_TESTS names, every other test
+ * whose text names one of those tools, and the rough hands whole (scripts/rough-hands.sh).
+ */
+function pick(
+  tracked: string[],
+  named: string[],
+  read: (file: string) => string,
+  there: (file: string) => boolean,
+) {
+  // Deleted and not staged yet: still tracked. A named test is not asked, so a missing one fails.
+  const here = tracked.filter(there);
+  const tools = here.filter(
+    (file) =>
+      /^(scripts|\.claude\/hooks|plugins)\//.test(file) &&
+      !NOT_CODE.test(file) &&
+      !GAME.some((g) => (g.endsWith('/') ? file.startsWith(g) : file === g)),
+  );
+  const tests = here.filter(
+    (file) =>
+      file.startsWith('tests/') &&
+      !file.startsWith('tests/e2e/') &&
+      (file.startsWith('tests/rough-hands/') || tools.some((tool) => read(file).includes(tool))),
+  );
+  return [...new Set([...tools, ...named, ...tests])];
+}
+
+/** The tests TOOL_TESTS names. */
+function listed() {
   const names = /^TOOL_TESTS=\(\n([\s\S]*?)\n\)$/m.exec(
     readFileSync('scripts/tool-tests.sh', 'utf8'),
   )?.[1];
   if (!names) throw new Error('No TOOL_TESTS list found in scripts/tool-tests.sh.');
-  const tests = names
+  return names
     .trim()
     .split(/\s+/)
     .map((name) => `tests/${name}.test.ts`);
+}
+
+function counted(named: string[]): Sized[] {
+  const tracked = execFileSync(
+    'git',
+    ['ls-files', '-z', 'scripts', '.claude/hooks', 'plugins', 'tests'],
+    { encoding: 'utf8' },
+  )
+    .split('\0')
+    .filter(Boolean);
+  const files = pick(tracked, named, (file) => readFileSync(file, 'utf8'), existsSync);
   // A file that is named and not there throws here, and so never counts as nothing.
-  return [...tracked, ...tests].map((file) => [file, statSync(file).size]);
+  return files.map((file) => [file, statSync(file).size]);
 }
 
 describe('the size of the team’s own tools', () => {
   it('stays within the limit', () => {
-    const files = counted();
-    // This file is one of them: TOOL_TESTS names it.
-    expect(files.map(([file]) => file)).toContain('tests/tool-size.test.ts');
+    const named = listed();
+    // This file is on the list, so a change to the game alone leaves it out.
+    expect(named).toContain('tests/tool-size.test.ts');
+    const files = counted(named);
     expect(tooBig(files, LIMIT)).toBe('');
+  });
+
+  it('counts the tools, their tests wherever listed, and nothing of the game’s', () => {
+    const texts: Record<string, string> = {
+      'tests/unlisted.test.ts': "run('scripts/places-lock.sh')",
+      'tests/game.test.ts': "import '../scripts/endings.ts';",
+      'tests/e2e/a.spec.ts': 'scripts/places-lock.sh',
+      'tests/rough-hands/judge.ts': '',
+    };
+    const tools = ['scripts/places-lock.sh', 'plugins/another/register.tsx'];
+    const others = ['scripts/endings.ts', 'scripts/content/a.ts', 'plugins/another/README.md'];
+    const tracked = [...tools, ...others, 'scripts/deleted.sh', ...Object.keys(texts)];
+    const there = (file: string) => file !== 'scripts/deleted.sh';
+    const named = ['tests/missing.test.ts'];
+    expect(pick(tracked, named, (file) => texts[file] ?? '', there)).toEqual([
+      ...tools,
+      ...named,
+      'tests/unlisted.test.ts',
+      'tests/rough-hands/judge.ts',
+    ]);
   });
 
   const made: Sized[] = [
