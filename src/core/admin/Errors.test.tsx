@@ -55,8 +55,8 @@ describe('the error list', () => {
   });
   it('disables the button while marking and says so when a mark failed', () => {
     const key = 'boom\n1.2';
-    expect(draw([g({})], { fixing: key })).toMatch(/disabled=""[^>]*>Mark as fixed/);
-    expect(draw([g({})])).not.toMatch(/disabled=""[^>]*>Mark as fixed/);
+    expect(draw([g({})], { fixing: key })).toMatch(/aria-disabled="true"[^>]*>Mark as fixed/);
+    expect(draw([g({})])).not.toMatch(/disabled[^>]*>Mark as fixed/);
     expect(draw([g({})], { failed: key })).toContain('Couldn’t mark it fixed');
     expect(draw([g({})])).not.toContain('Couldn’t mark it fixed');
   });

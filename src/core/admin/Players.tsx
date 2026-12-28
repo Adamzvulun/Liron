@@ -8,7 +8,7 @@ import { subjects } from '../../subjects/index.ts';
 import { supabase } from '../auth/supabase.ts';
 import { dayText, initials, searchPlayers, type Player } from './players.ts';
 import { PlayerRoads } from './Progress.tsx';
-import { PlayerActions } from './PlayerActions.tsx';
+import { PlayerActions, type Unknown } from './PlayerActions.tsx';
 import { PlayerHistory } from './PlayerHistory.tsx';
 import { PlayerSettings } from './PlayerSettings.tsx';
 import { playerRoads, type ProgressRow, type Roads } from './progress.ts';
@@ -17,6 +17,10 @@ import { playerRoads, type ProgressRow, type Roads } from './progress.ts';
 const above = (el: Element | null): Element[] =>
   el?.parentElement ? [el.parentElement, ...above(el.parentElement)] : [];
 
+/** What stands where a row would say how a player is, after a call with no answer. */
+const UNKNOWN: Record<Unknown, string> = { access: 'Access unknown', delete: 'May be deleted' };
+type Marks = Partial<Record<string, Unknown>>;
+
 /** The searchable list; `state` null is loading. */
 export function PlayerList({
   state,
@@ -24,8 +28,11 @@ export function PlayerList({
   onQuery,
   onOpen,
   onRetry,
+  unknown = {},
 }: {
   onRetry?: () => void;
+  /** Players whose access or account isn’t known, by id. */
+  unknown?: Marks;
   state: Player[] | null | 'error';
   query: string;
   onQuery: (q: string) => void;
@@ -40,6 +47,10 @@ export function PlayerList({
   if (state === 'error')
     return <LoadFailed onRetry={onRetry}>Couldn’t load the players.</LoadFailed>;
   const shown = searchPlayers(state, query);
+  const notKnown = (id: string) => {
+    const what = unknown[id];
+    return what && UNKNOWN[what];
+  };
   return (
     <div className="admin-players">
       <label className="admin-players__search">
@@ -73,7 +84,7 @@ export function PlayerList({
                   <b>{p.name || '(no name)'}</b>
                   <small>{p.email}</small>
                   <small>
-                    Level {p.level} · {p.banned ? 'Access off' : 'Access on'} ·{' '}
+                    Level {p.level} · {notKnown(p.id) ?? (p.banned ? 'Access off' : 'Access on')} ·{' '}
                     {p.last_day ? dayText(p.last_day) : 'never'}
                   </small>
                 </button>
@@ -108,7 +119,7 @@ export function PlayerList({
                   </th>
                   <td>{p.email}</td>
                   <td>{p.level}</td>
-                  <td>{p.banned ? 'Access off' : 'On'}</td>
+                  <td>{notKnown(p.id) ?? (p.banned ? 'Access off' : 'On')}</td>
                   <td>{p.last_day ? dayText(p.last_day) : 'never'}</td>
                 </tr>
               ))}
@@ -127,6 +138,8 @@ export function PlayerPage({
   staleRoads = false,
   onRetryRoads,
   onBack,
+  unknown,
+  onLost,
   onManaged,
   onGifted,
   changes = 0,
@@ -141,6 +154,8 @@ export function PlayerPage({
   onBack: () => void;
   /** Whether People is the section shown: only then is the way back in the room's head. */
   active?: boolean;
+  unknown?: Unknown;
+  onLost?: (what: Unknown) => void;
   onManaged?: (action: 'ban' | 'unban' | 'delete') => void;
   onGifted?: () => void;
   changes?: number;
@@ -176,7 +191,7 @@ export function PlayerPage({
               <p>
                 {player.email} · joined {dayText(player.created_at)} · last active{' '}
                 {player.last_day ? dayText(player.last_day) : 'never'}
-                {player.banned && ' · Access off'}
+                {unknown ? ` · ${UNKNOWN[unknown]}` : player.banned && ' · Access off'}
               </p>
             </div>
             <p className="admin-head__stats">
@@ -220,6 +235,8 @@ export function PlayerPage({
         player={player.id}
         name={player.name}
         banned={player.banned}
+        unknown={unknown}
+        onLost={onLost}
         roads={subjects.map((s) => ({ subject: s.id }))}
         onManaged={(action) => {
           if (action === 'delete') setGone(true);
@@ -244,6 +261,7 @@ export function Players({ active = true }: { active?: boolean }) {
   const [roadTries, setRoadTries] = useState(0);
   const [listTries, setListTries] = useState(0);
   const room = useContext(RoomContext);
+  const [unknown, setUnknown] = useState<Marks>({});
   // Leaving their page forgets them: Forward must not bring a deleted player back.
   const [opened, setOpened] = useState(id);
   if (opened !== id) {
@@ -260,7 +278,10 @@ export function Players({ active = true }: { active?: boolean }) {
     const failed = () => live && setList((l) => (Array.isArray(l) ? l : 'error'));
     void Promise.resolve(supabase.rpc('admin_players')).then(({ data, error }) => {
       if (error || !data) failed();
-      else if (live) setList(data as Player[]);
+      else if (live) {
+        setList(data as Player[]);
+        setUnknown({});
+      }
     }, failed);
     return () => {
       live = false;
@@ -332,7 +353,14 @@ export function Players({ active = true }: { active?: boolean }) {
           changes={changes}
           onChanged={() => setChanges((n) => n + 1)}
           onBack={() => (room ? room.ask(1) : window.history.back())}
+          unknown={unknown[id]}
+          onLost={(what) => {
+            // Kept for the page too: a read without them must not close it and its answer.
+            setOpen(shown);
+            setUnknown((m) => ({ ...m, [id]: what }));
+          }}
           onManaged={(action) => {
+            setUnknown((m) => ({ ...m, [id]: undefined }));
             // Keep the list true without a reload: a deleted player leaves it, a switch flips its flag.
             const banned = action === 'ban';
             setOpen(action === 'delete' ? shown : { ...shown, banned });
@@ -348,6 +376,7 @@ export function Players({ active = true }: { active?: boolean }) {
       ) : (
         <PlayerList
           state={list}
+          unknown={unknown}
           onRetry={
             supabase
               ? () => {

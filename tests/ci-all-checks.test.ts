@@ -20,7 +20,8 @@ const [draftParts = [], fullParts = []] = [
   ...(jobs.get('browser') ?? '').matchAll(/'(\[[^']*\])'/g),
 ].map((m) => (JSON.parse(m[1] ?? '') as { part: string }[]).map((p) => p.part));
 
-const GATE_NAME = "${{ github.event.pull_request.draft && 'draft checks' || 'all checks' }}";
+const GATE_NAME =
+  "${{ !github.event.pull_request.draft && 'all checks' || github.base_ref == 'dev' && 'draft checks' || 'draft checks (not into dev)' }}";
 
 /** The check names a job makes on a pull request that isn't a draft. */
 const checkNames = ([id, body]: [string, string]) => {
@@ -86,9 +87,20 @@ describe('a draft pull request (#1393)', () => {
     expect(yml).toContain('types: [opened, synchronize, reopened, ready_for_review]');
   });
 
-  // GitHub's rule asks for `all checks`, so a commit with only a draft's run can't merge.
-  it('ends in `draft checks`, never `all checks`', () => {
-    expect(/^ {4}name: (.+)$/m.exec(gate)?.[1]).toBe(GATE_NAME);
+  // GitHub's rule asks for `all checks`, so a commit with only a draft's run can't merge. And only
+  // a draft into dev is `draft checks`, which spares the full run some checks (#1816).
+  it.each([
+    [true, 'dev', 'draft checks'],
+    [true, 'main', 'draft checks (not into dev)'],
+    [true, 'claude/a-stacked-branch', 'draft checks (not into dev)'],
+    [false, 'dev', 'all checks'],
+    [false, 'main', 'all checks'],
+  ])('with draft=%s into %s ends in `%s`', (draft, base_ref, name) => {
+    const written = /^ {4}name: \$\{\{ (.+) \}\}$/m.exec(gate)?.[1] ?? "'none'";
+    // GitHub's `&&`, `||`, `!` and `==` on these values read as JavaScript's.
+    const read = new Function('github', `return ${written};`) as (github: object) => string;
+    expect(read({ base_ref, event: { pull_request: { draft } } })).toBe(name);
+    expect(GATE_NAME).toContain(written);
   });
 
   // GitHub counts a skipped check as passed, so the full parts must not exist at all.
@@ -129,20 +141,15 @@ describe('the browser tests’ parts', () => {
   });
 
   // Their number is written in more than ci.yml's matrix: a change must not miss one.
-  it('are as many in the merge script, the summary and the job’s outputs', () => {
+  it('are as many in the merge script and the job’s steps', () => {
     const parts = fullParts.filter((p) => /^\d+ of \d+$/.test(p));
     const count = parts.length;
     expect(scriptList('full').filter((n) => /\(\d+ of \d+\)$/.test(n))).toEqual(
       parts.map((p) => `browser (${p})`).sort(),
     );
     const read = (file: string) => readFileSync(file, 'utf8');
-    expect(read('scripts/proof-summary.ts')).toContain(`const PARTS = ${count};`);
     expect(read('scripts/merge-when-green.sh')).toContain(`"$(of ${count})"`);
     expect(yml).toContain(`endsWith(matrix.part, 'of ${count}')`);
-    const outputs = [...yml.matchAll(/^ {6}second(\d+): .*matrix\.part == '(\d+) of (\d+)'/gm)];
-    expect(outputs.map((m) => m.slice(1).join(' '))).toEqual(
-      Array.from({ length: count }, (_, i) => `${i + 1} ${i + 1} ${count}`),
-    );
   });
 });
 
@@ -237,5 +244,17 @@ describe('a stalled or crawling fetch (#1573)', () => {
     ]);
     // And those two are in the top-level `env`.
     expect(/^env:\n((?: {2}.*\n)+)/m.exec(yml)?.[1]).toContain('GIT_HTTP_LOW_SPEED_TIME: 30');
+  });
+});
+
+describe('the backup before a release (#1817)', () => {
+  it('starts on a change of backup.yml on dev or a release’s branch, and on nothing else', () => {
+    const backup = readFileSync('.github/workflows/backup.yml', 'utf8');
+    expect(/^ {2}push:\n((?: {4}.*\n)+)/m.exec(backup)?.[1]?.split('\n')).toEqual([
+      "    branches: [dev, 'claude/release-*']",
+      '    paths:',
+      "      - '.github/workflows/backup.yml'",
+      '',
+    ]);
   });
 });

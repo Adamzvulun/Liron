@@ -13,14 +13,11 @@ import door from '../../../src/assets/places/lamp-open-1920.avif';
 import light from '../../../src/assets/places/lamp-light-1920.avif';
 import spark from '../../../src/assets/places/lamp-spark-1920.avif';
 import milestone from '../../../src/assets/places/court-milestone-1920.avif';
-import { GuideContext } from '../../../src/core/guide/context.ts';
 import { HallFrame, type HallRoom } from '../../../src/core/hall/HallFrame.tsx';
-import { clearArea, spotStyle } from '../../../src/core/hall/layout.ts';
+import { spotStyle } from '../../../src/core/hall/layout.ts';
 import type { HallStation } from '../../../src/core/hall/StationSign.tsx';
 import type { PlaceId } from '../../../src/core/places/pictures.ts';
 
-// The spec holds the real bars to it.
-Object.assign(window, { clearArea });
 const query = new URLSearchParams(location.search);
 
 const icon = el(
@@ -129,10 +126,7 @@ function Page() {
         ? ['ground', 'common']
         : ['court', 'common'],
   );
-  // `?storyid=2:T`: the story opens by itself, and Go moves the hall on to the finale's without
-  // remounting it, as taking a rank does.
-  const [storyId, setStoryId] = useState(query.get('storyid'));
-  const hall = el(
+  return el(
     'div',
     { className: 'place-screen' },
     el(HallFrame, {
@@ -140,27 +134,20 @@ function Page() {
       room,
       onRoom: setRoom,
       rank: {
-        name: query.get('rank') ?? 'Ghost of the Ether',
+        name: 'Ghost of the Ether',
         panel: el('p', null, 'Next: Keeper of the Signal Tower.'),
       },
       rooms: pair.map((id) => rooms[id] as HallRoom),
       next: {
         room: pair[0],
         icon,
-        chapter: query.get('chapter') ?? 'Chapter 2: The Upper Stair',
-        story: query.has('nostory')
-          ? undefined
-          : (heldStart) => el('p', null, heldStart && 'The opening. ', STORY.repeat(8)),
-        storyId: storyId ? { subject: 'test', id: storyId } : undefined,
-        // About 80 characters, what clearArea() holds.
+        chapter: 'Chapter 2: The Upper Stair',
+        story: () => el('p', null, STORY.repeat(8)),
         line: 'Next: lesson 11, where you add W and Y and copy them among the letters you know.',
-        onGo: () => (storyId ? setStoryId('finale:intro') : location.assign('#go')),
+        onGo: () => location.assign('#go'),
       },
     }),
   );
-  if (!storyId) return hall;
-  const memory = { userId: 'tester', seen: new Set<string>(), mark: () => {} };
-  return el(GuideContext.Provider, { value: memory }, hall);
 }
 
 const CUT_OUTS = `.cut-out { width: calc(var(--stage) * var(--w)); }

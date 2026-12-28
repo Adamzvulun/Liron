@@ -82,6 +82,13 @@ describe('Morse progress', () => {
     expect(toMeet({ ...second.next, met: ['K', 'M'] })).toEqual(['U']);
   });
 
+  it('a run under 90% in between restarts the count', () => {
+    const good = run('KMKMKMKMKM', 'KMKMKMKMKM');
+    const first = applyRun(NEW_PROGRESS, good, at);
+    const bad = applyRun(first.next, run('KMKMKMKMKM', ''), at);
+    expect(applyRun(bad.next, good, at).unlockedNow).toBe(false);
+  });
+
   it('holds the overall speed under a ceiling by the letters open (#1547)', () => {
     const table = [
       [2, 8],
@@ -136,6 +143,23 @@ describe('Morse progress', () => {
     const { next, unlockedNow } = applyRun(p, run('KMURE', 'KMURE'), at, true);
     expect(unlockedNow).toBe(false);
     expect(next.recent).toEqual([0.95]);
+  });
+
+  it('keeps every other record through a Koch run', () => {
+    const saved = parseProgress({
+      unlocked: 24,
+      trials: [1, 2],
+      recognition: { best: 30, rounds: 5, avgMs: { K: 400 } },
+      words: { rounds: 12, best: 10 },
+      sending: { drills: 20, ditMs: 60 },
+      rush: { runs: 5, best: 20, topWpm: 30 },
+      ranks: ['listener', 'keyer'],
+      rankTrials: ['lamp-signal'],
+    });
+    const kept = ({ recognition, words, sending, rush, ranks, rankTrials, trials }: typeof saved) =>
+      ({ recognition, words, sending, rush, ranks, rankTrials, trials }) as const;
+    expect(kept(saved)).not.toEqual(kept(NEW_PROGRESS));
+    expect(kept(applyRun(saved, run('KMKMK', 'KMKMK'), at).next)).toEqual(kept(saved));
   });
 
   it('pays about 1 XP per 5 right, plus 10 for a new lamp', () => {
