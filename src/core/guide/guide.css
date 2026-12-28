@@ -341,12 +341,16 @@
 /* Her next lines on a computer and a sideways phone: no taller than the screen under the card’s
    top, and they scroll (#1700). */
 .city:not(.city--pan) .guide:not(.guide--meet) {
-  align-items: safe center; /* never above where a scroll reaches */
   max-height: calc(100dvh - 90px);
   overflow-y: auto;
   /* 6 px of room for the focus ring, taken from the border: the frame is drawn 14 px still. */
   border-width: 12px;
   padding: 6px;
+}
+
+/* Centered while they fit, from the top once they don't (Safari has `safe` from 17.6 only). */
+.city:not(.city--pan) .guide:not(.guide--meet) > * {
+  margin-block: auto;
 }
 
 /* A phone keeps the card short, so the square shows above it. */
