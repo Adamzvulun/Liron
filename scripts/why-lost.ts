@@ -845,7 +845,7 @@ function sinceOwn(head: string) {
     chain.push((at = commit[1] as string));
   }
 }
-/** When a piece was finished: its first green full run, and the verdicts its merge needed. */
+/** When a piece was finished: its first green run, draft or full, and the verdicts its merge needed. */
 async function finished(p: Pull, verdicts: Verdict[]) {
   fetchHead(p);
   const chain = sinceOwn(p.head.sha);
@@ -861,7 +861,7 @@ async function finished(p: Pull, verdicts: Verdict[]) {
     .sort((a, b) => Date.parse(a.updated_at) - Date.parse(b.updated_at));
   let run: Run | undefined;
   for (const r of green)
-    if (kindOf(await jobsOf(r)) === 'full') {
+    if (kindOf(await jobsOf(r)) !== 'kind unknown') {
       run = r;
       break;
     }

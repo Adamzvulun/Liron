@@ -613,6 +613,7 @@ describe('why-lost.ts, what stood still beside a release’s notes (#1750)', () 
       branch(62, [['docs/b.md', 'x', '07:00']], true),
       branch(63, [['src/c.ts', 'x', '07:00']]),
       branch(64, [['tests/d.test.ts', 'x', '07:00']]),
+      branch(65, [['src/e.ts', 'x', '07:00']]),
     ];
     git(['push', '-q', 'origin', 'dev']);
     const at = (n: number, hm: string) =>
@@ -621,7 +622,14 @@ describe('why-lost.ts, what stood still beside a release’s notes (#1750)', () 
       });
     merged = [
       'pulls?state=all',
-      [at(60, '12:00'), at(61, '11:00'), at(62, '14:00'), at(63, '09:30'), at(64, '11:00')],
+      [
+        at(60, '12:00'),
+        at(61, '11:00'),
+        at(62, '14:00'),
+        at(63, '09:30'),
+        at(64, '11:00'),
+        at(65, '13:30'),
+      ],
     ];
     const run = (id: number, n: number, hm: string, check = 'all checks') => {
       runs.push([`actions/runs/${id}/jobs`, { jobs: [job(id * 10, check, 'success', hm)] }]);
@@ -629,14 +637,15 @@ describe('why-lost.ts, what stood still beside a release’s notes (#1750)', () 
     };
     runs = [];
     const all = [
-      // A draft’s green run doesn’t finish a piece.
-      run(610, 61, '08:00', 'draft checks'),
       run(611, 61, '09:00'),
       run(612, 61, '10:55'),
       // Run on its own commit, before dev was taken in.
       run(621, 62, '11:30'),
       run(631, 63, '09:00'),
       run(641, 64, '10:00'),
+      // Held as a draft: its full run comes after the notes are merged.
+      run(651, 65, '09:00', 'draft checks'),
+      run(652, 65, '13:00'),
     ];
     runs.push(['runs?event=pull_request&created=', { workflow_runs: all }]);
     const pass = (n: number, hm: string) =>
@@ -656,19 +665,16 @@ describe('why-lost.ts, what stood still beside a release’s notes (#1750)', () 
   it('counts each piece’s minutes inside the time the notes were open', () => {
     const r = told();
     // #61: 10:00 (the version) to 11:00. #62: 11:30 to 12:00. #63: merged before. #64: from its
-    // review, 10:30, to 11:00.
+    // review, 10:30, to 11:00. #65: a green draft run, so from the opening to the notes’ merge.
     expect(line(r.out), r.out).toBe(
-      '#60 (1.1.0), merged 12-20 12:00: open 120 min, 3 finished piece(s) stood still: 60 min of pieces for players, 60 min of pieces players don’t see; 2 of them an upper limit',
+      '#60 (1.1.0), merged 12-20 12:00: open 120 min, 4 finished piece(s) stood still: 180 min of pieces for players, 60 min of pieces players don’t see; 3 of them an upper limit',
     );
     expect(r.out).not.toContain('## Not read');
   });
-  it('says unknown, and no 0, for a piece with no green full run', () => {
-    const r = told([
-      'actions/runs/621/jobs',
-      { jobs: [job(6210, 'draft checks', 'success', '11:30')] },
-    ]);
+  it('names a piece with no green run as unknown, and still gives the rest', () => {
+    const r = told(['actions/runs/621/jobs', { jobs: [job(6210, 'races', 'success', '11:30')] }]);
     expect(line(r.out), r.out).toContain(
-      '2 finished piece(s) stood still: 60 min of pieces for players, 30 min of pieces players don’t see; 1 of them an upper limit; unknown for #62',
+      '3 finished piece(s) stood still: 180 min of pieces for players, 30 min of pieces players don’t see; 2 of them an upper limit; unknown for #62',
     );
   });
   it('says unknown when the notes’ own commits can’t be read', () => {
