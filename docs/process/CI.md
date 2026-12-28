@@ -92,6 +92,8 @@ The limit of 25 minutes for each of the eight parts (`timing`: 20), and their nu
 
 On a pull request into `dev` the phone runs only `PHONE_SPECS` in `playwright.config.ts`: those with phone-only steps or that measure the screen. A release and the checkpoint run every spec on both (`PHONE_ALL=1`), and the accessibility checks ([ADR 0051](../decisions/0051-accessibility-checks-on-release.md)).
 
+- **What each spec file costs** (#1805): `node scripts/second-tries.ts time <run id>` adds up the eight parts’ test seconds by file and device (not machine time; no `@timing`); compare runs of the same kind only, as a ready pull request into `dev` runs fewer phone specs than the checkpoint.
+
 ## "A red check blocks merging"
 1. **The merge script,** the only way in: `scripts/merge-when-green.sh <pr> <full head sha> <squash|merge> "<title>"`, in the background with the longest timeout, 7200000. It refuses a draft, a conflict, any red check, a missing or skipped job of the full run, a red [checkpoint](#the-checkpoint-on-dev-1109), and a failed [test of the merge](#when-dev-has-moved-since-the-green-run-1236).
    - **It asks for the verdicts on that exact commit** (`scripts/verdict-ok.sh`): the reviewer’s PASS, and the tester’s when players see the change (`src/**/*.tsx`, `src/**/*.css`, `content/`, `public/`, `welcome/`, `index.html`). Agents end with `VERDICT: PASS <full sha>` or `VERDICT: CHANGES NEEDED <full sha>`, saved inside `.git/` on that machine. Both carry across clean merges of the base, and nothing else. One reviewer’s PASS never replaces another’s CHANGES NEEDED. There is no override, and `lead-guard.sh` refuses the usual other ways to merge or to push to `dev` or `main`: try none.
