@@ -106,7 +106,7 @@ A pull request into `dev` runs **1,200 browser tests at most**, computer and pho
 4. use by keyboard and screen reader, once for each kind of screen (WCAG 2.2 AA);
 5. the tightest screen a screen must fit: one size, one text size.
 
-To fit: join the question to a test there is, make it a unit test, or take out one that is in none of the five groups; when every one is in a group, ask Adam. Such a test has no place, so taking it out isn’t deleting a test to get green. Unsure and in group 2, it stays; unsure otherwise, it goes.
+To fit: join the question to a test there is, make it a unit test, or take out one that is in none of the five groups; when every one is in a group, ask Adam. The pull request names each test taken out and why it is in none, and its review checks that. Unsure and in group 2, it stays; unsure otherwise, it goes.
 
 - **What each spec file costs** (#1805): `node scripts/second-tries.ts time <run id>` adds up the eight parts’ test seconds by file and device (not machine time; no `@timing`); compare runs of the same kind only, as a ready pull request into `dev` runs fewer phone tests than the checkpoint.
 
