@@ -5,6 +5,7 @@
 # the front desk while there is no dispatcher’s issue) from stopping while the ask in front has
 # nobody. A dispatcher compacted twice is told to start its replacement (the front desk never is).
 # A further work chat has a part instead of the ask (`asks.sh part`), and is kept on that.
+# One that waits for another chat may rest: its ask or part says until when, and what for (`rest`).
 # Where there is a memory (scripts/memory.sh), a chat also looks at it every two hours, here, and the
 # front desk is held once before a compaction to write down what is in hand.
 # Exit 2 keeps the session going; the reason on stderr goes back to it.
@@ -109,6 +110,20 @@ next=$(jq -r .next <<<"$ask")
 session=$(jq -r .session <<<"$ask")
 [ "$role" != front-desk ] || [ "$(cat <&4)" = "$me" ] || exit 0
 
+# A work chat that waits for another may stop, when its ask or part ($1) says until when and what
+# for (skill run-asks; asks.sh judges the line). Otherwise it is held, and `unfit` says what is wrong
+# with a line that is there.
+rest() {
+  local until
+  unfit=
+  case $role in front-desk | dispatcher) return ;; esac
+  [ "$compactions" -lt 2 ] || return 0
+  until=$(jq -r '.rests.until? // empty' <<<"$1")
+  [ -z "$until" ] || note "resting until $until"
+  unfit=$(jq -r '.rests.unfit? // empty' <<<"$1")
+}
+unfit_line() { [ -z "$unfit" ] || echo "The **Rests until** line doesn't let you stop: it $unfit."; }
+
 # A work session without the front ask may have a part: held on it, even with no ask in front.
 if [ "$session" != "$me" ] && [ "$role" = work ]; then
   part=$(cat <&3)
@@ -117,6 +132,7 @@ if [ "$session" != "$me" ] && [ "$role" = work ]; then
   elif [ -n "$part" ]; then
     p=$(jq -r .number <<<"$part")
     next=$(jq -r .next <<<"$part")
+    rest "$part"
     {
       echo "Part #$p still has work: $(jq -r .title <<<"$part")"
       echo "If your setup is incomplete, tell the dispatcher and stop."
@@ -124,6 +140,7 @@ if [ "$session" != "$me" ] && [ "$role" = work ]; then
       if [ "$compactions" -ge 2 ]; then
         echo "This session has been compacted $compactions times. Hand over at once: push, write Next so a session with no memory can go on from it, set Session to \`none\`, and send the dispatcher \`Part $p: ready for the next session\`. Keep only the pieces the skill names. Never open it yourself (skill \`run-asks\`)."
       else
+        unfit_line
         echo "Do the next step. If every piece left waits for Adam, write what for in Next, set Session to \`none\` and tell the dispatcher; if it is done, close the part and tell the dispatcher (skill \`run-asks\`)."
       fi
     } >&2
@@ -133,6 +150,7 @@ fi
 [ -n "$ask" ] || exit 0
 
 if [ "$session" = "$me" ]; then
+  rest "$ask"
   {
     echo "Ask #$n still has work: $title"
     echo "If your setup is incomplete, tell the dispatcher and stop."
@@ -140,6 +158,7 @@ if [ "$session" = "$me" ]; then
     if [ "$compactions" -ge 2 ]; then
       echo "This session has been compacted $compactions times. Hand over at once: push, write Next so a session with no memory can go on from it, set Session to \`none\`, and send the dispatcher \`Ask $n: ready for the next session\`. Keep only the pieces the skill names. Never open it yourself (skill \`run-asks\`)."
     else
+      unfit_line
       echo "Do the next step. If only Adam can move it, label it \`ask:waiting\` with a **Waits for** line and send the front desk the question; if it is done, close it with proof and send the front desk the report (skill \`run-asks\`)."
     fi
   } >&2

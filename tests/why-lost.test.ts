@@ -43,11 +43,14 @@ const merge = (subject: string) => {
   return git(['rev-parse', 'HEAD']);
 };
 
-// `routes`: a part of the request path, and what GitHub says to it; anything else fails.
+// `routes`: a part of the request path, and what GitHub says to it; anything else fails, and so does
+// one with `fails`, which `gh` says on stderr.
 function serve(routes: [string, unknown][]) {
   const cases = routes.map(([path, answer], i) => {
-    writeFileSync(join(tmp, `${i}.json`), JSON.stringify(answer));
-    return `*'${path}'*) cat "${tmp}/${i}.json" ;;`;
+    const { fails } = answer as { fails?: string };
+    writeFileSync(join(tmp, `${i}.json`), fails ?? JSON.stringify(answer));
+    const say = `cat "${tmp}/${i}.json"`;
+    return `*'${path}'*) ${fails === undefined ? say : `${say} >&2; exit 1`} ;;`;
   });
   writeFileSync(
     join(tmp, 'gh'),
@@ -396,6 +399,33 @@ describe('why-lost.ts', () => {
     expect(out).toContain('2 recorded, 1 sent back (tests 1); unknown before 12-20 07:12');
     expect(out).not.toContain('script');
     expect(out).not.toContain('\u001b');
+  });
+  /** The report when no piece holds the verdicts’ commit, and GitHub’s list of its pieces fails. */
+  const lost = (fails: string) =>
+    also(
+      ['runs?event=pull_request&created=', { workflow_runs: [] }],
+      [`commits/${draftSha}/pulls`, { fails }],
+    );
+  it('lists a verdict on a commit GitHub doesn’t have as piece unknown, with no gap', () => {
+    const r = lost(`gh: No commit found for SHA: ${draftSha} (HTTP 422)\n`);
+    expect(r.out).toContain('piece unknown: 12-20 07:12 review CHANGES NEEDED dddddddd');
+    expect(r.out).not.toContain('## Not read');
+    expect(r.status, r.out).toBe(0);
+  });
+  it('keeps the gap for any other failure to find a commit’s piece', () => {
+    for (const fails of [
+      'gh: Server Error (HTTP 500)',
+      'gh: API rate limit exceeded (HTTP 403)',
+      'gh: Validation Failed (HTTP 422)',
+      'gh: Not Found (HTTP 404)',
+      `gh: No commit found for SHA: ${draftSha} (HTTP 404)`,
+      // Cut off at the time limit: nothing is said.
+      '',
+    ]) {
+      const r = lost(fails);
+      expect(r.out, fails).toContain('## Not read\nthe piece of commit dddddddd:');
+      expect(r.status, fails).toBe(2);
+    }
   });
   it('lists an issue of the owner’s that says what brought a fault, and no stranger’s', () => {
     expect(out).toContain('#50 brought by #12');

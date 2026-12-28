@@ -155,6 +155,7 @@ describe('asks.sh', () => {
       state: 'working',
       next: 'go',
       session: 'session_a',
+      rests: '',
     });
     expect(asks('list').stdout).toBe(
       '2\topen\t-\tTitle 2\t-\n5\tworking\tfirst\tTitle 5\tsession_a\n',
@@ -536,6 +537,115 @@ describe('keep-going.sh', () => {
     const out = repo.stop();
     expect(out.status).toBe(2);
     expect(out.stderr).toContain(text);
+  });
+
+  // A chat that waits for another may stop, when its ask or part says until when and what for.
+  describe('a `Rests until` line', () => {
+    const rests = (line: string, session = 'session_me') =>
+      `${held(session)}- **Rests until:** ${line}\r\n`;
+    const good = '2026-12-27 19:20 UTC, for #1721 to merge';
+    // The hook’s clock stands still: only `date +%s` is faked.
+    const chat = (line: string, session?: string, now = '2026-12-27T18:30:00Z') => {
+      const repo = setup([issue(3, { labels: ['ask:working'], body: rests(line, session) })]);
+      repo.fake(
+        'date',
+        `[ "$*" != +%s ] || { echo ${Date.parse(now) / 1000}; exit; }\nexec /bin/date "$@"`,
+      );
+      return repo;
+    };
+    const asPart = (line: string) => {
+      const repo = chat(line, 'session_them');
+      repo.mark('role', 'work\n');
+      writeFileSync(
+        join(repo.dir, 'parts.json'),
+        JSON.stringify([
+          { ...issue(9, { body: rests(line, 'cse_me') }), labels: [{ name: 'part' }] },
+        ]),
+      );
+      return repo;
+    };
+
+    it.each([
+      ['its ask', chat],
+      ['its part', asPart],
+    ])('lets the chat stop for %s', (_, make) => {
+      const out = make(good).stop();
+      expect(out.stderr).toBe(
+        'keep-going: resting until 2026-12-27 19:20 UTC; letting the session stop\n',
+      );
+      expect(out.status).toBe(0);
+    });
+
+    it('reaches 55 minutes ahead, not a second more', () => {
+      expect(chat(good, 'session_me', '2026-12-27T18:25:00Z').stop().status).toBe(0);
+      expect(chat(good, 'session_me', '2026-12-27T19:19:59Z').stop().status).toBe(0);
+      const early = chat(good, 'session_me', '2026-12-27T18:24:59Z').stop();
+      expect(early.stderr).toContain('it is more than 55 minutes ahead');
+      expect(early.status).toBe(2);
+    });
+
+    it.each([
+      ['has passed', '2026-12-27 18:30 UTC, for #7'],
+      ['has passed', '2026-12-26 19:00 UTC, for #7'],
+      ['is more than 55 minutes ahead', '2026-12-28 19:00 UTC, for #7'],
+      ['names nothing to wait for', '2026-12-27 19:00 UTC'],
+      ['names nothing to wait for', '2026-12-27 19:00 UTC, for'],
+      ['names nothing to wait for', '2026-12-27 19:00 UTC, for ...'],
+      ['names nothing to wait for', '2026-12-27 19:00 UTC, until #7'],
+      ['can’t be read', '2026-13-40 19:00 UTC, for #7'],
+      ['can’t be read', '2026-02-30 19:00 UTC, for #7'],
+      ['can’t be read', '2026-12-27 24:00 UTC, for #7'],
+      ['can’t be read', '2026-12-27 19:00, for #7'],
+      ['can’t be read', '2026-12-27 19:00 CET, for #7'],
+      ['can’t be read', '2026-12-27 19:00 UTC+2, for #7'],
+      ['can’t be read', '2026-12-27T19:00 UTC, for #7'],
+      ['can’t be read', 'about 2026-12-27 19:00 UTC, for #7'],
+      ['can’t be read', '19:00 UTC, for #7'],
+      ['can’t be read', 'tomorrow, for #7'],
+      ['can’t be read', '-d now'],
+      ['can’t be read', '$(touch ran) UTC, for #7'],
+      ['can’t be read', 'a[$(touch ran)] UTC, for #7'],
+    ])('holds the chat: the line %s (%s)', (why, line) => {
+      for (const repo of [chat(line), asPart(line)]) {
+        const out = repo.stop();
+        expect(out.stderr).toContain(`line doesn't let you stop: it ${why}`);
+        expect(out.stderr).toContain('Do the next step');
+        expect(out.status).toBe(2);
+        expect(existsSync(join(repo.dir, 'ran'))).toBe(false);
+      }
+    });
+
+    it('takes a reason that looks like shell as words', () => {
+      const repo = chat('2026-12-27 19:00 UTC, for $(touch ran) `touch ran` --help; exit 2');
+      expect(repo.stop().status).toBe(0);
+      expect(existsSync(join(repo.dir, 'ran'))).toBe(false);
+    });
+
+    it('frees only the chat that has the ask or part, and not one compacted twice', () => {
+      // The ask is another chat’s: this one, without a role mark, was let go before and still is.
+      expect(chat(good, 'session_them').stop()).toMatchObject({ status: 0, stderr: '' });
+      // Another chat’s resting ask doesn’t free a chat with its own part.
+      const other = asPart(good);
+      writeFileSync(
+        join(other.dir, 'parts.json'),
+        JSON.stringify([{ ...issue(9, { body: held('cse_me') }), labels: [{ name: 'part' }] }]),
+      );
+      expect(other.stop().stderr).toContain('Part #9 still has work');
+      for (const make of [chat, asPart]) {
+        const tired = make(good);
+        tired.mark('compactions-s1', '2\n');
+        const out = tired.stop();
+        expect(out.stderr).toContain('ready for the next session');
+        expect(out.status).toBe(2);
+      }
+      for (const role of ['front-desk', 'dispatcher']) {
+        const repo = chat(good);
+        repo.mark('role', `${role}\n`);
+        const list = [issue(3, { body: rests(good) }), chatIssue(20, role, 'cse_me')];
+        writeFileSync(join(repo.dir, 'list.json'), JSON.stringify(list));
+        expect(repo.stop().stderr).toContain('Ask #3 still has work');
+      }
+    });
   });
 
   it('asks the front desk to start a session for an ask with none', () => {
