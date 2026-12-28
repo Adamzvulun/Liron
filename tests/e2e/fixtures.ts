@@ -151,38 +151,17 @@ export const lineEndsSoon = (page: Page, seconds: number) =>
  * A release took these files away while the tab was open (#990): they are 404s until the page is
  * loaded a second time. Says how often the page has loaded and how many files were missed.
  */
-export async function removedByRelease(page: Page, files: string | RegExp, until?: Promise<void>) {
+export async function removedByRelease(page: Page, files: string | RegExp) {
   const seen = { loads: 0, missed: 0 };
   page.on('request', (r) => {
     if (r.isNavigationRequest()) seen.loads++;
   });
   await page.route(files, async (route) => {
     if (seen.loads > 1) return route.continue();
-    await until;
     await route.fulfill({ status: 404, body: 'Not found' });
     seen.missed++;
   });
   return seen;
-}
-
-/** A player who left a screen before its files went missing isn't reloaded where they are now. */
-export async function leftBeforeTheMiss(
-  page: Page,
-  files: string,
-  { open, leave }: { open: () => Promise<unknown>; leave: () => Promise<unknown> },
-) {
-  let fail = () => {};
-  const seen = await removedByRelease(page, files, new Promise((done) => (fail = done)));
-  const asked = page.waitForRequest(files);
-  await open();
-  await asked;
-  await leave();
-  const { loads } = seen;
-  fail();
-  await expect.poll(() => seen.missed).toBeGreaterThan(0);
-  // A reload would come within moments of the miss.
-  await page.waitForTimeout(500);
-  expect(seen.loads).toBe(loads);
 }
 
 /** A player’s pause: a tap on the spot just tapped within half a second is a double tap’s second (#1194). */

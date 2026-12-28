@@ -55,10 +55,17 @@ describe('the Arena with nothing yet (#1000)', () => {
 });
 
 /** One challenge for this player, already taken on in this tab. */
-const takenRow = (locked: string | null) => {
+const takenRow = (locked: string | null, more: string[] = []) => {
   const sent = { id: 'c1', kind: 'rush' as const, sent: '2026-11-02', state: 'open' as const };
   const data = {
     challenges: [
+      ...more.map((id) => ({
+        ...sent,
+        id,
+        mine: false,
+        from: { id: 'b', name: 'Basma', score: 500, best: 610 },
+        to: { id: 'a', name: 'Adam', score: null, best: null },
+      })),
       {
         ...sent,
         mine: false,
@@ -84,5 +91,13 @@ describe('a challenge taken on in the Arena (#1170)', () => {
     const html = takenRow('Locked for now.');
     expect(html).toContain('Locked for now.');
     expect(html).not.toContain('taken on');
+  });
+});
+
+describe('two locked challenges (#1414, 44)', () => {
+  it('say once what opens them', () => {
+    const html = takenRow('Locked for now.', ['c2']);
+    expect(html.match(/Let it go/g)).toHaveLength(2);
+    expect(html.match(/Locked for now\./g)).toHaveLength(1);
   });
 });
