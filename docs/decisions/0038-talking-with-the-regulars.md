@@ -3,6 +3,7 @@
 - **Status:** Accepted (2026-11-14, by Claude while Adam worked; he said to answer open questions the way he would. Every call below is easy to change: see "Undoing it".)
 - **Date:** 2026-11-14
 - **Amended:** 2026-12-10 by [ADR 0064](0064-the-regulars-speak-aloud.md): a regular's reply text, without the player's name, may go to Gemini's free TTS to be read aloud. Point 1 still holds for the chat itself: your lines go to Groq only.
+- **Changed by [0078](0078-speech-checks-by-priority.md)** (2026-12-28): “Say your line” has no daily cap of its own, it shares the site’s speech checks by priority; the inn’s site ceiling is 70 a day.
 - **Builds on:** [0007](0007-partners-are-simulated-people.md) (partners are people, the silent Coach), [0004](0004-free-llm-provider-agnostic.md) (free models behind our own function), [0036](0036-ai-partner-first-slice.md) and [0037](0037-ai-partner-answers-your-news.md) (the partner function, its cap and its memory), and the proposal in [cafe-conversations.md](../game/cafe-conversations.md).
 
 ## Context

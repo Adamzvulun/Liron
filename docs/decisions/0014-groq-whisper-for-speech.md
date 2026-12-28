@@ -3,6 +3,7 @@
 - **Status:** Accepted
 - **Date:** 2026-11-02
 - **Amends:** [0013](0013-speech-on-free-gemini.md) (which model hears the mic). Everything else in 0013 stands.
+- **Changed by [0078](0078-speech-checks-by-priority.md)** (2026-12-28): the key gets 100 checks, not 2,000, and they are shared by priority, with no daily cap for each player.
 - **Amended:** 2026-11-06, how the check is built (see the end).
 
 ## Context

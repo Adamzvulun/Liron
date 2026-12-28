@@ -25,6 +25,11 @@ async function usage(uid: string, aal: string) {
   }
 }
 
+/** Skipped on a database from before ADR 0078, so the expectations are what fail there. */
+const setPool = (to: string) =>
+  db.exec(`do $do$ begin update public.speech_pool set ${to};
+    exception when undefined_table then null; end $do$`);
+
 beforeAll(async () => {
   db = await preparedDatabase();
 });
@@ -40,9 +45,8 @@ beforeEach(async () => {
     ('${id(1)}', ${today}, 100), ('${id(2)}', ${today}, 40), ('${id(3)}', ${today} - 1, 99)`);
   await db.exec(`insert into song_checks (user_id, day, checks) values
     ('${id(1)}', ${today}, 30), ('${id(2)}', ${today}, 29), ('${id(3)}', ${today} - 1, 30)`);
-  // The shared Groq pool today (yesterday's and other kinds are not counted).
-  await db.exec(`insert into site_usage (kind, day, used) values
-    ('speech', ${today}, 120), ('speech', ${today} - 1, 900), ('partner', ${today}, 7)`);
+  // The site's speech checks: 60 left an hour ago is 64 left now (4 have come back).
+  await setPool(`checks = 60, given_at = now() - interval '1 hour'`);
   // This month's spend, and last month's, which is not counted.
   const month = `date_trunc('month', now() at time zone 'UTC')::date`;
   await db.exec(`insert into songs_budget (month, spent_micro) values
@@ -54,20 +58,20 @@ beforeEach(async () => {
 afterEach(() => db.exec('rollback'));
 
 describe('admin_usage', () => {
-  it('counts today’s checks, the players at their caps, this month’s spend and the sign-ups', async () => {
+  it('counts the checks in use, this month’s spend and the sign-ups, with no one at a cap', async () => {
     const u = await usage(ADMIN, 'aal2');
     expect(u).toMatchObject({
       songs_spent_micro: 2_500_000,
-      groq_used: 120,
-      speech_at_cap: 1,
-      song_at_cap: 1,
+      groq_used: 26,
+      speech_at_cap: 0,
+      song_at_cap: 0,
       testing_requests: 2,
     });
   });
 
   it('answers the caps the database enforces, from the functions that enforce them', async () => {
     const u = await usage(ADMIN, 'aal2');
-    expect(u).toMatchObject({ groq_cap: 1500, speech_cap: 100, song_cap: 30, testing_cap: 50 });
+    expect(u).toMatchObject({ groq_cap: 90, speech_cap: 90, song_cap: 90, testing_cap: 50 });
     // The sign-up cap is the one request_testing refuses at.
     expect(
       (
@@ -82,7 +86,7 @@ describe('admin_usage', () => {
 
   it('is zeros with nothing recorded, and refuses a sign-up at the cap', async () => {
     await db.exec('delete from speech_checks; delete from song_checks; delete from songs_budget');
-    await db.exec('delete from site_usage');
+    await setPool('checks = 90');
     await db.exec('delete from testing_requests');
     expect(await usage(ADMIN, 'aal2')).toMatchObject({
       songs_spent_micro: 0,
