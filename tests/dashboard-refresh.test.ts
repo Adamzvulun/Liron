@@ -769,8 +769,12 @@ describe('dashboard-refresh.sh run', () => {
   it.each([
     ['an error', 'crash', "Error: no option in '#pick' Call log: - waiting"],
     ['something that is no error, cut short', 'text', `a plain ${'x'.repeat(292)}`],
+    // Node marks the token with one `^` for each of its letters.
+    ['a syntax error', 'syntax', "SyntaxError: Unexpected token 'const'"],
   ])('says what the page’s check threw: %s', (_, how, said) => {
     const t = setup();
+    if (how === 'syntax')
+      writeFileSync(join(t.page, 'source', 'check.txt'), 'const a = 1 const b = 2;');
     t.talk(listed([chat('a')]), got(full('a')));
     const before = snapshot(t.page);
     const out = t.refresh('run', t.words({ names: { [how]: 'x' } }));
