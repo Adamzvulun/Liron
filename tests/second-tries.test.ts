@@ -164,8 +164,8 @@ describe('test seconds of each spec file', () => {
   });
 
   /** A `gh` that gives a run's jobs, and each job's log from what `report` printed. */
-  const sum = (logs: (string | null)[]) => {
-    const names = logs.map((_, i) => `full / browser (${i + 1} of ${logs.length})`);
+  const sum = (logs: (string | null)[], of = logs.length) => {
+    const names = logs.map((_, i) => `full / browser (${i + 1} of ${of})`);
     const jobs = [...names, 'full / browser (timing)', 'browser (changed specs 1 of 2)'].map(
       (name, id) => ({ id, name }),
     );
@@ -223,6 +223,10 @@ else process.exit(1);
       expect(done.status).toBe(1);
     }
     expect(sum([]).stdout).toContain('has no full browser parts');
+    const short = sum([whole], 2);
+    expect(short.stdout).toContain('part 2 of 2 is not in the run');
+    expect(short.stdout).not.toContain('TOTAL');
+    expect(short.status).toBe(1);
   });
 });
 
