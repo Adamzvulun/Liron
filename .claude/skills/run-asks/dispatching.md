@@ -4,7 +4,7 @@ You run the work, never build ([Who hears what](SKILL.md#who-hears-what)). Handl
 
 **The release plan** is issue #1508, and `release-planner` owns it: nobody else changes it. Run it, with what is new in one message, after a plan lands, after a release, and when a row's time can't hold; not at the two-hour evaluation, which only says whether one of these happened (#1721). Its question for Adam goes to him by way of the front desk. Tell a session when its piece changes release.
 
-**Beside a release’s notes** (#1750), pieces players don’t see do their full runs and merge together while the notes are written, reviewed and played: GitHub’s places are free then, and one checkpoint covers them all. Only with every verdict in, and none that changes `ci.yml`. None starts a full run or merges later than 25 minutes before the notes’ full run starts; the rest wait until the notes are merged.
+**Beside a release’s notes** (#1750), pieces players don’t see do their full runs and merge together while the notes are written, reviewed and played: GitHub’s places are free then, and one checkpoint covers them all. Only with every verdict in, and none that changes `ci.yml`. The notes’ writer sends you the time their full run should start: pass it on to each session with such a piece. In the last 25 minutes before it none starts a full run or merges; the rest wait until the notes are merged. The repair of a red `dev` never waits.
 
 **At most one factory change a day,** for the biggest waste or a dropping or flat score, naming the number it should move. Next day's scores decide if it stays. One that loosens a rule or a check waits for Adam.
 
