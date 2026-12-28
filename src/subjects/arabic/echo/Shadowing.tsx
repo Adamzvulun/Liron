@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { lessonNow } from '../../../core/pause.ts';
 import type { Item } from '../../../core/content/schema.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
@@ -157,14 +157,20 @@ function ShadowCard({
   const [takes, setTakes] = useState(0);
   const [shadowing, setShadowing] = useState(false);
   const [broken, setBroken] = useState(false);
-  /** True when the speaker was heard. */
-  const hear = async (speed: number) => {
+  /** Which press of Shadow is on: Stop before the microphone opens, or leaving, ends it. */
+  const run = useRef(0);
+  useEffect(
+    () => () => {
+      run.current++;
+    },
+    [],
+  );
+  /** True when the speaker was heard; with `mine`, your take plays beside it. */
+  const hear = async (speed: number, mine?: string) => {
     // Unsaid as a new try starts, so a second failure is a new notice and is read out.
     setBroken(false);
-    const how = await player.play(line.audio, speed, {
-      start: () => setBroken(false),
-      stall: () => setBroken(true),
-    });
+    const news = { start: () => setBroken(false), stall: () => setBroken(true) };
+    const how = await player.play(line.audio, speed, news, mine);
     if (how !== 'stopped') setBroken(how === 'failed');
     return how === 'played';
   };
@@ -175,16 +181,27 @@ function ShadowCard({
     guardPage();
     guardTap();
     setShadowing(true);
+    const mine = ++run.current;
     const recorded = mic && (await rec.start());
+    if (mine !== run.current) return;
     const ok = await hear(rate);
-    rec.stop();
+    if (mine !== run.current) return;
     setShadowing(false);
-    // Nobody to speak along with: not a take.
-    if (!ok) return;
+    // Nobody to speak along with: not a take, and the last one that counted stays.
+    if (!ok) return rec.discard();
+    rec.stop();
     setTakes((t) => t + 1);
     // No new recording: “Together” keeps the last one’s speed.
     if (recorded) setTakeRate(rate);
     setRate(1);
+  };
+
+  const stop = () => {
+    if (rec.state !== 'starting') return player.stop();
+    // No speaker yet: this press of Shadow is over.
+    run.current++;
+    rec.stop();
+    setShadowing(false);
   };
 
   return (
@@ -203,7 +220,7 @@ function ShadowCard({
           ▶ Hear it{rate < 1 ? ' (slower)' : ''}
         </Button>
         {shadowing ? (
-          <Button className="arabic__rec is-on" onClick={player.stop}>
+          <Button className="arabic__rec is-on" onClick={stop}>
             ■ Stop
           </Button>
         ) : (
@@ -243,7 +260,7 @@ function ShadowCard({
         </p>
       )}
       {(!mic || rec.state === 'missing') && (
-        <p className="arabic__note">
+        <p className="arabic__note" role="alert">
           No microphone, so no recording: speak along anyway, and judge it by feel.
         </p>
       )}
@@ -260,10 +277,7 @@ function ShadowCard({
           <Button kind="plain" onClick={() => void hear(takeRate)}>
             ▶ Speaker
           </Button>
-          <Button
-            kind="plain"
-            onClick={() => void player.together(line.audio, takeRate, rec.url ?? '')}
-          >
+          <Button kind="plain" onClick={() => void hear(takeRate, rec.url ?? '')}>
             ▶ Together
           </Button>
         </div>

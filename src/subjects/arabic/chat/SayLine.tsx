@@ -3,6 +3,7 @@ import type { SubjectApi } from '../../../core/subject.ts';
 import { SpeechError } from '../../../core/speech.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { MIC_FAILED, useRecorder } from '../phrases/useRecorder.ts';
+import { guardPage } from '../../../core/player/useDialogFocus.ts';
 
 // Say your line instead of typing it (E17, ADR 0014, 0038): one recording goes to Groq Whisper
 // through our own function, the same check as "Say it", and what it heard lands in the text box
@@ -39,6 +40,8 @@ export function SayLine({
     api.transcribe(blob).then(
       (heard) => {
         if (!live) return;
+        // A key still held from “Listening…” starts no take (#1708).
+        guardPage(true);
         setListening(false);
         reset();
         const text = heard.text.trim();
@@ -47,6 +50,8 @@ export function SayLine({
       },
       (e: unknown) => {
         if (!live) return;
+        // A key still held from “Listening…” starts no take (#1708).
+        guardPage(true);
         setListening(false);
         reset();
         const problem = e instanceof SpeechError ? e.problem : 'failed';
@@ -77,7 +82,9 @@ export function SayLine({
         {listening ? 'Listening…' : recording ? '■ Stop' : '🎙 Say your line'}
       </Button>
       {rec.state === 'denied' && (
-        <p className="arabic__note">The microphone is off for this site. Type your line instead.</p>
+        <p className="arabic__note" role="alert">
+          The microphone is off for this site. Type your line instead.
+        </p>
       )}
       {rec.state === 'missing' && (
         <p className="arabic__note" role="alert">
