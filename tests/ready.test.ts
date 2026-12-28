@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { spawnSync } from 'node:child_process';
 import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync } from 'node:fs';
-import { readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -569,6 +569,7 @@ exec ${real} "$@"`,
       ['.github/workflows/db-migrate.yml'],
       ['.github/workflows/backup.yml'],
       ['.github/workflows/tarab.yml'],
+      ['.github/workflows/keep-alive.yml'],
     ])('takes today’s way for %s', (...files) => {
       piece(...files);
       todays();
@@ -630,6 +631,23 @@ exec ${real} "$@"`,
       write('docs/b.md');
       git('add', '-A');
       git('commit', '-qm', 'elsewhere');
+      todays();
+    });
+
+    // So that the never-list can't fall behind: GitHub's own token aside, a secret is live access.
+    const withSecrets = readdirSync(resolve('.github/workflows'))
+      .map((name) => `.github/workflows/${name}`)
+      .filter((file) =>
+        /\bsecrets(?!\.GITHUB_TOKEN\b)\s*[.[:]/.test(readFileSync(resolve(file), 'utf8')),
+      );
+
+    it('finds the workflows that hold a secret, however they name it', () => {
+      expect(withSecrets).toContain('.github/workflows/keep-alive.yml');
+      expect(withSecrets).toContain('.github/workflows/db-migrate.yml');
+    });
+
+    it.each(withSecrets)('takes today’s way for a workflow with a secret: %s', (file) => {
+      piece(file);
       todays();
     });
 

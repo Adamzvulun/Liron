@@ -79,7 +79,7 @@ short() {
   files=$(git diff --name-only --no-renames "$from" "$sha") && [ -n "$files" ] || return 1
   # Never the gate's own files, a hook, the database or a workflow that acts on live data.
   local never='scripts/(browser-scope|ready|merge-when-green|verdict-ok)\.sh$|\.claude/hooks/|supabase/'
-  never+='|\.github/workflows/(db-migrate|backup|tarab)\.yml$'
+  never+='|\.github/workflows/(db-migrate|backup|tarab|keep-alive)\.yml$'
   ! grep -qE "^($never)" <<<"$files" || return 1
   scope=$(scripts/browser-scope.sh "$from") || return 1
   [ "$scope" != false ] || return 0
