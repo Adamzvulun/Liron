@@ -246,3 +246,15 @@ describe('a stalled or crawling fetch (#1573)', () => {
     expect(/^env:\n((?: {2}.*\n)+)/m.exec(yml)?.[1]).toContain('GIT_HTTP_LOW_SPEED_TIME: 30');
   });
 });
+
+describe('the backup before a release (#1817)', () => {
+  it('starts on a change of backup.yml on dev or a release’s branch, and on nothing else', () => {
+    const backup = readFileSync('.github/workflows/backup.yml', 'utf8');
+    expect(/^ {2}push:\n((?: {4}.*\n)+)/m.exec(backup)?.[1]?.split('\n')).toEqual([
+      "    branches: [dev, 'claude/release-*']",
+      '    paths:',
+      "      - '.github/workflows/backup.yml'",
+      '',
+    ]);
+  });
+});
