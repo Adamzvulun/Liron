@@ -13,17 +13,23 @@ const dir = join(root, 'tests', 'e2e');
 /** Computer and phone together. Only Adam raises it (#1810). */
 const LIMIT = 1200;
 
-type Run = { file: string; line: number; project: string; tags: string[] };
+type Run = { file: string; line: number; title: string; project: string; tags: string[] };
 type Suite = {
   suites?: Suite[];
-  specs?: { file: string; line: number; tags: string[]; tests: { projectName: string }[] }[];
+  specs?: {
+    file: string;
+    line: number;
+    title: string;
+    tags: string[];
+    tests: { projectName: string }[];
+  }[];
 };
 
 /** Every entry listed counts: `@timing` runs in its own part, and a `test.skip` isn't known here. */
 const runsIn = ({ suites = [], specs = [] }: Suite): Run[] => [
   ...suites.flatMap(runsIn),
-  ...specs.flatMap(({ file, line, tags, tests }) =>
-    tests.map((t) => ({ file, line, tags, project: t.projectName })),
+  ...specs.flatMap(({ file, line, title, tags, tests }) =>
+    tests.map((t) => ({ file, line, title, tags, project: t.projectName })),
   ),
 ];
 
@@ -31,18 +37,20 @@ const tooMany = (count: number) =>
   count <= LIMIT
     ? ''
     : `A pull request would run ${count} browser tests, over the limit of ${LIMIT}. ` +
-      'Join the question to a test there is, make it a unit test, or take one out. ' +
+      'Join the question to a test there is, make it a unit test, or take out one that is in ' +
+      'none of the five groups (docs/process/CI.md); when every one is in a group, ask Adam. ' +
       'Only Adam raises the number.';
 
-// A `test.skip` of everything but the phone.
+// A `test.skip`, or an early `return`, for everything but the phone.
 const OFF_PHONE =
-  /test\.skip\([^;]*?(!\s*(isMobile|onPhone\(\)|phone\b)|project\.name\s*(!==\s*'phone'|===\s*'desktop'))/;
+  /test\.skip\([^;]*?(!\s*(isMobile|hasTouch|onPhone\(\)|phone\b)|project\.name\s*(!==\s*'phone'|===\s*'desktop'))|if\s*\(\s*!\s*(isMobile|hasTouch|onPhone\(\)|phone)\s*\)\s*return\b/;
 
 /**
  * The lines of the tests that skip off the phone: in the test, or in a `test.skip` or
- * `beforeEach` around it. It can't see a skip inside a helper, one that compares (“each size
- * on its own device”), or a phone branch of a test that runs on both (the computer runs the
- * other branch). A `.tap(` without a touch screen fails on the computer by itself.
+ * `beforeEach` around it. It can't see a skip inside a helper, one written `!(isMobile && …)`,
+ * one that compares (“each size on its own device”), or a phone branch of a test that runs on
+ * both (`if (isMobile) …`, a ternary): the computer runs another branch, or none of it. A
+ * `.tap(` without a touch screen fails on the computer by itself.
  */
 function phoneOnly(source: string, lines: Set<number>) {
   const file = ts.createSourceFile('a.spec.ts', source, ts.ScriptTarget.Latest, true);
@@ -61,6 +69,19 @@ function phoneOnly(source: string, lines: Set<number>) {
   };
   visit(file, '');
   return [...found];
+}
+
+// By title too: the tests of one loop share a line.
+const key = (r: Run) => `${r.file}:${r.line} ${r.title}`;
+
+/** `file:line` of each phone-only test that has a computer run and none on the phone. */
+function lostOnPhone(runs: Run[], read: (file: string) => string) {
+  const phone = new Set(runs.filter((r) => r.project === 'phone').map(key));
+  const missing = runs.filter((r) => r.project === 'desktop' && !phone.has(key(r)));
+  return [...new Set(missing.map((r) => r.file))].flatMap((file) => {
+    const lines = new Set(missing.filter((r) => r.file === file).map((r) => r.line));
+    return phoneOnly(read(file), lines).map((l) => `${file}:${l}`);
+  });
 }
 
 /** What CI would run: `phoneAll` is '1' for a release and the checkpoint, '' into `dev`. */
@@ -100,7 +121,6 @@ describe('the browser tests of a pull request', () => {
   }, 60_000);
 
   const on = (project: string) => runs.filter((r) => r.project === project);
-  const key = (r: Run) => `${r.file}:${r.line}`;
 
   it('run on the phone the tagged tests, no others', () => {
     const meant = on('desktop').filter((r) => r.tags.includes('phone'));
@@ -109,15 +129,7 @@ describe('the browser tests of a pull request', () => {
   });
 
   it('leave no test that skips off the phone without a run there', () => {
-    const phone = new Set(on('phone').map(key));
-    const lost = [...new Set(on('desktop').map((r) => r.file))].flatMap((file) => {
-      const lines = new Set(
-        on('desktop')
-          .filter((r) => r.file === file && !phone.has(key(r)))
-          .map((r) => r.line),
-      );
-      return phoneOnly(readFileSync(join(dir, file), 'utf8'), lines).map((l) => `${file}:${l}`);
-    });
+    const lost = lostOnPhone(runs, (file) => readFileSync(join(dir, file), 'utf8'));
     expect(lost, 'tag each `{ tag: ‘@phone’ }`, or it never runs on a pull request').toEqual([]);
   });
 
@@ -133,6 +145,7 @@ describe('the checks themselves', () => {
         specs: Array.from({ length: count }, (_, line) => ({
           file: 'a.spec.ts',
           line,
+          title: 'a',
           tags: [],
           tests: [{ projectName: 'desktop' }],
         })),
@@ -143,11 +156,26 @@ describe('the checks themselves', () => {
   it('pass 1,200 runs and fail 1,201, saying what to do', () => {
     expect(tooMany(runsIn(fake(1200)).length)).toBe('');
     expect(tooMany(runsIn(fake(1201)).length)).toMatch(
-      /1201 .* limit of 1200\. Join .* unit test, or take one out\. Only Adam raises/,
+      /1201 .* limit of 1200\. Join .* none of the five groups .* ask Adam\. Only Adam raises/,
     );
   });
 
+  it('see a phone-only test whose loop sibling is tagged', () => {
+    const run = (title: string, project: string) => ({
+      file: 'a.spec.ts',
+      line: 1,
+      title,
+      project,
+      tags: [],
+    });
+    const runs = [run('one', 'desktop'), run('two', 'desktop'), run('one', 'phone')];
+    const source = "test(name, async () => { test.skip(!isMobile, 'a finger'); });";
+    expect(lostOnPhone(runs, () => source)).toEqual(['a.spec.ts:1']);
+  });
+
   it.each([
+    "test('a', async () => { test.skip(!hasTouch, 'a finger'); });",
+    "test('a', async () => { if (!isMobile) return; });",
     "test('a', async () => { test.skip(!isMobile, 'a finger'); });",
     "test('a', async () => { test.skip(!onPhone(), 'a finger'); });",
     "test('a', async () => { test.skip(info.project.name !== 'phone', 'a finger'); });",

@@ -96,17 +96,17 @@ At most every three hours if something changed (#1824), `checkpoint.yml` runs ev
 ## Cost
 The limit of 25 minutes for each of the eight parts (`timing`: 20), and their number, are Adam’s to change (#1573, #1640). When the parts drift apart, set each of `PWTEST_SHARD_WEIGHTS` in `ci.yml` to the old weight × the parts’ average test-step time ÷ that part’s, over several full runs.
 
-On a pull request into `dev` the phone runs only the tests tagged `{ tag: '@phone' }`. A release and the checkpoint run every test on both (`PHONE_ALL=1`). Only they list the accessibility checks ([ADR 0051](../decisions/0051-accessibility-checks-on-release.md)), so a pull request’s count leaves them out.
+On a pull request into `dev` the phone runs only the tests tagged `{ tag: '@phone' }`. A release and the checkpoint run every test on both (`PHONE_ALL=1`). A pull request into `dev` doesn’t list the accessibility checks ([ADR 0051](../decisions/0051-accessibility-checks-on-release.md)), so its count leaves them out.
 
 ### A browser test earns its place (#1804)
-A pull request runs **1,200 browser tests at most**, computer and phone together; `tests/phone-specs.test.ts` fails over that, and only Adam raises it. A feature brings one for its main way and one for each real loss or fault, on one device unless the screen decides; other questions are unit tests. The pull request says the seconds each adds. One stays or is added only as:
+A pull request into `dev` runs **1,200 browser tests at most**, computer and phone together, not counting the extra repeats of changed specs; `tests/phone-specs.test.ts` fails over that, and only Adam raises it. A feature brings one for its main way and one for each real loss or fault, and a new kind of screen also one for each of groups 4 and 5, each on one device unless the screen decides; other questions are unit tests. The pull request says the seconds each adds. One stays or is added only as:
 1. the main way through a screen or a feature, once, its questions joined in one test;
 2. loss of players’ data, coins, points or a recording; sign-in, passwords and privacy;
 3. a fault that really reached the dev or live site, or that a player told us of: one test each;
 4. use by keyboard and screen reader, once for each kind of screen (WCAG 2.2 AA);
 5. the tightest screen a screen must fit: one size, one text size.
 
-To fit: join the question to a test there is, make it a unit test, or take one out. Unsure and in group 2, it stays; unsure otherwise, it goes.
+To fit: join the question to a test there is, make it a unit test, or take out one that is in none of the five groups; when every one is in a group, ask Adam. Such a test has no place, so taking it out isn’t deleting a test to get green. Unsure and in group 2, it stays; unsure otherwise, it goes.
 
 - **What each spec file costs** (#1805): `node scripts/second-tries.ts time <run id>` adds up the eight parts’ test seconds by file and device (not machine time; no `@timing`); compare runs of the same kind only, as a ready pull request into `dev` runs fewer phone tests than the checkpoint.
 
