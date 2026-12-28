@@ -12,6 +12,7 @@ vi.mock('react', () => ({
 const page = vi.hoisted(() => ({
   behind: false,
   waiting: '',
+  linked: false,
   switching: false,
   hear: (() => {}) as (event: string, session: unknown) => void,
   unmount: () => {},
@@ -29,6 +30,9 @@ vi.mock('./supabase.ts', () => ({
   get waitingLink() {
     return page.waiting;
   },
+  get openedByLink() {
+    return page.linked;
+  },
   supabase: {
     auth: {
       onAuthStateChange: (hear: typeof page.hear) => {
@@ -43,6 +47,7 @@ vi.mock('./supabase.ts', () => ({
 afterEach(() => {
   page.switching = false;
   page.waiting = '';
+  page.linked = false;
   set.mockClear();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -78,6 +83,20 @@ it('a page left behind starts afresh when Back brings it out of memory (#1146)',
   page.behind = true;
   show({ persisted: true });
   expect(reload).toHaveBeenCalledOnce();
+});
+
+// auth-js has cleared the address by then when the service answered fast (#1780).
+it('a reset link still leads to “Set your password” once the address is clean', async () => {
+  vi.stubGlobal('window', {
+    location: { hash: '' },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  });
+  page.linked = true;
+  const session = { user: { id: 'A' } };
+  page.getSession = () => Promise.resolve({ data: { session } });
+  useAuth();
+  await vi.waitFor(() => expect(set).toHaveBeenCalledWith({ status: 'setPassword', session }));
 });
 
 // Taken in before this mounts, the link's fragment is already cleared (#1431).
