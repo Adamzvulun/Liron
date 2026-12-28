@@ -8,7 +8,7 @@
  * - the shelf is `.hall-shelf`, with one `data-station` button for each of the room's stations;
  * - your own figure is an image named "Your character", as on the square;
  * - the next step's bar stays `.hall-next`, its round icon `.hall-sign__badge`.
- * Each test sets its own phone, so each runs once.
+ * Each test sets its own phone.
  * Where a thing is drawn comes from places.json's tall pictures.
  */
 import type { Locator, Page } from '@playwright/test';

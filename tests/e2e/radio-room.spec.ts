@@ -171,6 +171,7 @@ test.describe('The Radio Room on the air (E16)', () => {
     expect(asked[0]).toMatchObject({
       kind: 'radio-news',
       operator: 'marta',
+      learner: { name: 'ADM', place: 'HAIFA', contacts: 0 },
       past: [],
       told: [],
     });

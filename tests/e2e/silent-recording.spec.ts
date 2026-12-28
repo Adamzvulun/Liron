@@ -250,6 +250,8 @@ test('Spell it saves only the one word of 8 that was heard, as practice', async 
     page.getByText('More than half were skipped, so this round counts only as practice.'),
   ).toBeVisible();
   expect(sent[0]?.p_events).toEqual([]);
+  // The next step is read once the round is saved: a count of it would be sent by now.
+  await expect(page.locator('.road-next__go')).toBeVisible();
   expect(calls.filter((c) => c.rpc === 'save_subject_state')).toEqual([]);
 });
 

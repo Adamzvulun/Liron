@@ -152,6 +152,13 @@ test.describe('Arabic word lessons (#160)', () => {
       await expect(page.getByRole('heading', { name: shown })).toBeVisible();
       await expect(page.getByText(inside)).toBeVisible();
       await placeKept(page);
+      // A tale’s English is one press away (#491).
+      if (list === 'Tales · 1') {
+        const english = page.locator('.arabic__sentence-en');
+        await expect(english).toHaveCount(0);
+        await enterOn(named(page, 'Show the English'));
+        await expect(english.first()).toBeVisible();
+      }
       await enterOn(named(page, back));
       await expect(named(page, back)).toHaveCount(0);
       await placeKept(page);
