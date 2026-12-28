@@ -234,8 +234,10 @@ const median = (sorted: number[]) =>
 
 /**
  * The day’s usual full run in job minutes, 0 if it had no green one: the median of the green full
- * runs the record lists, without those under half the largest (docs only, which may be most of
- * them). A share of the day’s own runs, so a dearer test suite doesn’t show.
+ * runs the record lists, without those under half their 90th percentile (docs only, which may be
+ * most of them). Not half the largest: a run done twice in full would become the usual one. Under
+ * ten runs that is the largest, as a lone full run among light ones must still count. A share of
+ * the day’s own runs, so a dearer test suite doesn’t show.
  */
 function usual(lines: string[], m: ReturnType<typeof masker>) {
   const costs = lines
@@ -246,8 +248,8 @@ function usual(lines: string[], m: ReturnType<typeof masker>) {
       return t >= 0 && t < 1440 ? [Number(job)] : [];
     })
     .sort((a, b) => a - b);
-  const largest = costs.at(-1) ?? 0;
-  return median(costs.filter((c) => c >= largest / 2));
+  const high = costs[Math.ceil((costs.length * 9) / 10) - 1] ?? 0;
+  return median(costs.filter((c) => c >= high / 2));
 }
 
 /** A run’s cost against the usual full run; its time by the clock stays out, as it told the day. */
