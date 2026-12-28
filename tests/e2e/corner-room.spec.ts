@@ -128,17 +128,15 @@ test('a room that can’t be read says so, with no starter room or coziness, its
   await expect(coziness(page)).toBeVisible();
 });
 
-for (const part of ['walls']) {
-  test(`${part} that fail to load are said, with a way to try again`, async ({ page }) => {
-    await page.route(`**/assets/${part}-*.avif`, (route) => route.abort());
-    await open(page);
-    await expect(page.getByRole('alert')).toContainText('The room’s pictures couldn’t be loaded.');
-    await expect(scene(page).locator('> image').nth(2)).toHaveAttribute('visibility', 'hidden');
-    await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible();
-    await page.getByRole('link', { name: '← Back to the square' }).click();
-    await expect(page).toHaveURL(/\/$/);
-  });
-}
+test('walls that fail to load are said, with a way to try again', async ({ page }) => {
+  await page.route('**/assets/walls-*.avif', (route) => route.abort());
+  await open(page);
+  await expect(page.getByRole('alert')).toContainText('The room’s pictures couldn’t be loaded.');
+  await expect(scene(page).locator('> image').nth(2)).toHaveAttribute('visibility', 'hidden');
+  await expect(page.getByRole('button', { name: 'Reload' })).toBeVisible();
+  await page.getByRole('link', { name: '← Back to the square' }).click();
+  await expect(page).toHaveURL(/\/$/);
+});
 
 test('the room shows a gold ring with a dark line when the keyboard reaches it', async ({
   page,
@@ -177,42 +175,48 @@ test('records that can’t be read are said, with a way to try again', async ({ 
 });
 
 // The card is raised over a stacked bar here: large text must not take its top off the screen.
-for (const [width, height] of [[560, 501]] as const)
-  test(`at ${width}x${height} and 200% text the guide’s card stays on the screen (#1283)`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height });
-    await signedIn(page, [], [], null, [], { guideSeen: [] });
-    await page.goto('/house');
-    const card = page.getByRole('region', { name: 'About Your House' });
-    await expect(card).toBeVisible();
-    await page.addStyleTag({ content: ':root { font-size: 200% !important; }' });
-    await expect.poll(async () => (await card.boundingBox())?.y).toBeGreaterThanOrEqual(0);
-    await page.getByRole('button', { name: 'Got it' }).click();
-    await expect(card).toHaveCount(0);
-  });
-
-test('while the room is read there is no list and no coziness; both come with the room (#1387)', async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(!isMobile, 'the same on both');
-  await signedIn(page);
-  let arrive = () => {};
-  const held = new Promise<void>((done) => (arrive = done));
-  await page.route('**/rest/v1/rpc/my_home', async (route) => {
-    await held;
-    await route.fallback();
-  });
-  const kept = heldRead(page);
-  await fromTheSquare(page, '/house?view=corner');
-  await expect(page.getByText('Opening the doors…')).toBeVisible();
-  await (await kept).finished();
-  await viewSet(page);
-  await expect(listButton(page)).toHaveCount(0);
-  await expect(coziness(page)).toHaveCount(0);
-  arrive();
-  await expect(listButton(page)).toBeVisible();
-  await expect(coziness(page)).toBeVisible();
-  await expect(page.getByText('Opening the doors…')).toHaveCount(0);
+test('at 560x501 and 200% text the guide’s card stays on the screen (#1283)', async ({ page }) => {
+  await page.setViewportSize({ width: 560, height: 501 });
+  await signedIn(page, [], [], null, [], { guideSeen: [] });
+  await page.goto('/house');
+  const card = page.getByRole('region', { name: 'About Your House' });
+  await expect(card).toBeVisible();
+  const size = () =>
+    card
+      .locator('p')
+      .first()
+      .evaluate((el) => parseFloat(getComputedStyle(el).fontSize));
+  const before = await size();
+  await page.addStyleTag({ content: ':root { font-size: 200% !important; }' });
+  // The card’s own words grow with the page (#1387).
+  expect(await size()).toBeGreaterThan(before * 1.5);
+  await expect.poll(async () => (await card.boundingBox())?.y).toBeGreaterThanOrEqual(0);
+  await page.getByRole('button', { name: 'Got it' }).click();
+  await expect(card).toHaveCount(0);
 });
+
+test(
+  'while the room is read there is no list and no coziness; both come with the room (#1387)',
+  { tag: '@phone' },
+  async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'the same on both');
+    await signedIn(page);
+    let arrive = () => {};
+    const held = new Promise<void>((done) => (arrive = done));
+    await page.route('**/rest/v1/rpc/my_home', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    const kept = heldRead(page);
+    await fromTheSquare(page, '/house?view=corner');
+    await expect(page.getByText('Opening the doors…')).toBeVisible();
+    await (await kept).finished();
+    await viewSet(page);
+    await expect(listButton(page)).toHaveCount(0);
+    await expect(coziness(page)).toHaveCount(0);
+    arrive();
+    await expect(listButton(page)).toBeVisible();
+    await expect(coziness(page)).toBeVisible();
+    await expect(page.getByText('Opening the doors…')).toHaveCount(0);
+  },
+);

@@ -477,41 +477,42 @@ test.describe('sitting', () => {
       .toHaveLength(1);
   });
 
-  test('while you sit, the gold button and the list say “get up”, and each gets you up (#1387)', async ({
-    page,
-    isMobile,
-  }) => {
-    test.skip(!isMobile, 'the same on both');
-    const layout = room(at('home-chair', 2, 2, 'left'), at('home-cushion', 5, 4), ...MUST);
-    const entry = (name: string) => list(page).getByRole('button', { name, exact: true });
-    const up = () => expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
-    await open(page, layout);
-    const news = await newsOf(page);
-    const down = 'You sit down on the chair.';
-    await pick(page, 'Chair: sit down');
-    await sitting(page, layout, 'home-chair', /^front true$/);
-    // The button, by keyboard: it keeps the focus and says what it does next.
-    await expect(gold(page)).toHaveText('Chair: get up');
-    await gold(page).press('Enter');
-    await up();
-    await expect(gold(page)).toHaveText('Chair: sit down');
-    await expect(gold(page)).toBeFocused();
-    await expect.poll(news).toEqual([down, 'You get up.']);
-    // And again, by the list: only the seat you are on says it.
-    await gold(page).click();
-    await sitting(page, layout, 'home-chair', /^front true$/);
-    await listButton(page).click();
-    await expect(entry('Chair: get up')).toBeVisible();
-    await expect(entry('Chair: sit down')).toHaveCount(0);
-    await expect(entry('Cushion: sit down')).toBeVisible();
-    await entry('Chair: get up').click();
-    await up();
-    await stopped(page);
-    await expect(gold(page)).toHaveText('Chair: sit down');
-    await expect.poll(news).toEqual([down, 'You get up.', down, 'You get up.']);
-    await pick(page, 'Chair: sit down');
-    await sitting(page, layout, 'home-chair', /^front true$/);
-  });
+  test(
+    'while you sit, the gold button and the list say “get up”, and each gets you up (#1387)',
+    { tag: '@phone' },
+    async ({ page, isMobile }) => {
+      test.skip(!isMobile, 'the same on both');
+      const layout = room(at('home-chair', 2, 2, 'left'), at('home-cushion', 5, 4), ...MUST);
+      const entry = (name: string) => list(page).getByRole('button', { name, exact: true });
+      const up = () => expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
+      await open(page, layout);
+      const news = await newsOf(page);
+      const down = 'You sit down on the chair.';
+      await pick(page, 'Chair: sit down');
+      await sitting(page, layout, 'home-chair', /^front true$/);
+      // The button, by keyboard: it keeps the focus and says what it does next.
+      await expect(gold(page)).toHaveText('Chair: get up');
+      await gold(page).press('Enter');
+      await up();
+      await expect(gold(page)).toHaveText('Chair: sit down');
+      await expect(gold(page)).toBeFocused();
+      await expect.poll(news).toEqual([down, 'You get up.']);
+      // And again, by the list: only the seat you are on says it.
+      await gold(page).click();
+      await sitting(page, layout, 'home-chair', /^front true$/);
+      await listButton(page).click();
+      await expect(entry('Chair: get up')).toBeVisible();
+      await expect(entry('Chair: sit down')).toHaveCount(0);
+      await expect(entry('Cushion: sit down')).toBeVisible();
+      await entry('Chair: get up').click();
+      await up();
+      await stopped(page);
+      await expect(gold(page)).toHaveText('Chair: sit down');
+      await expect.poll(news).toEqual([down, 'You get up.', down, 'You get up.']);
+      await pick(page, 'Chair: sit down');
+      await sitting(page, layout, 'home-chair', /^front true$/);
+    },
+  );
 });
 
 test.describe('the lantern and looking', () => {
@@ -762,95 +763,90 @@ test(
   { tag: '@phone' },
   async ({ page, hasTouch }) => {
     test.setTimeout(90_000);
-    for (const address of ['/house']) {
-      await signedIn(page, [], [], null, [], { owned: OWNED, home: STARTER });
-      await page.goto(address);
-      /** The clicks that reached the page. */
-      await page.evaluate(() => {
-        const seen = window as unknown as { clicks: number };
-        seen.clicks = 0;
-        document.addEventListener('click', () => seen.clicks++);
-      });
-      const clicks = () => page.evaluate(() => (window as unknown as { clicks: number }).clicks);
-      let spot = [0, 0] as [number, number];
-      const press = () => (hasTouch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot));
-      const later = async () => {
-        const then = await page.evaluate(() => performance.now());
-        await page.waitForFunction((t) => performance.now() - t > 500, then);
-      };
-      for (const [, name, title] of PANELS) {
-        await later(); // what opens the next one may lie on the spot just pressed
-        await pick(page, name);
-        await expect(back(page, title)).toBeVisible();
-        await expect(page.locator('.room-panel--opening')).toHaveCount(0);
-        const box = await back(page, title).boundingBox();
-        if (!box) throw new Error('no way back');
-        spot = [box.x + box.width / 2, box.y + box.height / 2];
-        const before = await clicks();
-        await press();
-        await press();
-        await expect(dialog(page, title)).toHaveCount(0);
-        expect(await clicks(), `${address}: ${title}`).toBe(before + 1);
-        await expect(page).toHaveURL(new RegExp(`${address.replace('?', '\\?')}(#.*)?$`));
-      }
-      // A press elsewhere works at once, and one on the same spot works later.
+    await signedIn(page, [], [], null, [], { owned: OWNED, home: STARTER });
+    await page.goto('/house');
+    /** The clicks that reached the page. */
+    await page.evaluate(() => {
+      const seen = window as unknown as { clicks: number };
+      seen.clicks = 0;
+      document.addEventListener('click', () => seen.clicks++);
+    });
+    const clicks = () => page.evaluate(() => (window as unknown as { clicks: number }).clicks);
+    let spot = [0, 0] as [number, number];
+    const press = () => (hasTouch ? page.touchscreen.tap(...spot) : page.mouse.click(...spot));
+    const later = async () => {
+      const then = await page.evaluate(() => performance.now());
+      await page.waitForFunction((t) => performance.now() - t > 500, then);
+    };
+    for (const [, name, title] of PANELS) {
+      await later(); // what opens the next one may lie on the spot just pressed
+      await pick(page, name);
+      await expect(back(page, title)).toBeVisible();
+      await expect(page.locator('.room-panel--opening')).toHaveCount(0);
+      const box = await back(page, title).boundingBox();
+      if (!box) throw new Error('no way back');
+      spot = [box.x + box.width / 2, box.y + box.height / 2];
       const before = await clicks();
-      const [x, y] = spot;
-      spot = [4, 4];
       await press();
-      expect(await clicks()).toBe(before + 1);
-      spot = [x, y];
-      await later();
       await press();
-      expect(await clicks()).toBe(before + 2);
+      await expect(dialog(page, title)).toHaveCount(0);
+      expect(await clicks(), title).toBe(before + 1);
+      await expect(page).toHaveURL(/\/house(#.*)?$/);
     }
+    // A press elsewhere works at once, and one on the same spot works later.
+    const before = await clicks();
+    const [x, y] = spot;
+    spot = [4, 4];
+    await press();
+    expect(await clicks()).toBe(before + 1);
+    spot = [x, y];
+    await later();
+    await press();
+    expect(await clicks()).toBe(before + 2);
   },
 );
 
 // The list keeps clear of what else is pressed (#1332). A friend's house has no Decorate, so
 // their list starts high.
-for (const [width, height, text] of [[320, 400, 200]] as const)
-  test(`at ${width}x${height}, text at ${text}%, the open list covers no way out, nor the gold button`, async ({
-    page,
-  }) => {
-    test.setTimeout(60_000);
-    await page.setViewportSize({ width, height });
-    await page.emulateMedia({ reducedMotion: 'reduce' });
-    // One thing to use up there, or the roof has no list.
-    const roof: Layout = {
-      ...ROOF_STARTER,
-      pieces: [{ id: 'home-chair', at: [2, 2], facing: 'right' }],
-    };
-    await signedIn(page, [], [], null, [], {
-      home: STARTER,
-      roof,
-      fellowship: { friends: [friendCard(BASMA, 'Basma')], roofs: { [BASMA]: ROOF_STARTER } },
-    });
-    for (const [at, room] of [
-      ['/house?view=corner', STARTER],
-      [`/house/visit/${BASMA}?view=corner`, STARTER],
-      // Where “Down to your room” is.
-      ['/house?view=corner#roof', roof],
-    ] as const) {
-      await page.goto(at);
-      await furnished(page, room);
-      await page.addStyleTag({ content: `:root { font-size: ${text * 1.125}% !important }` });
-      await listButton(page).click();
-      await expect(list(page)).toBeVisible();
-      expect.soft(await covered(page), at).toEqual([]);
-      // Still a list to use: its first thing can be pressed.
-      const first = list(page).getByRole('button').first();
-      await first.click({ trial: true });
-      // Fitted again, as when a friend takes a step, it keeps your place in it.
-      if (height === 400) {
-        const [before, after] = await list(page).evaluate((nav) => {
-          nav.scrollTop = nav.scrollHeight;
-          const was = nav.scrollTop;
-          window.dispatchEvent(new Event('resize'));
-          return [was, nav.scrollTop] as const;
-        });
-        expect(before, at).toBeGreaterThan(0);
-        expect.soft(after, at).toBe(before);
-      }
-    }
+test('at 320x400, text at 200%, the open list covers no way out, nor the gold button', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 320, height: 400 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  // One thing to use up there, or the roof has no list.
+  const roof: Layout = {
+    ...ROOF_STARTER,
+    pieces: [{ id: 'home-chair', at: [2, 2], facing: 'right' }],
+  };
+  await signedIn(page, [], [], null, [], {
+    home: STARTER,
+    roof,
+    fellowship: { friends: [friendCard(BASMA, 'Basma')], roofs: { [BASMA]: ROOF_STARTER } },
   });
+  for (const [at, room] of [
+    ['/house?view=corner', STARTER],
+    [`/house/visit/${BASMA}?view=corner`, STARTER],
+    // Where “Down to your room” is.
+    ['/house?view=corner#roof', roof],
+  ] as const) {
+    await page.goto(at);
+    await furnished(page, room);
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await listButton(page).click();
+    await expect(list(page)).toBeVisible();
+    expect.soft(await covered(page), at).toEqual([]);
+    // Still a list to use: its first thing can be pressed.
+    const first = list(page).getByRole('button').first();
+    await first.click({ trial: true });
+    // Fitted again, as when a friend takes a step, it keeps your place in it.
+    const [before, after] = await list(page).evaluate((nav) => {
+      nav.scrollTop = nav.scrollHeight;
+      const was = nav.scrollTop;
+      window.dispatchEvent(new Event('resize'));
+      return [was, nav.scrollTop] as const;
+    });
+    expect(before, at).toBeGreaterThan(0);
+    expect.soft(after, at).toBe(before);
+  }
+});

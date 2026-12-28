@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 import { floorPoint, GRIDS } from '../../src/core/home/corner/grid.ts';
 import { seatOn } from '../../src/core/home/corner/use.ts';
 import {
@@ -687,5 +687,61 @@ test.describe('Decorate up there', () => {
         }),
       },
     ]);
+  });
+
+  test('a roof or a room that can’t be read or drawn isn’t offered for decorating', async ({
+    page,
+  }) => {
+    await openRoof(page);
+    await expect(button(page, 'Decorate')).toBeVisible();
+    const unread = (which: 'home' | 'roof') => (route: Route) =>
+      (route.request().postDataJSON() as { p_room?: string }).p_room === which
+        ? route.fulfill({ status: 500, json: {} })
+        : route.fallback();
+    const reopen = async (hash = '') => {
+      await page.goto(`/house?view=corner${hash}`);
+      await page.reload();
+    };
+
+    // The room unread: what stands down there is unknown, so nothing is set out up here.
+    await page.route('**/rest/v1/rpc/my_home', unread('home'));
+    await reopen();
+    await expect(page.getByText(/can’t be decorated/)).toBeVisible();
+    // Up there the line names what is wrong there: the roof itself is the player’s own.
+    const roofLine = 'Your room couldn’t be read, so the roof can’t be decorated. Reload';
+    await climbUp(page);
+    await expect(page.getByRole('alert')).toHaveText(new RegExp(roofLine.slice(0, -7)));
+    await expect(button(page, 'Down to your room')).toBeVisible();
+    await expect(button(page, 'Decorate')).toHaveCount(0);
+    // Opened straight on it too, on a small phone at large text, with Reload in reach.
+    await reopen('#roof');
+    await arrivedIn(page, 'roof');
+    const size = page.viewportSize();
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await expect(page.getByRole('alert')).toContainText(roofLine);
+    await button(page, 'Reload').click({ trial: true });
+    await expect(button(page, 'Decorate')).toHaveCount(0);
+    await page.setViewportSize(size ?? { width: 1280, height: 720 });
+
+    // The roof unread: there's no way up.
+    await page.unroute('**/rest/v1/rpc/my_home');
+    await page.route('**/rest/v1/rpc/my_home', unread('roof'));
+    await reopen('#roof');
+    await arrivedIn(page, 'home');
+    await expect(button(page, 'Up to the roof')).toHaveCount(0);
+
+    // The roof's picture lost: nothing to set pieces out on.
+    await page.unroute('**/rest/v1/rpc/my_home');
+    await page.route(/\/assets\/roof-[\w-]+\.avif$/, (route) => route.abort());
+    await reopen('#roof');
+    await expect(page.getByRole('alert')).toContainText('pictures couldn’t be loaded.');
+    await expect(scene(page)).toHaveAttribute('data-room', 'roof');
+    await expect(button(page, 'Decorate')).toHaveCount(0);
+
+    await page.unroute(/\/assets\/roof-[\w-]+\.avif$/);
+    await reopen('#roof');
+    await arrivedIn(page, 'roof');
+    await expect(button(page, 'Decorate')).toBeVisible();
   });
 });

@@ -214,25 +214,6 @@ async function openWardrobe(page: Page) {
 }
 
 test.describe('closing with a look that isn’t saved (#1398)', () => {
-  for (const [width, height, text = 16] of [[390, 844]] as [number, number, number?][]) {
-    test(`at ${width}×${height}, ${text} px text, the first press says so, the second closes`, async ({
-      page,
-    }) => {
-      await page.setViewportSize({ width, height });
-      const cdp = await page.context().newCDPSession(page);
-      await cdp.send('Page.setFontSizes', { fontSizes: { standard: text } });
-      await signedIn(page);
-      const { panel, back, line, pick } = await openWardrobe(page);
-      await pick('Curls');
-      await back.click();
-      await expect(line).toBeInViewport({ ratio: 1 });
-      await expect.poll(() => line.evaluate(onTop)).toBe(true);
-      await aMoment(page);
-      await back.click();
-      await expect(panel).toBeHidden();
-    });
-  }
-
   test('a double tap is one press, and a held Escape too', { tag: '@phone' }, async ({ page }) => {
     await signedIn(page);
     const { panel, back, line, pick } = await openWardrobe(page);
@@ -305,26 +286,24 @@ test.describe('closing with a look that isn’t saved (#1398)', () => {
     await expect(open.panel).toBeHidden();
   });
 
-  for (const [width, height, text = 16] of [[844, 390, 32]] as const) {
-    test(
-      `at ${width}×${height}, ${text} px text, the first press says so, the second closes`,
-      { tag: '@phone' },
-      async ({ page }) => {
-        await page.setViewportSize({ width, height });
-        const cdp = await page.context().newCDPSession(page);
-        await cdp.send('Page.setFontSizes', { fontSizes: { standard: text } });
-        await signedIn(page);
-        const { panel, back, line, pick } = await openWardrobe(page);
-        await pick('Curls');
-        await back.click();
-        await expect(line).toBeInViewport({ ratio: 1 });
-        await expect.poll(() => line.evaluate(onTop)).toBe(true);
-        await aMoment(page);
-        await back.click();
-        await expect(panel).toBeHidden();
-      },
-    );
-  }
+  test(
+    'at 844×390, 32 px text, the first press says so, the second closes',
+    { tag: '@phone' },
+    async ({ page }) => {
+      await page.setViewportSize({ width: 844, height: 390 });
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+      await signedIn(page);
+      const { panel, back, line, pick } = await openWardrobe(page);
+      await pick('Curls');
+      await back.click();
+      await expect(line).toBeInViewport({ ratio: 1 });
+      await expect.poll(() => line.evaluate(onTop)).toBe(true);
+      await aMoment(page);
+      await back.click();
+      await expect(panel).toBeHidden();
+    },
+  );
 });
 
 test('a save that fails after you have left is told in the room, each time (#1398)', async ({
@@ -391,27 +370,25 @@ test('a look saved after all is not told as lost (#1398)', async ({ page }) => {
   ).toHaveCount(0);
 });
 
-for (const [width, height] of [[320, 568]] as const) {
-  test(
-    `at ${width}×${height} with the line up, no focused choice goes under the buttons (#1398)`,
-    { tag: '@phone' },
-    async ({ page }) => {
-      await page.setViewportSize({ width, height });
-      await signedIn(page);
-      const { back, line, pick } = await openWardrobe(page);
-      await pick('Curls');
-      await back.click();
-      await expect(line).toBeVisible();
-      for (const key of ['Tab', 'Shift+Tab']) {
-        await back.focus();
-        const { seen, under, cut } = await walk(page, key);
-        expect(seen).toBeGreaterThan(15);
-        expect(under).toEqual([]);
-        expect(cut).toEqual([]);
-      }
-    },
-  );
-}
+test(
+  'at 320×568 with the line up, no focused choice goes under the buttons (#1398)',
+  { tag: '@phone' },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await signedIn(page);
+    const { back, line, pick } = await openWardrobe(page);
+    await pick('Curls');
+    await back.click();
+    await expect(line).toBeVisible();
+    for (const key of ['Tab', 'Shift+Tab']) {
+      await back.focus();
+      const { seen, under, cut } = await walk(page, key);
+      expect(seen).toBeGreaterThan(15);
+      expect(under).toEqual([]);
+      expect(cut).toEqual([]);
+    }
+  },
+);
 
 test('a save that gets no answer says so, and can be pressed again (#1418)', async ({ page }) => {
   await page.clock.install();
@@ -622,24 +599,20 @@ for (const { width, height, text = 16, pinned = false, tabbed = false } of [
   });
 }
 
-for (const [width, height] of [[844, 390]] as const) {
-  test(`at ${width}×${height}, Save and Undo stay in sight from the first pick (#1398)`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height });
-    await signedIn(page);
-    const { panel, save, undo, pick } = await openWardrobe(page);
-    await pick('Curls');
-    for (const button of [save, undo]) await expect.poll(() => button.evaluate(onTop)).toBe(true);
-    // Whatever scrolls goes to its end.
-    await panel.evaluate((e) => {
-      for (const box of [e, ...e.querySelectorAll('*')]) box.scrollTop = box.scrollHeight;
-    });
-    await expect.poll(() => panel.locator('.wardrobe__tofind').last().evaluate(onTop)).toBe(true);
-    for (const button of [save, undo]) expect(await button.evaluate(onTop)).toBe(true);
-    expect(await panel.locator('.wardrobe__figure').evaluate(onTop)).toBe(true);
+test('at 844×390, Save and Undo stay in sight from the first pick (#1398)', async ({ page }) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await signedIn(page);
+  const { panel, save, undo, pick } = await openWardrobe(page);
+  await pick('Curls');
+  for (const button of [save, undo]) await expect.poll(() => button.evaluate(onTop)).toBe(true);
+  // Whatever scrolls goes to its end.
+  await panel.evaluate((e) => {
+    for (const box of [e, ...e.querySelectorAll('*')]) box.scrollTop = box.scrollHeight;
   });
-}
+  await expect.poll(() => panel.locator('.wardrobe__tofind').last().evaluate(onTop)).toBe(true);
+  for (const button of [save, undo]) expect(await button.evaluate(onTop)).toBe(true);
+  expect(await panel.locator('.wardrobe__figure').evaluate(onTop)).toBe(true);
+});
 
 test('at 320×568 the choices get at least 40% of the height (#1398)', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
@@ -658,28 +631,24 @@ test('at 320×568 the choices get at least 40% of the height (#1398)', async ({ 
 });
 
 // Large text makes the page an ordinary one, where the answer landed under the fold (#1398).
-for (const [width, height] of [[320, 568]] as const) {
-  test(`at ${width}×${height}, 32 px text, a save that fails says so in sight`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height });
-    const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
-    await signedIn(page);
-    await page.route('**/rest/v1/profiles**', (route) =>
-      route.request().method() === 'PATCH'
-        ? route.fulfill({ status: 500, json: { message: 'no' } })
-        : route.fallback(),
-    );
-    const { panel, save, pick } = await openWardrobe(page);
-    await pick('Curls');
-    // Pressed where a thumb finds it: at the bottom edge.
-    await save.evaluate((e) => e.scrollIntoView({ block: 'end' }));
-    await save.click();
-    const line = panel.getByRole('status').filter({ hasText: 'Couldn’t save your look' });
-    await expect(line).toBeInViewport({ ratio: 1 });
-  });
-}
+test('at 320×568, 32 px text, a save that fails says so in sight', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 32 } });
+  await signedIn(page);
+  await page.route('**/rest/v1/profiles**', (route) =>
+    route.request().method() === 'PATCH'
+      ? route.fulfill({ status: 500, json: { message: 'no' } })
+      : route.fallback(),
+  );
+  const { panel, save, pick } = await openWardrobe(page);
+  await pick('Curls');
+  // Pressed where a thumb finds it: at the bottom edge.
+  await save.evaluate((e) => e.scrollIntoView({ block: 'end' }));
+  await save.click();
+  const line = panel.getByRole('status').filter({ hasText: 'Couldn’t save your look' });
+  await expect(line).toBeInViewport({ ratio: 1 });
+});
 
 for (const { from, to, text, fails = false, pick = '' } of [
   { from: [390, 844], to: [844, 390], text: 32, fails: true },

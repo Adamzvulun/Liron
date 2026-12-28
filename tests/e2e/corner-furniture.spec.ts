@@ -506,30 +506,6 @@ for (const { name, home } of ODD) {
   });
 }
 
-const SCREENS = [{ name: 'a small phone', width: 320, height: 568, text: 200 }];
-
-const FAILURES = [
-  {
-    what: 'a failed picture',
-    says: 'couldn’t be loaded',
-    // The list’s button and coziness, at least.
-    under: 2,
-    // What the roof’s read, the last to answer, puts on the finished screen.
-    last: (page: Page) => page.getByRole('button', { name: 'The roof…' }),
-    fail: (page: Page) => page.route('**/assets/walls-*.avif', (route) => route.abort()),
-  },
-  {
-    what: 'a room that can’t be read',
-    says: 'couldn’t be loaded',
-    // Only the list’s button: an unread room claims no coziness (#1387).
-    under: 1,
-    // Its read fails with the room’s, and says nothing under this line: no more is to come.
-    last: (page: Page) => page.getByRole('alert'),
-    fail: (page: Page) =>
-      page.route('**/rest/v1/rpc/my_home', (route) => route.fulfill({ status: 500, json: {} })),
-  },
-];
-
 const box = async (of: Locator) => (await of.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
 
 /** The squares on screen that the line about a failed picture takes the tap of. */
@@ -652,39 +628,35 @@ async function tapAboveStrip(page: Page) {
   await expect(scene(page)).toHaveAttribute('data-at', square);
 }
 
-for (const { what, says, last, fail, under } of FAILURES.slice(0, 1))
-  for (const { name, width, height, text } of SCREENS) {
-    test(
-      `on ${name}, text at ${text}%, the line about ${what} covers nothing`,
-      { tag: '@phone' },
-      async ({ page }) => {
-        await page.setViewportSize({ width, height });
-        await page.emulateMedia({ reducedMotion: 'reduce' });
-        await signedIn(page, [], [], null, [], { owned: OWNED });
-        await fail(page);
-        await page.goto('/house?view=corner');
-        await expect(page.getByRole('alert')).toContainText(says);
-        await expect(last(page)).toBeAttached();
-        if (under === 1) await expect(page.getByText(/coziness/i)).toHaveCount(0);
-        if (text > 100)
-          await page.addStyleTag({ content: `:root { font-size: ${text * 1.125}% !important }` });
-        await expect(scene(page)).toHaveAttribute('data-at', DOOR);
-        await uncovered(page, height, under);
-        // To the front corner's square.
-        await press(
-          page,
-          ...Array<string>(ROWS - 5).fill('Down'),
-          ...Array<string>(COLS - 1).fill('Right'),
-        );
-        await expect(scene(page)).toHaveAttribute('data-at', `${COLS - 1},${ROWS - 1}`);
-        await uncovered(page, height, under);
-        await tapAboveStrip(page);
-        await expect(page.getByRole('button', { name: 'Reload' })).toBeInViewport({ ratio: 1 });
-        await page.getByRole('button', { name: 'Reload' }).click({ trial: true });
-        await page.getByRole('button', { name: 'In this room' }).click({ trial: true });
-      },
+test(
+  'on a small phone, text at 200%, the line about a failed picture covers nothing',
+  { tag: '@phone' },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await signedIn(page, [], [], null, [], { owned: OWNED });
+    await page.route('**/assets/walls-*.avif', (route) => route.abort());
+    await page.goto('/house?view=corner');
+    await expect(page.getByRole('alert')).toContainText('couldn’t be loaded');
+    // What the roof’s read, the last to answer, puts on the finished screen.
+    await expect(page.getByRole('button', { name: 'The roof…' })).toBeAttached();
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await expect(scene(page)).toHaveAttribute('data-at', DOOR);
+    await uncovered(page, 568, 2);
+    // To the front corner's square.
+    await press(
+      page,
+      ...Array<string>(ROWS - 5).fill('Down'),
+      ...Array<string>(COLS - 1).fill('Right'),
     );
-  }
+    await expect(scene(page)).toHaveAttribute('data-at', `${COLS - 1},${ROWS - 1}`);
+    await uncovered(page, 568, 2);
+    await tapAboveStrip(page);
+    await expect(page.getByRole('button', { name: 'Reload' })).toBeInViewport({ ratio: 1 });
+    await page.getByRole('button', { name: 'Reload' }).click({ trial: true });
+    await page.getByRole('button', { name: 'In this room' }).click({ trial: true });
+  },
+);
 
 // Guards what already holds: the scene is hidden from screen readers, and pieces must not undo it.
 test('with the furniture in, a screen reader still hears only the room’s name', async ({

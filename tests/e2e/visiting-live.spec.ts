@@ -139,57 +139,58 @@ async function trio(browser: Browser, roof = ROOF_STARTER) {
 }
 
 test.describe('visiting on the corner view (#1026)', () => {
-  test('a friend walks, leaves and comes back, and the lines say so', async ({
-    browser,
-    isMobile,
-  }) => {
-    test.setTimeout(45_000);
-    const { relay, guest, host } = await pair(browser);
-    await home(host);
-    await visit(guest);
+  test(
+    'a friend walks, leaves and comes back, and the lines say so',
+    { tag: '@phone' },
+    async ({ browser, isMobile }) => {
+      test.setTimeout(45_000);
+      const { relay, guest, host } = await pair(browser);
+      await home(host);
+      await visit(guest);
 
-    await expect(guest.getByRole('heading', { name: 'Basma’s house' })).toBeVisible();
-    await expect(guest.getByText('Basma is home.')).toBeVisible({ timeout: 10_000 });
-    await expect(host.getByText('Adam is here.')).toBeVisible({ timeout: 10_000 });
-    await expect(scene(guest)).toHaveAttribute('data-host', 'live:0,4');
-    await expect(scene(host)).toHaveAttribute('data-guests', 'Adam:0,4');
-    await expect(friend(guest, 'Basma')).toBeVisible();
-    await expect(friend(host, 'Adam')).toBeVisible();
+      await expect(guest.getByRole('heading', { name: 'Basma’s house' })).toBeVisible();
+      await expect(guest.getByText('Basma is home.')).toBeVisible({ timeout: 10_000 });
+      await expect(host.getByText('Adam is here.')).toBeVisible({ timeout: 10_000 });
+      await expect(scene(guest)).toHaveAttribute('data-host', 'live:0,4');
+      await expect(scene(host)).toHaveAttribute('data-guests', 'Adam:0,4');
+      await expect(friend(guest, 'Basma')).toBeVisible();
+      await expect(friend(host, 'Adam')).toBeVisible();
 
-    await press(theirRoom(guest), 'ArrowRight');
-    await expect(scene(host)).toHaveAttribute('data-guests', 'Adam:1,4');
-    await press(myRoom(host), 'ArrowRight', 2);
-    await expect(scene(guest)).toHaveAttribute('data-host', 'live:2,4');
-    for (const m of relay.sent.filter((m) => m.topic.endsWith(`visit:${ADAM}:${BASMA}`)))
-      expect(Object.keys(m.payload as object).sort()).toEqual(['c', 'h', 'r', 't', 'u']);
+      await press(theirRoom(guest), 'ArrowRight');
+      await expect(scene(host)).toHaveAttribute('data-guests', 'Adam:1,4');
+      await press(myRoom(host), 'ArrowRight', 2);
+      await expect(scene(guest)).toHaveAttribute('data-host', 'live:2,4');
+      for (const m of relay.sent.filter((m) => m.topic.endsWith(`visit:${ADAM}:${BASMA}`)))
+        expect(Object.keys(m.payload as object).sort()).toEqual(['c', 'h', 'r', 't', 'u']);
 
-    if (isMobile)
-      for (const line of [guest.getByText('Basma is home.'), host.getByText('Adam is here.')]) {
-        await line.scrollIntoViewIfNeeded();
-        await expect(line).toBeInViewport({ ratio: 1 });
-        // Nothing lies over it, and the screen doesn't scroll sideways.
-        await line.click({ trial: true });
-        expect(
-          await line
-            .page()
-            .evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
-        ).toBeLessThanOrEqual(0);
-      }
+      if (isMobile)
+        for (const line of [guest.getByText('Basma is home.'), host.getByText('Adam is here.')]) {
+          await line.scrollIntoViewIfNeeded();
+          await expect(line).toBeInViewport({ ratio: 1 });
+          // Nothing lies over it, and the screen doesn't scroll sideways.
+          await line.click({ trial: true });
+          expect(
+            await line
+              .page()
+              .evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+          ).toBeLessThanOrEqual(0);
+        }
 
-    // Adam goes home: Basma sees him leave at once. He comes back: there is one of him.
-    await guest.getByRole('link', { name: '← Back to your house' }).click();
-    await expect(host.getByText('Adam is here.')).toBeHidden();
-    await expect(scene(host)).not.toHaveAttribute('data-guests', /.+/);
-    await expect(friend(host, 'Adam')).toHaveCount(0);
-    // The empty line stays in the page, so the next one is read out.
-    await expect(host.locator('.corner__company')).toHaveCSS('display', 'block');
-    await visit(guest);
-    await expect(host.getByText('Adam is here.')).toBeVisible({ timeout: 10_000 });
-    await expect(scene(host)).toHaveAttribute('data-guests', 'Adam:0,4');
-    await expect(friend(host, 'Adam')).toHaveCount(1);
-    await guest.context().close();
-    await host.context().close();
-  });
+      // Adam goes home: Basma sees him leave at once. He comes back: there is one of him.
+      await guest.getByRole('link', { name: '← Back to your house' }).click();
+      await expect(host.getByText('Adam is here.')).toBeHidden();
+      await expect(scene(host)).not.toHaveAttribute('data-guests', /.+/);
+      await expect(friend(host, 'Adam')).toHaveCount(0);
+      // The empty line stays in the page, so the next one is read out.
+      await expect(host.locator('.corner__company')).toHaveCSS('display', 'block');
+      await visit(guest);
+      await expect(host.getByText('Adam is here.')).toBeVisible({ timeout: 10_000 });
+      await expect(scene(host)).toHaveAttribute('data-guests', 'Adam:0,4');
+      await expect(friend(host, 'Adam')).toHaveCount(1);
+      await guest.context().close();
+      await host.context().close();
+    },
+  );
 
   test('two friends come by: you see both, and each sees only you', async ({ browser }) => {
     test.setTimeout(60_000);
@@ -541,17 +542,15 @@ test.describe('the corner room before the switch (#1332)', () => {
   }) => {
     const { guest, host } = await pair(browser);
     await visit(guest);
-    for (const [width, height, text] of [[320, 568, 200]] as const) {
-      await guest.setViewportSize({ width, height });
-      await guest.addStyleTag({ content: `:root { font-size: ${text * 1.125}% !important }` });
-      const whose = guest.locator('.corner__whose');
-      await expect(whose).toHaveText('Basma’s house');
-      await expect(whose).toBeInViewport({ ratio: 1 });
-      // Nothing lies over it.
-      await whose.click({ trial: true });
-      await viewSet(guest);
-      expect(await overFigure(me(guest)), `${width}x${height}`).toEqual([]);
-    }
+    await guest.setViewportSize({ width: 320, height: 568 });
+    await guest.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    const whose = guest.locator('.corner__whose');
+    await expect(whose).toHaveText('Basma’s house');
+    await expect(whose).toBeInViewport({ ratio: 1 });
+    // Nothing lies over it.
+    await whose.click({ trial: true });
+    await viewSet(guest);
+    expect(await overFigure(me(guest)), '320x568').toEqual([]);
     await guest.context().close();
     await host.context().close();
   });
@@ -689,52 +688,51 @@ test.describe('the corner room before the switch (#1332)', () => {
     await host.context().close();
   });
 
-  for (const height of [400])
-    test(`at 320x${height} and 200% text, two friends’ names on the roof leave you in sight, and the open list cuts no line`, async ({
-      browser,
-    }) => {
-      test.setTimeout(60_000);
-      // One thing to use, so the list is short and ends near the names.
-      const { guest, other, host } = await trio(browser, {
-        ...ROOF_STARTER,
-        pieces: [at('home-chair', 2, 2)],
-      });
-      await host.emulateMedia({ reducedMotion: 'reduce' });
-      await home(host);
-      await climb(host, 'Up to the roof', 'roof');
-      for (const page of [guest, other]) {
-        await visit(page);
-        await climb(page, 'Up to their roof', 'roof');
-      }
-      await host.setViewportSize({ width: 320, height });
-      await host.addStyleTag({ content: ':root { font-size: 225% !important }' });
-      await expect(host.getByText(/ are here\.$/)).toBeVisible({ timeout: 10_000 });
-      await viewSet(host);
-      // The coziness line is heard only here: a pixel of it, which shows nothing.
-      const over = await overFigure(me(host));
-      expect(over.filter((line) => !/^Coziness:.*: [0-4]px²$/.test(line))).toEqual([]);
-      expect(await reached(host)).toEqual([]);
-      const list = host.getByRole('button', { name: /^(In this room|On the roof)$/ });
-      await list.click();
-      await expect(
-        host.getByRole('navigation', { name: /^(In this room|On the roof)$/ }),
-      ).toBeVisible();
-      // Each line at the foot shows whole or not at all.
-      const cut = await host.evaluate(() => {
-        const a = (document.querySelector('.corner__list') as HTMLElement).getBoundingClientRect();
-        return [...document.querySelectorAll('.corner__bar p')].flatMap((line) => {
-          const b = line.getBoundingClientRect();
-          const under = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-          return getComputedStyle(line).opacity !== '0' && under > 1 && under < b.height - 1
-            ? [line.textContent]
-            : [];
-        });
-      });
-      expect(cut).toEqual([]);
-      await list.click();
-      await expect(host.locator('.corner__company')).toHaveCSS('opacity', '1');
-      await Promise.all([guest, other, host].map((p) => p.context().close()));
+  test(`at 320x400 and 200% text, two friends’ names on the roof leave you in sight, and the open list cuts no line`, async ({
+    browser,
+  }) => {
+    test.setTimeout(60_000);
+    // One thing to use, so the list is short and ends near the names.
+    const { guest, other, host } = await trio(browser, {
+      ...ROOF_STARTER,
+      pieces: [at('home-chair', 2, 2)],
     });
+    await host.emulateMedia({ reducedMotion: 'reduce' });
+    await home(host);
+    await climb(host, 'Up to the roof', 'roof');
+    for (const page of [guest, other]) {
+      await visit(page);
+      await climb(page, 'Up to their roof', 'roof');
+    }
+    await host.setViewportSize({ width: 320, height: 400 });
+    await host.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await expect(host.getByText(/ are here\.$/)).toBeVisible({ timeout: 10_000 });
+    await viewSet(host);
+    // The coziness line is heard only here: a pixel of it, which shows nothing.
+    const over = await overFigure(me(host));
+    expect(over.filter((line) => !/^Coziness:.*: [0-4]px²$/.test(line))).toEqual([]);
+    expect(await reached(host)).toEqual([]);
+    const list = host.getByRole('button', { name: /^(In this room|On the roof)$/ });
+    await list.click();
+    await expect(
+      host.getByRole('navigation', { name: /^(In this room|On the roof)$/ }),
+    ).toBeVisible();
+    // Each line at the foot shows whole or not at all.
+    const cut = await host.evaluate(() => {
+      const a = (document.querySelector('.corner__list') as HTMLElement).getBoundingClientRect();
+      return [...document.querySelectorAll('.corner__bar p')].flatMap((line) => {
+        const b = line.getBoundingClientRect();
+        const under = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+        return getComputedStyle(line).opacity !== '0' && under > 1 && under < b.height - 1
+          ? [line.textContent]
+          : [];
+      });
+    });
+    expect(cut).toEqual([]);
+    await list.click();
+    await expect(host.locator('.corner__company')).toHaveCSS('opacity', '1');
+    await Promise.all([guest, other, host].map((p) => p.context().close()));
+  });
 });
 
 test.describe('visiting together, live (#482)', () => {

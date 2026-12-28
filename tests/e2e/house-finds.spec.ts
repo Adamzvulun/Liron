@@ -1,18 +1,22 @@
-import { BARE } from './decorating.ts';
-import { diamond } from './decorating.ts';
 import { heldEnter } from './second-tap.ts';
-import { piece } from './decorating.ts';
-import { ROOF_STARTER } from '../../src/core/home/layout.ts';
-import { editing } from './decorating.ts';
 import type { Page } from '@playwright/test';
-import { FURNITURE_PIECES, STARTER, STYLES, type Layout } from '../../src/core/home/layout.ts';
+import {
+  FURNITURE_PIECES,
+  ROOF_STARTER,
+  STARTER,
+  STYLES,
+  type Layout,
+} from '../../src/core/home/layout.ts';
 import {
   aMoment,
   at,
+  BARE,
   button,
+  diamond,
   diamonds,
+  editing,
   lift,
-  pointOn,
+  piece,
   press,
   said,
   stands,
@@ -171,7 +175,7 @@ test.describe('E: the room shows what is being saved (#1441)', () => {
     await stands(page, 'home:chest', [9, 3]);
   });
 
-  for (const from of ['room'] as ('room' | 'roof')[]) {
+  for (const from of ['room', 'roof'] as const) {
     test(`a piece set out in the ${from} isn’t offered in the other place meanwhile`, async ({
       page,
       isMobile,
@@ -196,25 +200,60 @@ test.describe('E: the room shows what is being saved (#1441)', () => {
   }
 });
 
-test('M1: while “Saving…”, the room takes no move that the answer would drop (#1441)', async ({
+const movedChest: Layout = {
+  ...STARTER,
+  pieces: STARTER.pieces.map((p) => (p.id === 'home:chest' ? at(p.id, 6, 6) : p)),
+};
+
+test('M1: while “Saving…”, neither the room nor the piece in your hand takes a move (#1441)', async ({
   page,
   isMobile,
 }) => {
   await house(page);
   await moveChest(page, isMobile);
+  await lift(page, isMobile, movedChest, 'home:chest');
   const answer = await holdSave(page);
   await button(page, 'Done').click();
   await expect(button(page, 'Saving…')).toBeVisible();
-  // A pick and a set down, neither of which may happen.
-  const moved: Layout = {
-    ...STARTER,
-    pieces: STARTER.pieces.map((p) => (p.id === 'home:chest' ? at(p.id, 6, 6) : p)),
+  const line = await page.locator('.deco__say').innerText();
+  /** By its place on the screen: what is inert takes no click of Playwright’s own. */
+  const tap = async (name: string) => {
+    const target = page.locator('.deco__side button', { hasText: name });
+    await target.scrollIntoViewIfNeeded();
+    const box = await target.boundingBox();
+    if (!box) throw new Error(`no ${name}`);
+    await aMoment(page);
+    await press(page, isMobile, [box.x + box.width / 2, box.y + box.height / 2]);
   };
-  await press(page, isMobile, await pointOn(page, isMobile, moved, 'home:chest'));
+  const unchanged = async () => {
+    await aMoment(page);
+    await expect(page.locator('.deco__say')).toHaveText(line);
+    await expect(button(page, 'Put it back')).toBeVisible();
+    await stands(page, 'home:chest', [6, 6]);
+  };
+  // Each looks and reads as waiting, keeps the focus it is given, and stays where it was.
+  const art = (name: string) =>
+    button(page, name).evaluate((el) => getComputedStyle(el).borderImageSource);
+  for (const name of ['Store the travel chest', 'Put it back', 'Pick up the chair']) {
+    await expect(button(page, name)).toBeDisabled();
+    // Drawn as Cancel is, which waits too.
+    expect(await art(name)).toBe(await art('Cancel'));
+  }
+  await button(page, 'Put it back').focus();
+  await page.keyboard.press('Enter');
+  await unchanged();
+  await expect(button(page, 'Put it back')).toBeFocused();
+  await tap('Pick up the chair');
+  await unchanged();
+  await tap('Store the travel chest');
+  await unchanged();
+  await page.locator('.corner__room').focus();
+  await page.keyboard.press('ArrowLeft');
+  await unchanged();
+  await page.keyboard.press('Escape');
+  await unchanged();
   await tapCell(page, isMobile, [5, 7]);
-  await aMoment(page);
-  await expect(button(page, 'Put it back')).toHaveCount(0);
-  await stands(page, 'home:chest', [6, 6]);
+  await unchanged();
   await answer(true);
   await expect(button(page, 'Decorate')).toBeVisible();
 });
@@ -433,19 +472,14 @@ test('H: a tray button can be seen whole at 320 × 180, 400% zoom (#1387)', asyn
 });
 
 // The double press that happened was on Store (#1458).
-for (const name of ['Store the chair']) {
-  test(`J: Enter held on “${name}” does it once (#1458)`, async ({ page }) => {
-    await house(page, { home: CHAIR });
-    await enter(page);
-    await diamond(page, [2, 6]).press('Enter');
-    await expect(button(page, name)).toBeVisible();
-    await heldEnter(page, button(page, name));
-    // Nothing is in the hand again.
-    await expect(button(page, 'Put it back')).toHaveCount(0);
-    if (name === 'Put it back') await stands(page, 'home-chair', [2, 6]);
-    else {
-      await expect(button(page, 'Pick up the chair')).toBeVisible();
-      await expect(piece(page, 'home-chair')).toHaveCount(0);
-    }
-  });
-}
+test('J: Enter held on “Store the chair” does it once (#1458)', async ({ page }) => {
+  await house(page, { home: CHAIR });
+  await enter(page);
+  await diamond(page, [2, 6]).press('Enter');
+  await expect(button(page, 'Store the chair')).toBeVisible();
+  await heldEnter(page, button(page, 'Store the chair'));
+  // Nothing is in the hand again.
+  await expect(button(page, 'Put it back')).toHaveCount(0);
+  await expect(button(page, 'Pick up the chair')).toBeVisible();
+  await expect(piece(page, 'home-chair')).toHaveCount(0);
+});

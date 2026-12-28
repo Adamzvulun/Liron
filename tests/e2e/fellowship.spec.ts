@@ -31,6 +31,20 @@ test.describe('the Fellowship in Your House', () => {
     await expect(page.getByText(/Fellowship|friend/i)).toHaveCount(0);
   });
 
+  test('a player with no name is told friends see “A traveler” until they choose one', async ({
+    page,
+  }) => {
+    await signedIn(page, [], [], null, [], { name: '' });
+    await page.goto('/house#fellowship');
+    const panel = page.getByRole('region', { name: 'Fellowship' });
+    await expect(panel).toContainText('Friends see you as “A traveler”');
+    // Named, it says nothing of it.
+    await signedIn(page);
+    await page.reload();
+    await expect(panel.getByLabel(/Your friend code/)).toBeVisible();
+    await expect(panel).not.toContainText('A traveler');
+  });
+
   test('a request can be accepted, and the friend joins the list', async ({ page }) => {
     const extras = withFellowship({ requests: [{ id: BASMA, name: 'Basma', look: {} }] });
     await signedIn(page, [], [], undefined, [], extras);
@@ -184,10 +198,12 @@ test.describe('removing a friend and making a new code take a press of their own
 
   for (const { ask, yes, sends, done } of ASKS) {
     // The third of three comes half a second after the question opened (#1463).
-    for (const [how, presses] of [['a double press', {}]] as const) {
-      test(`${how} on ${ask}: only the question`, { tag: '@phone' }, async ({ page, hasTouch }) => {
+    test(
+      `a double press on ${ask}: only the question`,
+      { tag: '@phone' },
+      async ({ page, hasTouch }) => {
         const { panel, button, sent } = await open(page);
-        await doublePress(page, button(ask), hasTouch, presses);
+        await doublePress(page, button(ask), hasTouch);
         expect(sent(sends), 'a later press answered the question').toBe(0);
         await expect(button(yes)).toBeVisible();
         await expect(button(KEEP)).toBeVisible();
@@ -195,19 +211,13 @@ test.describe('removing a friend and making a new code take a press of their own
         await (hasTouch ? button(yes).tap() : button(yes).click());
         await expect(panel.getByRole('status').last()).toHaveText(done);
         expect(sent(sends)).toBe(1);
-      });
-    }
+      },
+    );
 
-    for (const how of ask === 'Remove' ? ['held down'] : []) {
-      test(`Enter ${how} on ${ask} only asks`, async ({ page }) => {
+    if (ask === 'Remove')
+      test(`Enter held down on ${ask} only asks`, async ({ page }) => {
         const { panel, button, sent } = await open(page);
-        if (how === 'held down') await heldEnter(page, button(ask));
-        else {
-          await button(ask).press('Enter');
-          await page.waitForTimeout(80);
-          await page.keyboard.press('Enter');
-          await page.waitForTimeout(600);
-        }
+        await heldEnter(page, button(ask));
         expect(sent(sends), 'the key answered the question').toBe(0);
         await expect(button(yes)).toBeVisible();
         await expect(button(KEEP)).toBeVisible();
@@ -216,7 +226,6 @@ test.describe('removing a friend and making a new code take a press of their own
         await expect(panel.getByRole('status').last()).toHaveText(done);
         expect(sent(sends)).toBe(1);
       });
-    }
   }
 });
 
@@ -477,44 +486,34 @@ test.describe('leaving a note says in sight what became of it', () => {
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
   };
 
-  for (const size of [PHONE]) {
-    const at = `at ${size.width}x${size.height}, ${size.text}% text`;
-
-    for (const [outcome, words, answer] of [
-      ['sent', SENT, (route: Route) => route.fulfill({ json: null })],
-    ] as const) {
-      test(`${outcome}: the first and last phrase, ${at}`, async ({ page }) => {
-        let release = () => {};
-        const { box, phrases } = await letterboxAt(page, size, async (route) => {
-          await new Promise<void>((r) => (release = r));
-          await answer(route);
-        });
-        for (const phrase of [phrases.first(), phrases.last()]) {
-          await phrase.click();
-          await seenAt(box, phrase, SENDING);
-          if (size.width === 390) await shot(page, 'sending');
-          release();
-          await seenAt(box, phrase, words);
-          await expect(phrase).toBeFocused();
-          if (size.width === 390) await shot(page, outcome);
-        }
-      });
-    }
-
-    test(`no answer: on the tightest screen, the first and last phrase`, async ({ page }) => {
-      const size = TIGHT;
-      const { box, phrases } = await letterboxAt(page, size, () => {});
-      for (const phrase of [phrases.first(), phrases.last()]) {
-        await phrase.click();
-        await seenAt(box, phrase, SENDING);
-        await page.clock.fastForward(10_000);
-        await seenAt(box, phrase, SILENT);
-        await expect(phrase).not.toHaveAttribute('aria-disabled', 'true');
-        await expect(phrase).toBeEnabled();
-        if (size.width === 390) await shot(page, 'no-answer');
-      }
+  test('sent: the first and last phrase, at 390x844, 100% text', async ({ page }) => {
+    let release = () => {};
+    const { box, phrases } = await letterboxAt(page, PHONE, async (route) => {
+      await new Promise<void>((r) => (release = r));
+      await route.fulfill({ json: null });
     });
-  }
+    for (const phrase of [phrases.first(), phrases.last()]) {
+      await phrase.click();
+      await seenAt(box, phrase, SENDING);
+      await shot(page, 'sending');
+      release();
+      await seenAt(box, phrase, SENT);
+      await expect(phrase).toBeFocused();
+      await shot(page, 'sent');
+    }
+  });
+
+  test(`no answer: on the tightest screen, the first and last phrase`, async ({ page }) => {
+    const { box, phrases } = await letterboxAt(page, TIGHT, () => {});
+    for (const phrase of [phrases.first(), phrases.last()]) {
+      await phrase.click();
+      await seenAt(box, phrase, SENDING);
+      await page.clock.fastForward(10_000);
+      await seenAt(box, phrase, SILENT);
+      await expect(phrase).not.toHaveAttribute('aria-disabled', 'true');
+      await expect(phrase).toBeEnabled();
+    }
+  });
 
   test(
     'the status line is there to be heard before a note is pressed',
@@ -591,32 +590,88 @@ test.describe('leaving a note says in sight what became of it', () => {
     await expect(last).toHaveAttribute('aria-pressed', 'false');
   });
 
-  for (const [width, height, text, name] of [[390, 844, 200, 'Christopher Robinson']] as const) {
-    test(
-      `a double tap at the end of the list sends one note, at ${width}x${height}, ${text}% text`,
-      { tag: '@phone' },
-      async ({ page, hasTouch }) => {
-        const sent: unknown[] = [];
-        const { box, phrases } = await letterboxAt(
-          page,
-          { width, height, text },
-          (route) => {
-            sent.push(route.request().postDataJSON().p_note);
-            return route.fulfill({ json: null });
-          },
-          name,
-          { [BASMA]: 'window' },
-        );
-        await expect(box.getByRole('status')).toHaveText(
-          `Today you left ${name} a note: I sat a while by your window.`,
-        );
-        await box.evaluate((el) => (el.scrollTop = el.scrollHeight));
-        await doublePress(page, phrases.filter({ hasText: 'I liked your room.' }), hasTouch);
-        await expect(box.getByRole('status')).toHaveText(`Your note is in ${name}’s letterbox.`);
-        expect([...new Set(sent)]).toEqual(['liked']);
-      },
-    );
-  }
+  const reopen = async (page: Page, box: Locator) => {
+    await box.getByText('← Back to the room').click();
+    await expect(box).toHaveCount(0);
+    await page.getByRole('button', { name: 'Letterbox: leave a note' }).click();
+    await expect(box.locator('.notes__pick').first()).toBeVisible();
+    await expect(page.locator('.room-panel--opening')).toHaveCount(0);
+  };
+
+  test('back to the room and in again while a note is on its way, it still says Sending', async ({
+    page,
+  }) => {
+    const held: Route[] = [];
+    const { box, phrases } = await letterboxAt(page, PHONE, (route) => void held.push(route));
+    await phrases.nth(1).click();
+    await expect.poll(() => held.length).toBe(1);
+    await reopen(page, box);
+    await expect(box.getByRole('status')).toHaveText(SENDING);
+    await nth(held, 0).fallback();
+    await expect(box.getByRole('status')).toContainText('Basma');
+    await expect(box.getByRole('status')).not.toHaveText(SENDING);
+    await expect(phrases.nth(1)).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  // A phrase at the foot of the window, whole or only its top: the line scrolls the list.
+  test('a second tap on the same spot never sends another phrase', async ({ page }) => {
+    const sent: unknown[] = [];
+    const { box, phrases } = await letterboxAt(page, PHONE, (route) => {
+      sent.push(route.request().postDataJSON().p_note);
+      return route.fulfill({ json: null });
+    });
+    const phrase = phrases.nth(5);
+    await phrase.evaluate((el, px) => {
+      el.scrollIntoView({ block: 'end' });
+      const hidden = Math.max(0, el.getBoundingClientRect().height - px);
+      const panel = el.closest('.room-panel');
+      if (panel) panel.scrollTop -= hidden;
+    }, 16);
+    const at = await rect(phrase);
+    const [x, y] = [at.x + at.width / 2, Math.min(at.y + at.height, 844) - 3];
+    await page.mouse.click(x, y);
+    await seenAt(box, phrase, SENT);
+    expect((await rect(phrase)).y).toBeLessThan(at.y);
+    // What is under the finger now: this phrase, its line or nothing, never another phrase.
+    expect(
+      await phrase.evaluate(
+        (el, [px, py]) => {
+          const under = document.elementFromPoint(px, py)?.closest('.notes__pick');
+          return !under || under === el;
+        },
+        [x, y] as const,
+      ),
+    ).toBe(true);
+    await page.mouse.click(x, y);
+    await seenAt(box, phrase, SENT);
+    expect(new Set(sent).size).toBe(1);
+  });
+
+  test(
+    `a double tap at the end of the list sends one note, at 390x844, 200% text`,
+    { tag: '@phone' },
+    async ({ page, hasTouch }) => {
+      const NAME = 'Christopher Robinson';
+      const sent: unknown[] = [];
+      const { box, phrases } = await letterboxAt(
+        page,
+        { width: 390, height: 844, text: 200 },
+        (route) => {
+          sent.push(route.request().postDataJSON().p_note);
+          return route.fulfill({ json: null });
+        },
+        NAME,
+        { [BASMA]: 'window' },
+      );
+      await expect(box.getByRole('status')).toHaveText(
+        `Today you left ${NAME} a note: I sat a while by your window.`,
+      );
+      await box.evaluate((el) => (el.scrollTop = el.scrollHeight));
+      await doublePress(page, phrases.filter({ hasText: 'I liked your room.' }), hasTouch);
+      await expect(box.getByRole('status')).toHaveText(`Your note is in ${NAME}’s letterbox.`);
+      expect([...new Set(sent)]).toEqual(['liked']);
+    },
+  );
 });
 
 test.describe('the party feed and sharing (task 3.3)', () => {
