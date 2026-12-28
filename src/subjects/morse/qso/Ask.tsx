@@ -9,12 +9,15 @@ export function Ask({
   choices,
   onDone,
   onPick,
+  busy,
 }: {
   message: { questions: readonly FinaleQuestion[] };
   choices: string[][];
   onDone: (answers: string[]) => void;
   /** The first answer was picked. */
   onPick?: () => void;
+  /** The answers are on their way: pressing again does nothing. */
+  busy?: boolean;
 }) {
   // Focus moves to the questions when they appear, so a screen reader announces them.
   const heading = useRef<HTMLParagraphElement>(null);
@@ -39,10 +42,13 @@ export function Ask({
             <label key={c} className={answers[i] === c ? 'is-picked' : ''}>
               <input
                 type="radio"
+                // Not `disabled`, which would drop the keyboard's place.
+                aria-disabled={busy || undefined}
                 name={`q${i}`}
                 value={c}
                 checked={answers[i] === c}
                 onChange={() => {
+                  if (busy) return;
                   onPick?.();
                   setAnswers((a) => {
                     const next = [...a];
@@ -57,7 +63,7 @@ export function Ask({
         </fieldset>
       ))}
       <div className="lesson__actions">
-        <Button type="submit" disabled={!filled}>
+        <Button type="submit" disabled={!filled} busy={busy}>
           Answer it
         </Button>
       </div>

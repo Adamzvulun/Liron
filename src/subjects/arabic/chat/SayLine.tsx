@@ -10,7 +10,8 @@ import { guardPage } from '../../../core/player/useDialogFocus.ts';
 // for you to fix before you send. Nothing is recorded until you press the button.
 
 const PROBLEM: Record<string, string> = {
-  'daily-limit': 'That’s all the listening for today. Type your line instead.',
+  'others-first':
+    'Others are practicing too, and today’s last checks go to them first. Type your line instead.',
   'site-limit': 'The listening is used up for everyone today. Type your line instead.',
   'too-big': 'That was too long. Say a shorter line.',
   'not-allowed': 'Listening isn’t open to your account. Type your line instead.',
