@@ -13,7 +13,7 @@ AI agents write both the code and its tests, and a test can pass while checking 
 When to run it: only the files a PR changes, with a weekly run of all (the issue’s first plan), or every file on every PR.
 
 ## Decision
-Option 1, as a dev dependency at 10.1.1 (the newest release at least two weeks old with the Vitest 5 fix), on the pure rules for rewards and reviews, with a floor per file. CI runs every listed file from scratch on every pull request. No dashboard. How to run and read it: [CI.md](../process/CI.md#planted-bugs-the-tests-must-catch-1089-adr-0073).
+Option 1, as a dev dependency at 10.1.1 (the newest release at least two weeks old with the Vitest 5 fix), on the pure rules for rewards and reviews, with a floor per file. CI runs the listed files from scratch: on a pull request into `dev` those the change can move, after the merge and at a release all of them. No dashboard. How to run and read it: [CI.md](../process/CI.md#planted-bugs-the-tests-must-catch-1089-adr-0073).
 
 ## Consequences
 - The runner is developed against Vitest 4.1. On 5.1.0 it was shown honest by hand (2026-12-22), except with its `testFiles` option, which falsely passes bugs in constants; we limit the tests with a Vitest config instead.
