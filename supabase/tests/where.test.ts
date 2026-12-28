@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import type { PGlite } from '@electric-sql/pglite';
+import { beforeAll, describe, expect, it } from 'vitest';
 import { preparedDatabase } from './database.ts';
 
 // Supabase loads safeupdate for the role its web API signs in with: it refuses an UPDATE or DELETE
@@ -70,8 +71,12 @@ describe('the detector', () => {
 });
 
 describe('every function the migrations leave behind', () => {
+  let db: PGlite;
+  beforeAll(async () => {
+    db = await preparedDatabase();
+  });
+
   it('gives each UPDATE and DELETE its own WHERE', async () => {
-    const db = await preparedDatabase();
     const { rows } = await db.query<{ name: string; body: string }>(
       `select p.oid::regprocedure::text as name,
               coalesce(pg_get_function_sqlbody(p.oid), p.prosrc) as body
