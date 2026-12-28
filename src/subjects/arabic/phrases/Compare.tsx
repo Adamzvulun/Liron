@@ -17,8 +17,8 @@ type CheckApi = Pick<SubjectApi, 'transcribe' | 'recordingsChoice' | 'setRecordi
 export type Saving = RefObject<Promise<unknown>>;
 
 /**
- * The answers take no press this long after the question has come to rest, so a tap meant for what
- * stood there before answers nothing: Firefox's own delay for this (security.dialog_enable_delay).
+ * The answers take no press until this long after the question has come to rest and the last press,
+ * so a tap meant for what stood there before answers nothing: Firefox's own delay for this (security.dialog_enable_delay).
  */
 const ANSWER_AFTER_MS = 1000;
 const ANSWERS = [
@@ -173,16 +173,24 @@ function SayCheck({
   useEffect(() => {
     if (step !== 'ask') return;
     let timer: ReturnType<typeof setTimeout>;
-    // A page still moving, by `intoSight` or by the finger, starts the time again.
+    // A page still moving starts the time again, and so does any press, so hurried ones never
+    // answer. Not Tab: it is how a keyboard gets to the buttons.
     const wait = () => {
       clearTimeout(timer);
       timer = setTimeout(() => setReady(true), ANSWER_AFTER_MS);
     };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Enter' || e.key === ' ') wait();
+    };
     wait();
     window.addEventListener('scroll', wait, true);
+    window.addEventListener('pointerdown', wait, true);
+    window.addEventListener('keydown', key, true);
     return () => {
       clearTimeout(timer);
       window.removeEventListener('scroll', wait, true);
+      window.removeEventListener('pointerdown', wait, true);
+      window.removeEventListener('keydown', key, true);
     };
   }, [step]);
 

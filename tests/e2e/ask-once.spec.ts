@@ -26,6 +26,9 @@ const ask = (page: Page) => page.getByRole('button', { name: 'Would they underst
 const understood = (page: Page) => page.getByText('Understood ✓ · Groq heard');
 const notQuite = (page: Page) => page.getByText('Not quite · Groq heard');
 const choiceSwitch = (page: Page) => page.getByRole('switch', { name: 'Feedback on what you say' });
+/** What the switch’s row in Settings says aloud. */
+const said = (page: Page) =>
+  page.locator('.settings__row', { has: choiceSwitch(page) }).getByRole('status');
 const couldnt = (page: Page) =>
   page
     .getByRole('alert')
@@ -356,7 +359,7 @@ test('in Settings, a choice that can’t be saved says so and stays off', async 
   const toggle = choiceSwitch(page);
   await expect(toggle).not.toBeChecked();
   await toggle.click();
-  await expect(page.getByText(/couldn[’']t (save|check)/i).first()).toBeVisible();
+  await expect(said(page)).toHaveText('Couldn’t save that. Try again.');
   await expect(toggle).not.toBeChecked();
   expect(choice.send_recordings).toBeNull();
 
@@ -384,7 +387,7 @@ test('in Settings, a save that can’t be checked never shows the switch off', a
   saving.mode = 'fail';
   reading.mode = 'fail';
   await toggle.click();
-  await expect(page.getByText(/it may be on/i)).toBeVisible();
+  await expect(said(page)).toContainText('it may be on');
   await expect(toggle).toBeChecked();
 });
 
@@ -568,6 +571,23 @@ test('the answers take only a press begun once the question has come to rest', a
   await no(page).click();
   await saved(false, false, false);
 
+  // Hurried Enters, and a tap beside the buttons, start the second again. Tab doesn’t.
+  await nextTake();
+  await yes(page).focus();
+  for (let i = 0; i < 6; i++) {
+    await page.clock.runFor(400);
+    await page.keyboard.press('Enter');
+  }
+  await page.clock.runFor(900);
+  await question(page).getByText('May your recordings').click();
+  await page.clock.runFor(900);
+  await expect(yes(page)).toBeDisabled();
+  await page.keyboard.press('Tab');
+  await atRest();
+  await yes(page).focus();
+  await page.keyboard.press('Enter');
+  await saved(false, false, false, true);
+
   // A press let go elsewhere leaves nothing behind: the next click answers at the first go.
   await nextTake();
   await yes(page).hover();
@@ -576,7 +596,7 @@ test('the answers take only a press begun once the question has come to rest', a
   await page.mouse.up();
   await atRest();
   await scriptClick();
-  await saved(false, false, false, true);
+  await saved(false, false, false, true, true);
 
   // Nor does a Space let go after the focus has left.
   await nextTake();
@@ -586,7 +606,7 @@ test('the answers take only a press begun once the question has come to rest', a
   await page.keyboard.up(' ');
   await atRest();
   await scriptClick();
-  await saved(false, false, false, true, true);
+  await saved(false, false, false, true, true, true);
 });
 
 test('a choice that can’t be read sends nothing and says so, even after a yes', async ({
@@ -855,13 +875,16 @@ for (const [answer, key] of [
     await expect(card(page, 1)).toBeVisible();
   });
 
-test('a tap meant for “Close enough”, as the question comes, answers nothing', async ({
+// The clock stands still from the question on, so the taps are exactly as far apart as said.
+test('hurried taps on where “Close enough” was answer nothing, until a second’s rest', async ({
   page,
   isMobile,
 }) => {
+  await page.clock.install();
   await page.setViewportSize({ width: 360, height: 640 });
   const choice = chose();
   const check = await onSayIt(page, choice);
+  const writes = choiceWrites(page);
   const reading = await onChoice(page, 'GET');
   reading.mode = 'hold';
   await record(page);
@@ -870,25 +893,31 @@ test('a tap meant for “Close enough”, as the question comes, answers nothing
   const box = await close.boundingBox();
   if (!box) throw new Error('no “Close enough” to aim for');
   const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-  const press = () => (isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y));
   const under = () =>
     page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.textContent, [x, y] as const);
 
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   reading.mode = 'pass';
   reading.release();
   await expect(question(page)).toBeVisible();
   // An answer has come to where the rating was.
   await expect.poll(under).toMatch(/send them|keep them here/);
-  await pastDoubleTap(page);
-  await press();
-  await pastDoubleTap(page);
-  expect(choice.send_recordings).toBeNull();
-  expect(check.count).toBe(0);
+  for (let i = 0; i < 8; i++) {
+    await page.clock.runFor(400);
+    if (isMobile) await page.touchscreen.tap(x, y);
+    else await page.mouse.click(x, y);
+  }
   await expect(question(page)).toBeVisible();
+  expect(writes).toEqual([]);
+  expect(check.count).toBe(0);
 
+  await page.clock.runFor(1100);
   await expect(yes(page)).toBeEnabled();
-  await press();
-  await expect.poll(() => choice.send_recordings).not.toBeNull();
+  if (isMobile) await yes(page).tap();
+  else await yes(page).click();
+  await expect.poll(() => choice.send_recordings).toBe(true);
+  await expect(understood(page)).toBeVisible();
+  expect(writes).toEqual([true]);
 });
 
 // A small phone and a common one.
