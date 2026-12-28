@@ -8,6 +8,8 @@ You run the work, never build ([Who hears what](SKILL.md#who-hears-what)). Handl
 
 **Changes to our own workflow go in as one batch a week** (Adam, 2026-12-28), each naming the number it should move; the next week's numbers decide if it stays. Only a red `dev`, a broken guard or a safety fault goes before. One that loosens a rule or a check waits for Adam.
 
+**At least four of five pieces merged in a week are for players** (Adam, 2026-12-28): count the week's merged pull requests into `dev` by whether a player sees the change or gets its repair, and send the front desk the number with the batch, for Adam. Under four of five, our own tools wait, but for the three exceptions above. It counts from the day the list of #1815 is in.
+
 ## Open a work session
 
 **The work session** is named in the front ask's `Session` line; if `none` or archived, the newest one `list_sessions` shows with the tag `waymark`, any `ask-` tag and no `part-` tag, not archived. Send an idle one on: `Ask <n> is next: claim it and go on.` Open another only when there is none, it said `ready for the next session`, or the hourly check replaces it.
