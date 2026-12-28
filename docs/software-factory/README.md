@@ -30,7 +30,7 @@ What fails goes back to Build. “Not right” from the owner goes back too, and
 
 **Who does it.** The owner talks to one chat, the front desk. The dispatcher opens the work chats and hands out the work. Each work chat has a machine of its own, a lead, and at most four agents beside it. The chats meet on GitHub, where the requests and the code are.
 
-**What keeps it good.** A watcher script looks at every work chat every five minutes and tells the dispatcher when one is stuck. Outside auditors ask of everything why it is needed, and what has no answer is cut. Blind judges compare two days of work without knowing which is which. Limits hold the tests, the team’s own tools and the releases a day *(being built)*.
+**What keeps it good.** A watcher script looks at every work chat every five minutes and tells the dispatcher when one is stuck. Outside auditors ask of everything why it is needed, and what has no answer is cut. Blind judges compare two days of work without knowing which is which. Limits hold the releases a day, and the tests and the team’s own tools *(being built)*.
 
 **Only the owner decides** what is built and what comes first, every release, money and sharing data, a new look, anything that can’t be undone, permissions and who is on the team, and any rule that gets looser.
 
@@ -133,7 +133,7 @@ A change only to documents or the team’s rules takes a shorter way: its review
 | Browser tests in one full run | 7,308 | At most 1,200 | Measured when it is in |
 | Machine minutes of one full run | 157 | At most 50 | Measured when it is in |
 | Machine minutes of tests on the shared code, in 40 hours | 9,756 | Only every three hours | Measured when it is in |
-| Minutes that finished work stood still for release notes, on December 26 | 1,219 | None | Measured when it is in |
+| Minutes that finished work stood still for release notes, on December 26 | 1,219 | None | Not measured: by design no piece waits |
 | The team’s own tools among finished changes, in two days | About 37 of 62 | At most one in five | Measured when it is in |
 | Test runs on GitHub for one finished change, on December 26 | 4.9 | 2.5 | 3.3 on December 28 |
 

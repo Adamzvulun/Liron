@@ -121,9 +121,7 @@ beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), 'why-'));
   repo = join(tmp, 'work');
   mkdirSync(join(repo, 'scripts'), { recursive: true });
-  // The last two hold the rules why-lost.ts reads from them.
-  for (const script of ['why-lost.ts', 'merge-when-green.sh', 'verdict-ok.sh'])
-    copyFileSync(resolve('scripts', script), join(repo, 'scripts', script));
+  copyFileSync(resolve('scripts/why-lost.ts'), join(repo, 'scripts', 'why-lost.ts'));
   spawnSync('git', ['init', '-q', '--bare', join(tmp, 'bare')], { env });
   git(['init', '-qb', 'dev']);
   git(['remote', 'add', 'origin', join(tmp, 'bare')]);

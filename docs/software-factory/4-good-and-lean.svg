@@ -328,8 +328,7 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <text x="944" y="838" class="b">release notes, on December 26</text>
 <text x="1330" y="827" class="b"><tspan class="s">1,219</tspan></text>
 <text x="1466" y="827" class="b">none</text>
-<use href="#built" x="1647" y="821" class="built"/>
-<text x="1660" y="827" class="b">measured when it is in</text>
+<text x="1660" y="827" class="b">not measured</text>
 <path d="M944 852H1856" class="hair"/>
 <text x="944" y="877" class="b">The team’s own tools among finished</text>
 <text x="944" y="899" class="b">changes, in two days</text>
