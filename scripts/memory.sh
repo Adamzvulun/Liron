@@ -15,9 +15,20 @@
 #   score                  one look, one line of history/scores.tsv (tabs): time, look, chat, length
 #                          of now.md, its stale lines, Adam’s messages heard in 48 hours, how many
 #                          aren’t in decisions.md, calls, tokens re-read. Exit as check, and 1 too
-#                          when the line, or what was committed, didn’t all go up.
+#                          when the line, or what was committed, didn’t all go up. It reads only the
+#                          last 100 MB of a log: calls and tokens count that part, and a part that
+#                          doesn’t reach back 48 hours is `unknown`.
 #   asked <right> <wrong> <missing>   the fact checker’s score, a line in the same log.
 #   dir                    prints the memory’s folder; fails if there is none.
+#   flight                 what now.md has under its `In flight` heading.
+#   saved <chat’s log> <mark>
+#                          exit 0 if clearing the chat loses nothing: now.md and decisions.md are
+#                          committed and as the memory’s repository has them, In flight isn’t empty
+#                          and differs from what <mark> kept of it when the chat was asked to write
+#                          it (keep-going.sh), and no message of Adam’s in that log is missing from
+#                          decisions.md. Else one line, exit 1. So too with a file `no-clearing` in
+#                          the memory, and where the last 100 MB of the log don’t reach back to the
+#                          chat’s last compaction (or its start).
 # What can’t be read is `unknown`, never fine.
 # Limits: `show` prints this checkout’s copy and doesn’t fetch first; now.md may be cut when the
 # ponytail rules are printed too, and says so.
@@ -183,6 +194,13 @@ show() {
     | ($head + $page + $mid + $fit.text + older(($all | length) - $fit.n)) | .[0:([$max - 1, 0] | max)]'
 }
 
+# A log only grows (a chat that clears itself lives on), so only its end is read.
+# shortcut: that end is read into memory whole; stream it if a look ever runs out of its time.
+TAIL=${MEMORY_LOG_BYTES:-100000000}
+cut_short() { [ "$(wc -c <"$1")" -gt "$TAIL" ]; }
+# A first line that was cut is skipped.
+log_end() { if cut_short "$1"; then tail -c "$TAIL" "$1" | tail -n +2; else cat "$1"; fi; }
+
 # What this chat’s log says: Adam’s messages of the last 48 hours, and the calls and tokens so far.
 # His are the rows with text and no mark of anything else, typed at once or queued while it worked.
 HEARD='def at: sub("\\.[0-9]+Z$"; "Z") | (try fromdateiso8601 catch null);
@@ -205,8 +223,9 @@ HEARD='def at: sub("\\.[0-9]+Z$"; "Z") | (try fromdateiso8601 catch null);
         and (.attachment | human) then row(.attachment.prompt)
       elif .type == "assistant" and (.message.usage | type) == "object"
       then {id: (.message.id // .uuid), n: (.message.usage.cache_read_input_tokens // 0)}
+      elif .type == "system" and .subtype == "compact_boundary" then {bound: true}
       else empty end]
-  | { said: [.[] | select(.said)] | unique_by([.said, .t]) | sort_by(.t),
+  | { bounded: any(.[]; .bound), said: [.[] | select(.said)] | unique_by([.said, .t]) | sort_by(.t),
       calls: [.[] | select(.id)] | group_by(.id) | map(map(.n) | max) }'
 
 # Of those messages, the ones decisions.md doesn’t hold, compared without case, punctuation, quote
@@ -234,6 +253,40 @@ chat() {
   echo "${id//[^A-Za-z0-9_-]/}"
 }
 
+# What stands under now.md’s In flight heading, down to the next heading as high; no blank lines.
+flight() {
+  awk '/^#+[ \t]/ { match($0, /^#+/); if (on && RLENGTH <= level) on = 0
+      if (!on && tolower($0) ~ /^#+[ \t]+in flight([^a-z]|$)/) { on = 1; level = RLENGTH; next } }
+    on && NF' "$memory/now.md"
+}
+
+saved() {
+  local branch data missing before now
+  [ ! -e "$memory/no-clearing" ] || { echo "clearing is switched off: the memory has a file no-clearing"; return 1; }
+  checkout || { echo "$memory is not a git checkout"; return 1; }
+  g cat-file -e HEAD:now.md 2>/dev/null && g cat-file -e HEAD:decisions.md 2>/dev/null &&
+    g diff --quiet HEAD -- now.md decisions.md 2>/dev/null ||
+    { echo "now.md or decisions.md isn’t committed"; return 1; }
+  [ -f "${2:-}" ] && before=$(cat "$2") ||
+    { echo "this chat wasn’t asked to write In flight before this compaction"; return 1; }
+  now=$(flight) && [ -n "$now" ] || { echo "now.md has nothing under In flight"; return 1; }
+  [ "$now" != "$before" ] || { echo "In flight isn’t written since the chat was asked to"; return 1; }
+  # Redirected: a fetch that outlives the caller's time limit must not hold the caller's pipe.
+  branch=$(g symbolic-ref -q --short HEAD) && remote fetch -q origin "$branch" >/dev/null 2>&1 ||
+    { echo "the memory’s repository can’t be reached"; return 1; }
+  g diff --quiet HEAD FETCH_HEAD -- now.md decisions.md ||
+    { echo "now.md or decisions.md isn’t pushed, or differs from the repository’s"; return 1; }
+  # A log with no call in it is not one this can read: a chat that compacts has made some.
+  [ -f "${1:-}" ] && data=$(jq -cn --rawfile log <(log_end "$1") "$HEARD") && jq -e '.calls != []' >/dev/null <<<"$data" ||
+    { echo "this chat’s log can’t be read"; return 1; }
+  # What Adam said since the last compaction must all be in the part read.
+  ! cut_short "$1" || jq -e .bounded >/dev/null <<<"$data" ||
+    { echo "this chat’s log can’t be read back to its last compaction"; return 1; }
+  missing=$(jq -r --rawfile old "$memory/decisions.md" "$UNSAVED" <<<"$data") ||
+    { echo "Adam’s messages can’t be compared with decisions.md"; return 1; }
+  [ -z "$missing" ] || { echo "Adam’s messages not in decisions.md: $(grep -c . <<<"$missing")"; return 1; }
+}
+
 # One line into the log, committed and pushed alone. Returns as push does.
 record() {
   local IFS=$'\t'
@@ -244,13 +297,19 @@ record() {
 }
 
 score() {
-  local sid=${CLAUDE_CODE_SESSION_ID:-} logs=() f data='' heard=unknown unsaved=unknown missing='' calls=unknown reread=unknown bad=0
+  local sid=${CLAUDE_CODE_SESSION_ID:-} logs=() f first since data='' heard=unknown unsaved=unknown missing='' calls=unknown reread=unknown bad=0
   look_at_pages
   if [[ $sid =~ ^[A-Za-z0-9-]+$ ]]; then
     for f in "$HOME"/.claude/projects/*/"$sid".jsonl; do [ ! -r "$f" ] || logs+=("$f"); done
   fi
-  # shortcut: the whole log is read into memory; stream it if a look ever runs out of its time.
-  [ ${#logs[@]} = 0 ] || data=$(jq -cn --rawfile log <(cat "${logs[@]}") "$HEARD") || data=''
+  [ ${#logs[@]} = 0 ] || data=$(jq -cn --rawfile log <(for f in "${logs[@]}"; do log_end "$f"; done) "$HEARD") || data=''
+  since=$(date -u -d '48 hours ago' +%FT%TZ)
+  for f in "${logs[@]}"; do
+    ! cut_short "$f" && continue
+    first=$(log_end "$f" | jq -Rrn 'first(inputs | fromjson? | objects | .timestamp | strings)' 2>/dev/null)
+    [[ -n $first && ! $first > $since ]] ||
+      unknown+="unknown: the end of this chat’s log that is read doesn’t reach back 48 hours, so older messages of Adam’s weren’t looked for"$'\n'
+  done
   if [ -z "$data" ]; then
     unknown+="unknown: this chat’s log can’t be read, so Adam’s messages weren’t looked for"$'\n'
   else
@@ -274,15 +333,18 @@ score() {
 }
 
 case "${1:-}" in
-check | save | show | score | asked | dir) ;;
-*) die 'usage: memory.sh check | save "<message>" | show <characters> | score | asked <right> <wrong> <missing> | dir' ;;
+check | save | show | score | asked | dir | flight | saved) ;;
+*) die 'usage: memory.sh check | save "<message>" | show <characters> | score | asked <right> <wrong> <missing> | dir | flight | saved <log> <mark>' ;;
 esac
 if [ ! -d "$memory" ]; then
   [ "$1" != dir ] || exit 1
+  [ "$1" != saved ] || { echo "there is no memory"; exit 1; }
   exit 0
 fi
 case $1 in
 dir) echo "$memory" ;;
+flight) flight ;;
+saved) saved "${2:-}" "${3:-}" ;;
 check)
   look_at_pages
   printf '%s' "$now_faults$old_faults$unknown"
