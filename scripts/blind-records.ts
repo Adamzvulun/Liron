@@ -156,8 +156,12 @@ const TITLES = {
   rounds: '## Rounds, piece by piece',
   waits: '## Waits for a place',
   found: '## Found after a merge (issues with a line “Brought by: #N”, and repairs that name one)',
+  notes: '## Release notes, and the finished pieces that stood still beside them',
 };
 type Section = keyof typeof TITLES;
+// why-lost's line on one release's notes, without which release and when; all else is kept.
+const NOTES =
+  /^#\d+ \([^)]*\), merged \d\d-\d\d \d\d:\d\d: (open \d+ min, \d+ finished piece\(s\) stood still: \d+ min of pieces for players, \d+ min of pieces players don’t see)(; \d+ of them an upper limit)$/;
 // why-lost's line under that heading when nobody wrote a fault down: unknown, not zero.
 const NONE_WRITTEN = /^(?:none$|only faults somebody wrote down )/;
 // Red dev's line on who brought it, and the part of it only a written `Brought by:` makes.
@@ -198,7 +202,13 @@ function parse(report: string) {
   const lines = report.split('\n').filter((l) => l && !l.startsWith('GitHub calls:'));
   if (!lines.shift()?.startsWith('Why time was lost, ')) throw new Error('not a why-lost report');
   const summary = { red: '', runs: '', reviews: '', waits: '' };
-  const sections: Record<Section, string[]> = { red: [], rounds: [], waits: [], found: [] };
+  const sections: Record<Section, string[]> = {
+    red: [],
+    rounds: [],
+    waits: [],
+    found: [],
+    notes: [],
+  };
   let at: Section | undefined;
   for (const line of lines) {
     if (line.startsWith('## ')) {
@@ -238,6 +248,9 @@ const median = (sorted: number[]) =>
  * most of them). Not half the largest: a run done twice in full would become the usual one. Under
  * ten runs that is the largest, as a lone full run among light ones must still count. A share of
  * the day’s own runs, so a dearer test suite doesn’t show.
+ * shortcut: a light run becomes the usual one when ten or more green full runs are all light but a
+ * tenth at most, and on a day of 10 to 19, two runs of twice a full one or more throw it off; judge by
+ * more than the 90th percentile if a day like that is to be compared.
  */
 function usual(lines: string[], m: ReturnType<typeof masker>) {
   const costs = lines
@@ -369,6 +382,11 @@ export function blind(days: [Day, Day]) {
     const has = read.map((r) => r.sections.rounds.some((l) => line.test(l)));
     return has[0] !== has[1];
   };
+  // A day with no notes, or with one not wholly known, can't be compared.
+  const notes = read.map((r) => r.sections.notes);
+  const whole = notes.every((l) => l.length && l.every((line) => NOTES.test(line)));
+  // Old saved reports lack the part: then there is nothing to leave out.
+  const noted = notes.some((l) => l.length);
   const units = read.map((r) => usual(r.sections.rounds, masker(r.day)));
   const out = {
     costs: lacks(MINUTES) || units.includes(0),
@@ -377,6 +395,7 @@ export function blind(days: [Day, Day]) {
     reviews: unknown('reviews'),
     waits: unknown('waits'),
     found: none[0] !== none[1] || named[0] !== named[1],
+    notes: noted && !whole,
   };
   const names = {
     costs: 'what runs cost',
@@ -385,6 +404,7 @@ export function blind(days: [Day, Day]) {
     reviews: 'reviews and plays',
     waits: 'waits for a place',
     found: 'faults found after a merge, and which merge brought each red',
+    notes: 'finished pieces beside release notes',
   };
   const left = (Object.keys(out) as (keyof typeof out)[])
     .filter((k) => out[k])
@@ -436,6 +456,14 @@ export function blind(days: [Day, Day]) {
             '',
             m.mask(TITLES.found.replace('#N', 'N')),
             ...sections.found.map((l) => m.mask(counted(l))).sort(),
+          ]),
+      ...(out.notes || !noted
+        ? []
+        : [
+            '',
+            TITLES.notes,
+            // Upper limits are where no verdicts were kept, which would date the day.
+            ...sections.notes.map((l) => l.replace(NOTES, out.reviews ? '$1' : '$1$2')).sort(),
           ]),
       ...(extra === undefined
         ? []

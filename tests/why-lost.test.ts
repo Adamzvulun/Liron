@@ -121,7 +121,9 @@ beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), 'why-'));
   repo = join(tmp, 'work');
   mkdirSync(join(repo, 'scripts'), { recursive: true });
-  copyFileSync(resolve('scripts/why-lost.ts'), join(repo, 'scripts', 'why-lost.ts'));
+  // The last two hold the rules why-lost.ts reads from them.
+  for (const script of ['why-lost.ts', 'merge-when-green.sh', 'verdict-ok.sh'])
+    copyFileSync(resolve('scripts', script), join(repo, 'scripts', script));
   spawnSync('git', ['init', '-q', '--bare', join(tmp, 'bare')], { env });
   git(['init', '-qb', 'dev']);
   git(['remote', 'add', 'origin', join(tmp, 'bare')]);
@@ -561,5 +563,125 @@ describe('why-lost.ts', () => {
     expect(r.out).not.toContain('Red dev: 0');
     // The rest is still said.
     expect(r.out).toContain('#31 full waited 10 min');
+  });
+});
+
+describe('why-lost.ts, what stood still beside a release’s notes (#1750)', () => {
+  const put = (path: string, text: string) => {
+    mkdirSync(join(repo, path, '..'), { recursive: true });
+    writeFileSync(join(repo, path), text);
+  };
+  const commit = (path: string, text: string, hm: string) => {
+    put(path, text);
+    git(['add', path]);
+    git(['commit', '-qm', path], undefined, epoch(hm));
+    return git(['rev-parse', 'HEAD']);
+  };
+  const version = (v: string) => JSON.stringify({ type: 'module', version: v });
+  /** A branch of one commit a file, squash-merged into dev; `update` takes dev in first. */
+  const branch = (n: number, commits: [string, string, string][], update = false) => {
+    git(['checkout', '-qb', `claude/${n}`, 'dev']);
+    const own = commits.map(([path, text, hm]) => commit(path, text, hm));
+    if (update) {
+      git(['checkout', '-q', 'dev']);
+      commit(`docs/moved-${n}.md`, 'x', '09:00');
+      git(['checkout', '-q', `claude/${n}`]);
+      git(['merge', '-q', '--no-ff', '-m', 'Merge dev', 'dev'], undefined, epoch('11:45'));
+    }
+    const head = git(['rev-parse', 'HEAD']);
+    git(['checkout', '-q', 'dev']);
+    git(['merge', '-q', '--squash', `claude/${n}`]);
+    git(['commit', '-qm', `#${n}`]);
+    return { n, own: own.at(-1) ?? '', head, merge: git(['rev-parse', 'HEAD']) };
+  };
+  type Branch = ReturnType<typeof branch>;
+  let made: Branch[] = [];
+  let merged: [string, unknown] = ['', null];
+  let runs: [string, unknown][] = [];
+  const of = (n: number) => made.find((b) => b.n === n) as Branch;
+
+  beforeAll(() => {
+    git(['checkout', '-q', 'dev']);
+    commit('package.json', version('1.0.0'), '00:10');
+    made = [
+      // The notes join a fix that was open: the version comes at 10:00.
+      branch(60, [
+        ['src/fix.ts', 'x', '08:00'],
+        ['package.json', version('1.1.0'), '10:00'],
+      ]),
+      branch(61, [['src/a.tsx', 'x', '07:00']]),
+      branch(62, [['docs/b.md', 'x', '07:00']], true),
+      branch(63, [['src/c.ts', 'x', '07:00']]),
+      branch(64, [['tests/d.test.ts', 'x', '07:00']]),
+    ];
+    git(['push', '-q', 'origin', 'dev']);
+    const at = (n: number, hm: string) =>
+      pull(n, of(n).merge, hm, {
+        head: { ref: `claude/${n}`, sha: of(n).head, repo: { full_name: 'Adamzvulun/Liron' } },
+      });
+    merged = [
+      'pulls?state=all',
+      [at(60, '12:00'), at(61, '11:00'), at(62, '14:00'), at(63, '09:30'), at(64, '11:00')],
+    ];
+    const run = (id: number, n: number, hm: string, check = 'all checks') => {
+      runs.push([`actions/runs/${id}/jobs`, { jobs: [job(id * 10, check, 'success', hm)] }]);
+      return { ...ci(id, of(n).own, 'success', hm), head_branch: `claude/${n}` };
+    };
+    runs = [];
+    const all = [
+      // A draft’s green run doesn’t finish a piece.
+      run(610, 61, '08:00', 'draft checks'),
+      run(611, 61, '09:00'),
+      run(612, 61, '10:55'),
+      // Run on its own commit, before dev was taken in.
+      run(621, 62, '11:30'),
+      run(631, 63, '09:00'),
+      run(641, 64, '10:00'),
+    ];
+    runs.push(['runs?event=pull_request&created=', { workflow_runs: all }]);
+    const pass = (n: number, hm: string) =>
+      JSON.stringify({
+        ...{ v: 1, agent: 'reviewer', sha: of(n).own, pass: true, start: null },
+        ...{ end: time(hm), kinds: [] },
+      });
+    // #61 changes what players see, so it needs a play too: its review alone says nothing.
+    put('.git/waymark-verdicts/log', `${pass(61, '10:45')}\n${pass(64, '10:30')}\n`);
+  });
+  afterAll(() => rmSync(join(repo, '.git', 'waymark-verdicts'), { recursive: true, force: true }));
+  // The first describe’s verdicts are on a commit no piece here has.
+  const told = (...more: [string, unknown][]) =>
+    report([...more, merged, ...runs, [`commits/${draftSha}/pulls`, []], ...routes]);
+  const line = (out: string) => /^#60 \(.*$/m.exec(out)?.[0];
+
+  it('counts each piece’s minutes inside the time the notes were open', () => {
+    const r = told();
+    // #61: 10:00 (the version) to 11:00. #62: 11:30 to 12:00. #63: merged before. #64: from its
+    // review, 10:30, to 11:00.
+    expect(line(r.out), r.out).toBe(
+      '#60 (1.1.0), merged 12-20 12:00: open 120 min, 3 finished piece(s) stood still: 60 min of pieces for players, 60 min of pieces players don’t see; 2 of them an upper limit',
+    );
+    expect(r.out).not.toContain('## Not read');
+  });
+  it('says unknown, and no 0, for a piece with no green full run', () => {
+    const r = told([
+      'actions/runs/621/jobs',
+      { jobs: [job(6210, 'draft checks', 'success', '11:30')] },
+    ]);
+    expect(line(r.out), r.out).toContain(
+      '2 finished piece(s) stood still: 60 min of pieces for players, 30 min of pieces players don’t see; 1 of them an upper limit; unknown for #62',
+    );
+  });
+  it('says unknown when the notes’ own commits can’t be read', () => {
+    const [path, pulls] = merged as [string, ReturnType<typeof pull>[]];
+    const gone = pulls.map((p) =>
+      p.number === 60 ? { ...p, head: { ...p.head, sha: '9'.repeat(40) } } : p,
+    );
+    const r = told([path, gone]);
+    expect(line(r.out), r.out).toBe('#60 (1.1.0), merged 12-20 12:00: unknown');
+    expect(r.out).toContain('the release notes #60:');
+    expect(r.status).toBe(2);
+  });
+  it('says so when no notes were merged', () => {
+    expect(report(routes).out).toContain('no release’s notes were merged in this time');
   });
 });
