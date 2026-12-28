@@ -172,7 +172,6 @@ text{font-family:Inter,Arial,sans-serif;font-size:17px;fill:#22272e}
 <path d="M271.9 223H412.1L420 241L412.1 259H271.9L264 241Z" class="auto"/>
 <text x="342" y="247" class="sc">Planted bugs</text>
 <text x="444" y="236" class="b">puts in small bugs, which the tests must catch.</text>
-<use href="#built" x="431" y="252.1" class="built"/>
 <text x="444" y="258" class="b">Only where the change can matter.</text>
 <path d="M64 272H872" class="hair"/>
 <text x="64" y="309" class="s">Every five minutes</text>

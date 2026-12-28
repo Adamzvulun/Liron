@@ -44,17 +44,17 @@ What fails goes back to Build. “Not right” from the owner goes back too, and
 | 2 Saved | The front desk saves the owner’s exact words. Oldest first; only the owner moves one up. | A request on GitHub, with its place in line | At once: the plan doesn’t wait for its turn | |
 | 3 Plan | The front desk or a lead writes one page, notes the choices made, and splits it into small tasks. | What users will see, what proves it, what is left out | It is the oldest request that isn’t waiting for the owner | None yet. A script refuses to build what has no plan. |
 | 4 Build | The team, each task in a copy of its own. If users will see it, the tester writes the test steps first. Then the builder writes the code. | A draft change: code with its tests | The quick checks pass, and it is sent to GitHub | On the team’s machine: the quick checks, and the browser tests of that part of the app. |
-| 5 Checks | GitHub tests the draft by itself. | All tests pass, or what failed | All pass | On GitHub: code and database tests, the changed browser tests five times each, and small planted bugs, which the tests must catch. Those bugs, and the tests of the team’s own tools, only where the change can matter *(being built)*. |
-| 6 Review | The reviewer reads exactly this version with fresh eyes: is it right, safe and tested? It starts beside the checks, not after them *(being built)*. | A pass, or a list of findings | It is a pass | Only one that settles a doubt. |
-| 7 Play | The tester uses it in the real app, on a phone and a computer screen, if users will see the change. | A pass, or what broke and how to see it | It is a pass | None: GitHub runs them *(being built)*. |
-| 8 Merge gate | A script asks: did the review, the play, if users will see it, and the full run of tests pass on exactly this version? | The change is in the shared code | Every answer is yes | On GitHub, the full run: code, database and browser tests; the code tests again if the shared code moved on. At most 1,200 browser tests, no repeats of the draft’s *(being built)*. |
+| 5 Checks | GitHub tests the draft by itself. | All tests pass, or what failed | All pass | On GitHub: code and database tests, the changed browser tests five times each, and small planted bugs, which the tests must catch. Those bugs, and the tests of the team’s own tools, only where the change can matter. |
+| 6 Review | The reviewer reads exactly this version with fresh eyes: is it right, safe and tested? It starts beside the checks, not after them. | A pass, or a list of findings | It is a pass | Only one that settles a doubt. |
+| 7 Play | The tester uses it in the real app, on a phone and a computer screen, if users will see the change. | A pass, or what broke and how to see it | It is a pass | None: GitHub runs them. |
+| 8 Merge gate | A script asks: did the review, the play, if users will see it, and the full run of tests pass on exactly this version? | The change is in the shared code | Every answer is yes | On GitHub, the full run: code, database and browser tests; the code tests again if the shared code moved on. No repeats of the draft’s. At most 1,200 browser tests *(being built)*. |
 | 9 Test site | The test site shows the shared code. If a test fails there, only a repair may go in, within 30 minutes. | The front desk’s report, with a link to try | All tests pass | On GitHub: every test, on phone and computer, every three hours if something changed, and before a release *(being built)*. |
 | 10 Release? | The owner decides. Nothing is released without a yes. At most one a day, unless something is broken for users *(being built)*. | A yes, or “not right” | It is a yes | |
 | 11 Live | A lead writes the release notes. A backup of users’ data is made before it goes live. The release is made in a copy of its own, so that other work goes on *(being built)*. | Released to users | Done: it is live | On GitHub: every test, on phone and computer. Then a review and a play once more. |
 
 What fails in steps 5 to 9 goes back to step 4. If the owner says “not right” in step 10, it goes back to step 4 too, and the correction becomes a new rule or check.
 
-A change only to documents or the team’s rules takes a shorter way: its review runs beside the tests. The gate asks the same of it.
+A change only to documents or the team’s rules takes a shorter way: its full run starts without waiting for the draft’s checks or the review. The gate asks the same of it.
 
 ## 3. The team
 
@@ -99,7 +99,7 @@ A change only to documents or the team’s rules takes a shorter way: its review
 | How often | Who | What it does |
 |---|---|---|
 | Every change | Merge gate | Lets nothing in without passed tests, a review and, if users will see it, a play. |
-| Every change | Planted bugs | Puts in small bugs, which the tests must catch. Only where the change can matter *(being built)*. |
+| Every change | Planted bugs | Puts in small bugs, which the tests must catch. Only where the change can matter. |
 | Every five minutes | Watcher script | Sees who is stuck or silent, and if the shared code fails a test. Then it wakes the dispatcher. |
 | Every four hours *(being built)* | Dispatcher | Looks at what stands still and why. It wakes, corrects or replaces a chat. |
 | Every week | Backup | Keeps a locked copy of users’ data. One is made before every release, too. |
@@ -145,10 +145,7 @@ Machine minutes are the time of all of GitHub’s computers, added up. A browser
 |---|---|
 | Every test on the shared code every three hours, and before a release | After every change that goes in |
 | At most one release a day, made in a copy of its own | No limit, and changes for users wait while the release notes are finished |
-| The review beside the checks | It starts when the checks have passed |
-| Planted bugs and tests of the team’s own tools only where the change can matter | On every change |
-| The tester runs no browser tests again | The tester also runs those near the change |
-| At most 1,200 browser tests in a full run, no repeats of the draft’s | No limit, and the changed ones run five times again |
+| At most 1,200 browser tests in a full run | No limit |
 | The dispatcher’s look every four hours | Every hour |
 | One batch of changes to the factory a week, and at least four of five changes for users | At most one change to the factory a day |
 | A limit on the size of the team’s own tools | None |
