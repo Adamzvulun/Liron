@@ -1,3 +1,4 @@
+import { PostgrestClient } from '@supabase/postgrest-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { supabaseSendChoice } from './speech.ts';
 import { subjectApi } from './progress/subjectApi.ts';
@@ -54,6 +55,28 @@ describe('supabaseSendChoice', () => {
     const { choice } = fake({ error: { message: 'no' } });
     await expect(choice.read()).rejects.toThrow('no');
     await expect(choice.save(false)).rejects.toThrow('no');
+  });
+
+  it('takes back a save it gives up on, so it isn’t sent late', async () => {
+    own.session = { user: { id: 'me' } };
+    const giveUp = new AbortController();
+    const after = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(giveUp.signal);
+    let sent: AbortSignal | undefined;
+    const db = new PostgrestClient('http://db.test', {
+      fetch: (_, init) =>
+        new Promise((_, reject) => {
+          sent = init?.signal ?? undefined;
+          sent?.addEventListener('abort', () => reject(new DOMException('gone', 'AbortError')));
+        }),
+    });
+    const save = supabaseSendChoice(db as never).save(true);
+    const failed = expect(save).rejects.toThrow('Couldn’t save');
+    await vi.waitFor(() => expect(sent).toBeDefined());
+    expect(after).toHaveBeenCalledWith(10_000);
+    giveUp.abort();
+    await failed;
+    expect(sent?.aborted).toBe(true);
+    after.mockRestore();
   });
 
   it('reaches a subject through its api, and rejects with no database', async () => {

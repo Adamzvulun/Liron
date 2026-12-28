@@ -300,7 +300,7 @@ const VOLUMES: [Volume, string][] = [
 
 const RECORDINGS = 'Feedback on what you say';
 const RECORDINGS_NOTE =
-  'Sends words and phrases to Groq, in the US. The inn and songs say so themselves.';
+  'On Say it cards, sends a recording of your voice to Groq, in the US, each time you stop. The inn and songs are separate, and say so themselves.';
 
 /** The answer about recordings (#1791): on for yes, off for no or not asked. */
 function RecordingsRow({ choice }: { choice: SendChoice }) {

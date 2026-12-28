@@ -359,6 +359,44 @@ test('in Settings, a choice that can’t be saved says so and stays off', async 
   await expect(toggle).toBeChecked();
 });
 
+test('in Settings, a save that can’t be checked never shows the switch off', async ({ page }) => {
+  const choice = chose(true);
+  await signedIn(page, [], [], null, [], { recordings: choice });
+  const saving = await onChoice(page, 'PATCH');
+  const reading = await onChoice(page, 'GET');
+  await page.goto('/settings');
+  const toggle = choiceSwitch(page);
+  await expect(toggle).toBeChecked();
+  saving.mode = 'fail';
+  reading.mode = 'fail';
+  await toggle.click();
+  await expect(page.getByText(/it may be on/i)).toBeVisible();
+  await expect(toggle).toBeChecked();
+});
+
+test('in Settings, a save that landed with its answer lost isn’t called failed', async ({
+  page,
+}) => {
+  const choice = chose(true);
+  await signedIn(page, [], [], null, [], { recordings: choice });
+  await page.route('**/rest/v1/profiles?*', (route) => {
+    const r = route.request();
+    if (r.method() !== 'PATCH' || !r.postData()?.includes('send_recordings'))
+      return route.fallback();
+    choice.send_recordings = false;
+    return route.fulfill({ status: 500, json: { message: 'no' } });
+  });
+  await page.goto('/settings');
+  const toggle = choiceSwitch(page);
+  await expect(toggle).toBeChecked();
+  const read = choiceRead(page);
+  await toggle.click();
+  await read;
+  await expect(toggle).not.toHaveAttribute('aria-busy');
+  await expect(toggle).not.toBeChecked();
+  await expect(page.getByText(/couldn[’']t (save|check)/i)).toHaveCount(0);
+});
+
 test('an answer that can’t be saved sends nothing and says so', async ({ page }) => {
   const choice = chose();
   const check = await onSayIt(page, choice);
@@ -417,12 +455,15 @@ test('recording again while the yes is being saved never sends the old take', as
   await record(page);
   await answerWith(page, yes);
   await again(page);
+  await pastDoubleTap(page); // long enough for a read that didn’t wait for the save
   const saved = page.waitForResponse((r) => r.request().method() === 'PATCH');
   saving.mode = 'pass';
   saving.release();
   await saved;
+  // The take made while it was being saved waited for the save, and goes.
+  await expect(understood(page)).toBeVisible();
   await pastDoubleTap(page);
-  expect(await sentTakes(page)).not.toContain(1);
+  expect(await sentTakes(page)).toEqual([2]);
   await expect.poll(() => choice.send_recordings).toBe(true);
 
   await again(page);
@@ -466,6 +507,28 @@ test('recording again while the choice is being read sends only the new take', a
   reading.release();
   await expect(understood(page)).toBeVisible();
   await pastDoubleTap(page);
+  expect(await sentTakes(page)).toEqual([2]);
+});
+
+test('a take being replaced isn’t sent when its read comes back', async ({ page }) => {
+  const check = await onSayIt(page, chose(true));
+  const reading = await onChoice(page, 'GET');
+  reading.mode = 'hold';
+  const first = page.waitForRequest((r) => r.url().includes('send_recordings'), SOON);
+  await record(page);
+  await first;
+  await pastDoubleTap(page);
+  await page.getByRole('button', { name: '● Record again' }).click();
+  await expect(page.getByRole('button', { name: '■ Stop' })).toBeVisible();
+  const read = choiceRead(page);
+  reading.mode = 'pass';
+  reading.release();
+  await read;
+  await pastDoubleTap(page);
+  expect(check.count).toBe(0);
+
+  await page.getByRole('button', { name: '■ Stop' }).click();
+  await expect(understood(page)).toBeVisible();
   expect(await sentTakes(page)).toEqual([2]);
 });
 

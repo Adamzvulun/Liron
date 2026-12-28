@@ -51,7 +51,7 @@ Spoken Palestinian Arabic is learned here, the letters first and then the words.
 - **The fountain:** Hear a sound and pick the letter that makes it. Your ears learn the letters as your eyes do.
 - **The echo well:** Tell two easy-to-mix-up sounds apart, or try Hear it: whole sentences with no text, once you have passed a chapter.
 - **The storyteller:** Read short words made of the letters you know.
-- **Coffee corner:** Everyday phrases, a few at a time, for greeting people and getting by.
+- **Coffee corner:** Everyday phrases, a few at a time, for greeting people and getting by. On a Say it card, Waymark asks once whether your recordings may go to Groq to be written down, and Settings can change your answer.
 
 ## The Guidebook (§3.5)
 
