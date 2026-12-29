@@ -218,14 +218,19 @@ export function useDecorating({
     setSay('');
   };
 
+  // Said under a tray with pieces in it too: some of yours may be left out of it.
+  const unoffered =
+    away.size > 0 && roofUnread
+      ? `Your roof ${roofUnread === 'loading' ? 'is still being read' : 'couldn’t be read'}, so what may be up there isn’t offered.`
+      : '';
+
   const emptyTray =
     mine.size === 0
       ? 'No furniture yet. The Market sells it, and chests hold some.'
-      : away.size > 0 && roofUnread
-        ? `Your roof ${roofUnread === 'loading' ? 'is still being read' : 'couldn’t be read'}, so what may be up there isn’t offered.`
-        : away.size > 0
+      : unoffered ||
+        (away.size > 0
           ? `Everything else you own is ${where === 'roof' ? 'downstairs' : 'up on the roof'}.`
-          : `Everything you own is ${where === 'roof' ? 'on the roof' : 'in the room'}.`;
+          : `Everything you own is ${where === 'roof' ? 'on the roof' : 'in the room'}.`);
 
   return {
     styles,
@@ -243,6 +248,7 @@ export function useDecorating({
     shown: held?.at ? with_(held.at) : draft,
     tray,
     emptyTray,
+    unoffered,
     pickUp,
     fromTray,
     setDown,
