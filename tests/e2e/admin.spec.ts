@@ -610,6 +610,11 @@ test('the Test tab asks before it replaces your own progress, saves only yours, 
         .slice(before)
         .map((c) => c.p_subject),
     ).toEqual(['morse', 'arabic']);
+    // In the same visit: the button goes with the samples, and the keyboard stays in the room.
+    await pastDoubleTap(page);
+    await page.getByRole('button', { name: 'Take the samples away' }).press('Enter');
+    await expect(page.getByRole('status').filter({ hasText: 'samples are gone' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Unlock everything' })).toBeFocused();
     await page.goto('/signal-tower?open=far');
     await expect(page.getByRole('heading', { name: 'The Far Station' })).toBeVisible();
     await expect(page.getByText('Opens once you’ve passed the Lamp Signal.')).toHaveCount(0);
@@ -1359,13 +1364,19 @@ const mailAxe = async (page: Page) => {
 test('a message is read, answered and closed by keyboard; the badge and Home follow', async ({
   page,
 }) => {
-  const seen = await mailRoom(page, [
+  const rows = [
     mail('m1', 'Dana', 'It froze.\nTwice.'),
     mail('m2', 'Lee', '<img src=x onerror="window.pwned=1"> https://example.com'),
-  ]);
+  ];
+  const seen = await mailRoom(page, rows);
   const closes: unknown[] = [];
   await page.route('**/rest/v1/rpc/admin_close_message', (route) => {
     closes.push(route.request().postDataJSON());
+    // The server keeps it closed, for a later read.
+    Object.assign(rows[0] as object, {
+      closed_at: '2027-03-05T10:00:00Z',
+      answer: 'Fixed in the next one.',
+    });
     return route.fulfill({ status: 204, body: '' });
   });
   await page.goto('/admin');
@@ -1402,7 +1413,31 @@ test('a message is read, answered and closed by keyboard; the badge and Home fol
   await mailAxe(page);
   await page.getByRole('tab', { name: 'Home' }).click();
   await expect(page.getByRole('button', { name: /Message waiting/ })).toBeVisible();
-  expect(seen.loads).toBe(1);
+  // Once on opening, once on coming back: nothing else asks.
+  await expect.poll(() => seen.loads).toBe(2);
+  // A message and a request come in meanwhile: coming back to Home reads them too (#1415).
+  await pastDoubleTap(page);
+  await page.getByRole('tab', { name: 'Health' }).click();
+  rows.push(mail('m3', 'Noa', 'A new one.'));
+  await page.route('**/rest/v1/rpc/admin_requests', (route) =>
+    route.fulfill({
+      json: [
+        {
+          id: 'r1',
+          name: 'Kim',
+          email: 'k@x.com',
+          learn: null,
+          created_at: '2027-03-01T10:00:00Z',
+        },
+      ],
+    }),
+  );
+  await pastDoubleTap(page);
+  await page.getByRole('tab', { name: 'Home' }).click();
+  await expect(page.getByRole('button', { name: /Messages waiting/ })).toBeVisible();
+  await expect(page.getByRole('button', { name: /Request waiting/ })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'People 3 waiting' })).toBeVisible();
+  expect(seen.loads).toBe(3);
 });
 
 test('a close that fails keeps the answer; signed out says so; a double tap sends once', async ({
