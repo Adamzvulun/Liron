@@ -90,8 +90,8 @@ async function toCorner(page: Page) {
 }
 
 /** A player with this choice, on the first Say it card. */
-async function onSayIt(page: Page, choice = chose()) {
-  await signedIn(page, [], [], null, GREETINGS, { recordings: choice });
+async function onSayIt(page: Page, choice = chose(), writes: unknown[] = []) {
+  await signedIn(page, writes, [], null, GREETINGS, { recordings: choice });
   const check = await fakeCheck(page);
   await toCorner(page);
   return check;
@@ -397,6 +397,41 @@ test('a take replaced or left while the choice is being read is never sent', asy
   await readBack();
   expect(check.count).toBe(1);
   await expect(page.getByText('Groq heard')).toHaveCount(0);
+});
+
+test('a yes that reaches the server after a saved no leaves the no', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the same on both');
+  test.slow(); // the save's own 10 s
+  const choice = chose();
+  const arrived: unknown[] = []; // every write of the profile that reached the database
+  const check = await onSayIt(page, choice, arrived);
+  const saving = await onChoice(page, 'PATCH');
+  saving.mode = 'hold';
+  await record(page);
+  await answerWith(page, yes);
+  // Let through while still waited for, after a no from another device: not saved, and said.
+  await pastDoubleTap(page);
+  Object.assign(choice, { send_recordings: false, send_recordings_turn: 1 });
+  saving.release();
+  await expect(couldnt(page)).toBeVisible();
+  expect(choice.send_recordings).toBe(false);
+
+  // Given up on after 10 s, and let through after a no from this card.
+  arrived.length = 0;
+  choice.send_recordings = null; // so that the card asks again
+  await again(page);
+  await answerWith(page, yes);
+  await expect(couldnt(page)).toBeVisible({ timeout: 15_000 });
+  saving.mode = 'pass';
+  await again(page);
+  await answerWith(page, no);
+  await expect.poll(() => choice.send_recordings).toBe(false);
+  saving.release();
+  await expect
+    .poll(() => arrived)
+    .toContainEqual(expect.objectContaining({ send_recordings: true }));
+  expect(choice.send_recordings).toBe(false);
+  expect(check.count).toBe(0);
 });
 
 /** What each save of the choice asked for, in order. */
