@@ -144,10 +144,12 @@ test.describe('invite links (ADR 0052)', () => {
     let joined: object = { error: 'email-taken' };
     let down = false;
     let checks = 0;
-    await page.route('**/api/join', (route) => {
+    let held = Promise.resolve();
+    await page.route('**/api/join', async (route) => {
       if (route.request().postDataJSON().action !== 'check')
         return route.fulfill({ status: 'error' in joined ? 409 : 200, json: joined });
       checks++;
+      await held;
       return down
         ? route.abort('internetdisconnected')
         : route.fulfill({ json: { open, from: 'Adam' } });
@@ -175,7 +177,13 @@ test.describe('invite links (ADR 0052)', () => {
     await expect(page.getByRole('button', { name: 'Go to sign in' })).toBeVisible();
     down = false;
     await page.context().setOffline(false);
+    // The answer is held until the page has said it is asking.
+    let answer = () => {};
+    held = new Promise<void>((done) => (answer = done));
     await again.click();
+    await expect(page.getByText('Checking your invite…')).toBeVisible();
+    await expect(again).toHaveCount(0);
+    answer();
     await expect(page.getByText('Adam invited you to Waymark.')).toBeVisible();
     const create = page.getByRole('button', { name: 'Create account' });
     await fill(page);
