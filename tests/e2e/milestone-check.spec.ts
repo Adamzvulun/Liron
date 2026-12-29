@@ -150,7 +150,7 @@ async function right(check: Locator) {
 }
 
 test.describe('the check, pressed in a hurry (#1700)', () => {
-  test('a double tap on a choice answers one word (14)', async ({ page }) => {
+  test('a double tap on a choice answers one word (14)', { tag: '@phone' }, async ({ page }) => {
     const { choices, kicker } = await atTheWords(page);
     const [x, y] = await spot(choices.first());
     await press(page, x, y);
@@ -165,40 +165,42 @@ test.describe('the check, pressed in a hurry (#1700)', () => {
     await expect(kicker).toHaveText('Read · 4 of 6');
   });
 
-  test('presses on the last word while its save is on the way save it once (14)', async ({
-    page,
-  }) => {
-    const saved: Saved[] = [];
-    const { check, kicker } = await atTheWords(page, saved);
-    const held: (() => void)[] = [];
-    let free = false;
-    await page.route('**/rest/v1/rpc/save_milestone_check', async (route) => {
-      if (!free) await new Promise<void>((go) => held.push(go));
-      await route.fallback();
-    });
-    for (let n = 1; n < 6; n++) {
-      await expect(kicker).toHaveText(`Read · ${n} of 6`);
-      await (await right(check)).click();
+  test(
+    'presses on the last word while its save is on the way save it once (14)',
+    { tag: '@phone' },
+    async ({ page }) => {
+      const saved: Saved[] = [];
+      const { check, kicker } = await atTheWords(page, saved);
+      const held: (() => void)[] = [];
+      let free = false;
+      await page.route('**/rest/v1/rpc/save_milestone_check', async (route) => {
+        if (!free) await new Promise<void>((go) => held.push(go));
+        await route.fallback();
+      });
+      for (let n = 1; n < 6; n++) {
+        await expect(kicker).toHaveText(`Read · ${n} of 6`);
+        await (await right(check)).click();
+        await aMoment(page);
+      }
+      await expect(kicker).toHaveText('Read · 6 of 6');
+      const [x, y] = await spot(await right(check));
+      // A double tap, then a slower press: nothing seems to have happened yet.
+      await press(page, x, y);
+      await page.waitForTimeout(100);
+      await press(page, x, y);
+      await page.waitForTimeout(600);
+      await press(page, x, y);
+      await expect.poll(() => held.length).toBeGreaterThan(0);
+      free = true;
+      for (const go of held.splice(0)) go();
+      const end = check.getByText(/^Finished/);
+      await expect(end).toBeVisible();
       await aMoment(page);
-    }
-    await expect(kicker).toHaveText('Read · 6 of 6');
-    const [x, y] = await spot(await right(check));
-    // A double tap, then a slower press: nothing seems to have happened yet.
-    await press(page, x, y);
-    await page.waitForTimeout(100);
-    await press(page, x, y);
-    await page.waitForTimeout(600);
-    await press(page, x, y);
-    await expect.poll(() => held.length).toBeGreaterThan(0);
-    free = true;
-    for (const go of held.splice(0)) go();
-    const end = check.getByText(/^Finished/);
-    await expect(end).toBeVisible();
-    await aMoment(page);
-    expect(saved).toEqual([{ subject: 'arabic', answers: [1, 1, 1, 1, 1, 1], probe: 100 }]);
-    // One was saved, so the end still points at the ledger.
-    await expect(end).toContainText('on the ledger');
-  });
+      expect(saved).toEqual([{ subject: 'arabic', answers: [1, 1, 1, 1, 1, 1], probe: 100 }]);
+      // One was saved, so the end still points at the ledger.
+      await expect(end).toContainText('on the ledger');
+    },
+  );
 
   test('the Long Copy answered while its save is on the way saves once, and stays (14)', async ({
     page,

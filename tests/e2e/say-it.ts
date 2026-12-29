@@ -26,6 +26,8 @@ export async function toSayIt(page: Page) {
   await pastDoubleTap(page);
   await page.getByRole('button', { name: '■ Stop' }).click();
   await expect(page.getByRole('button', { name: '▶ You' })).toBeVisible();
+  // Long enough for a take sent by itself to have left, before the card goes.
+  await pastDoubleTap(page);
   await expect(page.getByRole('button', { name: 'Would they understand me?' })).toBeHidden();
   for (let i = 0; i < 14; i++) await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Start practice' }).click();

@@ -169,6 +169,9 @@ test.describe('the Caravanserai courtyard (#42, #43)', () => {
       await page.getByRole('button', { name: 'Next' }).click();
     }
     await expect(page.getByText(/^\d+%$/)).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'The Painted Sign', exact: true }),
+    ).toBeFocused();
     await expect.poll(() => calls.some((c) => c.rpc === 'save_subject_state')).toBe(true);
     const saved = calls.find((c) => c.rpc === 'save_subject_state')?.args as {
       p_state: { guest: boolean; sessions: number };
@@ -238,7 +241,7 @@ test.describe('the slate (#41)', () => {
   test(
     'trace and write the letters you’ve met, and the writing is rated',
     { tag: '@phone' },
-    async ({ page }) => {
+    async ({ page, browserName }) => {
       const calls: SubjectCall[] = [];
       const met = ['letter:alef', 'letter:beh', 'letter:teh', 'letter:noon', 'letter:yeh'];
       await signedIn(
@@ -260,27 +263,30 @@ test.describe('the slate (#41)', () => {
       await expect.poll(() => solid(first)).toBeGreaterThan(0);
       await clear.click();
       await expect.poll(() => solid(first)).toBe(0);
-      // A second finger or a resting palm draws nothing (#1329): one writes down the left side,
-      // another lands on the right and slides.
-      const cdp = await page.context().newCDPSession(page);
-      const finger = (id: number, x: number, y: number) => ({
-        id,
-        x: at.x + x * at.width,
-        y: at.y + y * at.height,
-      });
-      const touch = (
-        type: 'touchStart' | 'touchMove' | 'touchEnd',
-        ...touchPoints: ReturnType<typeof finger>[]
-      ) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
-      await touch('touchStart', finger(1, 0.2, 0.2));
-      await touch('touchMove', finger(1, 0.2, 0.4));
-      await touch('touchStart', finger(1, 0.2, 0.4), finger(2, 0.8, 0.4));
-      await touch('touchMove', finger(1, 0.2, 0.6), finger(2, 0.8, 0.6));
-      await touch('touchMove', finger(1, 0.2, 0.8), finger(2, 0.8, 0.8));
-      await touch('touchEnd');
-      await expect.poll(() => solid(first)).toBeGreaterThan(0);
-      expect(await solid(first, 0.5)).toBe(0);
-      await clear.click();
+      // Only Chromium can send two fingers at once.
+      if (browserName === 'chromium') {
+        // A second finger or a resting palm draws nothing (#1329): one writes down the left side,
+        // another lands on the right and slides.
+        const cdp = await page.context().newCDPSession(page);
+        const finger = (id: number, x: number, y: number) => ({
+          id,
+          x: at.x + x * at.width,
+          y: at.y + y * at.height,
+        });
+        const touch = (
+          type: 'touchStart' | 'touchMove' | 'touchEnd',
+          ...touchPoints: ReturnType<typeof finger>[]
+        ) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+        await touch('touchStart', finger(1, 0.2, 0.2));
+        await touch('touchMove', finger(1, 0.2, 0.4));
+        await touch('touchStart', finger(1, 0.2, 0.4), finger(2, 0.8, 0.4));
+        await touch('touchMove', finger(1, 0.2, 0.6), finger(2, 0.8, 0.6));
+        await touch('touchMove', finger(1, 0.2, 0.8), finger(2, 0.8, 0.8));
+        await touch('touchEnd');
+        await expect.poll(() => solid(first)).toBeGreaterThan(0);
+        expect(await solid(first, 0.5)).toBe(0);
+        await clear.click();
+      }
       for (let i = 0; i < 10; i++) {
         // Traced over the letter, then written from memory: without the letter to copy.
         const heading = i % 2 ? 'Now write it without the guide' : 'Trace the letter';

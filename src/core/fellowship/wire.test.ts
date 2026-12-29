@@ -109,6 +109,34 @@ describe('closing the line (review, 2026-11-19)', () => {
     expect(edges).toHaveLength(1);
     expect(states).toEqual(before);
   });
+
+  it('says no goodbye on a line that was refused', async () => {
+    let onStatus: (s: string) => void = () => {};
+    const send = vi.fn(async () => 'ok');
+    const channel = {
+      state: 'errored',
+      on: () => channel,
+      subscribe: (f: (s: string) => void) => ((onStatus = f), channel),
+      send,
+    };
+    const subscribed = vi.spyOn(channel, 'subscribe');
+    const client = {
+      auth: { getSession: async () => ({ data: { session: { user: { id: 'a' } } } }) },
+      live: async () => ({
+        setAuth: async () => {},
+        channel: () => channel,
+        removeChannel: async () => {},
+      }),
+    };
+    const link = supabaseWire(client as unknown as Db, async () => []).open('b', {
+      onState: () => {},
+      onEdge: () => {},
+    });
+    await vi.waitFor(() => expect(subscribed).toHaveBeenCalled());
+    onStatus('CHANNEL_ERROR');
+    link.close();
+    expect(send).not.toHaveBeenCalled();
+  });
 });
 
 it('makes no channel on a line closed while the live part was loading (#1063)', async () => {
