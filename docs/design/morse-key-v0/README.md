@@ -39,7 +39,7 @@ What the tower reads is one line. Its end stays in sight and older letters leave
 - The reading, the strip and the window have fixed heights.
 - The wire's line has room for two lines whatever it says (four at large text). A very long name ends in "…".
 - At the second try in Far Station and the radio room, a long missed reading is cut to its start and “…” inside its quotes on a phone, so Done stays on the screen. All of it is still read out. On a computer it wraps.
-- The alert about a failed save goes under the desk (`order: 1`), small on a short screen so it is seen whole: the key's top stays, its foot gives.
+- The alert about a failed save goes under the desk (`order: 1`), small on a short screen so it is seen whole: the key's top stays, its foot gives. Sideways it stands in the top row, between the way back and the message icon, so nothing moves (#1737).
 
 ## What gives, and where
 

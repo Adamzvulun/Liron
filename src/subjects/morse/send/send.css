@@ -456,7 +456,8 @@ kbd {
       display: contents;
     }
 
-    /* A failed save of the last drill may arrive while you key: under the desk, not above it. */
+    /* A failed save of the last drill may arrive while you key: under the desk, not above it
+       (sideways: the top row, below). */
     .lesson__warning {
       order: 1;
     }
@@ -676,19 +677,13 @@ kbd {
 }
 
 /* A failed save stands under the desk with its button (#1698). It may arrive while you key, so
-   nothing above the key gives way: upright, a short phone's key gets lower; sideways, where the key
-   is as tall as the words beside it, the text gives its second row. */
+   nothing above the key gives way: upright, a short phone's key gets lower. Sideways the desk holds
+   its height, so it stands in the top row instead (below). */
 @media (max-width: 640px) and (max-height: 620px) and (orientation: portrait) {
   main.place-screen:has(.not-saved) .send__desk .send__key {
     flex-basis: calc(44px + 2rem);
     min-height: calc(44px + 2rem);
     gap: 2px;
-  }
-}
-
-@media (max-height: 500px) and (orientation: landscape) {
-  main.place-screen:has(.not-saved) .send__desk .send__target {
-    --rows: 1;
   }
 }
 
@@ -715,6 +710,28 @@ kbd {
     .wire__state {
       width: 100%;
       padding-block: 0;
+    }
+
+    /* A failed save arrives while you key: in the top row, between the way back and the message
+       icon, out of the flow, so nothing under it moves (#1737). The Radio Room's words are there.
+       With large text it wouldn't fit up there: it stays under the desk, where you can scroll. */
+    @container (min-width: 34rem) {
+      .lesson.send:not(.qso) {
+        position: relative;
+
+        > .lesson__warning:has(~ .send__desk) {
+          position: absolute;
+          right: 56px;
+          bottom: 100%;
+          left: 8.5rem;
+          flex-wrap: nowrap;
+          padding-block: 1px;
+
+          > .btn {
+            flex: none;
+          }
+        }
+      }
     }
   }
 
