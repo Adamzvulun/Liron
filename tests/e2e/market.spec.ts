@@ -608,9 +608,14 @@ test.describe('the Market (#49)', () => {
       });
       await page.goto('/market');
       const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
-      await ware.getByRole('button', { name: 'Give to a friend' }).click();
+      // Keys all the way here: Chromium then rings a script’s focus even after a click.
+      const press = (name: string) => {
+        const button = ware.getByRole('button', { name });
+        return by === 'key, then a click away' ? button.press('Enter') : button.click();
+      };
+      await press('Give to a friend');
       await page.clock.fastForward(500);
-      await ware.getByRole('button', { name: 'Basma' }).click();
+      await press('Basma');
       await page.clock.fastForward(10_000);
       await expect(ware.getByText('No answer came. It may still have gone through.')).toBeVisible();
       await page.clock.fastForward(500);
@@ -632,6 +637,8 @@ test.describe('the Market (#49)', () => {
         });
         // A pixel for rounding.
         expect(Math.abs((await boxOf(read)).y - was)).toBeLessThanOrEqual(1);
+        // And the keyboard is not left on nothing.
+        await expect(ware.getByRole('button', { name: 'Give to a friend' })).toBeFocused();
       } else {
         // Gone on by key since: the late answer leaves the focus where the player took it.
         await expect(ware.getByRole('button', { name: 'Give to a friend' })).toBeFocused();
