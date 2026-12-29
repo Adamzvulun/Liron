@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { functionSong, SongError } from './api.ts';
+import { functionSong, PROBLEM_TEXT, SongError } from './api.ts';
 
 const ask = { op: 'explain', video: 'abcdefghijk' } as const;
 const reply =
@@ -28,6 +28,26 @@ describe('functionSong', () => {
 
   it('turns a known error code into its problem', async () => {
     expect(await problem(song(reply({ error: 'daily-limit' }, 429)).call(ask))).toBe('daily-limit');
+  });
+
+  it('says each refusal in its own words', async () => {
+    for (const [status, code, words] of [
+      [422, 'not-public', 'This video isn’t public'],
+      [422, 'cant-embed', 'This video can’t play outside YouTube'],
+      [429, 'daily-limit', 'The singer is resting.'],
+      [429, 'site-limit', 'The singer is resting.'],
+      [404, 'not-found', 'The singer can’t find that song.'],
+      [503, 'not-set-up', 'The singer isn’t set up here yet.'],
+      [400, 'bad-request', 'The singer couldn’t read that request.'],
+      [400, 'bad-link', 'That isn’t a YouTube video link.'],
+      [401, 'signed-out', 'needs a connection and your sign-in'],
+      [429, 'too-many-fixes', 'That’s 20 fixes today.'],
+      [429, 'too-many-pastes', 'That’s 3 pastes in 2 days.'],
+      [422, 'bad-word', 'A fix is one Arabic word'],
+    ] as const) {
+      expect(await problem(song(reply({ error: code }, status)).call(ask))).toBe(code);
+      expect(PROBLEM_TEXT[code]).toContain(words);
+    }
   });
 
   it('puts a server’s own failure on the server, not on the player’s connection', async () => {

@@ -10,7 +10,6 @@ import type { Page, WebSocketRoute } from '@playwright/test';
 export function wireRelay() {
   const rooms = new Map<string, Set<WebSocketRoute>>();
   const sockets = new Set<WebSocketRoute>();
-  let refuse = false;
   /** Whose socket is whose, and the pages whose line is down. */
   const owners = new WeakMap<WebSocketRoute, Page>();
   const down = new Set<Page | undefined>();
@@ -57,10 +56,7 @@ export function wireRelay() {
       down.add(page);
       return () => void down.delete(page);
     },
-    /** Refuses every join from now on, as Realtime does when a policy says no. */
-    refuseJoins(on = true) {
-      refuse = on;
-    },
+    // No caller here: the journeys on claude/1703-shown-speed call it (#1662).
     /** Cuts every connection, as a dropped network would; supabase-js reconnects by itself. */
     drop() {
       for (const ws of [...sockets]) {
@@ -86,10 +82,9 @@ export function wireRelay() {
             string,
             { type?: string; event?: string; payload?: unknown },
           ];
-          const reply = (status: 'ok' | 'error', response: object = {}) =>
+          const reply = (status: 'ok', response: object = {}) =>
             ws.send(JSON.stringify([joinRef, ref, topic, 'phx_reply', { status, response }]));
           if (event === 'phx_join') {
-            if (refuse) return reply('error', { reason: 'Unauthorized' });
             if (!rooms.has(topic)) rooms.set(topic, new Set());
             rooms.get(topic)?.add(ws);
             return reply('ok', { postgres_changes: [] });

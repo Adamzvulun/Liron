@@ -98,4 +98,6 @@ Create `.env.local` (git-ignored) from [`.env.example`](../../.env.example) with
 ## Tests
 `supabase/tests/schema.test.ts` runs the migrations in PGlite (Postgres in WebAssembly, inside Vitest) and checks row-level security as a signed-in user, another user and a logged-out visitor.
 
+Our test databases don’t load `safeupdate`; Supabase does for every call through its web API, so each `update` and `delete` needs its own `where`, inside functions too. `supabase/tests/where.test.ts` checks the functions (not dynamic SQL).
+
 The tests never touch a real project. The e2e build points at a fake address, and `tests/e2e/fake-supabase.ts` answers the auth calls (login, logout, reset, set password). So CI needs no Supabase secrets.

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-// No hidden retries in the browser tests (#1087, #1370): only CI's eight browser parts give a failed
+// No hidden retries in the browser tests (#1087, #1370): only CI's numbered browser parts give a failed
 // test one more try and each one that passes then is named; the specs a pull request changes are
 // repeated with none (scripts/changed-specs.sh, ci.yml).
 
@@ -25,13 +25,15 @@ it('gives a failed browser test no second try by its settings, on CI either', as
 const ci = readFileSync('.github/workflows/ci.yml', 'utf8');
 const EIGHT = [1, 2, 3, 4, 5, 6, 7, 8];
 
-it('gives one second try to the eight browser parts and to nothing else', () => {
-  // The matrix as a full run makes it: the second of its two lists (a draft's is the first).
+it('gives one second try to the numbered browser parts and to nothing else', () => {
+  // The matrix of a full run into main: the list after the last `||` (into dev: ci-all-checks).
   const written = /\|\| '(\[[^']*\])'/.exec(ci)?.[1] ?? '[]';
   const parts = (JSON.parse(written) as { part: string; args?: string }[]).map((p) => [
     p.part,
     p.args,
   ]);
+  // The job that only proved what the draft had run is gone (#1816).
+  expect(ci).not.toContain('\n  proof:\n');
   expect(parts).toEqual([
     ...EIGHT.map((n) => [`${n} of 8`, `--grep-invert @timing --shard ${n}/8 --retries 1`]),
     ['timing', '--grep @timing --workers 1'],
@@ -39,7 +41,7 @@ it('gives one second try to the eight browser parts and to nothing else', () => 
     ['changed specs 2 of 2', undefined],
   ]);
   expect(ci.match(/--retries \d+/g)).toEqual([
-    ...Array<string>(8).fill('--retries 1'),
+    ...Array<string>(4 + 8).fill('--retries 1'),
     '--retries 0',
     '--retries 0',
   ]);
@@ -49,21 +51,17 @@ it('gives one second try to the eight browser parts and to nothing else', () => 
 });
 
 it('names what a second try passed, after the parts, and keeps the traces', () => {
-  const browser = ci.slice(ci.indexOf('\n  browser:\n'), ci.indexOf('\n  proof:\n'));
+  const browser = ci.slice(ci.indexOf('\n  browser:\n'), ci.indexOf('\n  all-checks:\n'));
   expect(browser).toContain('npx playwright test ${{ matrix.args }} --reporter=github,json\n');
   expect(browser).toContain('PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/browser.json\n');
   expect(browser).toContain(
-    "if: ${{ !cancelled() && steps.scope.outputs.full == 'true' && endsWith(matrix.part, 'of 8') }}\n" +
+    "if: ${{ !cancelled() && steps.scope.outputs.full == 'true' && contains(matrix.args, '--retries') }}\n" +
       '        run: node scripts/second-tries.ts report "$RUNNER_TEMP/browser.json"\n',
   );
   expect(browser).toContain(
     "if: ${{ failure() || (steps.tries.outputs.count && steps.tries.outputs.count != '0') }}\n" +
       '        uses: actions/upload-artifact@',
   );
-  for (const n of EIGHT)
-    expect(browser).toContain(
-      `second${n}: \${{ matrix.part == '${n} of 8' && steps.tries.outputs.count || '' }}`,
-    );
 });
 
 describe('the changed specs', () => {

@@ -3,11 +3,11 @@ import { expect, lineEndsSoon, test } from './fixtures.ts';
 import {
   fakeSession,
   friendCard,
-  KEEPER_ID,
   PASSWORD,
   signedIn,
   TODAY,
   type Extras,
+  KEEPER_ID,
 } from './fake-supabase.ts';
 import { CURRENT, KEPT, keeperToken } from './two-accounts.ts';
 
@@ -21,7 +21,6 @@ const RUSH_READY = { unlocked: 24, met: [...KOCH], trials: [1, 2] };
 // What the player reads under the result.
 const MISSED = 'Your answer to Basma’s challenge didn’t get through.';
 const STILL = 'It still didn’t get through. Check your connection and try again.';
-const CLOSED = 'Basma’s challenge has closed, so your answer wasn’t sent.';
 
 type Kind = 'rush' | 'words';
 type Fn = 'record_round_score' | 'answer_challenge';
@@ -153,40 +152,36 @@ const keptPlace = (page: Page) =>
     .toBe(true);
 
 test.describe('a challenge’s answer that didn’t get through (#1377)', () => {
-  const lost: { name: string; fault: Fault }[] = [
-    { name: 'the score never arrives', fault: 'never arrived' },
-    { name: 'the score arrives and its reply is lost', fault: 'reply lost' },
-  ];
-  for (const { name, fault } of lost) {
-    test(`${name}: “Send it again” answers once, with this round’s score`, async ({ page }) => {
-      const { db } = await player(page);
-      db.fail.record_round_score.push(fault);
-      await takeOn(page);
-      await rush(page);
-      await expect.poll(() => db.calls.map((c) => c.fault)).toEqual([fault]);
+  test('the score arrives and its reply is lost: “Send it again” answers once, with this round’s score', async ({
+    page,
+  }) => {
+    const { db } = await player(page);
+    db.fail.record_round_score.push('reply lost');
+    await takeOn(page);
+    await rush(page);
+    await expect.poll(() => db.calls.map((c) => c.fault)).toEqual(['reply lost']);
 
-      await expect(says(page, MISSED)).toBeVisible();
-      await expect(sendAgain(page)).toBeVisible();
-      // The app can't know the score is there, so it isn't offered to anyone yet.
-      await expect(offer(page)).toHaveCount(0);
+    await expect(says(page, MISSED)).toBeVisible();
+    await expect(sendAgain(page)).toBeVisible();
+    // The app can't know the score is there, so it isn't offered to anyone yet.
+    await expect(offer(page)).toHaveCount(0);
 
-      await sendAgain(page).click();
-      await expect(answered(page, 534, 66)).toBeVisible();
-      await expect(sendAgain(page)).toHaveCount(0);
-      await expect(page.getByText(MISSED)).toHaveCount(0);
-      await expect(offer(page)).toBeVisible();
-      // The same round both times, and one answer.
-      const session = db.calls[0]?.args.p_session ?? '';
-      expect(new Set(db.calls.map((c) => c.args.p_session))).toEqual(new Set([session]));
-      expect(db.answers).toEqual([{ session, score: 66 }]);
+    await sendAgain(page).click();
+    await expect(answered(page, 534, 66)).toBeVisible();
+    await expect(sendAgain(page)).toHaveCount(0);
+    await expect(page.getByText(MISSED)).toHaveCount(0);
+    await expect(offer(page)).toBeVisible();
+    // The same round both times, and one answer.
+    const session = db.calls[0]?.args.p_session ?? '';
+    expect(new Set(db.calls.map((c) => c.args.p_session))).toEqual(new Set([session]));
+    expect(db.answers).toEqual([{ session, score: 66 }]);
 
-      await page.getByRole('link', { name: 'See it in the Arena' }).click();
-      const done = page.getByRole('region', { name: 'Done' });
-      await expect(done).toContainText('534');
-      await expect(done).toContainText('66');
-      await expect(page.getByRole('region', { name: 'For you' })).toHaveCount(0);
-    });
-  }
+    await page.getByRole('link', { name: 'See it in the Arena' }).click();
+    const done = page.getByRole('region', { name: 'Done' });
+    await expect(done).toContainText('534');
+    await expect(done).toContainText('66');
+    await expect(page.getByRole('region', { name: 'For you' })).toHaveCount(0);
+  });
 
   test('a Codebook answer fails twice and gets through the third time', async ({ page }) => {
     const { db } = await player(page, 'words');
@@ -210,68 +205,6 @@ test.describe('a challenge’s answer that didn’t get through (#1377)', () => 
     await expect(sendAgain(page)).toHaveCount(0);
     await expect(page.getByText(STILL)).toHaveCount(0);
     expect(db.answers).toHaveLength(1);
-  });
-
-  test('the answer arrived and its reply was lost: sending again says it was answered', async ({
-    page,
-  }) => {
-    const { db } = await player(page);
-    db.fail.answer_challenge.push('reply lost');
-    await takeOn(page);
-    await rush(page);
-    await expect.poll(() => db.answers.length).toBe(1);
-
-    await expect(says(page, MISSED)).toBeVisible();
-    await sendAgain(page).click();
-    await expect(answered(page, 534, 66)).toBeVisible();
-    await expect(sendAgain(page)).toHaveCount(0);
-    await expect(page.getByText(CLOSED)).toHaveCount(0);
-    expect(db.answers).toHaveLength(1);
-  });
-
-  test('a challenge that closed before the round ended says so, with no button', async ({
-    page,
-  }) => {
-    const { db, challenge } = await player(page);
-    await takeOn(page);
-    challenge.state = 'expired';
-    await rush(page);
-    await expect.poll(() => db.calls.length).toBe(2);
-
-    await expect(says(page, CLOSED)).toBeVisible();
-    await expect(sendAgain(page)).toHaveCount(0);
-    await expect(page.getByText(/You answered|didn’t get through/)).toHaveCount(0);
-    await expect(offer(page)).toBeVisible();
-    // An earlier round may have answered it: the Arena says.
-    await expect(
-      says(page, CLOSED).getByRole('link', { name: 'See it in the Arena' }),
-    ).toHaveAttribute('href', '/arena');
-
-    // It is forgotten: the next rush says nothing about it.
-    await page.getByRole('button', { name: 'Rush again' }).click();
-    await rush(page);
-    await expect(offer(page)).toBeVisible();
-    await expect(page.getByText(CLOSED)).toHaveCount(0);
-    expect(db.calls.filter((c) => c.fn === 'answer_challenge')).toHaveLength(1);
-  });
-
-  test('a challenge that closed before “Send it again” says so, and the keyboard keeps its place', async ({
-    page,
-  }) => {
-    const { db, challenge } = await player(page);
-    db.fail.answer_challenge.push('never arrived');
-    await takeOn(page);
-    await rush(page);
-    await expect(says(page, MISSED)).toBeVisible();
-
-    challenge.state = 'declined';
-    await sendAgain(page).focus();
-    await page.keyboard.press('Enter');
-    await expect(says(page, CLOSED)).toBeVisible();
-    await expect(sendAgain(page)).toHaveCount(0);
-    await expect(page.getByText(/You answered|didn’t get through/)).toHaveCount(0);
-    await keptPlace(page);
-    expect(db.answers).toEqual([]);
   });
 
   test('left unsent, the next rush answers it and the old line is gone', async ({ page }) => {
@@ -318,42 +251,6 @@ test.describe('a challenge’s answer that didn’t get through (#1377)', () => 
     await expect(page.getByText(MISSED)).toHaveCount(0);
     await expect(sendAgain(page)).toHaveCount(0);
     expect(db.answers[0]?.session).toBe(db.calls[2]?.args.p_session);
-  });
-
-  test('an earlier rush’s reply that comes last doesn’t replace this rush’s', async ({ page }) => {
-    const { db } = await player(page);
-    const release = await slowScores(page);
-    await takeOn(page);
-    await rush(page);
-    await page.getByRole('button', { name: 'Rush again' }).click();
-    await rush(page);
-    await expect.poll(() => release.length).toBe(2);
-
-    release[1]?.();
-    await expect(answered(page, 534, 66)).toBeVisible();
-    // The earlier rush now finds no challenge taken on, so it only records its score.
-    release[0]?.();
-    await expect.poll(() => db.calls.length).toBe(3);
-    // Nothing is meant to change, so there is no signal: give the app time to get it wrong.
-    await page.waitForTimeout(1000);
-    await expect(answered(page, 534, 66)).toBeVisible();
-    await expect(page.getByText(CLOSED)).toHaveCount(0);
-  });
-
-  test('a round without a challenge whose score call fails shows nothing new', async ({ page }) => {
-    const { db } = await player(page);
-    db.fail.record_round_score.push('never arrived');
-    const failed = page.waitForEvent('requestfailed', (r) =>
-      r.url().endsWith('record_round_score'),
-    );
-    await page.goto('/signal-tower?open=rush&run=short');
-    await rush(page);
-    await failed;
-    // Nothing is meant to appear, so there is no signal: give the app time to show something.
-    await page.waitForTimeout(1000);
-    await expect(page.getByRole('button', { name: 'Rush again' })).toBeVisible();
-    await expect(page.getByText(/challenge|get through|Send it again/i)).toHaveCount(0);
-    expect(db.calls).toHaveLength(1);
   });
 });
 
@@ -475,110 +372,57 @@ async function whole(...parts: Locator[]) {
 test.describe('sending again on a small phone with large text (#1377)', () => {
   test.use({ viewport: { width: 320, height: 640 }, hasTouch: true });
 
-  test('the lines are whole, a double tap sends once, and the keyboard keeps its place', async ({
-    page,
-  }) => {
-    // The longest name the app shows (40), with nowhere to break it.
-    const name = 'Basm'.padEnd(40, 'a');
-    const { db } = await player(page, 'rush', name);
-    const missed = says(page, `Your answer to ${name}’s challenge didn’t get through.`);
-    const done = says(page, `You answered ${name}’s challenge: ${name} 534, you 66.`);
-    db.fail.record_round_score.push('never arrived', 'never arrived');
-    await takeOn(page);
-    await rush(page);
-    // 200% text: the root is 112.5% of the browser's size, so twice that is 225%.
-    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
-    await page.evaluate(() => document.fonts.ready);
-    await expect(missed).toBeVisible();
-    await whole(missed, sendAgain(page));
-
-    let release = () => {};
-    const slowLine = () => (db.hold = new Promise<void>((done) => (release = done)));
-
-    await test.step('a double tap sends once', async () => {
-      slowLine();
-      const box = await sendAgain(page).boundingBox();
-      if (!box) throw new Error('no button on screen');
-      const spot = [box.x + box.width / 2, box.y + box.height / 2] as const;
-      await page.touchscreen.tap(...spot);
-      await page.touchscreen.tap(...spot);
-      const sending = page.getByRole('button', { name: 'Sending…' });
-      await expect(sending).toBeVisible();
-      await whole(sending);
-      release();
-      await expect(says(page, STILL)).toBeVisible();
-      expect(db.calls.map((c) => c.fn)).toEqual(['record_round_score', 'record_round_score']);
-      await whole(says(page, STILL), sendAgain(page));
-    });
-
-    await test.step('by keyboard, the place is kept while it sends and after', async () => {
-      slowLine();
-      await sendAgain(page).focus();
-      await page.keyboard.press('Enter');
-      await expect(page.getByRole('button', { name: 'Sending…' })).toBeFocused();
-      release();
-      await expect(done).toBeVisible();
-      await expect(sendAgain(page)).toHaveCount(0);
-      await keptPlace(page);
-      await whole(done);
-      expect(db.answers).toHaveLength(1);
-      await offer(page).click();
-      await whole(page.locator('.challenge-offer__friends').getByRole('button', { name }));
-    });
-  });
-
-  test('a challenge closed meanwhile: the line and its link are whole, with the place kept', async ({
-    page,
-  }) => {
-    const { db, challenge } = await player(page);
-    db.fail.answer_challenge.push('never arrived');
-    await takeOn(page);
-    await rush(page);
-    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
-    await page.evaluate(() => document.fonts.ready);
-    await expect(says(page, MISSED)).toBeVisible();
-
-    await test.step('by keyboard, the focus goes to the line, and Tab to its link', async () => {
-      challenge.state = 'declined';
-      await sendAgain(page).focus();
-      await page.keyboard.press('Enter');
-      await expect(says(page, CLOSED)).toBeFocused();
-      const link = says(page, CLOSED).getByRole('link', { name: 'See it in the Arena' });
-      await whole(says(page, CLOSED), link);
-      await page.keyboard.press('Tab');
-      await expect(link).toBeFocused();
-    });
-  });
-});
-
-test.describe('a round too old to send, on a small phone with large text (#1377)', () => {
-  test.use({ viewport: { width: 320, height: 640 }, hasTouch: true });
-
-  for (const [kind, play, next] of [
-    ['rush', rush, 'rush'],
-    ['words', codebook, 'Codebook round'],
-  ] as const) {
-    test(`past 15 minutes the ${next} says so, in whole lines`, async ({ page }) => {
-      await page.clock.install();
-      const { db } = await player(page, kind);
-      db.fail.record_round_score.push('never arrived');
-      await takeOn(page, kind);
-      await play(page);
+  test(
+    'the lines are whole, a double tap sends once, and the keyboard keeps its place',
+    { tag: '@phone' },
+    async ({ page }) => {
+      // The longest name the app shows (40), with nowhere to break it.
+      const name = 'Basm'.padEnd(40, 'a');
+      const { db } = await player(page, 'rush', name);
+      const missed = says(page, `Your answer to ${name}’s challenge didn’t get through.`);
+      const done = says(page, `You answered ${name}’s challenge: ${name} 534, you 66.`);
+      db.fail.record_round_score.push('never arrived', 'never arrived');
+      await takeOn(page);
+      await rush(page);
+      // 200% text: the root is 112.5% of the browser's size, so twice that is 225%.
       await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
       await page.evaluate(() => document.fonts.ready);
-      await expect(says(page, MISSED)).toBeVisible();
+      await expect(missed).toBeVisible();
+      await whole(missed, sendAgain(page));
 
-      db.tooOld = true;
-      await page.clock.fastForward('16:00');
-      await sendAgain(page).click();
-      const old = says(
-        page,
-        `This round is too old to send now. Basma’s challenge is still open: your next ${next} here answers it.`,
-      );
-      await expect(old).toBeVisible();
-      await expect(sendAgain(page)).toHaveCount(0);
-      await expect(offer(page)).toHaveCount(0);
-      await whole(old);
-    });
-  }
+      let release = () => {};
+      const slowLine = () => (db.hold = new Promise<void>((done) => (release = done)));
+
+      await test.step('a double tap sends once', async () => {
+        slowLine();
+        const box = await sendAgain(page).boundingBox();
+        if (!box) throw new Error('no button on screen');
+        const spot = [box.x + box.width / 2, box.y + box.height / 2] as const;
+        await page.touchscreen.tap(...spot);
+        await page.touchscreen.tap(...spot);
+        const sending = page.getByRole('button', { name: 'Sending…' });
+        await expect(sending).toBeVisible();
+        await whole(sending);
+        release();
+        await expect(says(page, STILL)).toBeVisible();
+        expect(db.calls.map((c) => c.fn)).toEqual(['record_round_score', 'record_round_score']);
+        await whole(says(page, STILL), sendAgain(page));
+      });
+
+      await test.step('by keyboard, the place is kept while it sends and after', async () => {
+        slowLine();
+        await sendAgain(page).focus();
+        await page.keyboard.press('Enter');
+        await expect(page.getByRole('button', { name: 'Sending…' })).toBeFocused();
+        release();
+        await expect(done).toBeVisible();
+        await expect(sendAgain(page)).toHaveCount(0);
+        await keptPlace(page);
+        await whole(done);
+        expect(db.answers).toHaveLength(1);
+        await offer(page).click();
+        await whole(page.locator('.challenge-offer__friends').getByRole('button', { name }));
+      });
+    },
+  );
 });

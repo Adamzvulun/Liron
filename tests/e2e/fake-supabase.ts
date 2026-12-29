@@ -79,6 +79,11 @@ export const GUIDE_SAID = [
 /** What a test can change about the player beyond the defaults (ADR 0033, 0034). */
 export interface Extras {
   /**
+   * May recordings go to Groq (#1791), as the profile holds it: null until asked. The writes
+   * change this object, so pages given the same one are one account on two devices.
+   */
+  recordings?: { send_recordings: boolean | null; send_recordings_turn?: number };
+  /**
    * Ids the guide has already shown (the-guide.md §4). Most tests are about something else, so
    * Nour has said everything unless a test gives its own list ([] for a brand-new player).
    */
@@ -270,6 +275,7 @@ export async function fakeSupabase(
   const bought: string[] = [];
   let spent = 0;
   let subjectsOff = extras.subjectsOff ?? [];
+  const recordings = extras.recordings ?? { send_recordings: null };
   const lost = new Set<string>();
   const loses = (fn: string) => {
     if (!extras.lose?.includes(fn) || lost.has(fn)) return false;
@@ -918,8 +924,16 @@ export async function fakeSupabase(
     }
     if (url.pathname === '/rest/v1/profiles') {
       if (route.request().method() === 'PATCH') {
-        profileUpdates.push(route.request().postDataJSON());
-        return route.fulfill({ status: 204 });
+        const body = route.request().postDataJSON() as Partial<typeof recordings>;
+        profileUpdates.push(body);
+        // As the database: a save of the choice names the count it read (#1861).
+        const only = url.searchParams.get('send_recordings_turn');
+        if (only && only !== `eq.${recordings.send_recordings_turn ?? 0}`)
+          return route.fulfill({ json: [] });
+        if (body.send_recordings !== undefined) Object.assign(recordings, body);
+        return url.searchParams.has('select')
+          ? route.fulfill({ json: [{ id: url.searchParams.get('id')?.slice(3) }] })
+          : route.fulfill({ status: 204 });
       }
       const profile = {
         ...PROFILE,
@@ -929,6 +943,8 @@ export async function fakeSupabase(
         share_milestones: extras.fellowship?.sharing ?? true,
         guide_seen: guideSeen,
         subjects_off: subjectsOff,
+        send_recordings_turn: 0,
+        ...recordings,
       };
       return route.fulfill({ json: single ? profile : [profile] });
     }
@@ -1158,7 +1174,7 @@ export function takes(stored: unknown, mark: string | null, on: (string | null)[
 }
 
 /** record_progress's answer: the fake wallet plus what was paid (no gold or gems, no level). */
-function award(xp: number, minutes: number) {
+export function award(xp: number, minutes: number) {
   return {
     ...WALLET,
     xp: WALLET.xp + xp,

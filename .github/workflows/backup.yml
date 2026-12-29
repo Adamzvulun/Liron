@@ -13,11 +13,11 @@ on:
     - cron: '41 3 * * 0'
   workflow_dispatch:
   # A change to the backup itself runs it, so a broken change shows the same day.
-  # Every release's notes change the last line here, so their merge into dev takes a fresh backup
-  # (sessions can't start a run by hand).
-  # Last release: 2.9.1
+  # Every release's notes change the last line here, so pushing them to the release's branch takes a
+  # fresh backup before it goes live (docs/process/DEPLOY.md; sessions can't start a run by hand).
+  # Last release: 2.9.2
   push:
-    branches: [dev]
+    branches: [dev, 'claude/release-*']
     paths:
       - '.github/workflows/backup.yml'
 

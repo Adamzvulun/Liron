@@ -16,7 +16,7 @@ every=60 beat=300 hold=300
 # A slow answer is no failed one (parts.sh's limit): api() reads this at each call.
 ASKS_TIMEOUT=${ASKS_TIMEOUT:-30}
 # What ci.yml starts at once on a draft, on a full run and before a merge (tests/places.test.ts).
-slots=20 draft_jobs=6 full_jobs=14 merge_jobs=2
+slots=20 draft_jobs=6 full_jobs=14 dev_jobs=10 merge_jobs=2
 plan=1508 # the release plan's issue
 branch=${branch_prefix}places
 line() { git -C "$root" "$@"; }
@@ -133,6 +133,8 @@ amend() {
 read_rank() {
   local pull table
   pull=$(get "pulls/$pr" '.number') || return 1
+  # A full run into dev has four browser parts, not eight (#1866).
+  [ "$kind $(jq -r .base.ref <<<"$pull")" != "full $dev_branch" ] || need=$dev_jobs
   ! jq -r '.body // ""' <<<"$pull" | grep -q '^Fixes dev:' || fix=true
   table=$(get "issues/$plan" '.body | type == "string"') || return 1
   # Through files: a pull request's JSON can be longer than an argument may be.
