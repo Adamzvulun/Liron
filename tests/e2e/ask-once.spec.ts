@@ -213,15 +213,13 @@ test('Settings has the switch before the question ever came: on sends, off stops
   await expect(row).toContainText(/\binn\b/i);
   await expect(row).toContainText(/song/i);
   // Switching on lands, but its answer is lost: what is held is shown, never off.
-  await page.route(
-    '**/rest/v1/profiles?*',
-    (route) => {
-      if (route.request().method() !== 'PATCH') return route.fallback();
-      choice.send_recordings = true;
-      return route.fulfill({ status: 500, json: { message: 'no' } });
-    },
-    { times: 1 },
-  );
+  let lost = false; // the first write only: a save reads before it writes (#1861)
+  await page.route('**/rest/v1/profiles?*', (route) => {
+    if (lost || route.request().method() !== 'PATCH') return route.fallback();
+    lost = true;
+    choice.send_recordings = true;
+    return route.fulfill({ status: 500, json: { message: 'no' } });
+  });
   await toggle.focus();
   const readBack = choiceRead(page);
   await page.keyboard.press('Space');
