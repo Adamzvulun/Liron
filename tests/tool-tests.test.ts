@@ -78,6 +78,8 @@ describe('scripts/tool-tests.sh', () => {
     'tests/version.test.ts',
     'tests/a-new-one.test.ts',
     'tests/e2e/a.spec.ts',
+    'tests/e2e/fake-supabase.ts',
+    'tests/e2e/place-picture/main.ts',
   ])('leaves the listed tests out when only %s changed', (file) => {
     merged(file);
     expect(ask().stdout).toBe(excludes);
@@ -89,7 +91,6 @@ describe('scripts/tool-tests.sh', () => {
     'tests/pulse.test.ts',
     'tests/tool-tests.test.ts',
     'tests/polled.ts',
-    'tests/e2e/fake-supabase.ts',
     'tests/rough-hands/playwright.config.ts',
     'tests/e2e/vitest.config.ts',
     '.claude/hooks/a.sh',
@@ -191,13 +192,15 @@ describe('ci.yml’s unit test step', () => {
 });
 
 // The guard on the list: no named test reads what may change without it. It sees the usual ways,
-// not every one. A helper such as ./polled.ts may be imported: it isn't a test, so it runs all.
-const GAME = String.raw`(?:(?:src|content|api|supabase|public|art|welcome|playwright\.config|vite\.config)\b|index\.html|vercel\.json|docs(?!\W+(?:process|archive)\b)\b|tests(?:['"]|/e2e['"]|/[\w./-]*\.(?:test|spec)\.ts))`;
+// not every one. A helper in tests/, such as ./polled.ts, may be imported: it runs all. One in
+// tests/e2e/ doesn't, so it is refused like the game.
+const GAME = String.raw`(?:(?:src|content|api|supabase|public|art|welcome|playwright\.config|vite\.config)\b|index\.html|vercel\.json|docs(?!\W+(?:process|archive)\b)\b|tests(?:['"]|/e2e\b|/[\w./-]*\.(?:test|spec)\.ts))`;
 const READ = String.raw`\b(?:readFileSync|readdirSync|globSync|copyFileSync|cpSync|resolve|existsSync|statSync|readFile)\(\s*'`;
 const READS = [
   String.raw`(?:from|import\()\s*'\.\./${GAME}`,
   String.raw`(?:from|import\()\s*'\./[\w./-]*\.(?:test|spec)\b`,
   String.raw`${READ}${GAME}`,
+  String.raw`(?:['"]\./|import\.meta\.dirname,\s*')e2e\b`,
   String.raw`\bjoin\((?:root|import\.meta\.dirname, '\.\.'),\s*'${GAME}`,
 ].map((pattern) => new RegExp(pattern));
 const readsGame = (source: string) => READS.some((pattern) => pattern.test(source));
@@ -209,7 +212,7 @@ describe('the list', () => {
     expect(listed.filter((file) => !existsSync(file))).toEqual([]);
   });
 
-  it('names none that reads the game, its docs or another test', () => {
+  it('names none that reads the game, its docs, another test or a browser helper', () => {
     // Not this file: its samples below are what the guard refuses.
     const others = listed.filter((file) => file !== 'tests/tool-tests.test.ts');
     expect(others.filter((file) => readsGame(readFileSync(file, 'utf8')))).toEqual([]);
@@ -231,6 +234,11 @@ describe('the list', () => {
     `resolve('tests/e2e/a.spec.ts')`,
     `join(import.meta.dirname, '..', 'tests', 'e2e')`,
     `import { a } from './version.test';`,
+    `import { a } from './e2e/fake-supabase.ts';`,
+    `await import('./e2e/quests');`,
+    `import './e2e/fixtures';`,
+    `readFileSync('tests/e2e/screens.ts')`,
+    `join(import.meta.dirname, 'e2e', 'screens.ts')`,
   ])('would refuse %s', (line) => {
     expect(readsGame(line)).toBe(true);
   });

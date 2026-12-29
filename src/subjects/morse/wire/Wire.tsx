@@ -151,7 +151,17 @@ function Line({
     // each timer plays the oldest edge still waiting, not the one it was set for.
     const waiting: { edge: KeyEdge; at: number }[] = [];
     const l = api.wire.open(friend.id, {
-      onState: setState,
+      onState: (s) => {
+        setState(s);
+        if (s === 'open') return;
+        // Gone, or cut off: nothing of theirs still sounds, or is still to (#1662).
+        timers.forEach(clearTimeout);
+        timers.clear();
+        waiting.length = 0;
+        tone.current?.up();
+        setMarks([...playback.rest(performance.now())]);
+        setHeld(null);
+      },
       onEdge: (edge) => {
         const arrived = performance.now();
         const at = playback.at(edge, arrived);

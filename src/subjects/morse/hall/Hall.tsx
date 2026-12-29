@@ -30,6 +30,7 @@ import { HOME, roomOf, type RoomId } from './rooms.ts';
 import { SpeedDial } from './SpeedDial.tsx';
 import { morseStory } from './storyId.ts';
 import { StartOver } from '../../../core/hall/StartOver.tsx';
+import { shownWpm } from '../send/decoder.ts';
 import './hall.css';
 
 // Inside the Signal Tower (#1005, ADR 0070): two rooms in the halls' shared frame. The ground
@@ -269,7 +270,7 @@ export function Hall({
           lampOpen(progress, MORSE_CHARS.length) && !lampPassed(progress)
             ? 'Trial · The Lamp Signal'
             : progress.sending.drills
-              ? `Your fist: ${Math.round(1200 / (progress.sending.ditMs ?? 100))} wpm`
+              ? `Your fist: ${shownWpm(progress.sending.ditMs ?? 100)} wpm`
               : 'Key letters with the straight key',
           'sending',
         ),

@@ -31,7 +31,7 @@ import {
   type SlotId,
 } from './looks.ts';
 import { lookSave, setLookLost } from './lostLook.ts';
-import { shapes, shapesOf, useShapes } from './shapes.ts';
+import { shapes, shapesOf, useShapes, useTryAgain } from './shapes.ts';
 import './wardrobe.css';
 
 type Part = 'build' | 'skin' | 'face' | 'hair' | 'hairColour' | 'beard';
@@ -159,8 +159,9 @@ export function Wardrobe({
   }, []);
   const again = useRef<HTMLButtonElement>(null);
   const actions = useRef<HTMLDivElement>(null);
+  const [trying, retry] = useTryAgain(needs);
   const tryAgain = async () => {
-    await shapes.load(needs);
+    await retry();
     // The button goes with the line: the focus it had goes to Save.
     if (shapes.ready(needs) && document.activeElement === again.current)
       actions.current?.querySelector('button')?.focus();
@@ -205,7 +206,9 @@ export function Wardrobe({
           </Button>
           <p ref={line} className="wardrobe__status" role="status">
             {lost &&
-              'Part of this look couldn’t be loaded, so the mirror doesn’t show it. Check your connection. '}
+              (trying
+                ? 'Trying again… '
+                : 'Part of this look couldn’t be loaded, so the mirror doesn’t show it. Check your connection. ')}
             {status === 'leaving' &&
               changed &&
               'Your new look isn’t saved. Press Save my look to keep it, or go back again to leave without it.'}
@@ -217,7 +220,7 @@ export function Wardrobe({
             {status === 'failed' && 'Couldn’t save your look. Try again.'}
           </p>
           {lost && (
-            <Button ref={again} kind="plain" onClick={() => void tryAgain()}>
+            <Button ref={again} kind="plain" busy={trying} onClick={() => void tryAgain()}>
               Try again
             </Button>
           )}

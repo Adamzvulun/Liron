@@ -1,6 +1,7 @@
 import { isAuthApiError, isAuthSessionMissingError, type Session } from '@supabase/auth-js';
 import type { Db } from './db.ts';
 import { forgetKept } from '../progress/unsavedStore.ts';
+import { forgetPasswordWish, passwordSet } from './passwordWish.ts';
 
 // One other account kept on this device (#925, ADR 0067): the learning account and the keeper's
 // account switch in a tap. It is kept in localStorage, where auth-js keeps the current
@@ -81,6 +82,12 @@ export function endKept(userId: string): void {
   const o = readOther();
   if (o?.userId === userId) forgetOther();
   else if (o?.leaving === userId) store({ ...o, leaving: '' });
+}
+
+/** A typed password signed this account in, so it has one: nothing to ask it for (#1797). */
+export function passwordTyped(userId: string): void {
+  passwordSet(userId);
+  endKept(userId);
 }
 
 /**
@@ -190,14 +197,16 @@ const isEnded = (session: string) => {
 /**
  * Signs `userId` out of this device. The stored login goes first, before any wait, so it never
  * depends on the network; the service is told after, and that may fail (#1448). Another account's
- * login is left alone (#1142). `keepWaiting`: the sign-in ran out and the player is signing in
- * again, so the rounds kept on the device wait for it (#1698).
+ * login is left alone (#1142). `keepWaiting`: the rounds kept on the device wait for the account
+ * (#1698), as the player is signing in again after the sign-in ran out, or pressed “Sign out” on
+ * “Set your password”, which gives no warning.
  */
 export async function signOutHere(
   client: AccountClient,
   userId: string,
   keepWaiting = false,
 ): Promise<void> {
+  forgetPasswordWish(userId);
   if (!keepWaiting) forgetKept(userId); // first, before any wait: another tab can't write it back once signed out
   let token = '';
   try {
@@ -262,12 +271,16 @@ export async function asOwner<T>(run: () => Promise<T>): Promise<T> {
 }
 
 /** Saves a new password, which stands even when the late answer's session is refused. */
-export async function savePassword(client: AccountClient, password: string) {
+export async function savePassword(client: AccountClient, password: string, asked = false) {
+  const id = signedInId(); // now: a late answer can find someone else here
   try {
-    return await asOwner(() => client.auth.updateUser({ password }));
+    const result = await asOwner(() => client.auth.updateUser({ password }));
+    if (!result.error) passwordSet(id, asked);
+    return result;
   } catch (e) {
     if (!(e instanceof DeviceMoved)) throw e;
     console.error('Waymark: password saved for an account no longer signed in here', e);
+    passwordSet(id, asked);
     return { error: null };
   }
 }

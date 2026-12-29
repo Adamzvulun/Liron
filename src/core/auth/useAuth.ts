@@ -1,8 +1,9 @@
 import type { Session } from '@supabase/auth-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { endKept, isBehind, isSwitching, readOther, switched } from './accounts.ts';
+import { claimOf, endKept, isBehind, isSwitching, readOther, switched } from './accounts.ts';
 import { isPageAccount, leftBehind } from './pageAccount.ts';
-import { openedByLink, supabase, waitingLink } from './supabase.ts';
+import { passwordWanted, switchedUnder, wantPassword } from './passwordWish.ts';
+import { openedByLink, supabase } from './supabase.ts';
 
 export type AuthState =
   | { status: 'loading' }
@@ -14,11 +15,20 @@ export type AuthState =
 const LOOKS = 20;
 const BETWEEN = 50;
 
+/**
+ * Whether the sign-in is the one the link made: its token, or a renewal of it, which keeps the
+ * `session_id` (getSession renews first where the device's clock runs ahead).
+ */
+function fromLink(token: string): boolean {
+  const session = openedByLink && claimOf(openedByLink, 'session_id');
+  return token === openedByLink || (!!session && claimOf(token, 'session_id') === session);
+}
+
 /** Tracks the login state. Links from invite or reset emails lead to the "Set your password" step. */
 export function useAuth(): [AuthState, () => void] {
   const [state, setState] = useState<AuthState>({ status: 'loading' });
-  // A link that waited (#1431) may be taken in before this mounts: it was one of those.
-  const wantsPassword = useRef(waitingLink !== '' || openedByLink);
+  // The account this page asks for a password; '' for none.
+  const wantsPassword = useRef('');
 
   useEffect(() => {
     if (!supabase) return;
@@ -33,7 +43,8 @@ export function useAuth(): [AuthState, () => void] {
       if (session && !isPageAccount(session.user.id)) return;
       if (session) who = session.user.id;
       if (!session) setState({ status: 'signedOut' });
-      else if (wantsPassword.current) setState({ status: 'setPassword', session });
+      else if (wantsPassword.current === session.user.id)
+        setState({ status: 'setPassword', session });
       else setState({ status: 'signedIn', session });
     };
 
@@ -50,6 +61,7 @@ export function useAuth(): [AuthState, () => void] {
         if (!live || isSwitching()) return;
         const { session } = (await client.auth.getSession()).data;
         if (!session) {
+          wantsPassword.current = '';
           if (readOther()?.refresh_token === kept) endKept(gone);
           apply(null);
           return;
@@ -63,7 +75,10 @@ export function useAuth(): [AuthState, () => void] {
       if (session) last = session.user.id;
       // auth-js tells every tab of a reset link. One signed in stays where it is; one signed out
       // asks too, in case the link's tab closes before the password is saved (#1440).
-      if (event === 'PASSWORD_RECOVERY' && opened && !who) wantsPassword.current = true;
+      if (event === 'PASSWORD_RECOVERY' && opened && !who && session) {
+        wantsPassword.current = session.user.id;
+        wantPassword(session.user.id);
+      }
       if (event === 'SIGNED_OUT') {
         // This page's own switch reloads by itself.
         if (!isSwitching()) void signedOut().catch((e: unknown) => console.error(e));
@@ -73,9 +88,17 @@ export function useAuth(): [AuthState, () => void] {
     });
     const open = (session: Session | null) => {
       if (session) last = session.user.id;
-      // An emailed link is a fresh sign-in: it replaces a copy kept from before. Once, as it
-      // opens: a tab left on "Set your password" hears of every later session too (#1111).
-      if (session && wantsPassword.current) endKept(session.user.id);
+      if (session) {
+        const id = session.user.id;
+        // The link was taken only if it made this sign-in: a failed one asks nothing.
+        if (openedByLink && fromLink(session.access_token)) {
+          wantsPassword.current = id;
+          wantPassword(id);
+          // An emailed link is a fresh sign-in: it replaces a copy kept from before. Once, as it
+          // opens: a tab left on "Set your password" hears of every later session too (#1111).
+          endKept(id);
+        } else if (!switchedUnder && passwordWanted(id)) wantsPassword.current = id;
+      }
       opened = true;
       apply(session);
     };
@@ -101,7 +124,7 @@ export function useAuth(): [AuthState, () => void] {
   }, []);
 
   const passwordChosen = useCallback(() => {
-    wantsPassword.current = false;
+    wantsPassword.current = '';
     setState((s) => (s.status === 'setPassword' ? { status: 'signedIn', session: s.session } : s));
   }, []);
 
