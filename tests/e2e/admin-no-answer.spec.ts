@@ -912,6 +912,18 @@ test.describe('a lost or missing answer', () => {
       await expect
         .soft(panel.getByText(it.after), `a lost ${it.what} that did work is read again`)
         .toBeVisible();
+      if (it.what === 'Mark as fixed') {
+        await page.route('**/rest/v1/rpc/admin_unmark_error_fixed', (route) => {
+          server.done = false;
+          return route.fulfill({ json: null });
+        });
+        await pastDoubleTap(page);
+        await panel.getByRole('button', { name: 'Undo' }).click();
+        await expect.soft(panel.getByText(it.own), 'Undo brings the group back').toBeVisible();
+        await expect
+          .soft(panel.getByRole('status').filter({ hasText: 'Brought' }), 'and takes the focus')
+          .toBeFocused();
+      }
       await expect.soft(panel.getByText(it.failure), `${it.what}: not a failure`).toHaveCount(0);
     }
   });

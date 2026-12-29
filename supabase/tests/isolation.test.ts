@@ -122,8 +122,7 @@ const CALLABLE: Record<string, string> = {
   'claim_song_check()':
     'no anonymous session; the site’s count, shared by priority (#785, ADR 0078)',
   'claim_voice_line()': 'the caller’s allowance (10 a day) and the site’s ceiling (ADR 0064)',
-  'admin_errors(p_days integer)':
-    'admins only (aal2); error counts by message with up to 5 player names, no ids',
+  'admin_errors(p_days integer)': 'admins only (aal2); error counts by message, no player ids',
   'admin_mark_error_fixed(p_message text, p_version text)':
     'admins only (aal2); marks one error group fixed, it must exist in error_log, logged (#937)',
   'admin_unmark_error_fixed(p_message text, p_version text)':

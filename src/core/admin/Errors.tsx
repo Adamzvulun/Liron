@@ -1,5 +1,5 @@
 import { LoadFailed } from './LoadFailed.tsx';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Db } from '../auth/db.ts';
 import { Spark } from './charts.tsx';
 import { supabase } from '../auth/supabase.ts';
@@ -16,8 +16,6 @@ export type ErrorGroup = {
   example_id: number;
   /** Counts for the last 14 UTC days, oldest first. */
   per_day?: number[];
-  /** Up to 5 who met it, newest first, the nameless left out. Missing from an older database. */
-  names?: string[];
 };
 type Client = Pick<Db, 'rpc'>;
 type State = ErrorGroup[] | 'loading' | 'error';
@@ -66,23 +64,6 @@ function Stack({ client, id }: { client: Client; id: number }) {
         )}
       </div>
     </>
-  );
-}
-
-function Who({ names, players }: { names: string[]; players: number }) {
-  if (!names.length)
-    return <p>Who: {players === 1 ? 'a player with no name' : 'players with no name'}</p>;
-  return (
-    <p>
-      Who:{' '}
-      {names.map((name, i) => (
-        <Fragment key={i}>
-          {i > 0 && ', '}
-          <bdi>{name}</bdi>
-        </Fragment>
-      ))}
-      {players > names.length && ` and ${players - names.length} more`}
-    </p>
   );
 }
 
@@ -146,7 +127,6 @@ export function ErrorList({
             Version {g.version} · {g.n} {g.n === 1 ? 'time' : 'times'} · {g.players}{' '}
             {g.players === 1 ? 'player' : 'players'}
           </p>
-          {g.names && <Who names={g.names} players={g.players} />}
           {g.per_day?.length ? (
             <div className="admin__error-days">
               <p>
@@ -208,7 +188,6 @@ export function Errors({ client = supabase }: { client?: Client | null }) {
     setFixing(keyOf(g));
     setFailed(null);
     setMaybe(null);
-    setDone(null);
     setBack(null);
     setUnsaid(null);
     void markFixed(client, g, waiting()).then(async (said) => {
@@ -287,7 +266,7 @@ export function Errors({ client = supabase }: { client?: Client | null }) {
           <button
             type="button"
             className="admin__tab"
-            aria-disabled={undoing || undefined}
+            aria-disabled={undoing || !!fixing || undefined}
             onClick={undo}
           >
             {undoing ? 'Undoing…' : 'Undo'}

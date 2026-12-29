@@ -114,37 +114,11 @@ describe('admin_errors', () => {
       'last_seen',
       'message',
       'n',
-      'names',
       'per_day',
       'players',
       'route',
       'version',
     ]);
-  });
-  it('names who met each one: newest first, once each, at most five, and none without a name', async () => {
-    const who = Array.from({ length: 7 }, (_, i) => `00000000-0000-0000-0000-0000000000c${i}`);
-    for (const [i, id] of who.entries()) {
-      await db.exec(`insert into auth.users (id, email) values ('${id}', 'c${i}@x.com')`);
-      await db.query(`update profiles set display_name = $1 where id = $2`, [`N${i}`, id]);
-      await row(id, 'boom', '1.0', '/', String(6 - i));
-      await row(id, 'other', '1.0', '/', '0');
-    }
-    await row(who[0] as string, 'boom', '2.0', '/', '0'); // other version: its own names
-    await row(P1, 'quiet', '1.0', '/', '0'); // no name
-    await db.query(`update profiles set display_name = '' where id = $1`, [P1]);
-    const read = () =>
-      as<{ message: string; version: string; players: number; names: string[] }>(
-        ADMIN,
-        'aal2',
-        'select message, version, players::int, names from admin_errors() order by message, version',
-      );
-    const [first, second, , quiet] = await read();
-    expect([first?.players, first?.names]).toEqual([7, ['N6', 'N5', 'N4', 'N3', 'N2']]);
-    expect(second?.names).toEqual(['N0']);
-    expect([quiet?.players, quiet?.names]).toEqual([1, []]);
-    await db.exec(`delete from auth.users where id = '${who[6]}'`); // a deleted player is gone
-    const [after] = await read();
-    expect([after?.players, after?.names[0]]).toEqual([6, 'N5']);
   });
   it('is empty with no rows, and refuses days outside 1 to 90', async () => {
     expect(await errors()).toEqual([]);
@@ -235,7 +209,7 @@ describe('the run contracts’ words (#1416)', () => {
   });
   it('leave ids, targets, gold and picked contracts as they were', async () => {
     const sql = readFileSync(
-      new URL('../migrations/20270404000000_who_undo_and_run_words.sql', import.meta.url),
+      new URL('../migrations/20270404000000_undo_fixed_and_run_words.sql', import.meta.url),
       'utf8',
     );
     const text = sql.slice(sql.indexOf('update public.contract_templates'));

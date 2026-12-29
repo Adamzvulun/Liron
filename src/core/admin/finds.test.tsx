@@ -221,13 +221,17 @@ describe('Mark as fixed', () => {
     example_id: 1,
   };
   /** `undo`: what the database does with the Undo, the first time it is pressed. */
-  const room = async (mark: 'taken' | 'silent', undo: 'taken' | 'refused' | 'lost' = 'taken') => {
-    const server = { fixed: false, undos: [] as unknown[] };
+  /** `lost done`: the mark is taken out, then the answer is lost. */
+  type Undo = 'taken' | 'refused' | 'lost' | 'lost done';
+  const room = async (mark: 'taken' | 'silent', undo: Undo = 'taken') => {
+    const server = { fixed: false, refuseMark: false, undos: [] as unknown[] };
+    const other = { ...group, message: 'The bell cracked', example_id: 2 };
     const client = {
       rpc: (fn: string, args?: unknown) => {
-        if (fn === 'admin_errors') return ok(server.fixed ? [] : [group]);
+        if (fn === 'admin_errors') return ok(server.fixed ? [other] : [group, other]);
         if (fn === 'admin_mark_error_fixed') {
           if (mark === 'silent') return never();
+          if (server.refuseMark) return call(Promise.resolve({ error: { message: 'no' } }));
           server.fixed = true;
           return ok();
         }
@@ -235,7 +239,7 @@ describe('Mark as fixed', () => {
         if (undo === 'refused') return call(Promise.resolve({ error: { message: 'no' } }));
         if (undo === 'lost') return lost();
         server.fixed = false;
-        return ok();
+        return undo === 'lost done' ? lost() : ok();
       },
     } as never;
     const draw = mount(Errors, { client });
@@ -244,7 +248,7 @@ describe('Mark as fixed', () => {
     pressOf(draw(), /^Mark as fixed$/)?.();
     return { draw, server };
   };
-  const marked = async (undo?: 'taken' | 'refused' | 'lost') => {
+  const marked = async (undo?: Undo) => {
     const r = await room('taken', undo);
     await vi.waitFor(() => expect(html(r.draw())).toContain('as fixed.'));
     return r;
@@ -260,7 +264,7 @@ describe('Mark as fixed', () => {
     expect(undo, 'a button to take it back').toBeDefined();
     undo?.();
     pressOf(draw(), /Undo/)?.(); // a double tap
-    await vi.waitFor(() => expect(html(draw())).toContain('class="admin__error"'));
+    await vi.waitFor(() => expect(html(draw())).toContain('>The lantern broke</strong>'));
     expect(server.undos).toEqual([
       ['admin_unmark_error_fixed', { p_message: group.message, p_version: group.version }],
     ]);
@@ -279,6 +283,22 @@ describe('Mark as fixed', () => {
     pressOf(draw(), /^Undo$/)?.();
     await vi.waitFor(() => expect(html(draw())).toContain('No answer. It may have been undone.'));
     expect(pressOf(draw(), /^Undo$/)).toBeDefined();
+  });
+  it('sees in the list that an Undo with no answer went through', async () => {
+    const { draw } = await marked('lost done');
+    pressOf(draw(), /^Undo$/)?.();
+    await vi.waitFor(() => expect(html(draw())).toContain('Brought “The lantern broke” back.'));
+    expect(pressOf(draw(), /^Undo$/)).toBeUndefined();
+  });
+  it('keeps the Undo through the next mark, and after it is refused', async () => {
+    const { draw, server } = await marked();
+    server.refuseMark = true;
+    pressOf(draw(), /^Mark as fixed$/)?.();
+    // On its way: the Undo waits.
+    expect(html(draw())).toMatch(/aria-disabled="true"[^>]*>Undo</);
+    await vi.waitFor(() => expect(html(draw())).toContain('Couldn’t mark it fixed'));
+    pressOf(draw(), /^Undo$/)?.();
+    await vi.waitFor(() => expect(html(draw())).toContain('Brought “The lantern broke” back.'));
   });
 });
 
