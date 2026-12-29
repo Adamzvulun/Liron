@@ -63,6 +63,8 @@ export function RequestsView({
   answers = {},
   all = false,
   dropped,
+  declining,
+  failedName,
   onAll,
   onAsk,
   onAccept,
@@ -80,6 +82,10 @@ export function RequestsView({
   all?: boolean;
   /** Answered cards that “Show fewer” put away. */
   dropped?: ReadonlySet<string>;
+  /** Cards whose decline is on its way. */
+  declining?: ReadonlySet<string>;
+  /** Whose decline `failed` is about. */
+  failedName?: string;
   onAll?: () => void;
   /** `back`: the row to hand focus to when asking is cancelled. */
   onAsk: (id: string | null, back?: string) => void;
@@ -99,10 +105,12 @@ export function RequestsView({
       {failed && (
         <p role="alert">
           {failed === 'out'
-            ? `${SIGNED_OUT}, so nothing was declined.`
+            ? `${SIGNED_OUT}, so ${failedName ? `${failedName} wasn’t` : 'nothing was'} declined.`
             : failed === 'maybe'
-              ? 'No answer. It may have been declined.'
-              : 'Couldn’t do that one. Try again.'}
+              ? `No answer. ${failedName || 'It'} may have been declined.`
+              : failedName
+                ? `Couldn’t decline ${failedName}. Try again.`
+                : 'Couldn’t do that one. Try again.'}
         </p>
       )}
       <SignInAgain after={failed === 'out' ? SIGNED_OUT : ''} />
@@ -139,6 +147,8 @@ export function RequestsView({
               {/* Always there, so a screen reader hears it fill. */}
               <p role="status" className="admin-card__answer">
                 {WORDS[answers[r.id] ?? 'sending']}
+                {/* Focus has left the button that says it. */}
+                {declining?.has(r.id) && <span className="visually-hidden">Declining…</span>}
               </p>
               <SignInAgain after={WORDS[answers[r.id] ?? 'sending']} />
               {isDone(answers[r.id]) ? null : asking === r.id ? (
@@ -166,7 +176,7 @@ export function RequestsView({
                     className="admin__tab admin__tab--primary"
                     aria-label={answers[r.id] === 'sending' ? undefined : `Accept ${r.name}`}
                     // Not `disabled`: that would drop the keyboard's place while it waits.
-                    aria-disabled={answers[r.id] === 'sending' || undefined}
+                    aria-disabled={answers[r.id] === 'sending' || declining?.has(r.id) || undefined}
                     onClick={() => onAccept?.(r.id)}
                   >
                     {answers[r.id] === 'sending' ? 'Sending…' : 'Accept'}
@@ -175,11 +185,11 @@ export function RequestsView({
                     id={`req-decline-${r.id}`}
                     type="button"
                     className="admin__tab"
-                    aria-label={`Decline ${r.name}`}
-                    disabled={answers[r.id] === 'sending'}
+                    aria-label={declining?.has(r.id) ? undefined : `Decline ${r.name}`}
+                    aria-disabled={answers[r.id] === 'sending' || declining?.has(r.id) || undefined}
                     onClick={() => onAsk(r.id)}
                   >
-                    Decline
+                    {declining?.has(r.id) ? 'Declining…' : 'Decline'}
                   </button>
                 </div>
               )}
@@ -207,7 +217,10 @@ export function Requests({
   client = supabase,
   onCount,
   again = 0,
+  round = 0,
 }: {
+  /** Moving, it reads again under what is shown: no loading, and a failure changes nothing. */
+  round?: number;
   /** Moving, it asks for the list again: only for one that failed. */
   again?: number;
   client?: Pick<Db, 'rpc' | 'auth'> | null;
@@ -217,6 +230,12 @@ export function Requests({
   const [rows, setRows] = useState<SignUp[] | null | 'error'>(null);
   const [asking, setAsking] = useState<string | null>(null);
   const [failed, setFailed] = useState<boolean | 'out' | 'maybe'>(false);
+  const [failedName, setFailedName] = useState('');
+  const [declining, setDeclining] = useState<ReadonlySet<string>>(new Set());
+  // The same, at once: state is too late to stop a double tap.
+  const onWay = useRef(new Set<string>());
+  /** Cleared here: a list read before that must not bring one back. */
+  const removed = useRef(new Set<string>());
   const [all, setAll] = useState(false);
   const [dropped, setDropped] = useState<ReadonlySet<string>>(new Set());
   const [answers, setAnswers] = useState<Partial<Record<string, Answer>>>({});
@@ -283,27 +302,49 @@ export function Requests({
   const refresh = (say = true) => {
     if (!client) return;
     loadRequests(client).then(
-      (fresh) =>
-        setRows((old) => (Array.isArray(old) ? readAgain(old, fresh, latest.current) : fresh)),
+      (read) => {
+        const fresh = read.filter((r) => !removed.current.has(r.id));
+        setRows((old) => (Array.isArray(old) ? readAgain(old, fresh, latest.current) : fresh));
+      },
       (e: unknown) => {
         console.warn('requests: reading them again', e);
-        if (say) setFailed(true);
+        if (!say) return;
+        setFailedName('');
+        setFailed(true);
       },
     );
   };
+  useEffect(() => {
+    if (round) refresh(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new round reads again
+  }, [round]);
   const ask = (id: string | null, back?: string) => {
+    if (id && (onWay.current.has(id) || latest.current[id] === 'sending')) return;
     setAsking(id);
     if (id) setFocus({ id: `req-yes-${id}` });
     else if (back) setFocus({ id: `req-decline-${back}` });
   };
   const decline = (id: string) => {
-    if (!client) return;
+    // One request, one answer at a time: not while its invite is being sent either.
+    if (!client || onWay.current.has(id) || latest.current[id] === 'sending') return;
+    onWay.current.add(id);
+    setDeclining(new Set(onWay.current));
     setAsking(null);
     setFailed(false);
     setFocus({ id: 'req-heading' });
-    const drop = () => setRows((r) => (Array.isArray(r) ? r.filter((x) => x.id !== id) : r));
-    /** Its Accept is under way or answered: the card, and what it says, are Accept’s. */
-    const accepting = () => latest.current[id] === 'sending' || isDone(latest.current[id]);
+    const name = Array.isArray(rows) ? (rows.find((r) => r.id === id)?.name ?? '') : '';
+    const fail = (why: true | 'out' | 'maybe') => {
+      setFailedName(name);
+      setFailed(why);
+    };
+    const drop = () => {
+      // The keyboard may have come back to the card, and goes with it.
+      if (onCard(id)) setFocus({ id: 'req-heading' });
+      removed.current.add(id);
+      setRows((r) => (Array.isArray(r) ? r.filter((x) => x.id !== id) : r));
+    };
+    /** Accept answered, late: the card, and what it says, are Accept’s. */
+    const accepting = () => isDone(latest.current[id]);
     /** Cleared, though not by an answer to this press. */
     const cleared = () => {
       // An unanswered Accept cleared it: say so, or the card would be kept as still waiting.
@@ -330,20 +371,25 @@ export function Requests({
         const message = e instanceof Error ? e.message : '';
         if (message.includes('no such request')) return cleared();
         const why = trouble(message);
-        if (why !== 'noAnswer') return setFailed(why === 'signedOut' ? 'out' : true);
+        if (why !== 'noAnswer') return fail(why === 'signedOut' ? 'out' : true);
         // The list tells: a request that left it was declined.
-        within(loadRequests(client), waiting()).then(
-          (fresh) => (fresh.some((r) => r.id === id) ? setFailed('maybe') : cleared()),
+        return within(loadRequests(client), waiting()).then(
+          (fresh) => (fresh.some((r) => r.id === id) ? fail('maybe') : cleared()),
           (again: unknown) => {
             console.warn('requests: reading them again', again);
-            setFailed('maybe');
+            fail('maybe');
           },
         );
+      })
+      .finally(() => {
+        onWay.current.delete(id);
+        setDeclining(new Set(onWay.current));
       });
   };
   const accept = (id: string) => {
     const before = latest.current[id];
-    if (!client || before === 'sending' || isDone(before)) return; // a double tap sends once
+    // A double tap sends once, and nothing while this request is being declined.
+    if (!client || before === 'sending' || isDone(before) || onWay.current.has(id)) return;
     const press = (tries.current[id] ?? 0) + 1;
     tries.current[id] = press;
     put(id, 'sending');
@@ -375,6 +421,7 @@ export function Requests({
           if (before === 'silent') return settle('gone');
           if (onCard(id)) setFocus({ id: 'req-heading' });
           // Out first: with no answer it would take a waiting card's place until the list is read.
+          removed.current.add(id);
           setRows((r) => (Array.isArray(r) ? r.filter((x) => x.id !== id) : r));
           put(id, undefined);
           refresh();
@@ -393,6 +440,8 @@ export function Requests({
       answers={answers}
       all={all}
       dropped={dropped}
+      declining={declining}
+      failedName={failedName}
       onAll={fold}
       onAsk={ask}
       onAccept={accept}

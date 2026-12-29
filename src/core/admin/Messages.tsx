@@ -232,7 +232,10 @@ export function Messages({
   client = supabase,
   onCount,
   again = 0,
+  round = 0,
 }: {
+  /** Moving, it reads again under what is shown: no loading, and a failure changes nothing. */
+  round?: number;
   /** Moving, it asks for the list again: only for one that failed. */
   again?: number;
   client?: Pick<Db, 'rpc'> | null;
@@ -245,6 +248,8 @@ export function Messages({
   const [said, setSaid] = useState('');
   const [asking, setAsking] = useState<string | null>(null);
   const [closed, setClosed] = useState(false);
+  /** Calls that changed the list: a read begun before one is out of date. */
+  const edits = useRef(0);
   /** Messages with a call on its way: state is too late to stop a double tap. */
   const sending = useRef(new Set<string>());
   // What to focus once the view has drawn, so focus doesn't fall to <body>.
@@ -270,6 +275,27 @@ export function Messages({
       live = false;
     };
   }, [client, tries]);
+  useEffect(() => {
+    if (!client || !round) return;
+    let live = true;
+    const at = edits.current;
+    loadMessages(client).then(
+      (fresh) => {
+        if (!live || edits.current !== at) return;
+        setRows(fresh);
+        // Closed after all: “It may have gone through” has its answer.
+        setNotes((old) =>
+          Object.fromEntries(
+            Object.entries(old).filter(([id]) => !fresh.some((m) => m.id === id && m.closed_at)),
+          ),
+        );
+      },
+      (e: unknown) => console.warn('messages: reading them again', e),
+    );
+    return () => {
+      live = false;
+    };
+  }, [client, round]);
   useEffect(() => {
     if (Array.isArray(rows)) onCount?.(rows.filter((m) => !m.closed_at).length);
     else if (rows === 'error') onCount?.('error');
@@ -303,6 +329,7 @@ export function Messages({
     setSaid('');
     const leave = (change: typeof done, say: string) => {
       if (onCard(id)) setFocus({ id: 'mail-heading' });
+      edits.current++;
       setRows((old) => (Array.isArray(old) ? change(old) : old));
       setAsking((a) => (a === id ? null : a));
       note(id);
