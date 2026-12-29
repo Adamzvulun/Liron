@@ -176,7 +176,7 @@ export function RequestsView({
                     className="admin__tab admin__tab--primary"
                     aria-label={answers[r.id] === 'sending' ? undefined : `Accept ${r.name}`}
                     // Not `disabled`: that would drop the keyboard's place while it waits.
-                    aria-disabled={answers[r.id] === 'sending' || undefined}
+                    aria-disabled={answers[r.id] === 'sending' || declining?.has(r.id) || undefined}
                     onClick={() => onAccept?.(r.id)}
                   >
                     {answers[r.id] === 'sending' ? 'Sending…' : 'Accept'}
@@ -325,7 +325,8 @@ export function Requests({
     else if (back) setFocus({ id: `req-decline-${back}` });
   };
   const decline = (id: string) => {
-    if (!client || onWay.current.has(id)) return;
+    // One request, one answer at a time: not while its invite is being sent either.
+    if (!client || onWay.current.has(id) || latest.current[id] === 'sending') return;
     onWay.current.add(id);
     setDeclining(new Set(onWay.current));
     setAsking(null);
@@ -337,11 +338,13 @@ export function Requests({
       setFailed(why);
     };
     const drop = () => {
+      // The keyboard may have come back to the card, and goes with it.
+      if (onCard(id)) setFocus({ id: 'req-heading' });
       removed.current.add(id);
       setRows((r) => (Array.isArray(r) ? r.filter((x) => x.id !== id) : r));
     };
-    /** Its Accept is under way or answered: the card, and what it says, are Accept’s. */
-    const accepting = () => latest.current[id] === 'sending' || isDone(latest.current[id]);
+    /** Accept answered, late: the card, and what it says, are Accept’s. */
+    const accepting = () => isDone(latest.current[id]);
     /** Cleared, though not by an answer to this press. */
     const cleared = () => {
       // An unanswered Accept cleared it: say so, or the card would be kept as still waiting.
@@ -385,7 +388,8 @@ export function Requests({
   };
   const accept = (id: string) => {
     const before = latest.current[id];
-    if (!client || before === 'sending' || isDone(before)) return; // a double tap sends once
+    // A double tap sends once, and nothing while this request is being declined.
+    if (!client || before === 'sending' || isDone(before) || onWay.current.has(id)) return;
     const press = (tries.current[id] ?? 0) + 1;
     tries.current[id] = press;
     put(id, 'sending');

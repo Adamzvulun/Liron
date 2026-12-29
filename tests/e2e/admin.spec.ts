@@ -1414,7 +1414,7 @@ test('a message is read, answered and closed by keyboard; the badge and Home fol
   await page.getByRole('tab', { name: 'Home' }).click();
   await expect(page.getByRole('button', { name: /Message waiting/ })).toBeVisible();
   // Once on opening, once on coming back: nothing else asks.
-  expect(seen.loads).toBe(2);
+  await expect.poll(() => seen.loads).toBe(2);
   // A message and a request come in meanwhile: coming back to Home reads them too (#1415).
   await pastDoubleTap(page);
   await page.getByRole('tab', { name: 'Health' }).click();

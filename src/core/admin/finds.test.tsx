@@ -298,8 +298,9 @@ describe('the player list after a call with no answer', () => {
 });
 
 describe('a delete on its way', () => {
-  it('is something leaving would lose, so the room asks before it closes', () => {
-    vi.stubGlobal('fetch', () => new Promise(() => {}));
+  it('is something leaving would lose, until its call ends', async () => {
+    let answer: (r: Response) => void = () => {};
+    vi.stubGlobal('fetch', () => new Promise((done) => (answer = done)));
     vi.stubGlobal('window', new EventTarget());
     const draw = mount(PlayerActions, {
       player: '1',
@@ -316,6 +317,9 @@ describe('a delete on its way', () => {
     view().onDelete();
     // Not tied to the page's effects: it is still held when the page has closed.
     expect(hasDraft('delete')).toBe(true);
+    await settle();
+    answer(new Response('{}'));
+    await vi.waitFor(() => expect(hasDraft('delete')).toBe(false));
   });
 });
 
