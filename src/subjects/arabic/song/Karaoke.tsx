@@ -95,6 +95,8 @@ export function Karaoke({
   const [keepError, setKeepError] = useState(false);
   // The line whose keeping was saved last: a contract that save paid is said beside it.
   const [saidAt, setSaidAt] = useState<number | null>(null);
+  // Lines pressed on this visit: each keeps room for what its save may say (song.css).
+  const [pressed, setPressed] = useState<ReadonlySet<number>>(new Set());
   const [keeping, setKeeping] = useState(false);
   /** `song-open` waits for the first kept line: a save of its own would count as a session with no learning. */
   const openSent = useRef(false);
@@ -339,6 +341,7 @@ export function Karaoke({
   const keep = async (line: number) => {
     setKeepError(false);
     setKeeping(true);
+    setPressed((p) => new Set([...p, line]));
     const { data, error } = await db.rpc('keep_song_line', { p_video: video, p_line: line });
     setKeeping(false);
     if (error) return setKeepError(true);
@@ -643,7 +646,7 @@ export function Karaoke({
                   )}
                   {e && !hideEnglish && <p className="song__en">{e.en}</p>}
                   {song && (
-                    <div className="song__keep">
+                    <div className={`song__keep${pressed.has(i) ? ' is-pressed' : ''}`}>
                       <button
                         type="button"
                         className="song__link"

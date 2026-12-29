@@ -314,6 +314,26 @@ test(
 
     // A bad fix shows the server's words; a good one is kept and can be undone.
     await panel.getByRole('button', { name: 'Fix this word' }).click();
+    // On the narrowest phone, with the longest word there is, all of the panel stays inside it.
+    const size = page.viewportSize() ?? { width: 1280, height: 720 };
+    await page.setViewportSize({ width: 320, height: 667 });
+    expect(
+      await panel.evaluate((el) => {
+        const word = el.querySelector('.song__panel-ar') as Element;
+        const was = word.textContent;
+        word.textContent = 'م'.repeat(30);
+        const { left, right } = el.getBoundingClientRect();
+        const out = [...el.querySelectorAll('*')]
+          .filter((c) => {
+            const r = c.getBoundingClientRect();
+            return r.left < left || r.right > right;
+          })
+          .map((c) => c.tagName);
+        word.textContent = was;
+        return out;
+      }),
+    ).toEqual([]);
+    await page.setViewportSize(size);
     await panel.getByLabel('The word as you hear it').fill('x');
     await panel.getByRole('button', { name: 'Save fix' }).click();
     await expect(panel.getByRole('alert')).toHaveText(
@@ -514,6 +534,68 @@ async function readsWholeAndMovesNothing(page: Page) {
   await page.setViewportSize(size);
 }
 
+/**
+ * Keeps the second line, on a narrow phone with large text. Only a line pressed makes room for
+ * what its save may say, with the press; the words coming later move nothing, and a second tap
+ * where the first was lands on nothing else.
+ */
+async function keepOnASmallPhone(page: Page) {
+  const size = page.viewportSize() ?? { width: 1280, height: 720 };
+  const cdp = safari ? null : await page.context().newCDPSession(page);
+  const text = async (percent: number) =>
+    cdp?.send('Page.setFontSizes', { fontSizes: { standard: (16 * percent) / 100 } });
+  await page.setViewportSize({ width: 320, height: 667 });
+  await text(200);
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route('**/rest/v1/rpc/save_session_on', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  /** Each line’s blank room under its button. */
+  const room = () =>
+    page.locator('.song__keep').evaluateAll((rows) =>
+      rows.map((row) => {
+        const button = row.querySelector('button') as Element;
+        return Math.round(
+          row.getBoundingClientRect().height - button.getBoundingClientRect().height,
+        );
+      }),
+    );
+  await expect(page.locator('.song__keep')).toHaveCount(3);
+  expect(await room()).toEqual([0, 0, 0]);
+  const button = page.locator('.song__keep button').nth(1);
+  await button.scrollIntoViewIfNeeded();
+  const first = (await button.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+  await button.click();
+  await expect(button).toHaveText('Kept');
+  expect(
+    await button.evaluate((el, was) => {
+      const x = was.x + was.width / 2;
+      return [was.y + 4, was.y + was.height / 2, was.y + was.height - 4].filter((y) => {
+        const hit = document.elementFromPoint(x, y)?.closest('button, a, input, textarea');
+        return hit && hit !== el;
+      });
+    }, first),
+  ).toEqual([]);
+  // Only what has a size can be pressed: under load one of no height has been seen to come and go.
+  const places = () =>
+    page.locator('button, input, textarea, a').evaluateAll((all) =>
+      all.flatMap((c) => {
+        const r = c.getBoundingClientRect();
+        return r.width && r.height ? [[r.x, r.y, r.width, r.height]] : [];
+      }),
+    );
+  const before = await places();
+  answer();
+  await expect(page.getByText('Daily contract done: +10 gold.')).toBeVisible();
+  expect(await places()).toEqual(before);
+  const after = await room();
+  expect([after[0], after[2]]).toEqual([0, 0]);
+  await text(100);
+  await page.setViewportSize(size);
+}
+
 test('a kept line comes back as a card, is sung back, and its save says the contract it paid (#1414, 99)', async ({
   page,
 }) => {
@@ -545,9 +627,7 @@ test('a kept line comes back as a card, is sung back, and its save says the cont
   // Keep the second line. Its save pays a contract too, said beside it (the review’s result
   // below must then say only its own).
   await payContract(page);
-  await page.getByRole('button', { name: 'Keep this line' }).nth(1).click();
-  await expect(page.getByRole('button', { name: 'Kept', exact: true })).toBeVisible();
-  await expect(page.getByText('Daily contract done: +10 gold.')).toBeVisible();
+  await keepOnASmallPhone(page);
   await readsWholeAndMovesNothing(page);
   await page.unroute('**/rest/v1/rpc/save_session_on');
   expect(song.songbook_lines).toEqual([{ video_id: ID, line: 1 }]);

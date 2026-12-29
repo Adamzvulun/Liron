@@ -56,6 +56,9 @@
 .song__paste input,
 .song__fix input,
 .song__fix textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   min-height: 44px;
   padding: 0 10px;
   border: 2px solid var(--cream-soft);
@@ -67,8 +70,6 @@
 }
 
 .song__fix textarea {
-  box-sizing: border-box;
-  width: 100%;
   padding: 8px 10px;
 }
 
@@ -158,21 +159,25 @@
   margin: 0 0 4px;
 }
 
-/* A contract paid by keeping a line is said beside “Kept”, and nothing moves when it comes: the
-   row has room for two lines of it from the start. */
+/* A contract paid by keeping a line is said beside “Kept”, and its words coming later move nothing:
+   a pressed line makes room for two lines of them with the press. Other lines have none. */
 .song__line {
   container-type: inline-size;
 }
 
 .song__keep {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--space-2);
+}
+
+.song__keep.is-pressed {
   min-height: calc(2.4 * var(--text-sm));
 }
 
 .lesson__card .song__keep p.contract-paid[role='status'] {
   flex: 1;
+  align-self: center;
   min-width: 0;
   margin: 0;
   font-size: var(--text-sm);
@@ -181,11 +186,15 @@
 
 /* Too narrow for that (large text on a phone): it goes under the button, in three lines’ room. */
 @container (max-width: 11rem) {
-  .song__keep {
+  .song__keep.is-pressed {
     display: grid;
     grid-template-rows: auto calc(3.6 * var(--text-sm));
     justify-items: start;
     row-gap: 0;
+  }
+
+  .lesson__card .song__keep p.contract-paid[role='status'] {
+    align-self: start;
   }
 }
 
@@ -236,6 +245,8 @@
   border: 2px solid var(--plank-edge);
   border-radius: var(--radius-small);
   background: var(--board);
+  /* A line doesn’t widen for what is in it (container-type above), so long words break. */
+  overflow-wrap: anywhere;
 }
 
 .song__panel-ar {
