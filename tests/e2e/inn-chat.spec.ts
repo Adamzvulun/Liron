@@ -244,6 +244,7 @@ test.describe('Sit and talk at the inn (E17)', () => {
     const tip = { said: 'نعم أريد قهوة', better: 'آه بدّي قهوة', why: 'نعم and أريد are formal.' };
     const id = tipId(tip.better);
     const calls: SubjectCall[] = [];
+    const next = { said: 'أنا ذاهب', better: 'أنا رايح', why: 'ذاهب is formal.' };
     const coffee = pathWord(2, 'قهوة', 'the deck’s English');
     const gloss = ECHO_POOL.words.get(coffee.item_id)?.gloss ?? '';
     // Twelve regulars passed, so the table lists “Everyone else” above the Coach’s button.
@@ -254,30 +255,57 @@ test.describe('Sit and talk at the inn (E17)', () => {
       calls,
       {
         ...GUEST,
-        chat: { name: 'Adam', told: {}, chats: 1, tips: [{ ...tip, id }] },
+        chat: {
+          name: 'Adam',
+          told: {},
+          chats: 1,
+          tips: [
+            { ...tip, id },
+            { ...next, id: tipId(next.better) },
+          ],
+        },
         words: { ...words, cards: [], trials: Array.from({ length: 12 }, (_, i) => i + 2) },
       },
       [coffee],
     );
     await page.route('**/rest/v1/review_cards*', (route) =>
-      route.fulfill({ json: [{ item_id: id, due: '2026-01-01T00:00:00Z' }] }),
+      route.fulfill({
+        json: [id, tipId(next.better)].map((item_id) => ({ item_id, due: '2026-01-01T00:00:00Z' })),
+      }),
     );
     await page.goto('/caravanserai?open=chat');
     // The pick card’s two buttons have room between them (#997).
     const above = await page.getByRole('button', { name: /Everyone else/ }).boundingBox();
     const below = await page.getByRole('button', { name: /The Coach’s phrases/ }).boundingBox();
     expect((below?.y ?? 0) - ((above?.y ?? 0) + (above?.height ?? 0))).toBeGreaterThanOrEqual(8);
-    await page.getByRole('button', { name: 'The Coach’s phrases · 1' }).click();
+    // One graded of two is not saved yet: the way back asks, and a second press leaves (#1416).
+    await page.getByRole('button', { name: 'The Coach’s phrases · 2' }).click();
+    await page.getByRole('button', { name: 'Show' }).click();
+    await page.getByRole('button', { name: 'I had it' }).click();
+    const back = page.getByRole('button', { name: '← Caravanserai' });
+    await pastDoubleTap(page);
+    await back.click();
+    await expect(page.getByText(/go back again to leave/i)).toBeVisible();
+    await pastDoubleTap(page);
+    await back.click();
+    await expect(page.getByRole('tablist', { name: 'Rooms' })).toBeVisible();
+    await page.goto('/caravanserai?open=chat');
+    await page.getByRole('button', { name: 'The Coach’s phrases · 2' }).click();
     await expect(page.getByText('نعم أريد قهوة')).toBeVisible();
     await expect(page.getByText('آه بدّي قهوة')).toHaveCount(0);
     await page.getByRole('button', { name: 'Show' }).click();
     await expect(page.getByText('آه بدّي قهوة')).toBeVisible();
     await expect(page.locator('.arabic__bubble-glosses')).toHaveText(`قهوة ${gloss}`);
     await page.getByRole('button', { name: 'I had it' }).click();
-    await expect(page.getByText('1 of 1 said the Palestinian way.')).toBeVisible();
+    await page.getByRole('button', { name: 'Show' }).click();
+    await page.getByRole('button', { name: 'I had it' }).click();
+    await expect(page.getByText('2 of 2 said the Palestinian way.')).toBeVisible();
     await expect
       .poll(() => calls.filter((c) => c.rpc === 'record_review').map((c) => c.args))
-      .toEqual([expect.objectContaining({ p_item: id, p_rating: 3 })]);
+      .toEqual([
+        expect.objectContaining({ p_item: id, p_rating: 3 }),
+        expect.objectContaining({ p_item: tipId(next.better), p_rating: 3 }),
+      ]);
     await page.getByRole('button', { name: 'Back to the table' }).click();
     await expect(page.getByRole('button', { name: /The Coach’s phrases/ })).toHaveCount(0);
   });
@@ -612,6 +640,11 @@ test.describe('Sit and talk at the inn (E17)', () => {
     await page.goto('/caravanserai?open=chat');
     await page.getByRole('button', { name: /Salim the carter/ }).click();
     await expect(page.getByText('أهلا! كيفك؟')).toBeVisible();
+    // A line typed and not sent would go too: the way back asks (#1416).
+    await page.getByLabel('Your line, in Arabic').fill('منيح');
+    await pastDoubleTap(page);
+    await page.getByRole('button', { name: '← Caravanserai' }).click();
+    await expect(page.getByText(/go back again to leave/i)).toBeVisible();
 
     await page.getByRole('button', { name: 'Hebrew letters' }).click();
     await expect(page.getByRole('group', { name: 'Arabic keyboard' })).toHaveCount(0);
