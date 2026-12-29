@@ -3,7 +3,7 @@ import type { SubjectApi } from '../../../core/subject.ts';
 import { parseProgress, unlockedChars, type MorseProgress } from '../lesson/progress.ts';
 import { scoreCopy, type RunScore } from '../lesson/score.ts';
 import { readAsked } from './asked.ts';
-import { decode, START_DIT_MS, wpmFor, type Decoded, type Mark } from './decoder.ts';
+import { decode, shownWpm, START_DIT_MS, wpmFor, type Decoded, type Mark } from './decoder.ts';
 import { analyseFist, STEADY, type Fist, type Measure } from './fist.ts';
 import {
   applyDrill,
@@ -13,6 +13,7 @@ import {
   WORD_DRILL,
   wordDrillText,
   xpForDrill,
+  savedDit,
 } from './drill.ts';
 import {
   applyLamp,
@@ -716,7 +717,7 @@ function Gauge({ label, m, unit }: { label: string; m?: Measure; unit: string })
   );
 }
 
-function Result({
+export function Result({
   stage,
   onAgain,
 }: {
@@ -735,7 +736,7 @@ function Result({
             {words} of {text.split(' ').length} words ·{' '}
           </>
         )}
-        {score.right} of {score.played} letters read right · {fist.wpm} wpm
+        {score.right} of {score.played} letters read right · {shownWpm(savedDit(decoded.ditMs))} wpm
       </p>
       <dl className="send__compare">
         <div>

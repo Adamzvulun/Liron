@@ -17,7 +17,7 @@ Ranks are a ladder: you take them in order. A rank's conditions are shown before
 |---|---|---|---|
 | Initiate | Join | none | ✅ (built) |
 | Listener | All 41 Koch characters (26 letters, 10 digits and the punctuation) | The Beacon's Answer, the Silent Beacon's chapter V trial (#147) | ✅ |
-| Keyer | 20 sending drills, and a drill that shows 15 wpm or faster | **New trial: "The Lamp Signal"**. Send 10 common words with the straight key. The decoder must read at least 9 of them, at 15 wpm or faster | ✅ |
+| Keyer | 20 sending drills, and a sending speed of 15 wpm or faster in your records | **New trial: "The Lamp Signal"**. Send 10 common words with the straight key. The decoder must read at least 9 of them, at 15 wpm or faster | ✅ |
 | Operator | Listener and Keyer, the prosigns, and a first QSO | **New trial: "The Far Station"**, a scripted QSO with the tower's distant station | Later in E13 (it needs the QSO trial) |
 | Telegraphist | Head copy of common words at 20 wpm | **New trial: "The Night Watch"**: copy 20 common words at 20 wpm, at least 18 right | After Operator |
 | Signal Master | A QSO at 25 wpm with no repeats | Log a Radio Room contact at 25 wpm or more (Dex always; others once your speed lifts them) with no AGN, no QRS and no resend ([radio QSO](radio-qso.md) §5) | ✅ (E16, 2026-11-10) |

@@ -2,7 +2,6 @@
 // kinds of spacing against the ideal 1:3:7, how steady your timing is, and one tip.
 
 import type { Decoded } from './decoder.ts';
-import { wpmFor } from './decoder.ts';
 
 export interface Measure {
   /** Measured, in dits (the ratio is dah ÷ dit). */
@@ -14,7 +13,6 @@ export interface Measure {
 }
 
 export interface Fist {
-  wpm: number;
   /** Dah length ÷ dit length. Ideal 3. */
   ratio?: Measure;
   /** Gaps inside a letter, in dits. Ideal 1. */
@@ -82,7 +80,6 @@ export function analyseFist(decoded: Decoded): Fist {
     values.length ? { value: median(values), ideal, low, high } : undefined;
 
   const fist: Omit<Fist, 'tip'> = {
-    wpm: Math.round(wpmFor(unit)),
     ratio:
       dits.length && dahs.length
         ? { value: median(dahs) / unit, ideal: 3, low: 2.5, high: 3.6 }

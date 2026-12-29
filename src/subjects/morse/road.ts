@@ -31,12 +31,11 @@ import {
   type MorseProgress,
 } from './lesson/progress.ts';
 import { nextRung } from './lesson/ladder.ts';
-import { wpmFor } from './send/decoder.ts';
+import { fastEnough, shownWpm } from './send/decoder.ts';
 import { stationOf } from './qso/onAir.ts';
 import { FAR_ID, farOpen, farPassed } from './qso/farStation.ts';
 import { FINALE_ID, finaleOpen, finalePassed } from './qso/fortyWinters.ts';
 import { CHAPTERS } from './questline.ts';
-import { fastEnough } from './send/decoder.ts';
 import { GHOST_DIT_MS, GHOST_WPM, KEYER_DIT_MS, MORSE_RANKS, morseStanding } from './ranks.ts';
 import { LAMP_ID, lampOpen, lampPassed } from './send/lampSignal.ts';
 import { PROSIGNS } from './words.ts';
@@ -371,7 +370,7 @@ function bestLine(door: string, p: MorseProgress): string | null {
   if (door === 'recognition' && p.recognition.best > 0)
     return `Tonight: Instant Recognition. Your best is ${p.recognition.best}: beat it.`;
   if (door === 'sending' && dit)
-    return `Tonight: the brass key. Your fastest drill is ${Math.round(wpmFor(dit))} wpm: beat it.`;
+    return `Tonight: the brass key. Your fastest drill is ${shownWpm(dit)} wpm: beat it.`;
   if (door === 'words' && p.words.best > 0)
     return `Tonight: the Codebook. Your best round is ${p.words.best} words: beat it.`;
   return null;

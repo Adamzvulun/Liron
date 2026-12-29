@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { codeFor, sendable } from '../code.ts';
 import { keyedRight } from '../qso/farStation.ts';
 import { seededRandom } from '../lesson/build.ts';
-import { decode, sortElements, type Mark } from './decoder.ts';
+import { decode, sortElements, type Mark, shownWpm } from './decoder.ts';
 import { analyseFist } from './fist.ts';
 
 /** Keys `text` like a person would: in units of `dit` ms, with a given dah and gap shape. */
@@ -264,7 +264,7 @@ describe('the straight-key decoder (#36)', () => {
 describe('fist analysis (#37)', () => {
   it('calls clean keying clean', () => {
     const fist = analyseFist(decode(key('KMURES ANSWER', 100)));
-    expect(fist.wpm).toBe(12);
+    expect(shownWpm(decode(key('KMURES ANSWER', 100)).ditMs)).toBe(12);
     expect(fist.ratio?.value).toBeCloseTo(3);
     expect(fist.letter?.value).toBeCloseTo(3);
     expect(fist.word?.value).toBeCloseTo(7);

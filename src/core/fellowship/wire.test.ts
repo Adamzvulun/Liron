@@ -110,6 +110,47 @@ describe('closing the line (review, 2026-11-19)', () => {
     expect(states).toEqual(before);
   });
 
+  // The screen has said “The line is down”: nothing of theirs may sound after that (#1662).
+  it('plays nothing of theirs once the line is lost', async () => {
+    let onStatus: (s: string) => void = () => {};
+    let clock = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => clock);
+    const handlers = new Map<string, (m: { payload: unknown }) => void>();
+    const channel = {
+      state: 'errored',
+      on: (_t: string, { event }: { event: string }, f: (m: { payload: unknown }) => void) => (
+        handlers.set(event, f),
+        channel
+      ),
+      subscribe: (f: (s: string) => void) => ((onStatus = f), channel),
+      send: async () => 'ok',
+    };
+    const client = {
+      auth: { getSession: async () => ({ data: { session: { user: { id: 'a' } } } }) },
+      live: async () => ({
+        setAuth: async () => {},
+        channel: () => channel,
+        removeChannel: async () => {},
+      }),
+    };
+    const states: string[] = [];
+    const onEdge = vi.fn();
+    const link = supabaseWire(client as unknown as Db, async () => []).open('b', {
+      onState: (s) => states.push(s),
+      onEdge,
+    });
+    await vi.waitFor(() => expect(handlers.has('key')).toBe(true));
+    onStatus('SUBSCRIBED');
+    onStatus('CHANNEL_ERROR');
+    clock = LOST_AFTER_MS + 1;
+    onStatus('CHANNEL_ERROR');
+    expect(states.at(-1)).toBe('lost');
+    handlers.get('key')?.({ payload: { d: 1, t: 5 } });
+    expect(onEdge).not.toHaveBeenCalled();
+    link.close();
+    vi.restoreAllMocks();
+  });
+
   it('says no goodbye on a line that was refused', async () => {
     let onStatus: (s: string) => void = () => {};
     const send = vi.fn(async () => 'ok');

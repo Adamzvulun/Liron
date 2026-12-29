@@ -177,7 +177,8 @@ export function supabaseWire(
             const p = payload as { d?: unknown; t?: unknown } | null | undefined;
             if (!theirs(p) || typeof p?.t !== 'number' || !Number.isFinite(p.t)) return;
             watch.heard(now());
-            h.onEdge({ down: p.d === 1, t: p.t });
+            // A lost line stays lost: nothing of theirs sounds after the screen said so.
+            if (watch.state !== 'lost') h.onEdge({ down: p.d === 1, t: p.t });
           })
           .on('broadcast', { event: 'here' }, ({ payload }) => {
             if (!theirs(payload)) return;

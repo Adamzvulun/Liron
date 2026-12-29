@@ -63,8 +63,11 @@ export function wordDrillText(
 /** About 10 XP a minute (docs/game/economy.md): a drill is ~15 letters in a minute or so. */
 export const xpForDrill = (score: RunScore) => Math.round(score.right * 0.6);
 
+/** A drill’s dot as the records keep it: the card shows this one’s speed (#1703). */
+export const savedDit = (ditMs: number) => Math.round(ditMs);
+
 export function applyDrill(p: MorseProgress, ditMs: number): MorseProgress {
-  const dit = Math.round(ditMs);
+  const dit = savedDit(ditMs);
   const fastest = Math.min(dit, p.sending.fastest ?? p.sending.ditMs ?? dit);
   return { ...p, sending: { drills: p.sending.drills + 1, ditMs: dit, fastest } };
 }
