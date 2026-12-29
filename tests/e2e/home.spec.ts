@@ -20,6 +20,7 @@ import {
   stands,
   tapCell,
   wordsAsAdded,
+  aMoment,
 } from './decorating.ts';
 import { expect, test } from './fixtures.ts';
 import { signedIn, type Extras } from './fake-supabase.ts';
@@ -341,6 +342,8 @@ test.describe('Decorate saves (#442, #1029)', () => {
       await button(page, name).click();
       await expect(scene(page)).toHaveAttribute('data-room', to);
       await expect(page.locator('.corner__loading')).toHaveCount(0);
+      // Pressed again this soon, the stairs would take it for a double tap’s second.
+      await aMoment(page);
     };
     await enter(page);
     await moveChest(page, isMobile);
@@ -462,6 +465,7 @@ test.describe('Decorate saves (#442, #1029)', () => {
     expect(await added()).toEqual(['']);
     await button(page, 'Up to the roof').click();
     await expect(scene(page)).toHaveAttribute('data-room', 'roof');
+    await aMoment(page);
     await button(page, 'Down to your room').click();
     await expect(scene(page)).toHaveAttribute('data-room', 'home');
     await expect(line).toHaveCount(0);
