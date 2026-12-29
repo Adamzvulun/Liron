@@ -1,0 +1,333 @@
+// The keeper's room's small finds (#1415) that need the panels at work, not only their views.
+import { isValidElement, type ReactElement, type ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Errors } from './Errors.tsx';
+import { Message } from './Message.tsx';
+import { PlayerActions } from './PlayerActions.tsx';
+import { Players } from './Players.tsx';
+import { Requests } from './Requests.tsx';
+
+// No DOM here: a panel is called as a function, with its hooks kept by hand between calls.
+// 'walk' calls a part of the tree to reach its buttons; 'real' is React's own, for the markup.
+const h = vi.hoisted(() => ({
+  mode: 'real' as 'hand' | 'walk' | 'real',
+  slots: [] as unknown[],
+  at: 0,
+  effects: [] as [() => unknown, unknown[] | undefined][],
+  drafts: [] as { kind: string; dirty: boolean }[],
+  history: null as unknown,
+  db: {} as { rpc: (fn: string, args?: unknown) => unknown },
+}));
+vi.mock('react', async (real) => {
+  const r = await real<typeof import('react')>();
+  const slot = (first: unknown) => {
+    const i = h.at++;
+    if (!(i in h.slots)) h.slots[i] = typeof first === 'function' ? first() : first;
+    return i;
+  };
+  const effect = (run: () => undefined, deps?: unknown[]) => {
+    if (h.mode === 'hand') h.effects.push([run, deps]);
+  };
+  return {
+    ...r,
+    useState: (first: unknown) => {
+      if (h.mode === 'real') return r.useState(first);
+      if (h.mode === 'walk') return [typeof first === 'function' ? first() : first, () => {}];
+      const i = slot(first);
+      const slots = h.slots;
+      const set = (next: unknown) =>
+        (slots[i] = typeof next === 'function' ? next(slots[i]) : next);
+      return [slots[i], set];
+    },
+    useRef: (first: unknown) => {
+      if (h.mode === 'real') return r.useRef(first);
+      return h.mode === 'walk' ? { current: first } : h.slots[slot({ current: first })];
+    },
+    useContext: (c: React.Context<unknown>) => (h.mode === 'real' ? r.useContext(c) : null),
+    useEffect: effect,
+    useLayoutEffect: effect,
+  };
+});
+vi.mock('./draft.ts', () => ({
+  useDraft: (kind: string, dirty: boolean) => void h.drafts.push({ kind, dirty }),
+  leavesAsked: () => 0,
+}));
+vi.mock('../auth/supabase.ts', () => ({ supabase: h.db }));
+vi.mock('../auth/pageAccount.ts', async (real) => ({
+  ...(await real<typeof import('../auth/pageAccount.ts')>()),
+  ownSession: async () => ({ access_token: 't' }),
+}));
+vi.mock('../router.ts', async (real) => ({
+  ...(await real<typeof import('../router.ts')>()),
+  useHistoryState: () => h.history,
+}));
+
+/** A panel that stays: each `draw()` is one render, with the effects whose deps moved. */
+function mount<P>(Panel: (props: P) => unknown, props: P) {
+  const slots: unknown[] = [];
+  const ran: (unknown[] | undefined)[] = [];
+  return () => {
+    Object.assign(h, { slots, at: 0, effects: [], drafts: [], mode: 'hand' });
+    const tree = Panel(props) as ReactElement<Record<string, never>>;
+    h.mode = 'real';
+    h.effects.forEach(([run, deps], i) => {
+      const was = ran[i];
+      if (was && deps?.every((d, j) => Object.is(d, was[j]))) return;
+      ran[i] = deps;
+      run();
+    });
+    return tree;
+  };
+}
+const html = (tree: ReactElement) => renderToStaticMarkup(tree);
+const settle = () => new Promise((done) => setTimeout(done));
+
+type Props = { onClick?: () => void; children?: ReactNode };
+const textOf = (node: ReactNode): string => {
+  if (typeof node === 'string' || typeof node === 'number') return String(node);
+  if (Array.isArray(node)) return node.map(textOf).join('');
+  return isValidElement<Props>(node) ? textOf(node.props.children) : '';
+};
+/** The press of the button with these words, wherever in the drawn tree it is. */
+function pressOf(node: ReactNode, words: RegExp): (() => void) | undefined {
+  if (Array.isArray(node)) return node.map((n) => pressOf(n, words)).find(Boolean);
+  if (!isValidElement<Props>(node)) return undefined;
+  if (node.props.onClick && words.test(textOf(node))) return node.props.onClick;
+  if (typeof node.type !== 'function') return pressOf(node.props.children, words);
+  h.mode = 'walk';
+  const part = (node.type as (p: Props) => ReactNode)(node.props);
+  h.mode = 'real';
+  return pressOf(part, words);
+}
+
+/** A database call, as the client hands it out: awaited, or cut off by a signal. */
+const call = (answer: Promise<unknown>) => Object.assign(answer, { abortSignal: () => answer });
+const ok = (data: unknown = null) => call(Promise.resolve({ data, error: null }));
+const lost = () => call(Promise.reject(new Error('Failed to fetch')));
+const never = () => call(new Promise(() => {}));
+
+beforeEach(() => {
+  h.history = null;
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  vi.stubGlobal('document', { getElementById: () => null, activeElement: null });
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('Decline that isn’t answered yet, or ever', () => {
+  const ask = (name: string) => ({
+    id: name,
+    name,
+    email: `${name.toLowerCase()}@x.com`,
+    learn: null,
+    created_at: '2027-03-01T10:00:00Z',
+  });
+  const room = async (decline: () => unknown) => {
+    const client = {
+      rpc: (fn: string) => (fn === 'admin_requests' ? ok([ask('Asker'), ask('Other')]) : decline()),
+    } as never;
+    const draw = mount(Requests, { client });
+    draw();
+    await settle();
+    (draw().props as unknown as { onDecline: (id: string) => void }).onDecline('Asker');
+    return draw;
+  };
+
+  it('says it is on its way', async () => {
+    const draw = await room(never);
+    expect(html(draw())).toContain('Declining…');
+  });
+  it('names the request when no answer came', async () => {
+    const draw = await room(lost);
+    await vi.waitFor(() => expect(html(draw())).toContain('may have been declined'));
+    const out = html(draw());
+    const above = /<p role="alert">([^<]*)<\/p>/.exec(out)?.[1] ?? '';
+    const card = out.split('<li').find((c) => c.includes('asker@x.com')) ?? '';
+    // At the top by name, or on that card.
+    expect(above.includes('Asker') || card.includes('may have been declined'), above).toBe(true);
+  });
+});
+
+describe('Mark as fixed', () => {
+  const group = {
+    message: 'The lantern broke',
+    version: '1.4',
+    n: 2,
+    players: 1,
+    last_seen: '2027-03-05T10:00:00Z',
+    route: '/caravanserai',
+    example_id: 1,
+  };
+  const room = async (mark: 'taken' | 'silent') => {
+    const server = { fixed: false, others: [] as [string, unknown][] };
+    const client = {
+      rpc: (fn: string, args?: unknown) => {
+        if (fn === 'admin_errors') return ok(server.fixed ? [] : [group]);
+        if (fn === 'admin_mark_error_fixed') {
+          if (mark === 'silent') return never();
+          server.fixed = true;
+          return ok();
+        }
+        server.others.push([fn, args]);
+        server.fixed = false;
+        return ok();
+      },
+    } as never;
+    const draw = mount(Errors, { client });
+    draw();
+    await settle();
+    pressOf(draw(), /^Mark as fixed$/)?.();
+    return { draw, server };
+  };
+
+  it('says it is on its way', async () => {
+    const { draw } = await room('silent');
+    expect(html(draw())).toContain('Marking…');
+  });
+  it('can be undone, and the group comes back', async () => {
+    const { draw, server } = await room('taken');
+    await vi.waitFor(() => expect(html(draw())).toContain('as fixed.'));
+    const undo = pressOf(draw(), /undo/i);
+    expect(undo, 'a button to take it back').toBeDefined();
+    undo?.();
+    await vi.waitFor(() => expect(html(draw())).toContain('class="admin__error"'));
+    expect(server.others).toEqual([
+      [expect.any(String), { p_message: group.message, p_version: group.version }],
+    ]);
+    expect(html(draw())).not.toContain('as fixed.');
+  });
+});
+
+describe('the player list after a call with no answer', () => {
+  const dana = {
+    id: '1',
+    name: 'Dana',
+    email: 'dana@x.com',
+    created_at: '2027-03-01T10:00:00Z',
+    last_day: '2027-03-04',
+    level: 4,
+    gold: 7,
+    gems: 2,
+    banned: false,
+  };
+  /** What Players hands the open page. */
+  type Page = { onLost: (what: 'access' | 'delete') => void; onGifted: () => void };
+  const room = async () => {
+    const server = { down: false, rows: [dana] };
+    h.db.rpc = (fn: string) =>
+      fn !== 'admin_players'
+        ? ok([])
+        : server.down
+          ? call(Promise.resolve({ data: null, error: { message: 'boom' } }))
+          : ok([...server.rows]);
+    h.history = { keeper: { player: '1' } };
+    const draw = mount(Players, {});
+    const redraw = async () => {
+      draw();
+      await settle();
+      return draw();
+    };
+    const tree = await redraw();
+    const page = (tree.props as unknown as { children: ReactElement<Page> }).children.props;
+    return { server, page, redraw };
+  };
+
+  it('has Try again beside the mark, which clears once the service is back', async () => {
+    const { server, page, redraw } = await room();
+    server.down = true;
+    page.onLost('access');
+    page.onGifted(); // what the page asks after any such call: read the list again
+    await redraw();
+    h.history = null; // back to the list
+    expect(html(await redraw())).toContain('Access unknown');
+    const again = pressOf(await redraw(), /try again/i);
+    expect(again, 'Try again beside the mark').toBeDefined();
+    // Still down: the list stays, and so does what it doesn’t know.
+    again?.();
+    await redraw();
+    expect(html(await redraw())).toContain('dana@x.com');
+    expect(html(await redraw())).toContain('Access unknown');
+    server.down = false;
+    pressOf(await redraw(), /try again/i)?.();
+    await redraw();
+    expect(html(await redraw())).not.toContain('Access unknown');
+  });
+
+  it('a lost Delete that did delete leaves no page to act on', async () => {
+    const { server, page, redraw } = await room();
+    server.rows = [];
+    page.onLost('delete');
+    page.onGifted();
+    await redraw();
+    const out = html(await redraw());
+    expect(out).not.toContain('Delete account');
+    expect(out).not.toMatch(/>Give<\/button>/);
+    expect(out).toMatch(/Deleted Dana|no longer exists|was deleted/);
+  });
+});
+
+describe('a delete on its way', () => {
+  it('is something leaving would lose, so the room asks before it closes', () => {
+    vi.stubGlobal('fetch', () => new Promise(() => {}));
+    const draw = mount(PlayerActions, {
+      player: '1',
+      name: 'Dana',
+      roads: [],
+      client: { rpc: never, auth: {} } as never,
+    });
+    type View = { onDeleteAsk: (a: boolean) => void; onTyped: (v: string) => void } & {
+      onDelete: () => void;
+    };
+    const view = () => draw().props as unknown as View;
+    view().onDeleteAsk(true);
+    view().onTyped('Dana');
+    view().onDelete();
+    draw();
+    expect(h.drafts.filter((d) => d.dirty)).not.toEqual([]);
+  });
+});
+
+describe('a Post with no answer, and the box changed meanwhile', () => {
+  /** Posts “The first”; `lose` then drops the answer, and the board turns out to show it. */
+  const posted = async () => {
+    const server = { board: [] as { text: string }[], sent: false, lose: () => {} };
+    const read = () => Promise.resolve({ data: server.board, error: null });
+    const chain = { select: () => chain, order: () => chain, limit: () => chain };
+    const client = {
+      from: () => ({ ...chain, limit: () => ({ abortSignal: read }) }),
+      rpc: () => {
+        server.sent = true;
+        server.board = [{ text: 'The first' }];
+        return call(new Promise((_, no) => (server.lose = () => no(new Error('Failed to fetch')))));
+      },
+    } as never;
+    // The query is select, order, limit, then the signal.
+    Object.assign(chain, { order: () => ({ limit: () => ({ abortSignal: read }) }) });
+    const draw = mount(Message, { client });
+    type View = { onText: (t: string) => void; onDays: (d: string) => void; onPost: () => void };
+    const view = () => draw().props as unknown as View;
+    view().onText('The first');
+    view().onPost();
+    await vi.waitFor(() => expect(server.sent).toBe(true));
+    return { server, draw, view };
+  };
+
+  it('doesn’t say “This message” of the text that is no longer in the box', async () => {
+    const { server, draw, view } = await posted();
+    view().onText('The second');
+    server.lose();
+    const note = () => /<p role="(?:status|alert)">([^<]*)<\/p>/.exec(html(draw()))?.[1] ?? '';
+    await vi.waitFor(() => expect(note()).toMatch(/board/));
+    expect(note()).not.toContain('This message is on the board');
+  });
+
+  it('doesn’t call the text unsent while it is on its way, if only Days changed', async () => {
+    const { draw, view } = await posted();
+    view().onDays('9');
+    draw();
+    expect(h.drafts).toEqual([{ kind: 'message', dirty: false }]);
+  });
+});

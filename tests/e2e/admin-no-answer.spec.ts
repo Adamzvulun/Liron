@@ -468,6 +468,16 @@ test('a Post that is never answered is not sent twice, even while the board can�
   await expect(panel.getByRole('alert').filter({ hasText: 'may be up' })).toBeVisible();
   await expect(post).not.toHaveAttribute('aria-disabled');
 
+  // Leaving now: the question doesn’t call unsent what may be up.
+  await pastDoubleTap(page);
+  await page.getByRole('button', { name: 'Close the keeper’s room' }).click();
+  const leave = page.getByRole('alertdialog');
+  await expect.soft(leave).toContainText(/\bmay\b|might/);
+  await expect.soft(leave).not.toContainText(/hasn’t been sent|gift/);
+  await pastDoubleTap(page);
+  await leave.getByRole('button', { name: 'Keep writing' }).click();
+  await expect(leave).toHaveCount(0);
+
   // Still unreadable: another press looks first, and sends nothing.
   await pastDoubleTap(page);
   const again = page.waitForRequest(/announcements|admin_post_announcement/);

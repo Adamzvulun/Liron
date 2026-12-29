@@ -39,6 +39,13 @@ describe('the error list', () => {
     expect(html).toContain('Last 14 days, oldest first: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 4, 2.');
     expect(draw([g({})])).not.toContain('in 14 days'); // an older reply without the field
   });
+  it('names who met each one (#1415)', () => {
+    // `names`: what admin_errors has to send beside the count.
+    const named = { ...g({}), names: ['Noa', 'Dana'] };
+    const html = draw([named]);
+    expect(html).toContain('Noa');
+    expect(html).toContain('Dana');
+  });
   it('says so when loading, empty or failed', () => {
     expect(draw('loading')).toContain('Loading errors');
     expect(draw([])).toContain('No errors');
