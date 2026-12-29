@@ -56,6 +56,9 @@ function AdminTabs({ services }: { services?: ServicesSource }) {
   const [again, setAgain] = useState({ requests: 0, messages: 0 });
   // The limit Home was pressed for.
   const [limit, setLimit] = useState<{ label: string } | null>(null);
+  // Moves each time Home comes back, so what it counts is read again (#1415).
+  const [visit, setVisit] = useState({ at, round: 0 });
+  if (visit.at !== at) setVisit({ at, round: visit.round + (TABS[at] === 'Home' ? 1 : 0) });
   const known = (n: number | 'error' | null) => (typeof n === 'number' ? n : 0);
   const badge = (name: string) => (name === 'People' ? known(waiting) + known(open) : 0);
   const tabs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -110,7 +113,7 @@ function AdminTabs({ services }: { services?: ServicesSource }) {
         >
           {name === 'Home' ? (
             <Home
-              active={i === at}
+              round={visit.round}
               waiting={waiting}
               messages={open}
               recount={(which) => {
@@ -131,8 +134,8 @@ function AdminTabs({ services }: { services?: ServicesSource }) {
             <>
               {/* Hidden, not gone: a card keeps the answer to its Accept. */}
               <div hidden={!!player}>
-                <Requests onCount={setWaiting} again={again.requests} />
-                <Messages onCount={setOpen} again={again.messages} />
+                <Requests onCount={setWaiting} again={again.requests} round={visit.round} />
+                <Messages onCount={setOpen} again={again.messages} round={visit.round} />
               </div>
               <Players active={i === at} />
             </>

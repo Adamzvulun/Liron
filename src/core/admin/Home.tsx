@@ -229,14 +229,14 @@ function useRpc<T>(name: string, round: number, args?: object) {
 }
 
 export function Home({
-  active,
+  round,
   waiting,
   messages,
   go,
   recount,
 }: {
-  /** Whether Home is the section shown: each time it comes back, it is read again (#1415). */
-  active: boolean;
+  /** Moves each time Home comes back: then it is read again (#1415). */
+  round: number;
   waiting: Loaded<number>;
   messages: Loaded<number>;
   go: (tab: Tab, limit?: string) => void;
@@ -244,11 +244,9 @@ export function Home({
   recount: (which: 'requests' | 'messages') => void;
 }) {
   const [now] = useState(Date.now);
-  const [shown, setShown] = useState({ active, round: 0 });
-  if (shown.active !== active) setShown({ active, round: shown.round + (active ? 1 : 0) });
-  const [data, askData] = useRpc<Overview>('admin_overview', shown.round);
-  const [usage, askUsage] = useRpc<Usage>('admin_usage', shown.round);
-  const [errors, askErrors] = useRpc<ErrorGroup[]>('admin_errors', shown.round, { p_days: 1 });
+  const [data, askData] = useRpc<Overview>('admin_overview', round);
+  const [usage, askUsage] = useRpc<Usage>('admin_usage', round);
+  const [errors, askErrors] = useRpc<ErrorGroup[]>('admin_errors', round, { p_days: 1 });
   return (
     <>
       <HomeView
@@ -271,7 +269,7 @@ export function Home({
             : undefined
         }
       />
-      <Progress round={shown.round} />
+      <Progress round={round} />
     </>
   );
 }
