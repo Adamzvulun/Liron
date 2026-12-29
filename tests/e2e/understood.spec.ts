@@ -129,7 +129,7 @@ test('after a no nothing goes by itself; the button sends the one recording, and
   answer = { status: 200, json: { text: second, left: 1 } };
   await again.focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByText('Understood ✓ · Groq heard')).toBeVisible();
+  await expect(understood(page)).toBeVisible();
   await expect(again).toHaveCount(0);
   await expect(page.locator('.arabic__say-check :focus')).toHaveCount(1);
   expect(sent).toHaveLength(6);

@@ -58,13 +58,13 @@ The rules:
 - A final vowel is written with a letter (מַרחַבַּא), the way Israeli Arabic transliteration does it.
 
 ## Speaking, honestly (ADR 0013, ADR 0014)
-- **The comparison:** record-and-compare runs in the browser, and the microphone is released when you stop. On a Say it card the recording also goes to Groq if you have said yes to that, or when you press the check ([ADR 0014](../decisions/0014-groq-whisper-for-speech.md)). Meeting a phrase sends nothing.
+- **The comparison:** record-and-compare runs in the browser, and the microphone is released when you stop. When you meet or say a phrase, the recording also goes to Groq if you have said yes to that, or when you press the check ([ADR 0014](../decisions/0014-groq-whisper-for-speech.md)).
 - **No score:** there's no automatic pronunciation score. The free speech models can't judge sounds (spike #1), so you judge yourself, and that judgement only sets the review's grade:
   - understood and said → good;
   - understood but not said → hard;
   - missed → again.
   - An earlier phrase that's due for review is only asked by ear, so understanding it is good (before 2026-11-04 it could never be better than hard).
-- **Did it understand you?** ([ADR 0014](../decisions/0014-groq-whisper-for-speech.md), #1791): on a Say it card, Groq Whisper writes down what it heard. Waymark asks once whether recordings may go to it (Settings has a switch). After a yes each take is checked when recording stops; after a no, only on a press. It only advises; the grade is still yours.
+- **Did it understand you?** ([ADR 0014](../decisions/0014-groq-whisper-for-speech.md), #1791, #1793): when you meet or say a phrase, Groq Whisper writes down what it heard, and each word of the phrase is marked heard or not caught. Waymark asks once whether recordings may go to it (Settings has a switch). After a yes each take is checked when recording stops; after a no, only on a press. A take with no sound in it says “I couldn’t hear you” and is never sent. After three takes not understood in a row on a phrase, the card suggests going on; a Say it set ends with how many of the checked phrases were understood. It only advises; the grade is still yours.
 
 ## Saved
 - **State:** `phraseSet` (the set you're on) and `phrasesMet`.

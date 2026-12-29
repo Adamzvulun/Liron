@@ -109,7 +109,7 @@ const SING_PROBLEM: Record<string, string> = {
   'too-big': 'That was too long. Sing just this line.',
   'not-set-up': 'The listening isn’t set up here yet.',
   'signed-out': 'Singing checks need a signed-in account.',
-  'not-allowed': 'Singing checks need a signed-in account.',
+  'not-allowed': 'Singing checks aren’t open to your account. You can go on without it.',
   resting: 'The singing check is resting for now. You can go on without it.',
 };
 
