@@ -289,9 +289,10 @@
   pointer-events: auto;
 }
 
-/* By keyboard the button’s ring reaches 6px out: it stays off the line’s last dot. */
+/* By keyboard the button’s ring reaches 6px out: it stays off the line’s words. */
+.corner__failed .btn,
 .corner__bar :is(.corner__friend-lost, .corner__look-lost) .btn {
-  margin-inline-start: var(--space-1);
+  margin: var(--space-1) 0 0 var(--space-1);
 }
 
 .corner__slot {

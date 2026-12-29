@@ -3,6 +3,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type MouseEvent,
   type ReactNode,
   type SyntheticEvent,
 } from 'react';
@@ -133,7 +134,8 @@ export function Wardrobe({
   // A piece whose file didn’t come is said, not silently left off the mirror (#1418). The line goes
   // as it comes, at a try of the player’s or one of `useShapes`’s own.
   const needs = shapesOf(look);
-  const lost = useShapes(needs) && !shapes.ready(needs);
+  useShapes(needs);
+  const lost = shapes.missing(needs);
   useEffect(() => inSight(line.current), [lost]);
   // And stays in sight when the phone turns or the window is resized. By width alone: a phone's
   // own bars change the height while you scroll, which mustn't pull you back.
@@ -160,14 +162,25 @@ export function Wardrobe({
   const again = useRef<HTMLButtonElement>(null);
   const whole = useRef<HTMLDivElement>(null);
   const [trying, retry] = useTryAgain(needs);
-  const tryAgain = async () => {
+  const tryAgain = async (e: MouseEvent) => {
+    const keyboard = e.detail === 0;
+    const first = () => whole.current?.querySelector('input:checked');
+    // How far everything around the choices is scrolled: it tells whether you scrolled meanwhile.
+    const scrolled = () => {
+      let sum = 0;
+      for (let el = first(); el; el = el.parentElement) sum += el.scrollTop;
+      return sum;
+    };
+    const from = keyboard ? scrolled() : 0;
     await retry();
-    // The button goes with the line: the focus it had goes to Save, or with nothing to save to the
-    // first choice under it.
-    if (shapes.ready(needs) && document.activeElement === again.current)
-      whole.current
-        ?.querySelector<HTMLElement>('.wardrobe__actions button:first-child:enabled, input:checked')
-        ?.focus();
+    // The button goes with the line. A keyboard still on it goes to Save, or with nothing to save
+    // to the first choice under it; a mouse or a finger had no place to lose.
+    if (!keyboard || !shapes.ready(needs) || document.activeElement !== again.current) return;
+    const next = whole.current?.querySelector<HTMLElement>(
+      '.wardrobe__actions button:first-child:enabled, input:checked',
+    );
+    next?.focus({ preventScroll: true });
+    if (scrolled() === from) (next?.closest('label') ?? next)?.scrollIntoView({ block: 'nearest' });
   };
   const presses = useRef(0);
   const save = async () => {
@@ -223,7 +236,7 @@ export function Wardrobe({
             {status === 'failed' && 'Couldn’t save your look. Try again.'}
           </p>
           {lost && (
-            <Button ref={again} kind="plain" busy={trying} onClick={() => void tryAgain()}>
+            <Button ref={again} kind="plain" busy={trying} onClick={(e) => void tryAgain(e)}>
               Try again
             </Button>
           )}

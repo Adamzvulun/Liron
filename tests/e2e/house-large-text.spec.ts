@@ -140,18 +140,25 @@ test(
 test(
   'a lost look’s “Try again” keeps its ring off the words, the keyboard’s place and the report button clear',
   { tag: '@phone' },
-  async ({ page }) => {
+  async ({ page, hasTouch }) => {
     // A piece’s file fails until `mend`, then waits to be let through.
     const broken = async (piece: string) => {
       let down = true;
       let release = () => {};
-      const held = new Promise<void>((done) => (release = done));
+      let held = Promise.resolve();
       await page.route(`**/assets/${piece}-*.json`, async (route) => {
         if (down) return route.abort();
         await held;
         await route.fallback();
       });
-      return { mend: () => (down = false), release: () => release() };
+      return {
+        fail: () => (down = true),
+        mend: () => {
+          held = new Promise<void>((done) => (release = done));
+          down = false;
+        },
+        release: () => release(),
+      };
     };
     const kufi = await broken('kufi');
     const staff = await broken('staff');
@@ -187,24 +194,66 @@ test(
     const report = await edges('button', 'Report a problem or send an idea');
     expect(back.right).toBeLessThanOrEqual(report.left);
 
-    // The address opens the Wardrobe on arrival only.
-    await page.goto('/house#wardrobe');
-    await page.reload();
+    await page.setViewportSize({ width: 390, height: 844 });
     const panel = page.getByRole('dialog', { name: 'Wardrobe' });
     const again = panel.getByRole('button', { name: 'Try again' });
-    // Presses are not taken while the panel is opening.
-    await expect(again).toBeVisible();
-    await expect(page.locator('.room-panel--opening')).toHaveCount(0);
-    const tryByKeyboard = async (file: typeof kufi) => {
+    const said = panel.locator('.wardrobe__status');
+    // The address opens the Wardrobe on arrival only, and presses are not taken while it opens.
+    const arrive = async () => {
+      await page.goto('/house#wardrobe');
+      await page.reload();
+      await expect(again).toBeVisible();
+      await expect(page.locator('.room-panel--opening')).toHaveCount(0);
+    };
+    const press = () => (hasTouch ? again.tap() : again.click());
+    const bags = panel.getByRole('group', { name: 'Back', exact: true });
+    const scrolled = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('*')].reduce((sum, el) => sum + el.scrollTop, 0),
+      );
+
+    // By pointer: you scroll on while it loads, and stay where you are.
+    await arrive();
+    kufi.mend();
+    await press();
+    await expect(said).toContainText('Trying again…');
+    await bags.scrollIntoViewIfNeeded();
+    const there = await scrolled();
+    expect(there).toBeGreaterThan(0);
+    kufi.release();
+    await expect(again).toHaveCount(0);
+    expect(await scrolled()).toBe(there);
+    await expect(panel.getByRole('radio', { name: 'Average' })).not.toBeFocused();
+
+    // Another piece picked while one is being tried: the line stays, and the new one can be tried.
+    kufi.fail();
+    await arrive();
+    kufi.mend();
+    await press();
+    await panel.locator('label', { hasText: 'Courier satchel' }).click();
+    await expect(said).toContainText('Trying again…');
+    await panel.locator('label', { hasText: 'Walking staff' }).click();
+    await expect(said).toContainText('couldn’t be loaded');
+    await expect(again).not.toHaveAttribute('aria-busy', 'true');
+    kufi.release();
+
+    // By keyboard: it keeps its place, and a scroll made meanwhile stays.
+    kufi.fail();
+    await arrive();
+    const tryByKeyboard = async (file: typeof kufi, meanwhile?: () => Promise<void>) => {
       await again.focus();
       file.mend();
       await page.keyboard.press('Enter');
       await expect(panel).toContainText('Trying again…');
+      await meanwhile?.();
+      const at = await scrolled();
       file.release();
       await expect(again).toHaveCount(0);
+      return at;
     };
-    await tryByKeyboard(kufi);
+    const at = await tryByKeyboard(kufi, () => bags.scrollIntoViewIfNeeded());
     await expect(panel.getByRole('radio', { name: 'Average' })).toBeFocused();
+    expect(await scrolled()).toBe(at);
     // With a change to save, the keyboard lands on Save.
     await panel.locator('label', { hasText: 'Walking staff' }).click();
     await tryByKeyboard(staff);
