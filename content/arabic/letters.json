@@ -11,13 +11,14 @@
         "letter": "ا",
         "name": "ألف",
         "nameLatin": "alif",
+        "plainSound": "a catch in the throat, or a long “aa”",
         "alphabetPosition": 1,
         "connectsForward": false,
         "hebrew": "א",
         "sound": "ʔ / aː",
         "family": "alef",
         "lesson": 1,
-        "note": "At the start of a word it carries a vowel (hamza seat); in the middle it is a long ā."
+        "note": "At the start of a word it carries a vowel; in the middle it is a long “aa”."
       }
     },
     {

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { PGlite } from '@electric-sql/pglite';
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { preparedDatabase } from './database.ts';
@@ -162,6 +163,68 @@ describe('admin_mark_error_fixed', () => {
     await expect(as(ADMIN, 'aal2', 'select * from error_fixed')).rejects.toThrow(
       /permission denied/,
     );
+  });
+});
+
+describe('admin_unmark_error_fixed', () => {
+  const call = (fn: string, uid = ADMIN, aal = 'aal2', role = 'authenticated') =>
+    as(uid, aal, `select ${fn}('boom', '1.0')`, role);
+  const all = async (table: string) =>
+    (await db.query(`select * from ${table} order by 1, 2`)).rows;
+  it('brings the group back, takes out only the mark, and logs it once', async () => {
+    await row(P1, 'boom', '1.0', '/', '0');
+    await row(P2, 'boom', '2.0', '/', '0');
+    await call('admin_mark_error_fixed');
+    await as(ADMIN, 'aal2', `select admin_mark_error_fixed('boom', '2.0')`);
+    const before = await all('error_log');
+    await call('admin_unmark_error_fixed');
+    expect((await errors()).map((x) => x.version)).toEqual(['1.0']);
+    expect(await all('error_log')).toEqual(before);
+    await call('admin_unmark_error_fixed'); // a retry: nothing to take out, nothing logged
+    const log = await db.query(`select note from admin_actions where action = 'error_unfixed'`);
+    expect(log.rows).toEqual([{ note: '1.0: boom' }]);
+  });
+  it('refuses a non-admin, an aal1 admin and a visitor', async () => {
+    await row(P1, 'boom', '1.0', '/', '0');
+    await call('admin_mark_error_fixed');
+    const un = 'admin_unmark_error_fixed';
+    await expect(call(un, P1)).rejects.toThrow(/admins only/);
+    await expect(call(un, ADMIN, 'aal1')).rejects.toThrow(/admins only/);
+    await expect(call(un, '', 'aal2', 'anon')).rejects.toThrow(/permission denied/);
+    expect(await errors()).toEqual([]);
+  });
+});
+
+describe('the run contracts’ words (#1416)', () => {
+  it('are changed by a migration that leaves a player’s own contracts alone', async () => {
+    const before = await preparedDatabase();
+    const rows = await before.query<{ id: string; text: string }>(
+      `select id, text from contract_templates where id like 'morse-%run%' order by id`,
+    );
+    expect(rows.rows.map((r) => r.text)).toEqual([
+      'Copy 3 runs of letters at 90%',
+      'Copy a run of letters at 90%',
+      'Finish 3 runs of letters',
+    ]);
+  });
+  it('leave ids, targets, gold and picked contracts as they were', async () => {
+    const sql = readFileSync(
+      new URL('../migrations/20270404000000_undo_fixed_and_run_words.sql', import.meta.url),
+      'utf8',
+    );
+    const text = sql.slice(sql.indexOf('update public.contract_templates'));
+    await db.exec(
+      `insert into daily_contracts (user_id, day, template_id, slot, paid_gold, paid_at)
+       values ('${P1}', '2027-03-05', 'morse-runs', 1, 15, now())`,
+    );
+    const rest = `select id, subject_id, metric, kind, target, gold from contract_templates order by id`;
+    const state = async () => [
+      (await db.query(rest)).rows,
+      (await db.query('select * from daily_contracts')).rows,
+    ];
+    const before = await state();
+    await db.exec(text);
+    expect(await state()).toEqual(before);
   });
 });
 

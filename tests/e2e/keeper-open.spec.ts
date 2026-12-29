@@ -155,7 +155,7 @@ async function ordinaryHall(page: Page) {
 }
 
 const lampNo = KOCH.indexOf('=');
-const lampRoom = (page: Page) => region(page, `Koch lesson ${lampNo}`);
+const lampRoom = (page: Page) => region(page, `Lesson ${lampNo}`);
 
 /** Back on the list: Tools, the search and the subject as left, that step's Open focused. */
 async function atList(page: Page, id: string, text: string, of = 'morse') {
@@ -424,7 +424,7 @@ test(
     await tabTo(page, openOf(page, 'lamp:R'));
     await pastDoubleTap(page);
     await page.keyboard.press('Enter');
-    const room = region(page, `Koch lesson ${KOCH.indexOf('R')}`);
+    const room = region(page, `Lesson ${KOCH.indexOf('R')}`);
     await expect(room).toBeVisible();
     await expect(page.getByText(OPENED)).toBeVisible();
     await fits(page, 320);
