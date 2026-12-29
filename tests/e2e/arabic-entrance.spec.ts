@@ -466,6 +466,9 @@ test('a new player takes the test from lesson 1’s card, and “Start here” s
   await press(page, button(page, HERE));
   await expect(rooms(page)).toBeVisible();
   await savedOnce(page, sent, 11);
+  // No lesson they were placed past counts as a milestone (#1672).
+  await press(page, page.getByRole('tab', { name: /^Courtyard/ }));
+  await expect(page.getByText(/of \d+ milestones/)).toHaveText('0 of 8 milestones');
   await standsAt(page, 11);
 
   // What was skipped is only before their start, and the one trial to face is the first.

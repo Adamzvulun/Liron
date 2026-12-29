@@ -219,7 +219,7 @@ export function Entrance({ api, onLeave }: { api: SubjectApi; onLeave: () => voi
             <h2 className="lesson__title">The letters are done: words come next</h2>
             <p>
               Up to 3 rounds of {ROUND_SIZE.words} words find your word chapter. Or stop here and
-              start at the first one.
+              start with the first words.
             </p>
             <Button onClick={startRound}>Start the words</Button>
             <Button kind="plain" onClick={() => go('end')}>
