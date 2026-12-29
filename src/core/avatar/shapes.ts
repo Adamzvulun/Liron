@@ -42,7 +42,13 @@ export function shapeStore(sources: Sources) {
   // A piece with no file has nothing to wait for.
   const wanted = (keys: string[]) =>
     keys.filter((k) => Object.hasOwn(sources, k) && !loaded.has(k));
-  return {
+  const store = {
+    /** A player’s try. One that only joined a load then failing asks once more after it. */
+    async retry(keys: string[]): Promise<void> {
+      const joined = wanted(keys).some((k) => pending.has(k));
+      await store.load(keys);
+      if (joined) await store.load(keys);
+    },
     ready: (keys: string[]) => wanted(keys).length === 0,
     /**
      * Calls once all of these are in, whoever asked for them; never if they are already. In the
@@ -98,6 +104,7 @@ export function shapeStore(sources: Sources) {
       };
     },
   };
+  return store;
 }
 
 export const shapes = shapeStore(SOURCES);
@@ -139,4 +146,15 @@ export function useShapes(needs: string[]): boolean {
   }, [key]);
 
   return shapes.ready(needs) || tried.key === key;
+}
+
+/** “Try again”: true while the press is being answered, so it can be said. */
+export function useTryAgain(needs: string[]) {
+  const [trying, setTrying] = useState(false);
+  const tryAgain = async () => {
+    setTrying(true);
+    await shapes.retry(needs);
+    setTrying(false);
+  };
+  return [trying, tryAgain] as const;
 }

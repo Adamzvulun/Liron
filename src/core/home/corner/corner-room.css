@@ -281,9 +281,9 @@
   pointer-events: auto;
 }
 
-/* A friend’s figure that didn’t come: it can be pressed. Past this it
+/* A friend’s figure, or part of your look, that didn’t come: it can be pressed. Past this it
    takes the strip under the room (CornerRoom.tsx). */
-.corner__bar .corner__friend-lost {
+.corner__bar :is(.corner__friend-lost, .corner__look-lost) {
   max-height: 30cqh;
   overflow: hidden;
   pointer-events: auto;
