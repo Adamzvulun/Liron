@@ -622,7 +622,10 @@ export function JoinScreen({ code }: { code: string }) {
         title={state === 'closed' ? 'Invite link expired' : 'Create your account'}
         titleRef={heading}
       >
-        <p className="auth__text">{text}</p>
+        {/* Keyed, so it is a new element after “Checking…” and said again, same words or not. */}
+        <p key="said" className="auth__text" role="alert">
+          {text}
+        </p>
         {state === 'failed' && <Button onClick={tryAgain}>Try again</Button>}
         <Button kind="quiet" onClick={toSignIn}>
           Go to sign in

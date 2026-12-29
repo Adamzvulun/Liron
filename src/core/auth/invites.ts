@@ -89,11 +89,11 @@ export async function checkInvite(
   try {
     const signal = AbortSignal.timeout(CHECK_MS);
     const { res, answer } = await post({ action: 'check', code }, fetchFn, signal);
-    // Cut off mid-answer, the body reads as empty: that is no “closed”.
-    if (signal.aborted) return only('failed');
     if (answer.error === 'not-set-up') return only('not-set-up');
     if (!res.ok) return only('failed');
-    if (answer.open !== true) return only('closed');
+    // A body cut off mid-answer reads as empty: that is no “closed”.
+    if (answer.open === false) return only('closed');
+    if (answer.open !== true) return only('failed');
     const from = typeof answer.from === 'string' ? answer.from.trim().slice(0, 40) : '';
     return { state: 'open', from: from || null };
   } catch {

@@ -31,6 +31,9 @@ describe('invite links (ADR 0052)', () => {
       throw new Error('offline');
     }) as unknown as typeof fetch;
     expect(await state(offline)).toBe('failed');
+    // Cut off with no time limit reached: that is no “closed”.
+    const garbled = vi.fn(async () => new Response('{"open":')) as unknown as typeof fetch;
+    expect(await state(garbled)).toBe('failed');
   });
 
   it('an open link says who sent it, if they chose a name', async () => {

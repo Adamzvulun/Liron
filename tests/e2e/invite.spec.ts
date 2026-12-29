@@ -157,18 +157,21 @@ test.describe('invite links (ADR 0052)', () => {
     open = true;
     down = true;
     await page.reload();
-    const unchecked = page.getByText(
-      'Couldn’t check your invite. Check your connection and try again.',
-    );
+    const unchecked = page.getByRole('alert').filter({
+      hasText: 'Couldn’t check your invite. Check your connection and try again.',
+    });
     await expect(unchecked).toBeVisible();
     await expect(page.getByRole('button', { name: 'Go to sign in' })).toBeVisible();
     // “Try again” asks anew in the same page (#1414): a reload would get nothing while offline.
     const again = page.getByRole('button', { name: 'Try again' });
+    // A press in the frame the opening drawing still covers a waiting line would lose the focus.
+    await expect(page.locator('.opening')).toHaveCount(0);
     await page.context().setOffline(true);
     const before = checks;
     await again.click();
     await expect.poll(() => checks).toBe(before + 1);
     await expect(unchecked).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Create your account' })).toBeFocused();
     await expect(page.getByRole('button', { name: 'Go to sign in' })).toBeVisible();
     down = false;
     await page.context().setOffline(false);
