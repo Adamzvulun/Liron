@@ -13,6 +13,7 @@ vi.mock('react', async (original) => ({
   useState: (first: unknown) => [page.states.length ? page.states.shift() : first, () => {}],
   useContext: (c: { _currentValue: unknown }) => c._currentValue,
   useEffect: () => {},
+  useLayoutEffect: () => {},
   useMemo: (make: () => unknown) => make(),
   useCallback: (f: unknown) => f,
   useRef: (current: unknown) => ({ current }),
