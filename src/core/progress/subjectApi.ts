@@ -183,7 +183,7 @@ export function subjectApi<State extends object>(
   // - Only the database's no counts against it, never a connection: refused TRIES times beside
   //   saves that get through, the round is let go.
   // - Every one is held; a full device is the only limit, and then the page holds it.
-  // - Saves that start together share one resend, and a resend that hangs is given up on.
+  // - Saves that start together share one resend, and a send or resend that hangs is given up on.
   type Waiting = Kept & { stored: boolean; flying: boolean };
   let queue: Waiting[] = [];
   // The mark of what the screens here hold, and the ids of this page's own states since then: an
@@ -192,6 +192,9 @@ export function subjectApi<State extends object>(
   // The database left a state out: newer progress is there. The screens open here hold the old, so
   // until one opens afresh (`catchUp`) their saves carry no state.
   let behind = false;
+  // A door is what the last `catchUp` opened, and `readDoor` the last one a reading came back to.
+  let door = 0;
+  let readDoor = -1;
   /** They have caught up, and nothing has been played since: the player is told. */
   let news = false;
   /** Whether the last to leave was taken by another tab, sent or signed out. */
@@ -346,7 +349,7 @@ export function subjectApi<State extends object>(
     return Promise.race([
       p,
       new Promise<never>((_, no) => {
-        timer = setTimeout(() => no(new Error('resend timed out')), RESEND_WAIT_MS);
+        timer = setTimeout(() => no(new Error('save timed out')), RESEND_WAIT_MS);
       }),
     ]).finally(() => clearTimeout(timer));
   };
@@ -476,7 +479,8 @@ export function subjectApi<State extends object>(
     let sent: Awaited<ReturnType<typeof deliver>>;
     try {
       if (!leftBehind()) stuck = await sendHeld();
-      sent = await sending(() => deliver(report, entry ? () => entry.state : undefined));
+      // The limit is inside: a page left behind never answers. Past it the round counts as kept.
+      sent = await sending(() => inTime(deliver(report, entry ? () => entry.state : undefined)));
     } catch (e) {
       if (entry) entry.flying = false;
       changed();
@@ -571,11 +575,13 @@ export function subjectApi<State extends object>(
   // A load waits for any save still on its way, so a door opened right after a run reads that
   // run's state, not the one before it (review, 2026-11-15). After LOAD_WAIT_MS it reads what
   // is queued, as when a send fails, and the sending goes on. `hold`: a screen will save on it.
+  // A reading that outlives its door has no screen left: it touches neither `on` nor `behind`.
   const read = async (hold: boolean): Promise<State | null> => {
     void loadScheduler().catch(() => {});
-    // Already so: a reread on an old screen, or a door whose `catchUp` is about to come.
-    const was = behind;
     const all = saving;
+    // A screen's effect asks before the hall's `catchUp`, in the same flush.
+    await null;
+    const mine = door;
     let timer: ReturnType<typeof setTimeout> | undefined;
     await Promise.race([
       all,
@@ -589,17 +595,24 @@ export function subjectApi<State extends object>(
     sync();
     const kept = queue.findLast((e) => e.state !== undefined);
     if (kept) {
-      if (hold) on = grown(kept.on ?? [], kept.id);
+      if (hold && mine === door) {
+        on = grown(kept.on ?? [], kept.id);
+        readDoor = mine;
+      }
       return structuredClone(kept.state) as State;
     }
     // Found while this load waited, so it reads that progress: the screen is current.
     const late = behind;
     const now = await store.loadState(id);
-    if (hold) on = [now.mark];
-    if (hold && late && !was) {
-      behind = false;
-      news = true;
-      changed();
+    if (hold && mine === door) {
+      on = [now.mark];
+      // Only a door's first reading: after it, the screen may still show what that one gave.
+      if (late && readDoor !== mine) {
+        behind = false;
+        news = true;
+        changed();
+      }
+      readDoor = mine;
     }
     return now.state as State | null;
   };
@@ -679,6 +692,7 @@ export function subjectApi<State extends object>(
     },
     behind: () => behind,
     catchUp() {
+      door++;
       if (!behind) return;
       behind = false;
       news = true;

@@ -974,4 +974,127 @@ describe('a slow connection with rounds kept (#1743)', () => {
     await change;
     expect(got).toEqual({ a: 7 });
   });
+
+  const tried = (p: Promise<unknown>) =>
+    p.then(
+      () => 'saved',
+      (e: unknown) => (e as Error).constructor.name,
+    );
+
+  /**
+   * Door 1 asks while a replay's minutes are slow to arrive, so it waits for everything; door 2
+   * opens meanwhile, on the kept progress.
+   */
+  async function twoDoors(meanwhile?: object) {
+    const visit = await slowVisit({ ...(meanwhile && { meanwhile }) });
+    const { db, page } = visit;
+    const record = db.store.record;
+    db.store.record = async (...a) => {
+      await new Promise((done) => setTimeout(done, 6_000));
+      return record(...a);
+    };
+    const minutes = page.api.recordPractice(1);
+    const first = page.api.loadState();
+    page.api.catchUp();
+    await vi.advanceTimersByTimeAsync(10_000);
+    await minutes;
+    const second = page.api.loadState();
+    page.api.catchUp();
+    expect(await after(8_000, second)).toEqual({ a: 4 });
+    return { ...visit, first };
+  }
+
+  it('isn’t made current for an open door by the reading of a door already left', async () => {
+    const { db, page, first } = await twoDoors({ a: 50 });
+    await rest();
+    expect(await first).toEqual({ a: 50 });
+    const save = tried(page.api.saveState({ a: 8 }));
+    await rest();
+    expect(await stored(db)).toEqual({ a: 50 });
+    expect(await save).toBe('MovedOnError');
+  });
+
+  it('keeps another device’s progress from a door whose neighbor read it late', async () => {
+    const { db, page, first } = await twoDoors();
+    // The kept rounds have arrived; door 1 is reading the database.
+    await vi.advanceTimersByTimeAsync(7_000);
+    expect(sentXp(db)).toEqual([1, 2, 3]);
+    await db.base.saveState('morse', { a: 50 });
+    await rest();
+    expect(await first).toEqual({ a: 50 });
+    const save = tried(page.api.saveState({ a: 8 }));
+    await rest();
+    expect(await stored(db)).toEqual({ a: 50 });
+    expect(await save).toBe('MovedOnError');
+  });
+
+  it('isn’t made current by a second reading in the same screen', async () => {
+    const { db, page } = await slowVisit({ meanwhile: { a: 50 } });
+    const first = page.api.loadState();
+    page.api.catchUp();
+    expect(await after(10_000, first)).toEqual({ a: 4 });
+    // Asked while the last kept round is still unanswered: the screen may go on showing the first.
+    await vi.advanceTimersByTimeAsync(12_000);
+    const second = page.api.loadState();
+    await rest();
+    expect(await second).toEqual({ a: 50 });
+    const save = tried(page.api.saveState({ a: 8 }));
+    await rest();
+    expect(await stored(db)).toEqual({ a: 50 });
+    expect(await save).toBe('MovedOnError');
+  });
+
+  it('is current after a door’s failed reading is tried again', async () => {
+    const { db, page } = await slowVisit({ meanwhile: { a: 50 } });
+    await after(10_000, page.api.loadState());
+    await rest();
+    const load = db.store.loadState;
+    db.store.loadState = async () => {
+      throw new Error('offline');
+    };
+    const failed = tried(page.api.loadState());
+    page.api.catchUp();
+    await rest();
+    expect(await failed).toBe('Error');
+    // Found again, before “Try again”.
+    await db.base.saveState('morse', { a: 60 });
+    const old = tried(page.api.saveState({ a: 8 }));
+    await rest();
+    expect(await old).toBe('MovedOnError');
+    db.store.loadState = load;
+    expect(page.api.behind()).toBe(true);
+    expect(await after(10_000, page.api.loadState())).toEqual({ a: 60 });
+    expect(page.api.behind()).toBe(false);
+  });
+
+  it('keeps a round whose first send is never answered, and counts it once', async () => {
+    const db = database();
+    await db.base.saveState('morse', { a: 1 });
+    db.line.up = true;
+    const page = await visit(db);
+    await page.api.loadState();
+    await vi.dynamicImportSettled();
+    const send = db.store.saveSession;
+    let arrive: (() => Promise<unknown>) | undefined;
+    db.store.saveSession = (...a) => {
+      arrive = () => send(...a);
+      return new Promise<never>(() => {});
+    };
+    vi.useFakeTimers();
+    let got: unknown = 'waiting';
+    void page.api.saveSession({ state: { a: 2 }, xp: 7 }).then(
+      () => (got = 'saved'),
+      (e: unknown) => (got = (e as Error).message),
+    );
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(got).toBe('save timed out');
+    expect(page.status()).toBe('kept');
+    db.store.saveSession = send;
+    await arrive?.();
+    await page.api.saveNow();
+    expect(await xp(db)).toBe(7);
+    expect(await stored(db)).toEqual({ a: 2 });
+    expect(page.status()).toBe('saved');
+    expect(device.has(KEY)).toBe(false);
+  });
 });

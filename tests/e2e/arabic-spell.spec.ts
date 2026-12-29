@@ -34,7 +34,7 @@ test.describe('Spell it (#519)', () => {
     const stateWrites: string[] = [];
     page.on('request', (r) => {
       if (r.url().endsWith('/rpc/save_session_on')) sent.push(r.postDataJSON() as SaveSessionArgs);
-      if (r.url().endsWith('/rpc/save_subject_state')) stateWrites.push(r.url());
+      if (r.url().endsWith('/rpc/save_state_on')) stateWrites.push(r.url());
     });
     // The tightest phone.
     await page.setViewportSize({ width: 320, height: 640 });
