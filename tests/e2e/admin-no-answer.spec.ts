@@ -652,6 +652,39 @@ test.describe('a lost or missing answer', () => {
     await expect(panel.getByRole('searchbox')).toBeFocused();
   });
 
+  test('at 320 px a long name and email keep their width, and nothing slides', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    const server = await noaRoom(page);
+    const name = 'Bartholomewworthingtonfeatherstonehaugh';
+    // No name: the line after they are gone prints the email.
+    const email = `${name.toLowerCase()}@example.com`;
+    server.noa = { ...server.noa, name: '', email };
+    await page.route('**/api/admin', (route) => {
+      server.unreadable = true;
+      return route.abort();
+    });
+    const panel = await open(page, 'People');
+    const card = panel.locator('li.admin-card--row');
+    await pastDoubleTap(page);
+    await card.getByRole('button', { name: /no name/ }).click();
+    await pastDoubleTap(page);
+    await panel.getByRole('button', { name: 'Delete account' }).click();
+    await panel.getByLabel(/^Delete this account for good/).fill('delete');
+    await answer(page, 'Yes, delete');
+    await expect(said(panel, MAYBE)).toBeVisible();
+    await toList(page);
+    const again = panel.getByRole('button', { name: `Try again for ${email}` });
+    await expect(again).toBeVisible();
+    const words = await card.locator('.admin-card__open').evaluate((el) => el.clientWidth);
+    expect.soft(words, 'the player’s words beside the initials').toBeGreaterThanOrEqual(150);
+    server.unreadable = false;
+    server.gone = true;
+    await pastDoubleTap(page);
+    await again.press('Enter');
+    await expect(panel.getByRole('status').filter({ hasText: 'was deleted.' })).toBeVisible();
+    expect(await dragged(panel), 'the line slides nothing').toBeLessThanOrEqual(0);
+  });
+
   test('a Delete never answered: the question stays, it may have gone, and no old read brings them back', async ({
     page,
   }) => {
@@ -775,47 +808,48 @@ test.describe('a lost or missing answer', () => {
     ).toContainText(UNSURE, { useInnerText: true });
   });
 
-  test('“Invite sent.” stays, however a Decline sent before it ends', async ({ page }) => {
+  test('one request, one answer at a time: Accept waits for a Decline, and focus stays', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
     await listed(page, true);
-    const rows = ['Ann', 'Ben', 'Cat'].map((name) => ({ ...asker, id: name, name }));
-    const invited = new Set<string>();
-    await page.route('**/rest/v1/rpc/admin_requests', (route) =>
-      route.fulfill({ json: rows.filter((r) => !invited.has(r.id)) }),
-    );
-    await page.route('**/api/admin', (route) => {
-      invited.add((route.request().postDataJSON() as { id: string }).id);
-      return route.fulfill({ json: { ok: true } });
+    const name = 'Bartholomewworthingtonfeatherstonehaugh';
+    const rows = [{ ...asker, name }];
+    await page.route('**/api/admin', (route) => route.fulfill({ json: { ok: true } }));
+    let invites = 0;
+    page.on('request', (r) => {
+      if (r.url().endsWith('/api/admin')) invites++;
     });
+    await page.route('**/rest/v1/rpc/admin_requests', (route) => route.fulfill({ json: rows }));
     const held: Route[] = [];
     await page.route('**/rest/v1/rpc/admin_decline_request', (route) => {
       held.push(route);
     });
     const panel = await open(page, 'People');
-    const ends = {
-      // Cleared already, as the database says it.
-      Ann: (r: Route) => r.fulfill({ status: 404, json: { message: 'no such request' } }),
-      // Lost: the list, read again, no longer has it.
-      Ben: (r: Route) => r.abort(),
-      // Taken by the database after the invite had read the request.
-      Cat: (r: Route) => r.fulfill({ json: null }),
-    };
-    for (const [name, end] of Object.entries(ends)) {
+    const decline = async () => {
       await pastDoubleTap(page);
       await panel.getByRole('button', { name: `Decline ${name}` }).click();
       const sent = page.waitForRequest('**/rpc/admin_decline_request');
       await answer(page, 'Yes, decline');
       await sent;
       await pastDoubleTap(page);
-      await panel.getByRole('button', { name: `Accept ${name}` }).click();
-      const card = panel.getByRole('listitem').filter({ hasText: name });
-      await expect(card.getByText('Invite sent.')).toBeVisible();
-      const ended = page.waitForResponse('**/rpc/admin_decline_request').catch(() => null);
-      await end(held.at(-1) as Route);
-      if (name !== 'Ben') await ended;
-      // Nothing marks an answer taken in: give a wrong one time to draw.
-      await page.waitForTimeout(500);
-      await expect.soft(card.getByText('Invite sent.'), `${name}’s card stays`).toBeVisible();
-    }
+    };
+    await decline();
+    await (held[0] as Route).fulfill({ status: 400, json: { code: 'P0001', message: 'no' } });
+    await expect(said(panel, /Couldn’t decline/)).toContainText(name);
+    expect.soft(await dragged(panel), 'the failure line slides nothing').toBeLessThanOrEqual(0);
+
+    await decline();
+    const accept = panel.getByRole('button', { name: `Accept ${name}` });
+    await expect.soft(accept).toHaveAttribute('aria-disabled', 'true');
+    await accept.press('Enter');
+    // Nothing marks a press that sends nothing: give a wrong one time to leave.
+    await page.waitForTimeout(500);
+    expect.soft(invites, 'no invite while the Decline is on its way').toBe(0);
+    await panel.getByRole('button', { name: 'Declining…' }).focus();
+    rows.length = 0;
+    await (held[1] as Route).fulfill({ json: null });
+    await expect(panel.getByRole('heading', { name: '0 waiting' })).toBeFocused();
   });
 
   test('Decline and “Mark as fixed”: refused, never answered, lost, and lost but done', async ({

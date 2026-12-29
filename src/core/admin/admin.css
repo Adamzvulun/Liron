@@ -1502,3 +1502,18 @@
   background: var(--ink);
   color: var(--vellum);
 }
+
+/* A card's Try again goes under the player, or it leaves their name a sliver (#1415). */
+.admin-card--row {
+  flex-wrap: wrap;
+}
+
+.admin-card--row > .admin__tab {
+  flex-basis: 100%;
+}
+
+/* A sentence may print a name or an email, as long as one word: it breaks, rather than slide the
+   section (#1415). */
+.admin__panel :is(p, .admin-act__row > span) {
+  overflow-wrap: anywhere;
+}
