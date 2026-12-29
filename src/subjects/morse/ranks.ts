@@ -3,13 +3,14 @@ import pack from '../../../content/morse/ranks.json' with { type: 'json' };
 import { ranksFrom, standing, type Rank } from '../../core/ranks/ranks.ts';
 import { MORSE_CHARS } from './code.ts';
 import { fastestDit, type MorseProgress } from './lesson/progress.ts';
+import { fastEnough } from './send/decoder.ts';
 import { CHAPTERS } from './questline.ts';
 import { PROSIGNS } from './words.ts';
 import { OVERSPEED_WPM } from './words/rush.ts';
 
 export const MORSE_RANKS = ranksFrom(pack);
 
-/** Keyer asks for 15 wpm: a dit of 1200 / 15 = 80 ms or shorter. */
+/** Keyer asks for 15 wpm: a dit of 1200 / 15 = 80 ms, or any that shows as 15 (`fastEnough`). */
 export const KEYER_DIT_MS = 1200 / 15;
 export const KEYER_DRILLS = 20;
 /**
@@ -31,7 +32,7 @@ export function morseMet(rank: Rank, p: MorseProgress): boolean[] {
     case 'keyer':
       return [
         p.sending.drills >= KEYER_DRILLS,
-        (fastestDit(p) ?? Infinity) <= KEYER_DIT_MS,
+        fastEnough(fastestDit(p) ?? Infinity, KEYER_DIT_MS),
         p.rankTrials.includes('lamp-signal'),
       ];
     case 'telegraphist':

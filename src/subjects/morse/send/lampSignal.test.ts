@@ -54,6 +54,14 @@ describe('the Lamp Signal (#175)', () => {
     expect(lampResult(text, read(eight, 60))).toMatchObject({ right: 8, passed: false });
   });
 
+  // The card shows a rounded speed beside “15 wpm or faster” (#1703).
+  it('takes every dit it shows as 15 wpm or faster', () => {
+    for (let tenths = 600; tenths <= 1200; tenths++) {
+      const r = lampResult('ONE', read('ONE', tenths / 10));
+      expect([tenths, r.fast]).toEqual([tenths, r.wpm >= 15]);
+    }
+  });
+
   it('saves a first pass with its event and 50 XP; later tries earn 10', async () => {
     const saveSession = vi.fn<SubjectApi['saveSession']>().mockResolvedValue(undefined);
     const api = { saveSession } as unknown as SubjectApi;

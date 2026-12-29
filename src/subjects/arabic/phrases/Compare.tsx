@@ -114,9 +114,10 @@ export function Compare({
 }
 
 const PROBLEMS: Record<SpeechProblem, string> = {
-  'site-limit': 'Today’s checks are used up for everyone. Compare by ear; more tomorrow.',
+  'site-limit':
+    'The checks everyone shares are used up for now. They come back little by little. Compare by ear, and try again in a while.',
   'others-first':
-    'Others are practicing too, and today’s last checks go to them first. Compare by ear for now, and try again later.',
+    'Others are practicing too, and the last checks go to them first. Compare by ear for now, and try again later.',
   busy: 'Groq is busy right now. Try again in a minute.',
   'too-big': 'That one’s too long to check. Keep it under half a minute.',
   'not-set-up': 'The check isn’t set up yet. Judge it by ear.',
@@ -125,6 +126,10 @@ const PROBLEMS: Record<SpeechProblem, string> = {
   resting: 'The check is resting for now. Judge it by ear.',
   failed: 'Couldn’t check that one. Try again, or judge it by ear.',
 };
+
+/** After these a second press can help; after the others it can't (#1828). */
+const AGAIN: readonly SpeechProblem[] = ['busy', 'failed', 'site-limit', 'others-first'];
+const offersAgain = (state: Checked) => state.kind === 'problem' && AGAIN.includes(state.problem);
 
 /** The focus is never dropped with a button that goes: the box that stays takes it. */
 function keepFocus(box: HTMLElement | null) {
@@ -324,7 +329,8 @@ type Checked =
 
 /**
  * "Did it understand you?" (ADR 0014): on a press, or by itself with `auto` (the learner said
- * yes, #1791), sends this one recording to Groq once and shows what it heard. It only advises; the learner still rates the phrase. With `hint` (shadowing,
+ * yes, #1791), sends this one recording to Groq and shows what it heard; a press again after a
+ * refusal that may pass sends the same one (#1828). It only advises; the learner still rates the phrase. With `hint` (shadowing,
  * #196) it only shows what it heard, with no verdict: a take made over the speaker may hold the
  * speaker's voice too.
  */
@@ -344,7 +350,10 @@ export function UnderstoodCheck({
   const [state, setState] = useState<Checked>({ kind: auto ? 'checking' : 'ready' });
   const box = useRef<HTMLDivElement>(null);
   const done = (result: Checked) => {
-    keepFocus(box.current);
+    // A key still held from the press must not press “Check again” (#1708).
+    guardPage(true);
+    // The button that stays keeps the focus.
+    if (!offersAgain(result)) keepFocus(box.current);
     setState(result);
   };
   const send = () =>
@@ -364,26 +373,32 @@ export function UnderstoodCheck({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const run = () => {
+    // Nor may a double tap send twice, however fast the refusal: each send can use up a check.
+    guardTap();
     setState({ kind: 'checking' });
     void send();
   };
   return (
     <div className="arabic__check" aria-live="polite" tabIndex={-1} ref={box}>
-      {(state.kind === 'ready' || state.kind === 'checking') && (
-        <>
-          <Button kind="plain" busy={state.kind === 'checking'} onClick={run}>
-            {state.kind === 'checking'
-              ? 'Listening…'
-              : hint
-                ? 'What would they hear?'
-                : 'Would they understand me?'}
-          </Button>
-          <p className="arabic__note">
-            Sends this recording to Groq, which writes down what it heard.
-            {hint && ' Wear headphones when you shadow, or it hears the speaker too.'}
-          </p>
-        </>
-      )}
+      <CheckView state={state} hint={hint} onRun={run} />
+    </div>
+  );
+}
+
+/** What the check shows. The button keeps its place here, so it stays one element from press to
+ * refusal and the keyboard isn't dropped. */
+export function CheckView({
+  state,
+  hint = false,
+  onRun,
+}: {
+  state: Checked;
+  hint?: boolean;
+  onRun: () => void;
+}) {
+  const going = state.kind === 'ready' || state.kind === 'checking';
+  return (
+    <>
       {state.kind === 'heard' && hint && (
         <p className="arabic__heard">
           It heard:{' '}
@@ -401,6 +416,23 @@ export function UnderstoodCheck({
         </p>
       )}
       {state.kind === 'problem' && <p className="arabic__note">{PROBLEMS[state.problem]}</p>}
-    </div>
+      {(going || offersAgain(state)) && (
+        <Button kind="plain" busy={state.kind === 'checking'} onClick={onRun}>
+          {state.kind === 'checking'
+            ? 'Listening…'
+            : state.kind === 'problem'
+              ? 'Check again'
+              : hint
+                ? 'What would they hear?'
+                : 'Would they understand me?'}
+        </Button>
+      )}
+      {going && (
+        <p className="arabic__note">
+          Sends this recording to Groq, which writes down what it heard.
+          {hint && ' Wear headphones when you shadow, or it hears the speaker too.'}
+        </p>
+      )}
+    </>
   );
 }

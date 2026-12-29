@@ -31,7 +31,7 @@ import {
   type MorseProgress,
 } from './lesson/progress.ts';
 import { nextRung } from './lesson/ladder.ts';
-import { wpmFor } from './send/decoder.ts';
+import { fastEnough, shownWpm } from './send/decoder.ts';
 import { stationOf } from './qso/onAir.ts';
 import { FAR_ID, farOpen, farPassed } from './qso/farStation.ts';
 import { FINALE_ID, finaleOpen, finalePassed } from './qso/fortyWinters.ts';
@@ -164,7 +164,7 @@ export const MORSE_CHECKS: Record<string, Check> = {
   },
   'twenty-messages': { done: drills(20), open: always, complete: withDrills(20) },
   'fifteen-wpm': {
-    done: (p) => fastest(p) <= KEYER_DIT_MS,
+    done: (p) => fastEnough(fastest(p), KEYER_DIT_MS),
     open: always,
     complete: withDit(KEYER_DIT_MS),
   },
@@ -370,7 +370,7 @@ function bestLine(door: string, p: MorseProgress): string | null {
   if (door === 'recognition' && p.recognition.best > 0)
     return `Tonight: Instant Recognition. Your best is ${p.recognition.best}: beat it.`;
   if (door === 'sending' && dit)
-    return `Tonight: the brass key. Your fastest drill is ${Math.round(wpmFor(dit))} wpm: beat it.`;
+    return `Tonight: the brass key. Your fastest drill is ${shownWpm(dit)} wpm: beat it.`;
   if (door === 'words' && p.words.best > 0)
     return `Tonight: the Codebook. Your best round is ${p.words.best} words: beat it.`;
   return null;
