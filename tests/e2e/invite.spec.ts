@@ -142,15 +142,37 @@ test.describe('invite links (ADR 0052)', () => {
     await fakeSupabase(page);
     let open = false;
     let joined: object = { error: 'email-taken' };
-    await page.route('**/api/join', (route) =>
-      route.request().postDataJSON().action === 'check'
-        ? route.fulfill({ json: { open, from: 'Adam' } })
-        : route.fulfill({ status: 'error' in joined ? 409 : 200, json: joined }),
-    );
+    let down = false;
+    let checks = 0;
+    await page.route('**/api/join', (route) => {
+      if (route.request().postDataJSON().action !== 'check')
+        return route.fulfill({ status: 'error' in joined ? 409 : 200, json: joined });
+      checks++;
+      return down
+        ? route.abort('internetdisconnected')
+        : route.fulfill({ json: { open, from: 'Adam' } });
+    });
     await page.goto(`/join#${CODE}`);
     await expect(page.getByRole('heading', { name: 'Invite link expired' })).toBeVisible();
     open = true;
+    down = true;
     await page.reload();
+    const unchecked = page.getByText(
+      'Couldn’t check your invite. Check your connection and try again.',
+    );
+    await expect(unchecked).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Go to sign in' })).toBeVisible();
+    // “Try again” asks anew in the same page (#1414): a reload would get nothing while offline.
+    const again = page.getByRole('button', { name: 'Try again' });
+    await page.context().setOffline(true);
+    const before = checks;
+    await again.click();
+    await expect.poll(() => checks).toBe(before + 1);
+    await expect(unchecked).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Go to sign in' })).toBeVisible();
+    down = false;
+    await page.context().setOffline(false);
+    await again.click();
     await expect(page.getByText('Adam invited you to Waymark.')).toBeVisible();
     const create = page.getByRole('button', { name: 'Create account' });
     await fill(page);
