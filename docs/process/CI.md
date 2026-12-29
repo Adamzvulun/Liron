@@ -7,7 +7,7 @@ What runs on GitHub and what you run yourself. The numbers and history behind th
 | Job | What | PR that [can’t reach the app](#what-skips-the-browser-1109) |
 |---|---|---|
 | `check` | `npm audit` on what ships (high or critical fails; [RUNNING](RUNNING.md#updating-dependencies)), lint, types, unit and database tests ([not always those of the team’s tools](#tests-of-the-teams-own-tools-1816)), [the new tests on the old code](#new-tests-fail-on-the-old-code-first-1088), changed tests in a far time zone (every unit test into `main` and at the checkpoint), a build, the [first load’s limit](SPEED.md) | runs |
-| `browser (1 of 8)` to `(8 of 8)` | the browser tests but `@timing`, with [one more try](#no-hidden-retries-1087); [how they are split](#cost) | skipped |
+| `browser (1 of 4)` to `(4 of 4)` on a PR into `dev`; `(1 of 8)` to `(8 of 8)` into `main` and at the checkpoint | the browser tests but `@timing`, with [one more try](#no-hidden-retries-1087); [how they are split](#cost) | skipped |
 | `browser (timing)` | the `@timing` tests, alone on one worker | skipped |
 | `browser (changed specs …)` | the changed spec files, [five times each](#no-hidden-retries-1087): 2 jobs, 3 on a draft; [not again after a green draft](#a-draft-runs-less-1393) | skipped |
 | `planted bugs` | [planted bugs](#planted-bugs-the-tests-must-catch-1089-adr-0073) in the listed rule files [the change can move](#planted-bugs-the-tests-must-catch-1089-adr-0073) (every file into `main` and on `dev`); [not again after a green draft](#a-draft-runs-less-1393) | runs |
@@ -40,7 +40,7 @@ A piece still being changed is a **draft** (`gh api … -F draft=true`). Its bro
 
 ## A place among GitHub's 20 jobs (#1538)
 A piece waits in the shell for its place, with no agent open. `scripts/places.sh` is the line all chats share; `scripts/places.sh list` shows it, and `scripts/pulse.sh report` calls a waiting piece `PAUSED`.
-- **Who takes one:** `places.sh push <pr>` (6 jobs on a draft, 14 on a ready one), `ready.sh` (14), `merge-when-green.sh` before the [test of the merge](#when-dev-has-moved-since-the-green-run-1236) (2). A branch without a pull request starts no checks: `git push` it. The checkpoint starts by itself and is only counted.
+- **Who takes one:** `places.sh push <pr>` (6 jobs on a draft; on a ready one 10 into `dev`, 14 into `main`), `ready.sh` (10 or 14), `merge-when-green.sh` before the [test of the merge](#when-dev-has-moved-since-the-green-run-1236) (2). A branch without a pull request starts no checks: `git push` it. The checkpoint starts by itself and is only counted.
 - **The order:** the repair of a red `dev`, then a merge, then the earliest row of the [release plan](https://github.com/Adamzvulun/Liron/issues/1508) that names the pull request or its issue, then who joined first. No smaller piece passes the first.
 - **A waiter** whose command ended (after two hours at most) runs it again: within an hour it keeps its time.
 - **It is no gate.** After five failed reads or writes it lets the piece go.
@@ -80,7 +80,7 @@ At most every three hours if something changed (#1824), `checkpoint.yml` runs ev
 **GitHub failed and no test did:** Adam clicks **Re-run failed jobs** at the link the script prints. Or the next reviewed pull request says `Fixes dev: GitHub failed, <run link>`. A release from the red commit needs the re-run or a newer `dev`.
 
 ## No hidden retries (#1087)
-- **In the eight browser parts a failed test gets one more try** (#1370). Failed twice is red. Passed on the second is green and named: in a warning and the run’s summary. `merge-when-green.sh` records each in the issue “Browser tests that passed only on a second try”.
+- **In the four or eight browser parts a failed test gets one more try** (#1370). Failed twice is red. Passed on the second is green and named: in a warning and the run’s summary. `merge-when-green.sh` records each in the issue “Browser tests that passed only on a second try”.
 - **No second try anywhere else:** `retries: 0`.
 - **A changed spec runs 5 times,** at most 6 files, the most changed first (`scripts/changed-specs.sh`); a warning names those left out, and a change to a helper repeats nothing. A release repeats nothing, nor does a full run [after a green draft](#a-draft-runs-less-1393).
 
@@ -96,7 +96,9 @@ At most every three hours if something changed (#1824), `checkpoint.yml` runs ev
 `safari.yml` runs the browser tests on WebKit as an iPhone, for the full check (#978). A failed test leaves it green, so read the summaries; red means no report or no pass, and a merge of that commit waits for it. **To start it,** push a change to that file on a branch `claude/safari-<anything>`. “CDP session is only available in Chromium” and “Unknown permission” there aren’t faults of the app. It isn’t a real iPhone: it shows nothing of its memory, sound, microphone or keyboard.
 
 ## Cost
-The limit of 25 minutes for each of the eight parts (`timing`: 20), and their number, are Adam’s to change (#1573, #1640). When the parts drift apart, set each of `PWTEST_SHARD_WEIGHTS` in `ci.yml` to the old weight × the parts’ average test-step time ÷ that part’s, over several full runs.
+Each machine builds the app before its first test, so a ready pull request into `dev` has four (#1866). `merge-when-green.sh` asks for the parts by the base: into `main` the eight; into `dev` the four, or the eight if the run made no four (it ran before #1866, or while the base wasn’t `dev`).
+
+The limit of 25 minutes a part (`timing`: 20), and the number of parts, are Adam’s to change (#1573, #1640). `PWTEST_SHARD_WEIGHTS` in `ci.yml` has one set for four and one for eight. When the parts drift apart, set each weight of a set to the old weight × its parts’ average test-step time ÷ that part’s, over several full runs.
 
 On a pull request into `dev` the phone runs only the tests tagged `{ tag: '@phone' }`. A release and the checkpoint run every test on both (`PHONE_ALL=1`). A pull request into `dev` doesn’t list the accessibility checks ([ADR 0051](../decisions/0051-accessibility-checks-on-release.md)), so its count leaves them out.
 
@@ -110,10 +112,10 @@ A pull request into `dev` runs **1,200 browser tests at most**, computer and pho
 
 To fit: join the question to a test there is, make it a unit test, or take out one that is in none of the five groups; when every one is in a group, ask Adam. The pull request names each test taken out and why it is in none, and its review checks that. Unsure and in group 2, it stays; unsure otherwise, it goes.
 
-- **What each spec file costs** (#1805): `node scripts/second-tries.ts time <run id>` adds up the eight parts’ test seconds by file and device (not machine time; no `@timing`); compare runs of the same kind only, as a ready pull request into `dev` runs fewer phone tests than the checkpoint.
+- **What each spec file costs** (#1805): `node scripts/second-tries.ts time <run id>` adds up the parts’ test seconds by file and device (not machine time; no `@timing`); compare runs of the same kind only, as a ready pull request into `dev` runs fewer phone tests than the checkpoint.
 
 ## "A red check blocks merging"
-1. **The merge script,** the only way in: `scripts/merge-when-green.sh <pr> <full head sha> <squash|merge> "<title>"`, in the background with the longest timeout, 7200000. It refuses a draft, a conflict, any red check, a missing or skipped job of the full run, a red [checkpoint](#the-checkpoint-on-dev-1109), and a failed [test of the merge](#when-dev-has-moved-since-the-green-run-1236).
+1. **The merge script,** the only way in: `scripts/merge-when-green.sh <pr> <full head sha> <squash|merge> "<title>"`, in the background with the longest timeout, 7200000. It refuses a draft, a conflict, any red check, a missing or skipped job of the full run ([which parts](#cost) goes by the base), a red [checkpoint](#the-checkpoint-on-dev-1109), and a failed [test of the merge](#when-dev-has-moved-since-the-green-run-1236).
    - **It asks for the verdicts on that exact commit** (`scripts/verdict-ok.sh`): the reviewer’s PASS, and the tester’s when players see the change (`src/**/*.tsx`, `src/**/*.css`, `content/`, `public/`, `welcome/`, `index.html`). Agents end with `VERDICT: PASS <full sha>` or `VERDICT: CHANGES NEEDED <full sha>`, saved inside `.git/` on that machine. Both carry across clean merges of the base, and nothing else. One reviewer’s PASS never replaces another’s CHANGES NEEDED. There is no override, and `lead-guard.sh` refuses the usual other ways to merge or to push to `dev` or `main`: try none.
 2. **GitHub’s own rule** for `dev` and `main`: a green `all checks`, no force push, no deletion, nobody exempt. It works once Adam imports [its file](../../.github/rulesets/checked-work-only.json) (#1085 has the clicks). Never rename `all checks`.
 

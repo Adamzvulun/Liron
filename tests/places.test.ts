@@ -169,6 +169,18 @@ describe('places.sh take', () => {
     waits(take(kind));
   });
 
+  // Four browser parts into dev, eight into main (#1866). Unread, it takes the larger.
+  it.each<[string, string, object, number]>([
+    ['full', 'dev', { base: { ref: 'dev' } }, 10],
+    ['full', 'main', { base: { ref: 'main' } }, 14],
+    ['full', 'no base given', {}, 14],
+    ['draft', 'dev', { base: { ref: 'dev' } }, 6],
+  ])('takes for a %s piece into %s its own number of jobs', (kind, _, more, jobs) => {
+    answer('pull-1', { number: 1, body: '', ...more });
+    goes(take(kind));
+    expect(state().held).toMatchObject([{ pr: 1, jobs }]);
+  });
+
   it('waits while GitHub is full and goes when there is room', () => {
     busy(10);
     answer('free', { jobs: [] });
@@ -466,13 +478,13 @@ it('takes as many places as ci.yml starts jobs', () => {
     .split(/^ {2}(?=[\w-]+:[ \t]*$)/m)
     .slice(1)
     .filter((job) => !/^ {4}needs:/m.test(job));
-  const [draft = [], full = []] = [...yml.matchAll(/'(\[[^']*\])'/g)].map(
+  const [draft = [], dev = [], full = []] = [...yml.matchAll(/'(\[[^']*\])'/g)].map(
     (m) => JSON.parse(m[1] ?? '') as unknown[],
   );
   const count = (matrix: unknown[], list = jobs) =>
     list.reduce((n, job) => n + (job.startsWith('browser:') ? matrix.length : 1), 0);
   const unit = jobs.filter((job) => !job.includes('if: ${{ !inputs.unit-only }}'));
   expect(readFileSync('scripts/places.sh', 'utf8')).toContain(
-    `slots=20 draft_jobs=${count(draft)} full_jobs=${count(full)} merge_jobs=${unit.length}\n`,
+    `slots=20 draft_jobs=${count(draft)} full_jobs=${count(full)} dev_jobs=${count(dev)} merge_jobs=${unit.length}\n`,
   );
 });
