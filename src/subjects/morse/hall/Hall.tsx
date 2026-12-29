@@ -15,7 +15,7 @@ import {
   unlockedChars,
   type MorseProgress,
 } from '../lesson/progress.ts';
-import { HALL_DOOR, localDay, opensAt } from '../../../core/road/road.ts';
+import { HALL_DOOR, inSentence, localDay, opensAt } from '../../../core/road/road.ts';
 import { RoadLine } from '../../../core/road/RoadLine.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { MORSE_ROAD, morseRoad } from '../road.ts';
@@ -215,7 +215,7 @@ export function Hall({
           ? [
               sign(
                 'gate',
-                `Face ${trial.trial.name}`,
+                `Face ${inSentence(trial.trial.name)}`,
                 `Trial · Chapter ${trial.number} · open the gate`,
                 'trial',
               ),

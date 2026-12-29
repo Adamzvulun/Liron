@@ -1,3 +1,4 @@
+import { morseSeed } from '../../src/subjects/morse/road.ts';
 import type { Page } from '@playwright/test';
 import characters from '../../content/morse/characters.json' with { type: 'json' };
 import { expect, pastDoubleTap, test } from './fixtures.ts';
@@ -57,6 +58,18 @@ test('a double tap on Begin or Next run types no letter into the new run', async
   await expect(copied(page)).toHaveText('Your copy appears here');
 });
 
+// The speed line is long enough to put a key under this button on a small phone (#1416).
+test('a double tap on Face the trial types no letter into the run', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await signedIn(page, [], [], morseSeed(9) as object);
+  await watchTaps(page);
+  await page.goto('/signal-tower?open=trial');
+  await doublePress(page, page.getByRole('button', { name: 'Face the trial' }), true);
+  expect(await doubleTap(page)).toEqual(['Face the trial', expect.stringMatching(/^key [A-Z]$/)]);
+  await expect(listening(page)).toBeVisible();
+  await expect(copied(page)).toHaveText('Your copy appears here');
+});
+
 // What the guard must not take: a quick player’s right first letter.
 test('the first letter of a run is still taken, by finger and by key', async ({ page }) => {
   await page.setViewportSize(PIXEL);
@@ -82,7 +95,7 @@ test('the first letter of a run is still taken, by finger and by key', async ({ 
     expect(under).toMatch(/^key [A-Z]$/);
     await expect(copied(page)).toHaveText(FIRST + under.slice(4));
     // `FIRST` was the right one: the run’s sound began with its code.
-    const wpm = parseInt(await page.locator('.lesson__speed').innerText(), 10);
+    const wpm = Number((await page.locator('.lesson__speed').innerText()).match(/\d+/)?.[0]);
     const code = characters.items.find((c) => c.data.char === FIRST)?.data.code;
     await expect.poll(async () => (await morseRuns(page, 1.2 / wpm))[0]?.[0]).toBe(code);
   });

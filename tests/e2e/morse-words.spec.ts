@@ -42,7 +42,14 @@ test('a short round: words play, you copy them, the round is saved', async ({ pa
       timeout: 10_000,
     });
     if (i === 1) await expect(page.getByTestId('copied')).toHaveText('A');
-    else await page.keyboard.press('a');
+    else {
+      // The way back asks and keeps the focus: typing and Enter still answer the word (#1416).
+      if (i === 2) {
+        await page.getByRole('button', { name: '← Tower hall' }).click();
+        await expect(page.getByText(/go back again to leave/i)).toBeVisible();
+      }
+      await page.keyboard.press('a');
+    }
     await page.keyboard.press('Enter');
     await expect(page.getByText(/^Right\.|You copied A\./)).toBeVisible();
     await page.keyboard.press('Enter');

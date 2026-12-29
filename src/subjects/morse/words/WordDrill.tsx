@@ -1,3 +1,4 @@
+import { useRound } from '../../../core/ui/leaveRound.ts';
 import { Xp } from '../../../core/player/Xp.tsx';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
@@ -491,6 +492,7 @@ function Copy({
     return () => window.removeEventListener('keydown', onKey);
   }, [press, keys]);
 
+  useRound(typed !== '' || attempts.length > 0);
   if (!word) return null;
   const last = attempts[attempts.length - 1];
   const answered = step === 'answered' && last;

@@ -314,3 +314,7 @@ export async function reportRun(
     at,
   });
 }
+
+/** The lesson’s speeds, in words a newcomer has. */
+export const speedWords = (s: { charWpm: number; effWpm: number }) =>
+  `Letters at ${s.charWpm} words per minute · ${s.effWpm} overall`;

@@ -217,6 +217,10 @@ test('a lamp played again: only its minutes are saved, and both ways back lead t
     await playAgain(page, 'lamp:R');
     const run = await hearRun(page, 'KMUR');
     await type(page, run.slice(0, 3));
+    // A round under way asks first, played again or not (#1416).
+    await page.goBack();
+    await expect(page.getByText(/go back again to leave/i)).toBeVisible();
+    await pastDoubleTap(page);
     await page.goBack();
     await atRow(page, 'lamp:R');
     // Past where the line left playing would have ended, and saved.

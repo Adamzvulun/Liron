@@ -1,3 +1,4 @@
+import { useRound } from '../../../core/ui/leaveRound.ts';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../../../core/ui/Button.tsx';
 import type { Audio } from '../send/deskAudio.ts';
@@ -61,6 +62,7 @@ export function HearTurn({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useRound(Object.values(copies).some(Boolean));
   const filled = boxes.every((b) => (copies[b.id] ?? '').trim());
   const set = (id: string, v: string) => setCopies((c) => ({ ...c, [id]: v }));
 

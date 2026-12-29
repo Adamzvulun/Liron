@@ -1,3 +1,4 @@
+import { useRound } from '../../../core/ui/leaveRound.ts';
 import { useEffect, useRef, useState } from 'react';
 import { PlayAgainButtons } from '../../../core/road/PlayAgainButtons.tsx';
 import { usePlayingAgain } from '../../../core/road/replay.ts';
@@ -56,6 +57,8 @@ export function FortyWinters({ api, onRoom }: { api: SubjectApi; onRoom?: () => 
   const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [stage, setStage] = useState<Stage>({ kind: 'intro' });
+  // Asks before anything is picked, too: the message plays only once.
+  useRound(stage.kind === 'ask' || stage.kind === 'key');
   const last = useRef<string | null>(null);
   const audio = useDeskAudio();
 

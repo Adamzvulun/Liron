@@ -246,7 +246,7 @@ test('a gate waits while two trials are skipped: each has its own door, and the 
   await expect(trialHeading(page, 'The Gatekeeper')).toBeVisible();
 
   await page.goto('/signal-tower');
-  await press(page, button(page, /Face The Keeper of the Lens/));
+  await press(page, button(page, /Face the Keeper of the Lens/));
   await expect(trialHeading(page, 'The Keeper of the Lens')).toBeVisible();
   await copy(page, 'Face the trial', true);
   await expect.poll(() => sent.length).toBe(1);

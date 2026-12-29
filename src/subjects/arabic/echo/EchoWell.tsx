@@ -1,3 +1,4 @@
+import { useRound } from '../../../core/ui/leaveRound.ts';
 import { useEffect, useRef, useState } from 'react';
 import type { Item } from '../../../core/content/schema.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
@@ -349,6 +350,7 @@ function Ask({
   useEffect(() => {
     if (picked !== null) guardPage(true);
   }, [picked]);
+  useRound(index > 0 || picked !== null);
   const audio = audioOf(question);
   const deaf = picked === null && sound.deaf([audio]);
   const played = useRef(false);

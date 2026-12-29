@@ -55,6 +55,11 @@ test.describe('Arabic word lessons (#160)', () => {
           page.getByText(new RegExp(`^(Listen|Read|Recall) · ${i + 1} of 3$`)),
         ).toBeVisible();
         await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
+        // A session under way asks before it is left (#1416).
+        if (i === 0) {
+          await page.getByRole('button', { name: '← Caravanserai' }).click();
+          await expect(page.getByText(/go back again to leave/i)).toBeVisible();
+        }
         await page.getByRole('button', { name: 'Next' }).click();
       }
       await expect(page.getByText('The innkeeper’s table · done')).toBeVisible();

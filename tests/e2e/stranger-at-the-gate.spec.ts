@@ -156,6 +156,26 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
     });
   });
 
+  // The browser puts the scroll back after its Back: the question stays in the window (#1416).
+  test('the browser’s Back on a scrolled guest book asks where the player can see it', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await signedIn(page, [], [], storyteller);
+    await page.goto('/caravanserai?open=gate');
+    await page.getByRole('button', { name: 'Go to the gate' }).click();
+    const lines = page.locator('fieldset');
+    for (let i = 0; i < 3; i++) await lines.nth(i).locator('label').first().click();
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    const asks = page.getByText(/go back again to leave/i);
+    await page.goBack();
+    // Past the step forward, which brings back the entry’s own scroll.
+    await page.waitForTimeout(600);
+    await expect(asks).toBeInViewport({ ratio: 1 });
+    await page.goBack();
+    await expect(page.getByRole('tablist', { name: 'Rooms' })).toBeVisible();
+  });
+
   test('read, write, tell: from the courtyard to the finale, saved with its event', async ({
     page,
   }) => {
