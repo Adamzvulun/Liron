@@ -33,7 +33,8 @@ export function arabicStory(
   const quest = questStatus(progress);
   return quest.guest
     ? told('outro', quest.chapter.outro)
-    : told(quest.lit || 'intro', quest.beat ?? intro);
+    : // Placed past lessons by the start test: the start's "can't read the signs" isn't for them (#1697).
+      told(quest.lit ? (progress.placed ? 'past' : quest.lit) : 'intro', quest.beat ?? intro);
 }
 
 export const arabicStoryId = (progress: ArabicProgress): string => arabicStory(progress).id;

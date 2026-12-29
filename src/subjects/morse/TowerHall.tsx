@@ -12,6 +12,8 @@ import { openMorse } from './open.tsx';
 import { morseJourney } from './journey.tsx';
 import { useStation } from '../../core/station.ts';
 import { dropBackStep } from '../../core/ui/backStep.ts';
+import { LeaveRound } from '../../core/ui/LeaveRound.tsx';
+import { staysInRound } from '../../core/ui/leaveRound.ts';
 import { StationPicture } from '../../core/places/StationPicture.tsx';
 import { KochLesson } from './lesson/Lesson.tsx';
 import { Entrance } from './lesson/Entrance.tsx';
@@ -105,7 +107,9 @@ function Tower({ api }: { api: SubjectApi }) {
   );
   const toHall = useCallback(() => show('hall'), [show]);
   const back = useCallback(() => window.history.back(), []);
-  const stepBack = useCallback(() => dropBackStep(over ? back : toHall), [over, back, toHall]);
+  const stepBack = useCallback(() => {
+    if (!staysInRound()) dropBackStep(over ? back : toHall);
+  }, [over, back, toHall]);
   const card = cardFor(view);
   const firstVisit = (
     <>
@@ -147,6 +151,7 @@ function Tower({ api }: { api: SubjectApi }) {
       {firstVisit}
       <StationPicture place={pictureOf(view)} />
       <StepBack to={over ? 'Your journey' : 'Tower hall'} onBack={stepBack} />
+      <LeaveRound />
       {/* The road is inside, so it is read again too; a first-visit card is not. */}
       <RetryBoundary key={view}>
         <RoadGuide

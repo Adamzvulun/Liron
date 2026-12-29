@@ -557,8 +557,12 @@ button.hall-sign:active {
   font-size: var(--text-sm);
 }
 
+.hall-frame--phone .hall-frame__top {
+  flex-wrap: wrap;
+}
+
 .hall-frame--phone .hall-switch {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   flex-wrap: nowrap;
   min-width: 0;
   border-width: 1px 3px;
@@ -574,6 +578,7 @@ button.hall-sign:active {
 
 .hall-frame--phone .hall-frame__slot {
   flex: none;
+  margin-left: auto;
 }
 
 /* The rank is its flag. */
@@ -743,6 +748,18 @@ button.hall-sign:active {
   white-space: normal;
 }
 
+/* Large text, and the narrowest phones (320 px at the usual size): the switch takes a row of its
+   own, and its names wrap, sooner than print over each other (WCAG 1.4.4). HallFrame measures it,
+   and puts the switch after the rank in the page too, so Tab follows what is seen. */
+.hall-frame--narrow .hall-switch {
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+}
+
+.hall-frame--narrow .btn.hall-switch__tab {
+  white-space: normal;
+}
+
 /* The way back and the rank on one row, the two rooms across the width under them. */
 .hall-frame--shelf .hall-frame__slot {
   flex: 1 1 0;
@@ -764,6 +781,13 @@ button.hall-sign:active {
   inset: auto;
   flex: 1 1 0;
   min-height: 35dvh;
+}
+
+/* Text so large that no phone is this narrow at the usual size: the picture gives Go its room. */
+@media (max-width: 16em) {
+  .hall-frame--shelf .hall-room {
+    min-height: 20dvh;
+  }
 }
 
 .hall-frame--shelf .hall-room > * {

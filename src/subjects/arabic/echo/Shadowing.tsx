@@ -1,3 +1,4 @@
+import { useRound } from '../../../core/ui/leaveRound.ts';
 import { useEffect, useRef, useState } from 'react';
 import { lessonNow } from '../../../core/pause.ts';
 import type { Item } from '../../../core/content/schema.ts';
@@ -155,6 +156,7 @@ function ShadowCard({
   /** The speed of your last take, so "Together" plays the speaker at the same one. */
   const [takeRate, setTakeRate] = useState(SLOW_RATE);
   const [takes, setTakes] = useState(0);
+  useRound(index > 0 || takes > 0);
   const [shadowing, setShadowing] = useState(false);
   const [broken, setBroken] = useState(false);
   /** Which press of Shadow is on: Stop before the microphone opens, or leaving, ends it. */

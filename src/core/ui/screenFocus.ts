@@ -24,7 +24,10 @@ const stationSpot = () =>
   [...document.querySelectorAll(`${STATION} h2`)].find(shown) ?? document.querySelector(STATION);
 
 export const screenSpot = () =>
-  document.querySelector('.hall-switch [aria-selected="true"]') ?? stationSpot();
+  // The sign of the station just left (HallFrame), for a window that closes after it (#1416).
+  document.querySelector('[data-came-from]') ??
+  document.querySelector('.hall-switch [aria-selected="true"]') ??
+  stationSpot();
 
 export function moveFocus(to: Element | null) {
   if (!(to instanceof HTMLElement)) return;
