@@ -342,14 +342,19 @@ test('sideways, a save that fails while you key says so in sight, with Try again
         hidden({ ...desk(page), 'Start over': startOver, message: alert, 'Try again': tryAgain });
       expect.soft(await settled(page, seen), `${width}x${height}, not saved`).toEqual([]);
       expect.soft(await stand(), `${width}x${height}, as the message comes`).toEqual(before);
-      // With text at 200% it can be scrolled to: it doesn't stand off the top of the page.
-      const large = await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
-      const top = await page.locator('.not-saved').evaluate((el) => {
-        return el.getBoundingClientRect().top + scrollY;
-      });
-      expect.soft(top, `${width}x${height}, at 200% text`).toBeGreaterThanOrEqual(0);
-      await large.evaluate((el) => (el as Element).remove());
-      await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      // With larger text it doesn't stand off the top of the page, where no scroll goes (168.75%
+      // is where a wide row once took it there; at 225%, 200% text, it is under the desk).
+      for (const size of ['168.75%', '225%']) {
+        const large = await page.addStyleTag({
+          content: `:root { font-size: ${size} !important }`,
+        });
+        const top = await page.locator('.not-saved').evaluate((el) => {
+          return el.getBoundingClientRect().top + scrollY;
+        });
+        expect.soft(top, `${width}x${height}, at ${size}`).toBeGreaterThanOrEqual(0);
+        await large.evaluate((el) => (el as Element).remove());
+        await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      }
       // It gets through while you key.
       await page.unroute(SAVE);
       await tryAgain.tap();

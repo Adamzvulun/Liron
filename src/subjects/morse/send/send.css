@@ -693,7 +693,7 @@ kbd {
     --rows: 1;
   }
 
-  @container (min-width: 33rem) {
+  @container send-row (min-width: 33rem) {
     main.place-screen:has(.not-saved) .lesson:not(.qso) > .send__desk .send__target {
       --rows: 2;
     }
@@ -729,21 +729,31 @@ kbd {
        the top row, between the way back and the message icon, out of the flow, so nothing under it
        moves (#1737). Elsewhere it stays under the desk: the Radio Room's words are in that row,
        and large text wouldn't fit there. */
-    @container (min-width: 33rem) {
-      .lesson.send:not(.qso) {
-        position: relative;
+    /* Sending’s own width, 760px at most, is what the message has: 33rem of it keeps the words to
+       two lines, which fit above the desk. A wider screen gives no more room. */
+    .lesson.send:not(.qso) {
+      position: relative;
+      container: send-row / inline-size;
+    }
 
-        > .lesson__warning:has(~ .send__desk) {
-          position: absolute;
-          right: 56px;
-          bottom: 100%;
-          left: 8.5rem;
-          flex-wrap: nowrap;
-          padding-block: 1px;
+    @container send-row (min-width: 33rem) {
+      .lesson > .lesson__warning:has(~ .send__desk) {
+        position: absolute;
+        right: 56px;
+        bottom: 100%;
+        left: 8.5rem;
+        flex-wrap: nowrap;
+        padding-block: 1px;
 
-          > .btn {
-            flex: none;
-          }
+        > .btn {
+          flex: none;
+        }
+
+        /* In line with the two buttons of the row. */
+        &.not-saved--done {
+          box-sizing: border-box;
+          min-height: 46px;
+          bottom: calc(100% + 8px);
         }
       }
     }
