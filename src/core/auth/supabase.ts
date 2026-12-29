@@ -2,9 +2,10 @@ import { AuthClient } from '@supabase/auth-js';
 import { PostgrestClient } from '@supabase/postgrest-js';
 import { loadAgain } from '../loadAgain.ts';
 import { reloadIfStale } from '../staleTab.ts';
-import { deviceStorage, signedInId } from './accounts.ts';
+import { claimOf, deviceStorage, signedInId } from './accounts.ts';
 import { needsNewPassword, readSupabaseConfig, type SupabaseConfig } from './config.ts';
 import type { Db } from './db.ts';
+import { forgetPasswordSet, passwordWasSet } from './passwordWish.ts';
 import { isOwn, linkForAnother, ownSession, pageFetch } from './pageAccount.ts';
 
 export const settings = readSupabaseConfig(import.meta.env);
@@ -21,8 +22,23 @@ export const waitingLink =
 
 // Read as the page opens: auth-js clears the fragment once the sign-in service has answered, which
 // can come before the app's first screen (#1780).
-/** Whether the page was opened by an emailed link that wants a password. */
-export const openedByLink = needsNewPassword(globalThis.window?.location.hash ?? '');
+/**
+ * The token of the emailed link that opened the page and wants a password; '' for none. auth-js
+ * leaves the link in the browser's history, so its entry is marked: met again (Back, then a
+ * reload) once a password is set, it asks no more.
+ */
+export const openedByLink = ((): string => {
+  const hash = globalThis.window?.location.hash ?? '';
+  if (!needsNewPassword(hash)) return '';
+  const token = new URLSearchParams(hash.slice(1)).get('access_token') ?? '';
+  const id = claimOf(token, 'sub');
+  const { history } = window;
+  const state = history?.state as Record<string, unknown> | null | undefined;
+  if (state?.waymarkLink) return passwordWasSet(id) ? '' : token;
+  history?.replaceState({ ...state, waymarkLink: true }, '');
+  forgetPasswordSet(id);
+  return token;
+})();
 
 /**
  * The account signed in as the page opened, which that link waits behind (#1440). Read here: the
