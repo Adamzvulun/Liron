@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import type { ReviewGrade } from '../../../core/srs/grades.ts';
 import { Button } from '../../../core/ui/Button.tsx';
+import { useRound } from '../../../core/ui/leaveRound.ts';
 import { ContractPaid } from '../../../core/player/ContractPaid.tsx';
 import type { ArabicProgress } from '../progress.ts';
 import { lineInHebrew, type Glossary } from './innChat.ts';
@@ -31,6 +32,7 @@ export function CoachPhrases({
   const [grades, setGrades] = useState<{ itemId: string; grade: ReviewGrade }[]>([]);
   const [saveFailed, setSaveFailed] = useState(false);
   const tip = tips[index];
+  useRound(index > 0 && !!tip); // the grades are saved only after the last tip
 
   const grade = (g: ReviewGrade) => {
     if (!tip) return;

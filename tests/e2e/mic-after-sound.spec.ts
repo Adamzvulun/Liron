@@ -194,6 +194,9 @@ test('after Morse, the Caravanserai records in the same visit, and sound plays t
   await shadowButton(page).click();
   await expect.poll(async () => (await takes(page)).at(-1)).toBe('start play-and-record');
   await page.getByRole('button', { name: '← Caravanserai' }).click();
+  // A take is dropped here, so the way back asks first (#1416): a second press leaves.
+  await pastDoubleTap(page);
+  await page.getByRole('button', { name: '← Caravanserai' }).click();
   await expect.poll(() => sessionType(page)).toBe('playback');
   await expect.poll(() => live(page), 'leaving lets the microphone go').toBe(0);
   await hang(page, false);

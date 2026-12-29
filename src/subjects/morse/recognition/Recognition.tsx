@@ -1,3 +1,4 @@
+import { useRound } from '../../../core/ui/leaveRound.ts';
 import { Xp } from '../../../core/player/Xp.tsx';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -178,6 +179,8 @@ function Round({
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [score, setScore] = useState(0);
   const [left, setLeft] = useState(seconds);
+  const [began, setBegan] = useState(false);
+  useRound(began);
   /** Set once the round starts; the letter keys call it. */
   const press = useRef<(k: string) => void>(() => {});
 
@@ -219,6 +222,7 @@ function Round({
       const ms = pressed ? Math.max(0, Math.round((player.now() - endsAt) * 1000)) : FUSE_MS;
       const attempt: Attempt = { char, pressed, right: pressed === char, ms };
       attempts.push(attempt);
+      if (pressed) setBegan(true);
       const prev = avg.get(char);
       avg.set(
         char,

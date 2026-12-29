@@ -1,3 +1,4 @@
+import { useRound } from '../../../core/ui/leaveRound.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FitWord } from '../ArabicText.tsx';
 import { lessonNow } from '../../../core/pause.ts';
@@ -706,6 +707,7 @@ export function Practice({
   // The last fade: no choices. Read it aloud, hear it, and say whether you had it (index 0).
   const aloud = question.kind === 'read' && question.script === 'say';
   const [heardIt, setHeardIt] = useState(false);
+  useRound(!test && (index > 0 || picked !== null)); // the entrance test says to leave any time
   // “Next” takes the focus: not for the Enter that answered, still held (#1412).
   useEffect(() => {
     if (picked !== null) guardPage(true);
