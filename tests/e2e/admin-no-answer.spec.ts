@@ -628,6 +628,30 @@ test.describe('a lost or missing answer', () => {
     await expect(noaRow(panel), 'nobody there: off the list').toHaveCount(0);
   });
 
+  test('“Try again” that finds them deleted says so, and the focus stays in the room', async ({
+    page,
+  }) => {
+    const server = await noaRoom(page);
+    await page.route('**/api/admin', (route) => {
+      server.unreadable = true;
+      return route.abort();
+    });
+    const panel = await open(page, 'People');
+    await openNoa(page, panel);
+    await askDelete(page, panel);
+    await expect(said(panel, MAYBE)).toBeVisible();
+    await toList(page);
+    server.unreadable = false;
+    server.gone = true;
+    await pastDoubleTap(page);
+    await panel
+      .getByRole('button', { name: 'Try again for Noa' })
+      .filter({ visible: true })
+      .press('Enter');
+    await expect(panel.getByRole('status').filter({ hasText: 'Noa was deleted.' })).toBeVisible();
+    await expect(panel.getByRole('searchbox')).toBeFocused();
+  });
+
   test('a Delete never answered: the question stays, it may have gone, and no old read brings them back', async ({
     page,
   }) => {

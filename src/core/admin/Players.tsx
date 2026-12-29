@@ -36,11 +36,14 @@ export function PlayerList({
   onOpen,
   onRetry,
   onCheck,
+  said = '',
   unknown = {},
 }: {
   onRetry?: () => void;
   /** Reads the list again, under what is shown, for those not known. */
-  onCheck?: () => void;
+  onCheck?: (p: Player) => void;
+  /** Who a “Try again” found gone. */
+  said?: string;
   /** Players whose access or account isn’t known, by id. */
   unknown?: Marks;
   state: Player[] | null | 'error';
@@ -68,7 +71,7 @@ export function PlayerList({
         type="button"
         className="admin__tab"
         aria-label={`Try again for ${p.name || p.email}`}
-        onClick={onCheck}
+        onClick={() => onCheck?.(p)}
       >
         Try again
       </button>
@@ -84,6 +87,8 @@ export function PlayerList({
           onChange={(e) => onQuery(e.target.value)}
         />
       </label>
+      {/* Always there, so a screen reader hears it fill. */}
+      <p role="status">{said}</p>
       {shown.length === 0 ? (
         <p>{state.length === 0 ? 'No players yet.' : 'No player matches that.'}</p>
       ) : (
@@ -291,6 +296,10 @@ export function Players({ active = true }: { active?: boolean }) {
   const [listTries, setListTries] = useState(0);
   const room = useContext(RoomContext);
   const [unknown, setUnknown] = useState<Marks>({});
+  /** Whose “Try again” is waiting on the list. */
+  const checked = useRef<Player | null>(null);
+  const [said, setSaid] = useState('');
+  const root = useRef<HTMLDivElement>(null);
   // Leaving their page forgets them: Forward must not bring a deleted player back.
   const [opened, setOpened] = useState(id);
   if (opened !== id) {
@@ -316,6 +325,15 @@ export function Players({ active = true }: { active?: boolean }) {
       live = false;
     };
   }, [gifts, listTries]);
+  // Their row went, and the button and name the keyboard was on with it (keepRow).
+  useEffect(() => {
+    const p = checked.current;
+    if (!p || !Array.isArray(list)) return;
+    checked.current = null;
+    if (list.some((x) => x.id === p.id)) return;
+    setSaid(`${p.name || p.email} was deleted.`);
+    if (document.activeElement === document.body) root.current?.querySelector('input')?.focus();
+  }, [list]);
   useEffect(() => {
     if (!supabase || !id) return;
     let live = true;
@@ -346,7 +364,6 @@ export function Players({ active = true }: { active?: boolean }) {
     if (nobody) window.history.back();
   }, [nobody]);
   // Back to the same place in the list, on the player who was open.
-  const root = useRef<HTMLDivElement>(null);
   const last = useRef<string | undefined>(undefined);
   const was = useRef<{ el: Element; top: number } | null>(null);
   useEffect(() => {
@@ -406,7 +423,12 @@ export function Players({ active = true }: { active?: boolean }) {
       ) : (
         <PlayerList
           state={list}
-          onCheck={() => setListTries((n) => n + 1)}
+          said={said}
+          onCheck={(p) => {
+            checked.current = p;
+            setSaid('');
+            setListTries((n) => n + 1);
+          }}
           unknown={unknown}
           onRetry={
             supabase
@@ -419,6 +441,7 @@ export function Players({ active = true }: { active?: boolean }) {
           query={query}
           onQuery={setQuery}
           onOpen={(p) => {
+            setSaid('');
             // The panel scrolls on a computer, the sheet on a phone.
             const el = above(root.current).find((a) => a.scrollTop > 0);
             was.current = el ? { el, top: el.scrollTop } : null;

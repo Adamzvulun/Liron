@@ -147,6 +147,8 @@ export function RequestsView({
               {/* Always there, so a screen reader hears it fill. */}
               <p role="status" className="admin-card__answer">
                 {WORDS[answers[r.id] ?? 'sending']}
+                {/* Focus has left the button that says it. */}
+                {declining?.has(r.id) && <span className="visually-hidden">Declining…</span>}
               </p>
               <SignInAgain after={WORDS[answers[r.id] ?? 'sending']} />
               {isDone(answers[r.id]) ? null : asking === r.id ? (

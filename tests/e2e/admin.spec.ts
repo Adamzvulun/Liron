@@ -1347,7 +1347,12 @@ const mailRoom = async (page: Page, rows: object[]) => {
   await page.route('**/rest/v1/rpc/admin_overview', (route) =>
     route.fulfill({ json: { ...zero, minutes_7d: 0, days: [] } }),
   );
-  await page.route('**/rest/v1/rpc/admin_messages', (route) => route.fulfill({ json: rows }));
+  const seen = { loads: 0 };
+  await page.route('**/rest/v1/rpc/admin_messages', (route) => {
+    seen.loads += 1;
+    return route.fulfill({ json: rows });
+  });
+  return seen;
 };
 const mailAxe = async (page: Page) => {
   const { violations } = await new AxeBuilder({ page })
@@ -1363,7 +1368,7 @@ test('a message is read, answered and closed by keyboard; the badge and Home fol
     mail('m1', 'Dana', 'It froze.\nTwice.'),
     mail('m2', 'Lee', '<img src=x onerror="window.pwned=1"> https://example.com'),
   ];
-  await mailRoom(page, rows);
+  const seen = await mailRoom(page, rows);
   const closes: unknown[] = [];
   await page.route('**/rest/v1/rpc/admin_close_message', (route) => {
     closes.push(route.request().postDataJSON());
@@ -1408,6 +1413,8 @@ test('a message is read, answered and closed by keyboard; the badge and Home fol
   await mailAxe(page);
   await page.getByRole('tab', { name: 'Home' }).click();
   await expect(page.getByRole('button', { name: /Message waiting/ })).toBeVisible();
+  // Once on opening, once on coming back: nothing else asks.
+  expect(seen.loads).toBe(2);
   // A message and a request come in meanwhile: coming back to Home reads them too (#1415).
   await pastDoubleTap(page);
   await page.getByRole('tab', { name: 'Health' }).click();
@@ -1430,6 +1437,7 @@ test('a message is read, answered and closed by keyboard; the badge and Home fol
   await expect(page.getByRole('button', { name: /Messages waiting/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Request waiting/ })).toBeVisible();
   await expect(page.getByRole('tab', { name: 'People 3 waiting' })).toBeVisible();
+  expect(seen.loads).toBe(3);
 });
 
 test('a close that fails keeps the answer; signed out says so; a double tap sends once', async ({

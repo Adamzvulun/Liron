@@ -2,6 +2,7 @@
 import { isValidElement, type ReactElement, type ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { hasDraft } from './draft.ts';
 import { Errors } from './Errors.tsx';
 import { Message } from './Message.tsx';
 import { Messages } from './Messages.tsx';
@@ -16,7 +17,7 @@ const h = vi.hoisted(() => ({
   slots: [] as unknown[],
   at: 0,
   effects: [] as [() => unknown, unknown[] | undefined][],
-  drafts: [] as { kind: string; dirty: boolean }[],
+  drafts: [] as { kind: string; dirty: boolean; maybe?: boolean }[],
   history: null as unknown,
   db: {} as { rpc: (fn: string, args?: unknown) => unknown },
 }));
@@ -50,8 +51,10 @@ vi.mock('react', async (real) => {
     useLayoutEffect: effect,
   };
 });
-vi.mock('./draft.ts', () => ({
-  useDraft: (kind: string, dirty: boolean) => void h.drafts.push({ kind, dirty }),
+vi.mock('./draft.ts', async (real) => ({
+  ...(await real<typeof import('./draft.ts')>()),
+  useDraft: (kind: string, dirty: boolean, maybe?: boolean) =>
+    void h.drafts.push({ kind, dirty, maybe: maybe || undefined }),
   leavesAsked: () => 0,
 }));
 vi.mock('../auth/supabase.ts', () => ({ supabase: h.db }));
@@ -140,6 +143,8 @@ describe('Decline that isn’t answered yet, or ever', () => {
   it('says it is on its way', async () => {
     const draw = await room(never);
     expect(html(draw())).toContain('Declining…');
+    // Said too: the focus has left the button.
+    expect(html(draw())).toMatch(/<p role="status"[^>]*><span[^>]*>Declining…/);
   });
   it('names the request when no answer came', async () => {
     const draw = await room(lost);
@@ -252,6 +257,7 @@ describe('the player list after a call with no answer', () => {
 describe('a delete on its way', () => {
   it('is something leaving would lose, so the room asks before it closes', () => {
     vi.stubGlobal('fetch', () => new Promise(() => {}));
+    vi.stubGlobal('window', new EventTarget());
     const draw = mount(PlayerActions, {
       player: '1',
       name: 'Dana',
@@ -265,8 +271,8 @@ describe('a delete on its way', () => {
     view().onDeleteAsk(true);
     view().onTyped('Dana');
     view().onDelete();
-    draw();
-    expect(h.drafts.filter((d) => d.dirty)).not.toEqual([]);
+    // Not tied to the page's effects: it is still held when the page has closed.
+    expect(hasDraft('delete')).toBe(true);
   });
 });
 
@@ -302,6 +308,24 @@ describe('a Post with no answer, and the box changed meanwhile', () => {
     const note = () => /<p role="(?:status|alert)">([^<]*)<\/p>/.exec(html(draw()))?.[1] ?? '';
     await vi.waitFor(() => expect(note()).toMatch(/board/));
     expect(note()).not.toContain('This message is on the board');
+  });
+
+  it('calls the text unsent, not “may be up”, when the board doesn’t show it', async () => {
+    const { server, draw } = await posted();
+    server.board = [];
+    server.lose();
+    await vi.waitFor(() => expect(html(draw())).toContain('post it again'));
+    draw();
+    expect(h.drafts).toEqual([{ kind: 'message', dirty: true }]);
+  });
+
+  it('doesn’t call unsent what the board shows, though Days changed', async () => {
+    const { server, draw, view } = await posted();
+    view().onDays('9');
+    server.lose();
+    await vi.waitFor(() => expect(html(draw())).toContain('on the board, so'));
+    draw();
+    expect(h.drafts).toEqual([{ kind: 'message', dirty: false }]);
   });
 
   it('doesn’t call the text unsent while it is on its way, if only Days changed', async () => {

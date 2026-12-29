@@ -20,7 +20,7 @@ import { NAMES } from './players.ts';
 import { giftAmounts } from './history.ts';
 import { send } from './messageApi.ts';
 import { manageUser } from './requests.ts';
-import { useDraft } from './draft.ts';
+import { holdDraft, useDraft } from './draft.ts';
 import { SIGNED_OUT, trouble, waiting, within } from './noAnswer.ts';
 import { SignInAgain } from './SignInAgain.tsx';
 
@@ -395,8 +395,6 @@ export function PlayerActions({
     !gone && !deleted && !giving && !!(form.gold || form.gems || form.note),
     !!args && maybePaid(args),
   );
-  // Leaving doesn’t stop it, and its answer would be lost.
-  useDraft('delete', erasing && !deleted);
   // The buttons the keyboard was on are gone with them.
   useEffect(() => {
     if (deleted && !gone) document.getElementById('deleted-note')?.focus();
@@ -408,6 +406,8 @@ export function PlayerActions({
     setResult(null);
     const card = action === 'delete' ? 'delete' : 'access';
     const late = waiting();
+    // Leaving doesn’t stop a delete, and its answer would be lost: held past this page’s closing.
+    const release = action === 'delete' ? holdDraft('delete') : undefined;
     const call = ownSession(client).then((session) => {
       if (!session) throw new Error('signed out');
       return manageUser(action, player, session.access_token, undefined, late);
@@ -449,6 +449,7 @@ export function PlayerActions({
         }
       })
       .finally(() => {
+        release?.();
         setBusy(false);
         setErasing(false);
         if (action !== 'delete') onChanged?.();

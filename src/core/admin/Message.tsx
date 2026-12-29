@@ -181,7 +181,10 @@ export function Message({ client = supabase }: { client?: Client | null }) {
   const [sent, setSent] = useState<string | null>(null);
   // Sent with no answer: it may be up, so “hasn’t been sent” can’t be said of it.
   const [unsure, setUnsure] = useState('');
-  useDraft('message', text.trim() !== '' && sent !== text, unsure === text.trim());
+  // Known to be up: not unsent either, though the box stays when only Days changed.
+  const [posted, setPosted] = useState('');
+  const said = text.trim();
+  useDraft('message', said !== '' && sent !== text && posted !== said, unsure === said);
   // The boxes as they are now, for an answer that arrives renders later.
   const latest = useRef({ text, days });
   // The room closed, by “Discard it”: what is still being read sends nothing.
@@ -231,6 +234,11 @@ export function Message({ client = supabase }: { client?: Client | null }) {
       .then((n) => {
         // “This message” is only said of what the box still holds.
         setNote(n === 'up' && latest.current.text !== text ? 'upEarlier' : n);
+        // By the outcome: “may be up” only while the board couldn’t tell.
+        if (n === 'maybeUp') setUnsure(text.trim());
+        else if (n === 'notUp' || n === 'up' || n === 'posted' || n === 'cleared') setUnsure('');
+        if (n === 'up' || n === 'posted') setPosted(text.trim());
+        else if (n === 'cleared' || n === 'maybeCleared') setPosted('');
         if (n !== 'posted' && n !== 'up') return;
         // Changed since the press: not what was posted, so it stays.
         if (latest.current.text !== text || latest.current.days !== days) return;
@@ -243,7 +251,6 @@ export function Message({ client = supabase }: { client?: Client | null }) {
       .finally(() => {
         setBusy(false);
         setSent(null);
-        setUnsure(maybe.current);
         setReads((n) => n + 1);
       });
   };
