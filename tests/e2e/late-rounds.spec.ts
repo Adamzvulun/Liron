@@ -533,7 +533,9 @@ test('row 6, Morse: an open run screen writes no old progress over another devic
   expect(server.applied[1]?.p_state).toBeNull();
   expect(server.state(ADAM, 'morse')).toEqual(elsewhere);
 
-  // “Next run” opens the station afresh, with the other device’s progress, and says so.
+  // “Next run” opens the station afresh, with the other device’s progress, and says so. The save
+  // just answered may have brought “Next:” into place, which holds a press back (#1412).
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: 'Next run' }).click();
   await expect(page.getByText(NEWEST)).toBeVisible();
   await expect(page.getByText('Lesson 3', { exact: true })).toBeVisible();
