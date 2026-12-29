@@ -87,16 +87,51 @@ test('after a no nothing goes by itself; the button sends the one recording, and
   ).toBeVisible();
   expect(sent).toHaveLength(3);
 
-  // Checks come back (#1828): one press sends the same recording, and the keyboard keeps its place.
-  const second = (await page.locator('.arabic__phrase-ar').textContent()) ?? '';
-  answer = { status: 200, json: { text: second, left: 1 } };
+  // A refused “Check again” keeps the focus, and a key still held presses it no second time (#1828).
   const again = page.getByRole('button', { name: 'Check again' });
   await pastDoubleTap(page);
+  await again.focus();
+  await page.keyboard.down('Enter');
+  await expect.poll(() => sent.length).toBe(4);
+  await expect(again).toBeFocused();
+  await page.keyboard.down('Enter'); // held: a repeat
+  await page.keyboard.up('Enter');
+  await pastDoubleTap(page); // time for a second send to arrive
+  expect(sent).toHaveLength(4);
+
+  // Nor does a double tap: the second is made in the page, on the same spot, as the refusal shows.
+  await again.scrollIntoViewIfNeeded();
+  const at = await again.boundingBox();
+  if (!at) throw new Error('no button');
+  await again.evaluate(
+    (button, [x, y]) => {
+      let listening = false;
+      new MutationObserver((_, watch) => {
+        if (button.textContent !== 'Check again') listening = true;
+        else if (listening) {
+          watch.disconnect();
+          document.body.dataset.tappedAgain = 'yes';
+          button.dispatchEvent(
+            new MouseEvent('click', { bubbles: true, detail: 1, clientX: x, clientY: y }),
+          );
+        }
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    },
+    [at.x + at.width / 2, at.y + at.height / 2] as const,
+  );
+  await again.click();
+  await expect(page.locator('body')).toHaveAttribute('data-tapped-again', 'yes');
+  await pastDoubleTap(page);
+  expect(sent).toHaveLength(5);
+
+  // Checks come back: one press sends the same recording, and the keyboard keeps its place.
+  const second = (await page.locator('.arabic__phrase-ar').textContent()) ?? '';
+  answer = { status: 200, json: { text: second, left: 1 } };
   await again.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByText('Understood ✓ · Groq heard')).toBeVisible();
   await expect(again).toHaveCount(0);
   await expect(page.locator('.arabic__say-check :focus')).toHaveCount(1);
-  expect(sent).toHaveLength(4);
-  expect(sent[3]?.take).toBe(sent[2]?.take);
+  expect(sent).toHaveLength(6);
+  expect(sent[5]?.take).toBe(sent[2]?.take);
 });
