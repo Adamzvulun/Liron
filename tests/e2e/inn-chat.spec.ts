@@ -1,7 +1,14 @@
 import type { Page } from '@playwright/test';
 import { expect, test, pastDoubleTap } from './fixtures.ts';
 import { doublePress } from './second-tap.ts';
-import { FAKE_SUPABASE_URL, pathWord, signedIn, type SubjectCall } from './fake-supabase.ts';
+import {
+  FAKE_SUPABASE_URL,
+  pathWord,
+  signedIn,
+  type SaveSessionArgs,
+  type SubjectCall,
+} from './fake-supabase.ts';
+import { movesNoButton } from './contract-paid.ts';
 import { ECHO_POOL } from '../../src/subjects/arabic/words.ts';
 import { MAX_TYPED, tipId } from '../../src/subjects/arabic/chat/innChat.ts';
 
@@ -624,7 +631,7 @@ test.describe('Sit and talk at the inn (E17)', () => {
     await expect.poll(() => calls.filter((c) => c.rpc === 'save_subject_state').length).toBe(1);
   });
 
-  test('type in Hebrew letters: they read it in Arabic, and the choice is kept', async ({
+  test('type in Hebrew letters and leave after one line: the choice is kept, a paid contract said', async ({
     page,
   }) => {
     const asked: InnAsk[] = [];
@@ -636,6 +643,22 @@ test.describe('Sit and talk at the inn (E17)', () => {
     await signedIn(page, [], calls, {
       ...GUEST,
       chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
+    });
+    // One line, left at once, earns no XP and no minute, so the database answers with no award.
+    // A contract paid by that save is still this result’s to say (#1414, 99).
+    await page.route('**/rest/v1/rpc/save_session_on', (route) => {
+      const sent = route.request().postDataJSON() as SaveSessionArgs;
+      expect(sent.p_xp).toBe(0);
+      calls.push({ rpc: 'save_subject_state', args: { p_state: sent.p_state } });
+      return route.fulfill({
+        json: {
+          duplicate: false,
+          award: null,
+          contracts_paid: ['habit-sessions'],
+          state_kept: true,
+          save_id: sent.p_session,
+        },
+      });
     });
     await page.goto('/caravanserai?open=chat');
     await page.getByRole('button', { name: /Salim the carter/ }).click();
@@ -660,6 +683,9 @@ test.describe('Sit and talk at the inn (E17)', () => {
       p_state: { chat: { hebrew: boolean } };
     };
     expect(saved.p_state.chat.hebrew).toBe(true);
+    const paid = page.getByText('Daily contract done: +10 gold.');
+    await expect(paid).toBeVisible();
+    await movesNoButton(paid);
   });
   test.describe('Hear it (ADR 0064)', () => {
     // A tiny silent WAV: 44 header bytes and 8 samples.

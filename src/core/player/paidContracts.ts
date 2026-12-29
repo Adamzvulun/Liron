@@ -19,6 +19,10 @@ export function leaveResult() {
   left++;
   if (paid.length) set([]);
 }
+/** A round is being saved: with no result up, what an earlier save paid was said by none. */
+export function forgetUnsaid() {
+  if (!showing && paid.length) set([]);
+}
 /** A result screen is up until the returned function is called. */
 export function onResult() {
   showing++;

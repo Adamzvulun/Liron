@@ -310,6 +310,7 @@ const apis = new Map(
               challenges ?? undefined,
               wire ?? undefined,
               sendChoice,
+              player.tellContracts,
             ),
           ] as const,
       )

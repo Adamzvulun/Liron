@@ -17,7 +17,8 @@ vi.mock('react', async (real) => {
     ...(await real<object>()),
     useState: (first: unknown) => {
       const i = slot(() => (typeof first === 'function' ? first() : first));
-      return [kept.slots[i], (v: unknown) => (kept.slots[i] = v)];
+      const set = (v: unknown) => (kept.slots[i] = typeof v === 'function' ? v(kept.slots[i]) : v);
+      return [kept.slots[i], set];
     },
     useRef: (current: unknown) => kept.slots[slot(() => ({ current }))],
     useContext: () => null,
@@ -25,8 +26,6 @@ vi.mock('react', async (real) => {
     useSyncExternalStore: () => false,
   };
 });
-// The files have been tried and aren’t here.
-vi.mock('./shapes.ts', async (real) => ({ ...(await real<object>()), useShapes: () => true }));
 vi.stubGlobal('document', { activeElement: null });
 
 type El = ReactElement<Record<string, unknown> & { children?: ReactNode }>;
@@ -35,13 +34,18 @@ const all = (node: unknown): El[] => {
   if (!node || typeof node !== 'object' || !('props' in node)) return [];
   return [node as El, ...all((node as El).props.children)];
 };
+/** By keyboard: a press with no click count. */
+const press = () => (draw().button.props.onClick as (e: unknown) => void)({ detail: 0 });
 const draw = () => {
   kept.next = 0;
-  const tree = all(Wardrobe({ look: DEFAULT_LOOK, name: '', onSave: async () => true }));
+  const tree = all(
+    Wardrobe({ look: DEFAULT_LOOK, owned: ['sand-cat'], name: '', onSave: async () => true }),
+  );
   const line = tree.find((el) => el.props.className === 'wardrobe__status');
   return {
     line: JSON.stringify(line?.props.children),
     button: tree.find((el) => el.props.children === 'Try again') as El,
+    cat: tree.find((el) => el.props.label === 'Sand cat') as El,
   };
 };
 
@@ -51,10 +55,16 @@ it('asks again after a try that was already failing, and says that it is trying'
   const fetched = vi.fn(() => new Promise((_, no) => void down.push(() => no(new Error('down')))));
   vi.stubGlobal('fetch', fetched);
   const fail = () => down.splice(0).forEach((one) => one());
-  // A try of the page’s own is on its way.
+  // The page’s own try failed, and its next one is on its way.
+  const first = shapes.load(shapesOf(DEFAULT_LOOK));
+  fail();
+  await first;
+  fetched.mockClear();
   void shapes.load(shapesOf(DEFAULT_LOOK));
   const files = fetched.mock.calls.length;
-  (draw().button.props.onClick as () => void)();
+  // Known to be missing, though asked for again: said.
+  expect(draw().line).toContain('couldn’t be loaded');
+  press();
   expect(draw().line).toContain('Trying again…');
   expect(draw().button.props.busy).toBe(true);
   fail();
@@ -63,4 +73,35 @@ it('asks again after a try that was already failing, and says that it is trying'
   // It failed again: said again.
   await vi.waitFor(() => expect(draw().line).toContain('couldn’t be loaded'));
   expect(draw().button.props.busy).toBe(false);
+});
+
+it('says it is trying only of the pieces that were pressed for', async () => {
+  kept.slots = [];
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const down: (() => void)[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => new Promise((_, no) => void down.push(() => no(new Error('down'))))),
+  );
+  const own = shapes.load(shapesOf(DEFAULT_LOOK));
+  down.splice(0).forEach((one) => one());
+  await own;
+  expect(draw().line).toContain('couldn’t be loaded');
+  press();
+  const first = down.splice(0);
+  // Another piece, still on its way: what is known to be missing is still said.
+  (draw().cat.props.onChange as () => void)();
+  expect(draw().line).toContain('Trying again…');
+  // It failed, and was not in the press: its line can be pressed for itself.
+  const cat = shapes.load(['sand-cat']);
+  down.splice(0).forEach((one) => one());
+  await cat;
+  expect(draw().line).toContain('couldn’t be loaded');
+  expect(draw().button.props.busy).toBe(false);
+  // And its own press stays said when the first one ends.
+  press();
+  first.forEach((one) => one());
+  await new Promise((done) => setTimeout(done));
+  expect(draw().line).toContain('Trying again…');
+  down.splice(0).forEach((one) => one());
 });
