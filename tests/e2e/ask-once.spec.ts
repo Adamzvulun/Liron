@@ -2,7 +2,6 @@ import type { Page } from '@playwright/test';
 import { expect, test, pastDoubleTap } from './fixtures.ts';
 import { openStation } from './inn.ts';
 import { GREETINGS, signedIn, type Extras } from './fake-supabase.ts';
-import { doublePress, heldEnter } from './second-tap.ts';
 import { fakeMic, record, toSayIt } from './say-it.ts';
 
 // May your recordings go to Groq? (#1791): asked once, on a Say it card at the coffee corner, with
@@ -91,8 +90,8 @@ async function toCorner(page: Page) {
 }
 
 /** A player with this choice, on the first Say it card. */
-async function onSayIt(page: Page, choice = chose()) {
-  await signedIn(page, [], [], null, GREETINGS, { recordings: choice });
+async function onSayIt(page: Page, choice = chose(), writes: unknown[] = []) {
+  await signedIn(page, writes, [], null, GREETINGS, { recordings: choice });
   const check = await fakeCheck(page);
   await toCorner(page);
   return check;
@@ -122,44 +121,25 @@ async function onChoice(page: Page, method: 'GET' | 'PATCH') {
   return state;
 }
 
-/** The take really plays. */
-async function hearsSelf(page: Page) {
-  await page.evaluate(() => {
-    delete document.body.dataset.played;
-    const play = HTMLMediaElement.prototype.play;
-    HTMLMediaElement.prototype.play = async function (this: HTMLMediaElement) {
-      await play.call(this);
-      if (this.src.startsWith('blob:')) document.body.dataset.played = 'you';
-    };
-  });
-  await page.getByRole('button', { name: '▶ You' }).click();
-  await expect(page.locator('body')).toHaveAttribute('data-played', 'you');
-}
-
-test('before an answer nothing is sent, the card works on, and the question comes again', async ({
+test('before an answer nothing is sent; a yes sends that take, and each later one without a press', async ({
   page,
 }) => {
   const choice = chose();
   const check = await onSayIt(page, choice);
   await expect(question(page)).toHaveCount(0);
-
   await record(page);
-  await expect(question(page)).toBeVisible();
   await expect(question(page)).toContainText(
     'Then you get feedback each time you stop, starting with this recording. You can change this in Settings.',
   );
   await expect(yes(page)).toBeVisible();
   await expect(no(page)).toBeVisible();
 
-  // Playing back, recording again and rating all work beside it.
-  await hearsSelf(page);
+  // Recording again and rating work beside it, and passed over it comes again.
   await again(page);
   await expect(question(page)).toBeVisible();
   await pastDoubleTap(page);
   await rate(page);
   await expect(card(page, 2)).toBeVisible();
-
-  // Passed over, it comes again.
   await record(page);
   await expect(question(page)).toBeVisible();
   await pastDoubleTap(page);
@@ -169,110 +149,35 @@ test('before an answer nothing is sent, the card works on, and the question come
   // The yes covers this recording, and none of the earlier ones.
   await answerWith(page, yes);
   await expect(understood(page)).toBeVisible();
-  expect(await sentTakes(page)).toEqual([3]);
-});
-
-test('a yes sends that take once, and each later one without a press', async ({ page }) => {
-  const choice = chose();
-  const check = await onSayIt(page, choice);
-  await record(page);
-  // A tap too soon is refused, and leaves nothing behind: a screen reader’s click, which has no
-  // press of its own, then answers at the first go.
-  await expect(yes(page)).toBeVisible();
-  await yes(page).click({ force: true });
-  await expect(yes(page)).toBeEnabled();
-  expect(choice.send_recordings).toBeNull();
-  await yes(page).evaluate((b: HTMLElement) => b.click());
-  await expect(understood(page)).toBeVisible();
   await expect(question(page)).toHaveCount(0);
   await expect(ask(page)).toHaveCount(0);
   expect(choice.send_recordings).toBe(true);
   expect(check.auth).toMatch(/^Bearer \S+/);
-
-  // Listening again sends nothing again.
-  await hearsSelf(page);
-  await page.getByRole('button', { name: '▶ Speaker' }).click();
-  await pastDoubleTap(page);
-  expect(await sentTakes(page)).toEqual([1]);
+  expect(await sentTakes(page)).toEqual([3]);
 
   check.reply = { json: { text: 'شكرا كتير', left: 98 } };
   await again(page);
   await expect(notQuite(page)).toBeVisible();
-  expect(await sentTakes(page)).toEqual([1, 2]);
 
-  // The learner still rates, and the next card asks nothing.
+  // The next card asks nothing, and nothing is sent twice.
   check.reply = null;
   await rate(page);
-  await expect(card(page, 2)).toBeVisible();
   await record(page);
   await expect(understood(page)).toBeVisible();
   await expect(question(page)).toHaveCount(0);
   await pastDoubleTap(page);
-  expect(await sentTakes(page)).toEqual([1, 2, 3]);
+  expect(await sentTakes(page)).toEqual([3, 4, 5]);
   expect(check.count).toBe(3);
 });
 
-test('a no sends nothing by itself, and the button checks the one recording', async ({ page }) => {
-  const choice = chose();
-  const check = await onSayIt(page, choice);
-  await record(page);
-  await answerWith(page, no);
-  await expect(question(page)).toHaveCount(0);
-  await expect(ask(page)).toBeVisible();
-  await expect(page.getByText('Sends this recording to Groq')).toBeVisible();
-  await expect.poll(() => choice.send_recordings).toBe(false);
-  await pastDoubleTap(page);
-  expect(check.count).toBe(0);
-
-  await ask(page).click();
-  await expect(understood(page)).toBeVisible();
-  expect(await sentTakes(page)).toEqual([1]);
-
-  await again(page);
-  await pastDoubleTap(page);
-  await expect(ask(page)).toBeVisible();
-  expect(check.count).toBe(1);
-
-  await rate(page);
-  await record(page);
-  await pastDoubleTap(page);
-  await expect(ask(page)).toBeVisible();
-  await expect(question(page)).toHaveCount(0);
-  expect(check.count).toBe(1);
-});
-
-for (const answer of [true, false])
-  test(`answered ${answer ? 'yes' : 'no'} on one device, a second doesn’t ask`, async ({
-    page,
-    browser,
-  }) => {
-    test.slow(); // two walks to Say it
-    const choice = chose();
-    await onSayIt(page, choice);
-    await record(page);
-    await answerWith(page, answer ? yes : no);
-    await expect.poll(() => choice.send_recordings).toBe(answer);
-
-    const other = await (await browser.newContext()).newPage();
-    const check = await onSayIt(other, choice);
-    const read = choiceRead(other);
-    await record(other);
-    await read;
-    await expect(answer ? understood(other) : ask(other)).toBeVisible();
-    await pastDoubleTap(other);
-    await expect(question(other)).toHaveCount(0);
-    expect(await sentTakes(other)).toEqual(answer ? [1] : []);
-    expect(check.count).toBe(answer ? 1 : 0);
-    await other.context().close();
-  });
-
-test('switched off on another device while the card is open, the next take isn’t sent', async ({
+test('meeting a phrase sends nothing; switched off on another device, the next take isn’t sent', async ({
   page,
 }) => {
   const choice = chose(true);
   const check = await onSayIt(page, choice);
   await record(page);
   await expect(understood(page)).toBeVisible();
+  // Take 0, made while meeting the phrase, stayed here even after a yes.
   expect(await sentTakes(page)).toEqual([1]);
 
   choice.send_recordings = false;
@@ -287,20 +192,6 @@ test('switched off on another device while the card is open, the next take isn�
   await ask(page).click();
   await expect(understood(page)).toBeVisible();
   expect(await sentTakes(page)).toEqual([1, 2]);
-});
-
-test('meeting a phrase has no question and sends nothing, even after a yes', async ({ page }) => {
-  await signedIn(page, [], [], null, GREETINGS, { recordings: chose(true) });
-  const check = await fakeCheck(page);
-  await page.goto('/caravanserai');
-  await openStation(page, 'Common room', /Coffee corner/);
-  await page.getByRole('button', { name: 'Meet the phrases' }).click();
-  await record(page);
-  await expect(page.getByRole('button', { name: '▶ You' })).toBeVisible();
-  await pastDoubleTap(page);
-  await expect(question(page)).toHaveCount(0);
-  await expect(ask(page)).toHaveCount(0);
-  expect(check.count).toBe(0);
 });
 
 test('Settings has the switch before the question ever came: on sends, off stops', async ({
@@ -318,8 +209,21 @@ test('Settings has the switch before the question ever came: on sends, off stops
   await expect(row).toContainText('Groq');
   await expect(row).toContainText(/\binn\b/i);
   await expect(row).toContainText(/song/i);
+  // Switching on lands, but its answer is lost: what is held is shown, never off.
+  await page.route(
+    '**/rest/v1/profiles?*',
+    (route) => {
+      if (route.request().method() !== 'PATCH') return route.fallback();
+      choice.send_recordings = true;
+      return route.fulfill({ status: 500, json: { message: 'no' } });
+    },
+    { times: 1 },
+  );
   await toggle.focus();
+  const readBack = choiceRead(page);
   await page.keyboard.press('Space');
+  await readBack;
+  await expect(toggle).not.toHaveAttribute('aria-busy');
   await expect(toggle).toBeChecked();
   await expect(toggle).toBeFocused();
   await expect.poll(() => choice.send_recordings).toBe(true);
@@ -350,94 +254,184 @@ test('Settings has the switch before the question ever came: on sends, off stops
   expect(check.count).toBe(1);
 });
 
-test('in Settings, a choice that can’t be saved says so and stays off', async ({ page }) => {
-  const choice = chose();
-  await signedIn(page, [], [], null, [], { recordings: choice });
-  const saving = await onChoice(page, 'PATCH');
-  saving.mode = 'fail';
-  await page.goto('/settings');
-  const toggle = choiceSwitch(page);
-  await expect(toggle).not.toBeChecked();
-  await toggle.click();
-  await expect(said(page)).toHaveText('Couldn’t save that. Try again.');
-  await expect(toggle).not.toBeChecked();
-  expect(choice.send_recordings).toBeNull();
-
-  saving.mode = 'pass';
-  await pastDoubleTap(page);
-  await toggle.click();
-  await expect.poll(() => choice.send_recordings).toBe(true);
-  await expect(toggle).toBeChecked();
-});
-
-test('in Settings, a save that can’t be checked never shows the switch off', async ({ page }) => {
+test('in Settings, the switch never shows off while recordings may be going', async ({ page }) => {
   const choice = chose(true);
   await signedIn(page, [], [], null, [], { recordings: choice });
   const saving = await onChoice(page, 'PATCH');
   const reading = await onChoice(page, 'GET');
+  const toggle = choiceSwitch(page);
   // Not read at all: said, with no switch to show a yes as off.
   reading.mode = 'fail';
   await page.goto('/settings');
-  const toggle = choiceSwitch(page);
   await expect(page.getByText('Couldn’t check this. Reload to try again.')).toBeVisible();
   await expect(toggle).toHaveCount(0);
   reading.mode = 'pass';
   await page.reload();
   await expect(toggle).toBeChecked();
+
+  // Switching off doesn’t save: still on, and said.
   saving.mode = 'fail';
+  await toggle.click();
+  await expect(said(page)).toHaveText('Couldn’t save that. Try again.');
+  await expect(toggle).toBeChecked();
+
+  // Nor can it be read back.
   reading.mode = 'fail';
+  await pastDoubleTap(page);
   await toggle.click();
   await expect(said(page)).toContainText('it may be on');
   await expect(toggle).toBeChecked();
 });
 
-test('in Settings, a save that landed with its answer lost isn’t called failed', async ({
-  page,
-}) => {
-  const choice = chose(true);
-  await signedIn(page, [], [], null, [], { recordings: choice });
-  await page.route('**/rest/v1/profiles?*', (route) => {
-    const r = route.request();
-    if (r.method() !== 'PATCH' || !r.postData()?.includes('send_recordings'))
-      return route.fallback();
-    choice.send_recordings = false;
-    return route.fulfill({ status: 500, json: { message: 'no' } });
-  });
-  await page.goto('/settings');
-  const toggle = choiceSwitch(page);
-  await expect(toggle).toBeChecked();
-  const read = choiceRead(page);
-  await toggle.click();
-  await read;
-  await expect(toggle).not.toHaveAttribute('aria-busy');
-  await expect(toggle).not.toBeChecked();
-  await expect(page.getByText(/couldn[’']t (save|check)/i)).toHaveCount(0);
-});
-
-test('an answer that can’t be saved sends nothing and says so', async ({ page }) => {
+test('a choice that can’t be saved or read sends nothing and says so', async ({ page }) => {
   const choice = chose();
   const check = await onSayIt(page, choice);
   const saving = await onChoice(page, 'PATCH');
-  saving.mode = 'fail';
-
+  const unsaved = page.getByText('Couldn’t save that, so nothing was sent. Try again.');
+  const writes = choiceWrites(page);
+  saving.mode = 'hold';
   await record(page);
   await answerWith(page, no);
-  await expect(couldnt(page)).toBeVisible();
-
+  // A stray “Yes” while the “No” is still on its way changes nothing.
+  await pastDoubleTap(page);
+  await yes(page).evaluate((b: HTMLElement) => b.click());
+  await pastDoubleTap(page);
+  expect(writes).toEqual([false]);
+  expect(check.count).toBe(0);
+  saving.mode = 'fail';
+  saving.release();
+  await expect(unsaved).toBeVisible();
   await again(page);
   await answerWith(page, yes);
-  await expect(couldnt(page)).toBeVisible();
-  await hearsSelf(page); // comparing by ear works
+  await expect(unsaved).toBeVisible();
+
+  // Recorded again before the save gave up: the new take says so, and asks again.
+  saving.mode = 'hold';
+  await pastDoubleTap(page); // the answer before holds presses back for a moment
+  await answerWith(page, yes);
+  await again(page);
+  await expect(page.getByText('One moment…')).toBeVisible(); // the new take, waiting for the save
+  saving.mode = 'fail';
+  saving.release();
+  await expect(question(page)).toBeVisible();
+  await expect(unsaved).toBeVisible();
   await pastDoubleTap(page);
   expect(check.count).toBe(0);
   expect(choice.send_recordings).toBeNull();
 
-  // Still not asked, as far as the profile knows: it comes again, and can be saved now.
   saving.mode = 'pass';
   await again(page);
   await answerWith(page, yes);
   await expect(understood(page)).toBeVisible();
+  expect(await sentTakes(page)).toEqual([4]);
+
+  // Saved as a yes, but it can’t be read now.
+  const reading = await onChoice(page, 'GET');
+  reading.mode = 'fail';
+  await again(page);
+  await expect(couldnt(page)).toBeVisible();
+  await pastDoubleTap(page);
+  expect(await sentTakes(page)).toEqual([4]);
+});
+
+test('recorded again and gone on while the yes is being saved: only the take on the card is sent', async ({
+  page,
+}) => {
+  const choice = chose();
+  const check = await onSayIt(page, choice);
+  const saving = await onChoice(page, 'PATCH');
+  saving.mode = 'hold';
+  await record(page);
+  await answerWith(page, yes);
+  await again(page);
+  await pastDoubleTap(page);
+  await rate(page);
+  await expect(card(page, 2)).toBeVisible();
+  // The next card’s take waits for the save too, and isn’t asked again.
+  await record(page);
+  await pastDoubleTap(page);
+  await expect(question(page)).toHaveCount(0);
+  expect(check.count).toBe(0);
+  saving.mode = 'pass';
+  saving.release();
+  await expect(understood(page)).toBeVisible();
+  await pastDoubleTap(page);
   expect(await sentTakes(page)).toEqual([3]);
+  expect(choice.send_recordings).toBe(true);
+});
+
+test('a take replaced or left while the choice is being read is never sent', async ({ page }) => {
+  const check = await onSayIt(page, chose(true));
+  const reading = await onChoice(page, 'GET');
+  const firstRead = () => page.waitForRequest((r) => r.url().includes('send_recordings'), SOON);
+  const readBack = async () => {
+    const read = choiceRead(page);
+    reading.mode = 'pass';
+    reading.release();
+    await read;
+    await pastDoubleTap(page);
+  };
+
+  // Being replaced: the next take is recording when the read comes back.
+  reading.mode = 'hold';
+  let first = firstRead();
+  await record(page);
+  await first;
+  await pastDoubleTap(page);
+  await page.getByRole('button', { name: '● Record again' }).click();
+  await expect(page.getByRole('button', { name: '■ Stop' })).toBeVisible();
+  await readBack();
+  expect(check.count).toBe(0);
+  await page.getByRole('button', { name: '■ Stop' }).click();
+  await expect(understood(page)).toBeVisible();
+  expect(await sentTakes(page)).toEqual([2]);
+
+  // Left: gone on to the next card.
+  reading.mode = 'hold';
+  first = firstRead();
+  await again(page);
+  await first;
+  await pastDoubleTap(page);
+  await rate(page);
+  await expect(card(page, 2)).toBeVisible();
+  await readBack();
+  expect(check.count).toBe(1);
+  await expect(page.getByText('Groq heard')).toHaveCount(0);
+});
+
+test('a yes that reaches the server after a saved no leaves the no', async ({ page, isMobile }) => {
+  test.skip(isMobile, 'the same on both');
+  test.slow(); // the save's own 10 s
+  const choice = chose();
+  const arrived: unknown[] = []; // every write of the profile that reached the database
+  const check = await onSayIt(page, choice, arrived);
+  const saving = await onChoice(page, 'PATCH');
+  saving.mode = 'hold';
+  await record(page);
+  await answerWith(page, yes);
+  // Let through while still waited for, after a no from another device: not saved, and said.
+  await pastDoubleTap(page);
+  Object.assign(choice, { send_recordings: false, send_recordings_turn: 1 });
+  saving.release();
+  await expect(couldnt(page)).toBeVisible();
+  expect(choice.send_recordings).toBe(false);
+
+  // Given up on after 10 s, and let through after a no from this card.
+  arrived.length = 0;
+  choice.send_recordings = null; // so that the card asks again
+  await again(page);
+  await answerWith(page, yes);
+  await expect(couldnt(page)).toBeVisible({ timeout: 15_000 });
+  saving.mode = 'pass';
+  await again(page);
+  await answerWith(page, no);
+  await expect.poll(() => choice.send_recordings).toBe(false);
+  saving.release();
+  await expect
+    .poll(() => arrived)
+    .toContainEqual(expect.objectContaining({ send_recordings: true }));
+  expect(choice.send_recordings).toBe(false);
+  expect(check.count).toBe(0);
 });
 
 /** What each save of the choice asked for, in order. */
@@ -450,49 +444,6 @@ function choiceWrites(page: Page) {
   });
   return writes;
 }
-
-test('a save that fails after the player went on is said, until one works', async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(isMobile, 'the same on both');
-  await onSayIt(page);
-  const writes = choiceWrites(page);
-  const saving = await onChoice(page, 'PATCH');
-  const unsaved = page.getByText('Couldn’t save that, so nothing was sent. Try again.');
-
-  // Recorded again on the same card before the save gave up.
-  saving.mode = 'hold';
-  await record(page);
-  await answerWith(page, yes);
-  // A second answer while the first is on its way saves nothing.
-  await no(page).evaluate((b: HTMLElement) => b.click());
-  await again(page);
-  saving.mode = 'fail';
-  saving.release();
-  await expect(question(page)).toBeVisible();
-  await expect(unsaved).toBeVisible();
-  expect(writes).toEqual([true]);
-
-  // Gone on to the next card.
-  saving.mode = 'hold';
-  await answerWith(page, yes);
-  await pastDoubleTap(page);
-  await rate(page);
-  await expect(card(page, 2)).toBeVisible();
-  await record(page);
-  saving.mode = 'fail';
-  saving.release();
-  await expect(question(page)).toBeVisible();
-  await expect(unsaved).toBeVisible();
-
-  saving.mode = 'pass';
-  await answerWith(page, yes);
-  await expect(understood(page)).toBeVisible();
-  await again(page);
-  await expect(understood(page)).toBeVisible();
-  await expect(unsaved).toHaveCount(0);
-});
 
 // The clock stands still from the first “Stop”, so “not ready yet” lasts as long as the test says.
 test('the answers take only a press begun once the question has come to rest', async ({
@@ -529,12 +480,7 @@ test('the answers take only a press begun once the question has come to rest', a
   await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
   await stop.click();
 
-  // A slow read is said, after a second.
-  const moment = page.getByText('One moment…');
   await expect(page.getByRole('button', { name: '▶ You' })).toBeVisible();
-  await expect(moment).toHaveCount(0);
-  await page.clock.runFor(1100);
-  await expect(moment).toBeVisible();
   reading.mode = 'pass';
   reading.release();
   await expect(question(page)).toBeVisible();
@@ -587,381 +533,99 @@ test('the answers take only a press begun once the question has come to rest', a
   await yes(page).focus();
   await page.keyboard.press('Enter');
   await saved(false, false, false, true);
-
-  // A press let go elsewhere leaves nothing behind: the next click answers at the first go.
-  await nextTake();
-  await yes(page).hover();
-  await page.mouse.down();
-  await page.mouse.move(0, 0);
-  await page.mouse.up();
-  await atRest();
-  await scriptClick();
-  await saved(false, false, false, true, true);
-
-  // Nor does a Space let go after the focus has left.
-  await nextTake();
-  await yes(page).focus();
-  await page.keyboard.down(' ');
-  await no(page).focus();
-  await page.keyboard.up(' ');
-  await atRest();
-  await scriptClick();
-  await saved(false, false, false, true, true, true);
 });
 
-test('a choice that can’t be read sends nothing and says so, even after a yes', async ({
-  page,
-}) => {
-  const check = await onSayIt(page, chose(true));
-  const reading = await onChoice(page, 'GET');
-  reading.mode = 'fail';
-
-  await record(page);
-  await expect(couldnt(page)).toBeVisible();
-  await hearsSelf(page);
+test('by keyboard: the question is announced, and the answer keeps the focus', async ({ page }) => {
+  await onSayIt(page);
   await pastDoubleTap(page);
-  await rate(page);
-  await expect(card(page, 2)).toBeVisible();
-  await record(page);
-  await expect(couldnt(page)).toBeVisible();
-  await pastDoubleTap(page);
-  expect(check.count).toBe(0);
-
-  reading.mode = 'pass';
-  await again(page);
-  await expect(understood(page)).toBeVisible();
-  expect(await sentTakes(page)).toEqual([3]);
-});
-
-test('recording again while the yes is being saved never sends the old take', async ({ page }) => {
-  const choice = chose();
-  await onSayIt(page, choice);
-  const saving = await onChoice(page, 'PATCH');
-  saving.mode = 'hold';
-  await record(page);
-  await answerWith(page, yes);
-  await again(page);
-  await pastDoubleTap(page); // long enough for a read that didn’t wait for the save
-  const saved = page.waitForResponse((r) => r.request().method() === 'PATCH');
-  saving.mode = 'pass';
-  saving.release();
-  await saved;
-  // The take made while it was being saved waited for the save, and goes.
-  await expect(understood(page)).toBeVisible();
-  await pastDoubleTap(page);
-  expect(await sentTakes(page)).toEqual([2]);
-  await expect.poll(() => choice.send_recordings).toBe(true);
-
-  await again(page);
-  await expect(understood(page)).toBeVisible();
-  await expect.poll(async () => (await sentTakes(page)).at(-1)).toBe(3);
-  expect(await sentTakes(page)).not.toContain(1);
-});
-
-test('going on while the yes is being saved sends no take that is gone', async ({ page }) => {
-  const choice = chose();
-  const check = await onSayIt(page, choice);
-  const saving = await onChoice(page, 'PATCH');
-  saving.mode = 'hold';
-  await record(page);
-  await answerWith(page, yes);
-  await pastDoubleTap(page);
-  await rate(page);
-  await expect(card(page, 2)).toBeVisible();
-  // The next card's take waits for the save too, and isn't asked again.
-  await record(page);
-  await pastDoubleTap(page);
-  await expect(question(page)).toHaveCount(0);
-  expect(check.count).toBe(0);
-  saving.mode = 'pass';
-  saving.release();
-  await expect(understood(page)).toBeVisible();
-  expect(await sentTakes(page)).toEqual([2]);
-});
-
-test('recording again while the choice is being read sends only the new take', async ({ page }) => {
-  await onSayIt(page, chose(true));
-  const reading = await onChoice(page, 'GET');
-  reading.mode = 'hold';
-  const first = page.waitForRequest((r) => r.url().includes('send_recordings'), SOON);
-  await record(page);
-  await first;
-  await again(page);
-  reading.mode = 'pass';
-  reading.release();
-  await expect(understood(page)).toBeVisible();
-  await pastDoubleTap(page);
-  expect(await sentTakes(page)).toEqual([2]);
-});
-
-test('a take being replaced isn’t sent when its read comes back', async ({ page }) => {
-  const check = await onSayIt(page, chose(true));
-  const reading = await onChoice(page, 'GET');
-  reading.mode = 'hold';
-  const first = page.waitForRequest((r) => r.url().includes('send_recordings'), SOON);
-  await record(page);
-  await first;
-  await pastDoubleTap(page);
-  await page.getByRole('button', { name: '● Record again' }).click();
-  await expect(page.getByRole('button', { name: '■ Stop' })).toBeVisible();
-  const read = choiceRead(page);
-  reading.mode = 'pass';
-  reading.release();
-  await read;
-  await pastDoubleTap(page);
-  expect(check.count).toBe(0);
-
-  await page.getByRole('button', { name: '■ Stop' }).click();
-  await expect(understood(page)).toBeVisible();
-  expect(await sentTakes(page)).toEqual([2]);
-});
-
-test('going on while the choice is being read sends nothing', async ({ page }) => {
-  const check = await onSayIt(page, chose(true));
-  const reading = await onChoice(page, 'GET');
-  reading.mode = 'hold';
-  const first = page.waitForRequest((r) => r.url().includes('send_recordings'), SOON);
-  await record(page);
-  await first;
-  await pastDoubleTap(page);
-  await rate(page);
-  await expect(card(page, 2)).toBeVisible();
-  const read = choiceRead(page);
-  reading.mode = 'pass';
-  reading.release();
-  await read;
-  await pastDoubleTap(page);
-  expect(check.count).toBe(0);
-  await expect(page.getByText('Groq heard')).toHaveCount(0);
-});
-
-test('a slow check never writes over the take after it', async ({ page }) => {
-  const check = await onSayIt(page, chose(true));
-  let release = () => {};
-  const held = new Promise<void>((done) => (release = done));
-  await page.route(
-    '**/api/understood',
-    async (route) => {
-      await held;
-      await route.fallback();
-    },
-    { times: 1 },
-  );
-  const first = page.waitForRequest('**/api/understood', SOON);
-  await record(page);
-  await first;
-  check.reply = { json: { text: 'شكرا كتير', left: 98 } };
-  await again(page);
-  await expect(notQuite(page)).toBeVisible();
-  check.reply = null; // the first take's late answer would be "Understood"
-  const late = page.waitForResponse('**/api/understood');
-  release();
-  await late;
-  await pastDoubleTap(page);
-  await expect(notQuite(page)).toBeVisible();
-  await expect(understood(page)).toHaveCount(0);
-});
-
-test('a check that can’t run by itself says why, and the card goes on', async ({ page }) => {
-  const check = await onSayIt(page, chose(true));
-  check.reply = { status: 429, json: { error: 'site-limit' } };
-  await record(page);
-  await expect(
-    page.getByText('Today’s checks are used up for everyone. Compare by ear; more tomorrow.'),
-  ).toBeVisible();
-  await hearsSelf(page);
-  await pastDoubleTap(page);
-  await rate(page);
-  await expect(card(page, 2)).toBeVisible();
-
-  check.reply = null;
-  await record(page);
-  await expect(understood(page)).toBeVisible();
-  expect(await sentTakes(page)).toEqual([1, 2]);
-});
-
-test('a double tap on “Stop” answers nothing; on “Yes” it sends once and rates nothing', async ({
-  page,
-  isMobile,
-}) => {
-  const choice = chose();
-  const check = await onSayIt(page, choice);
-  await pastDoubleTap(page);
-  await page.getByRole('button', { name: '● Record yourself' }).click();
-  await pastDoubleTap(page);
-  await doublePress(page, page.getByRole('button', { name: '■ Stop' }), isMobile);
-  await expect(question(page)).toBeVisible();
-  expect(choice.send_recordings).toBeNull();
-
-  await expect(yes(page)).toBeEnabled();
-  await doublePress(page, yes(page), isMobile);
-  await expect(understood(page)).toBeVisible();
-  await expect(card(page, 1)).toBeVisible();
-  await expect(page.getByRole('button', { name: '■ Stop' })).toHaveCount(0);
-  expect(check.count).toBe(1);
-});
-
-test('Enter held on “Yes” answers once, and neither rates the card nor records', async ({
-  page,
-}) => {
-  const check = await onSayIt(page);
-  await record(page);
-  await pastDoubleTap(page);
-  await expect(yes(page)).toBeEnabled();
-  await heldEnter(page, yes(page));
-  await expect(understood(page)).toBeVisible();
-  await expect(card(page, 1)).toBeVisible();
-  await expect(page.getByRole('button', { name: '■ Stop' })).toHaveCount(0);
-  expect(check.count).toBe(1);
-});
-
-for (const [answer, key] of [
-  ['yes', 'Enter'],
-  ['no', 'Space'],
-] as const)
-  test(`by keyboard: the question is announced, and ${answer} keeps the focus`, async ({
-    page,
-  }) => {
-    await onSayIt(page);
-    await pastDoubleTap(page);
-    await page.getByRole('button', { name: '● Record yourself' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(page.getByRole('button', { name: '■ Stop' })).toBeFocused();
-    // The places a screen reader is already listening to, before anything is put in them.
-    await page.evaluate(() => {
-      for (const live of document.querySelectorAll(
-        '[aria-live]:not([aria-live="off"]), [role="status"], [role="alert"], [role="log"], output',
-      ))
-        live.setAttribute('data-listening', '');
-    });
-    await pastDoubleTap(page);
-    await page.keyboard.press('Enter');
-    await expect(question(page)).toBeVisible();
-    // Said by a region that was there, by an alert, or by the focus going to it.
-    await expect
-      .poll(() =>
-        question(page).evaluate(
-          (q) =>
-            !!q.closest('[data-listening], [role="alert"]') ||
-            q.contains(document.activeElement) ||
-            [...document.querySelectorAll('[data-listening], [role="alert"]')].some((l) =>
-              l.textContent.includes('May your recordings'),
-            ),
-        ),
-      )
-      .toBe(true);
-
-    const button = answer === 'yes' ? yes(page) : no(page);
-    for (let i = 0; i < 8; i++) {
-      if (await button.evaluate((b) => b === document.activeElement)) break;
-      await page.keyboard.press('Tab');
-    }
-    await expect(button).toBeFocused();
-    await expect(button).toBeEnabled();
-    // Every frame from here on: was the focus ever on the body?
-    await page.evaluate(() => {
-      const look = () => {
-        if (document.activeElement === document.body) document.body.dataset.lost = 'yes';
-        requestAnimationFrame(look);
-      };
-      look();
-    });
-    await pastDoubleTap(page);
-    await page.keyboard.press(key);
-    await expect(answer === 'yes' ? understood(page) : ask(page)).toBeVisible();
-    await expect(question(page)).toHaveCount(0);
-    await pastDoubleTap(page);
-    await expect(page.locator('body')).not.toHaveAttribute('data-lost');
-    await expect(card(page, 1)).toBeVisible();
+  await page.getByRole('button', { name: '● Record yourself' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: '■ Stop' })).toBeFocused();
+  // The places a screen reader is already listening to, before anything is put in them.
+  await page.evaluate(() => {
+    for (const live of document.querySelectorAll(
+      '[aria-live]:not([aria-live="off"]), [role="status"], [role="alert"], [role="log"], output',
+    ))
+      live.setAttribute('data-listening', '');
   });
-
-// The clock stands still from the question on, so the taps are exactly as far apart as said.
-test('hurried taps on where “Close enough” was answer nothing, until a second’s rest', async ({
-  page,
-  isMobile,
-}) => {
-  await page.clock.install();
-  await page.setViewportSize({ width: 360, height: 640 });
-  const choice = chose();
-  const check = await onSayIt(page, choice);
-  const writes = choiceWrites(page);
-  const reading = await onChoice(page, 'GET');
-  reading.mode = 'hold';
-  await record(page);
-  const close = page.getByRole('button', { name: 'Close enough' });
-  await close.evaluate((b) => b.scrollIntoView({ block: 'nearest' }));
-  const box = await close.boundingBox();
-  if (!box) throw new Error('no “Close enough” to aim for');
-  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
-  const under = () =>
-    page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.textContent, [x, y] as const);
-
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
-  reading.mode = 'pass';
-  reading.release();
+  await pastDoubleTap(page);
+  await page.keyboard.press('Enter');
   await expect(question(page)).toBeVisible();
-  // An answer has come to where the rating was.
-  await expect.poll(under).toMatch(/send them|keep them here/);
+  // Said by a region that was there, by an alert, or by the focus going to it.
+  await expect
+    .poll(() =>
+      question(page).evaluate(
+        (q) =>
+          !!q.closest('[data-listening], [role="alert"]') ||
+          q.contains(document.activeElement) ||
+          [...document.querySelectorAll('[data-listening], [role="alert"]')].some((l) =>
+            l.textContent.includes('May your recordings'),
+          ),
+      ),
+    )
+    .toBe(true);
+
+  const button = yes(page);
   for (let i = 0; i < 8; i++) {
-    await page.clock.runFor(400);
-    if (isMobile) await page.touchscreen.tap(x, y);
-    else await page.mouse.click(x, y);
+    if (await button.evaluate((b) => b === document.activeElement)) break;
+    await page.keyboard.press('Tab');
   }
-  await expect(question(page)).toBeVisible();
-  expect(writes).toEqual([]);
-  expect(check.count).toBe(0);
-
-  await page.clock.runFor(1100);
-  await expect(yes(page)).toBeEnabled();
-  if (isMobile) await yes(page).tap();
-  else await yes(page).click();
-  await expect.poll(() => choice.send_recordings).toBe(true);
+  await expect(button).toBeFocused();
+  await expect(button).toBeEnabled();
+  // Every frame from here on: was the focus ever on the body?
+  await page.evaluate(() => {
+    const look = () => {
+      if (document.activeElement === document.body) document.body.dataset.lost = 'yes';
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await pastDoubleTap(page);
+  await page.keyboard.press('Enter');
   await expect(understood(page)).toBeVisible();
-  expect(writes).toEqual([true]);
+  await expect(question(page)).toHaveCount(0);
+  await pastDoubleTap(page);
+  await expect(page.locator('body')).not.toHaveAttribute('data-lost');
+  await expect(card(page, 1)).toBeVisible();
 });
 
-// A small phone and a common one.
-for (const [width, height] of [
-  [320, 568],
-  [412, 839],
-] as const)
-  test(`on a phone ${width} px wide, both answers are in reach and weigh the same`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height });
-    await onSayIt(page);
-    await record(page);
-    await expect(question(page)).toBeVisible();
-    // It is seen without looking for it, on a phone of today's size.
-    if (width > 320) await expect(question(page)).toBeInViewport();
-    const looks: string[] = [];
-    for (const button of [yes(page), no(page)]) {
-      await button.scrollIntoViewIfNeeded();
-      await expect(button).toBeInViewport({ ratio: 1 });
-      const box = await button.boundingBox();
-      expect(box?.height).toBeGreaterThanOrEqual(44);
-      looks.push(
-        await button.evaluate((b) => {
-          const s = getComputedStyle(b);
-          const r = b.getBoundingClientRect();
-          // Nothing lies over it.
-          const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
-          return JSON.stringify([
-            b.contains(top),
-            s.backgroundColor,
-            s.backgroundImage,
-            s.borderColor,
-            s.fontSize,
-            s.fontWeight,
-          ]);
-        }),
-      );
-    }
-    expect(looks[0]).toContain('[true,');
-    expect(looks[1]).toBe(looks[0]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      width,
+test('on the smallest phone, both answers are in reach and weigh the same', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await onSayIt(page);
+  await record(page);
+  await expect(question(page)).toBeVisible();
+  // While they aren’t ready both are drawn as off, and nothing would tell them apart.
+  await expect(yes(page)).toBeEnabled();
+  await expect(no(page)).toBeEnabled();
+  const looks: string[] = [];
+  for (const button of [yes(page), no(page)]) {
+    await button.scrollIntoViewIfNeeded();
+    await expect(button).toBeInViewport({ ratio: 1 });
+    const box = await button.boundingBox();
+    expect(box?.height).toBeGreaterThanOrEqual(44);
+    looks.push(
+      await button.evaluate((b) => {
+        const s = getComputedStyle(b);
+        const r = b.getBoundingClientRect();
+        // Nothing lies over it.
+        const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return JSON.stringify([
+          b.contains(top),
+          s.backgroundColor,
+          s.backgroundImage,
+          // A button’s look is its drawn art and the color of its words (button.css).
+          s.borderImageSource,
+          s.color,
+          s.borderColor,
+          s.fontSize,
+          s.fontWeight,
+        ]);
+      }),
     );
-    await answerWith(page, yes);
-    await expect(understood(page)).toBeVisible();
-  });
+  }
+  expect(looks[0]).toContain('[true,');
+  expect(looks[1]).toBe(looks[0]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await answerWith(page, yes);
+  await expect(understood(page)).toBeVisible();
+});

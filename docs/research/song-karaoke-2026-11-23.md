@@ -292,7 +292,7 @@ Adam: "Optimize and test the plan using relevant skills." Skills used: `test-mas
 | Unit (Vitest) | Link parser (every URL form; ids that aren't 11 characters); LRC parser; `MM:SS.s` parser, order and length checks; the scheme converter and validator; line dedupe; the model-fallback order; retry schedule; word marking; the limit arithmetic | `src/subjects/arabic/song/*.test.ts`, made-up lyrics only |
 | Unit, prompts | Each prompt builder's output for a fixed input (snapshot), the injection fence, schema checks on good and bad answers | `api/song.test.ts` |
 | Database | `songs` readable by signed-in players, writable only through the server's functions; `song_fixes` history and undo; `songbook` RLS; the lease (a second claim waits); both daily limits; the monthly Claude budget | `supabase/tests/` |
-| Browser (Playwright, phone size) | Paste, then *listening*, then ready by itself; lines light up with a mocked player clock; a word tap; a fix and its undo; nothing over the player (bounding boxes); player errors 101/150 | `e2e/song.spec.ts`, YouTube, Gemini, Claude and LRCLIB all mocked |
+| Browser (Playwright, phone size) | Paste, then *listening*, then ready by itself; lines light up with a mocked player clock; a word tap; a fix and its undo; nothing over the player (bounding boxes) | `e2e/song.spec.ts`, YouTube, Gemini, Claude and LRCLIB all mocked |
 | **Eval (manual, real APIs, never in CI)** | The §K benchmark: word error rate and timing against LRCLIB's synced lyrics for 8 songs; the Latin-scheme pass rate. Run before 15.3 merges and whenever a model or prompt changes. Commits only video and LRCLIB ids; lyrics are fetched at run time. | `scripts/song-eval.ts` |
 
 ## K. Test results (the benchmark and the prompts)

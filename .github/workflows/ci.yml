@@ -13,8 +13,8 @@
 # `@timing` tests alone, and the specs the PR changed, five times each, over
 # two or three machines. Each job pays its own set-up, so the total minutes stay about what one long
 # job cost, while the wait is the longest job's. On a PR into `dev` the phone runs only the
-# specs that check the phone (PHONE_SPECS in playwright.config.ts); a release PR into `main`
-# and the checkpoint run every spec on both. Numbers in docs/archive/CI-2026-12-28.md.
+# tests tagged `@phone` (playwright.config.ts); a release PR into `main`
+# and the checkpoint run every test on both. Numbers in docs/archive/CI-2026-12-28.md.
 name: CI
 
 on:
