@@ -11,7 +11,7 @@ A round finished without a connection was held only in the open page, so closing
 3. A service worker with background sync: not in every browser, and it would need the sign-in outside the page.
 
 ## Decision
-Option 1, one key per account (`waymark-unsaved:<user id>`), so another account on the device never reads it. Each round is written before it is sent and removed once it got through; signing out and deleting the account remove the key, but not “Sign in again” after a sign-in ran out. What is read back is checked like any input (`src/core/progress/unsavedStore.ts`).
+Option 1, one key per account (`waymark-unsaved:<user id>`), so another account on the device never reads it. Each round is written before it is sent and removed once it got through; signing out and deleting the account remove the key, but not “Sign in again” after a sign-in ran out, nor “Sign out” on “Set your password” (#1797), which gives no warning. What is read back is checked like any input (`src/core/progress/unsavedStore.ts`).
 
 The database, not the page, decides whether an older state may be written (migration `20270330000000_save_marks.sql`). Each saved state has a mark, the id of the save that wrote it. A save names the marks its state was built on: the one the screen read, and the page’s own saves since then. Those are fixed when the state is made and kept with it. The state is written only over one of them. The rest of the round counts either way, except a review or rating older than the one stored for its item.
 
