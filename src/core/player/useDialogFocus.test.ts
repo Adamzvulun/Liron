@@ -57,6 +57,16 @@ describe('taps that go on after a dialog closed', () => {
   });
 });
 
+describe('a guard that reaches less far (#1419)', () => {
+  it('leaves the next square alone, and still stops a finger’s own second tap', () => {
+    expect(tap(100, 900)).toBe(true);
+    guardTap(24);
+    expect(tap(128, 900)).toBe(true);
+    guardTap(24);
+    expect(tap(148, 900)).toBe(false);
+  });
+});
+
 // A button that arrived by itself and moved the others (#1412).
 describe('taps held back', () => {
   it('press nothing, anywhere, for 400 ms', () => {

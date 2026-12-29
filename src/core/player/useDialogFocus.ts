@@ -46,7 +46,7 @@ if (typeof document !== 'undefined') {
   document.addEventListener('pointerdown', () => (lastKey = ''), true);
 }
 /** The last click of a finger or mouse, and the one a dialog closed by. */
-type Tap = { at: number; x: number; y: number; again?: true };
+type Tap = { at: number; x: number; y: number; within?: number; again?: true };
 /** Until then no tap or click in `heldIn` presses anything (`holdTaps`). */
 let heldUntil = -Infinity;
 let heldIn: Element | null = null;
@@ -70,7 +70,7 @@ function tapped(e: MouseEvent) {
   } else if (
     closedBy &&
     e.timeStamp - closedBy.at < 500 &&
-    Math.hypot(e.clientX - closedBy.x, e.clientY - closedBy.y) < 40
+    Math.hypot(e.clientX - closedBy.x, e.clientY - closedBy.y) < (closedBy.within ?? 40)
   ) {
     // Cancelled at mousedown too, so nothing there takes the focus.
     e.preventDefault();
@@ -129,9 +129,12 @@ export const holdTaps = (within: Element | null = null) => {
   heldUntil = now() + DOUBLE_PRESS_MS;
 };
 
-/** For what a tap closes or leaves that is no dialog, a card or a screen: the same, under it. */
-export const guardTap = () => {
-  closedBy = lastTap;
+/**
+ * For what a tap closes or leaves that is no dialog, a card or a screen: the same, under it.
+ * `within` is how near the second tap must land, for a screen with targets closer than usual.
+ */
+export const guardTap = (within?: number) => {
+  closedBy = lastTap && { ...lastTap, within };
 };
 
 /**
