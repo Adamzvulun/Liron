@@ -592,11 +592,13 @@ test.describe('the Market (#49)', () => {
     expect(spent).toHaveLength(1);
   });
 
-  for (const by of ['key', 'pointer'] as const) {
+  for (const by of ['key', 'pointer', 'key, then a click away'] as const) {
     test(`a gift with no answer says so after 10 s, and the list closes by ${by} (#1418)`, async ({
       page,
     }) => {
       await page.clock.install();
+      // Short, so the ware can be scrolled out of sight.
+      await page.setViewportSize({ width: 390, height: 500 });
       await signedIn(page, [], [], null, [], { gold: 500, ...withFriend() });
       let answer = () => {};
       const held = new Promise<void>((done) => (answer = done));
@@ -613,19 +615,36 @@ test.describe('the Market (#49)', () => {
       await expect(ware.getByText('No answer came. It may still have gone through.')).toBeVisible();
       await page.clock.fastForward(500);
       const cancel = ware.getByRole('button', { name: 'Cancel' });
-      await (by === 'key' ? cancel.press('Enter') : cancel.click());
+      await (by === 'pointer' ? cancel.click() : cancel.press('Enter'));
       await expect(ware.getByRole('group')).toHaveCount(0);
-      // Gone on by key since: the late answer leaves the focus where the player took it.
-      await expect(ware.getByRole('button', { name: 'Give to a friend' })).toBeFocused();
-      await page.keyboard.press('Shift+Tab');
-      await expect(ware.getByRole('button', { name: 'Give to a friend' })).not.toBeFocused();
-      const went = await page.evaluateHandle(() => document.activeElement);
-      answer();
-      await expect(ware.getByText('Red tarboosh is on its way to Basma.')).toBeVisible();
-      await expect(page.getByText('440 gold', { exact: true })).toBeVisible();
-      expect(
-        await went.evaluate((el) => el !== document.body && el === document.activeElement),
-      ).toBe(true);
+      if (by === 'key, then a click away') {
+        // On words that take no focus, far down the page: the late answer leaves it there.
+        const read = page.getByText(/^New wares in /);
+        await read.click();
+        await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+        await expect(ware).not.toBeInViewport();
+        const was = (await boxOf(read)).y;
+        answer();
+        await expect(ware.getByText('Red tarboosh is on its way to Basma.')).toBeAttached();
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+          await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+        });
+        // A pixel for rounding.
+        expect(Math.abs((await boxOf(read)).y - was)).toBeLessThanOrEqual(1);
+      } else {
+        // Gone on by key since: the late answer leaves the focus where the player took it.
+        await expect(ware.getByRole('button', { name: 'Give to a friend' })).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(ware.getByRole('button', { name: 'Give to a friend' })).not.toBeFocused();
+        const went = await page.evaluateHandle(() => document.activeElement);
+        answer();
+        await expect(ware.getByText('Red tarboosh is on its way to Basma.')).toBeVisible();
+        await expect(page.getByText('440 gold', { exact: true })).toBeVisible();
+        expect(
+          await went.evaluate((el) => el !== document.body && el === document.activeElement),
+        ).toBe(true);
+      }
     });
   }
 

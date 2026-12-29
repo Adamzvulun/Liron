@@ -80,10 +80,10 @@ export function GiftOffer({
       if (pressedAt.current !== null) opener.current?.focus({ preventScroll: true });
       else {
         moveFocus(opener.current);
-        // Its whole ware, so the name comes too; a ware taller than the screen still ends with the
-        // button in view (#1419).
-        opener.current?.closest('li')?.scrollIntoView({ block: 'nearest' });
-        opener.current?.scrollIntoView({ block: 'nearest' });
+        // Its whole ware, so the name comes too (#1419). Only where the ring shows, as moveFocus
+        // scrolls: after a click elsewhere, a late answer leaves the page where it is.
+        if (opener.current?.matches(':focus-visible'))
+          opener.current.closest('li')?.scrollIntoView({ block: 'nearest' });
       }
     }
     const at = document.activeElement;
