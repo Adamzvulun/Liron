@@ -1,6 +1,60 @@
 {
   "releases": [
     {
+      "version": "2.11.0",
+      "groups": [
+        {
+          "title": "Your words, one by one",
+          "lines": [
+            "At the coffee corner, a check now marks each word of the phrase “✓ heard” or “✕ not caught”, with what Groq wrote below.",
+            "You can now also check yourself when you first meet a phrase, not only on a “Say it” card. If you said yes to sending recordings, both are checked by themselves each time you stop.",
+            "A recording with no sound in it now says “I couldn’t hear you”, and is never sent.",
+            "A “Say it” set ends with how many of the phrases it checked Groq understood."
+          ]
+        },
+        {
+          "title": "When a check can’t be made",
+          "lines": [
+            "When the checks everyone shares are used up, Waymark now says that they come back little by little, not “more tomorrow”.",
+            "At the coffee corner and the echo well, “Check again” now sends the same recording once more."
+          ]
+        },
+        {
+          "title": "On a poor connection",
+          "lines": [
+            "Rounds kept on your device no longer hold up a hall for long: it waits 4 seconds for them at most, and they go on being saved while you play.",
+            "An invite that couldn’t be checked now has “Try again”.",
+            "At the inn, “Hear it” now says so when the voice can’t be played.",
+            "Your House now says when part of your look couldn’t be loaded, with “Try again”.",
+            "In Sending on a phone held sideways, the message that a round isn’t saved now shows while you key, if there is room for it."
+          ]
+        },
+        {
+          "title": "“Set your password”",
+          "lines": [
+            "After a link from an invite or password email, a reload no longer skips “Set your password”. If you don’t want to set one, press “Sign out” there."
+          ]
+        },
+        {
+          "title": "In the two halls",
+          "lines": [
+            "A sending speed shown as 15 wpm now always counts as 15.",
+            "On the wire, a friend who leaves with the key down no longer leaves their tone sounding.",
+            "After the Arabic start test, chapters have the same numbers as in the hall, and milestones you were placed past aren’t counted as passed.",
+            "Some contracts, a rank and the letter alif now use plainer words."
+          ]
+        },
+        {
+          "title": "More small things",
+          "lines": [
+            "A result now also names the daily contract it paid when the round earned no XP.",
+            "In Your House, a double tap in Safari should now do one thing, not two.",
+            "By keyboard, the Wardrobe, the Market and the Guidebook now keep your place in view."
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.10.0",
       "groups": [
         {
