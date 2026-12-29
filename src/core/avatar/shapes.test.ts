@@ -51,3 +51,26 @@ describe('who hears that shapes are in', () => {
     expect([had.mock.calls.length, left.mock.calls.length]).toEqual([0, 0]);
   });
 });
+
+describe('a player’s try', () => {
+  it('is not lost in a load that was already failing (#1694)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let fail: (error: Error) => void = () => {};
+    const source = vi.fn(() => new Promise<unknown>((_, no) => (fail = no)));
+    const store = shapeStore({ hat: source });
+    void store.load(['hat']);
+    const pressed = store.retry(['hat']);
+    expect(source).toHaveBeenCalledTimes(1);
+    fail(new Error('down'));
+    await vi.waitFor(() => expect(source).toHaveBeenCalledTimes(2));
+    fail(new Error('down'));
+    await pressed;
+    // With nothing on its way, one press is one request.
+    const alone = store.retry(['hat']);
+    expect(source).toHaveBeenCalledTimes(3);
+    fail(new Error('down'));
+    await alone;
+    expect(source).toHaveBeenCalledTimes(3);
+    vi.restoreAllMocks();
+  });
+});

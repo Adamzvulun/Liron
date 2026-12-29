@@ -127,7 +127,15 @@ export function FriendHouse({
       : '';
   const news = useNews(
     card && host
-      ? [{ id: card.id, name: card.name, room: host.room, words: company.replace(/\.$/, ' now.') }]
+      ? [
+          {
+            id: card.id,
+            name: card.name,
+            // With no stairs here their climbs change nothing you can be told: said once (#1387).
+            room: theirRoof ? host.room : 'home',
+            words: company.replace(/\.$/, ' now.'),
+          },
+        ]
       : [],
   );
   const stairs = where === 'roof' ? 'Down to their room' : 'Up to their roof';
