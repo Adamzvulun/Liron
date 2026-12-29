@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Db } from '../../../core/auth/db.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { Button } from '../../../core/ui/Button.tsx';
+import { ContractPaid } from '../../../core/player/ContractPaid.tsx';
 import { latinToHebrew } from '../phrases/hebrew.ts';
 import { normalizeArabic } from '../phrases/understood.ts';
 import {
@@ -92,6 +93,8 @@ export function Karaoke({
   const [kept, setKept] = useState<ReadonlySet<number>>(new Set());
   const [nudgeError, setNudgeError] = useState(false);
   const [keepError, setKeepError] = useState(false);
+  // The line whose keeping was saved last: a contract that save paid is said beside it.
+  const [saidAt, setSaidAt] = useState<number | null>(null);
   const [keeping, setKeeping] = useState(false);
   /** `song-open` waits for the first kept line: a save of its own would count as a session with no learning. */
   const openSent = useRef(false);
@@ -341,6 +344,7 @@ export function Karaoke({
     if (error) return setKeepError(true);
     setKept((k) => new Set([...k, line]));
     if (data !== true) return; // already kept: it counts once
+    setSaidAt(line);
     const events = [
       ...(openSent.current ? [] : [{ kind: 'song-open' }]),
       { kind: 'song-line-kept' },
@@ -648,6 +652,7 @@ export function Karaoke({
                       {kept.has(i) ? 'Kept' : 'Keep this line'}
                     </button>
                   )}
+                  {saidAt === i && <ContractPaid />}
                   {here >= 0 && words[here] && (
                     <div
                       className="song__panel"

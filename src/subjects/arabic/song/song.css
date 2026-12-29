@@ -158,6 +158,16 @@
   margin: 0 0 4px;
 }
 
+/* A contract paid by keeping a line: on the Kept button’s own row, so no line below moves. */
+.lesson__card .song__line p.contract-paid[role='status'] {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: calc(100% - 80px);
+  margin: 0 0 0 var(--space-2);
+  font-size: 0.85rem;
+  line-height: 1.2;
+}
+
 .song__ar {
   display: flex;
   flex-wrap: wrap;

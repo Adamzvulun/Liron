@@ -2,7 +2,7 @@ import type { ContentSource } from '../content/privateContent.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { Refused, memoryStore, type Award } from './store.ts';
 import { subjectApi } from './subjectApi.ts';
-import { leaveResult, paidLine } from '../player/paidContracts.ts';
+import { leaveResult, onResult, paidLine } from '../player/paidContracts.ts';
 import { createPlayer } from '../player/player.ts';
 
 describe('subjectApi', () => {
@@ -944,10 +944,19 @@ describe('a contract paid by a round that earns no award (#1414)', () => {
 
   it('is told once for the same session sent twice', async () => {
     const { api, tell } = await quiet();
+    const off = onResult(); // the round’s result is up
     await api.saveSession({ sessionId: id(4) });
     await api.saveSession({ sessionId: id(4) });
     expect(tell.mock.calls).toEqual([[['c0']]]);
     expect(paidLine()).toBe('Daily contract done: +10 gold.');
+    off();
+  });
+
+  it('paid with no result up, is not said on a later round’s', async () => {
+    const { api } = await quiet();
+    await api.saveSession({ sessionId: id(6) }); // a line kept, say
+    await api.saveSession({ sessionId: id(6) }); // the next round, which pays nothing
+    expect(paidLine()).toBe('');
   });
 
   it('says nothing when nothing was paid', async () => {

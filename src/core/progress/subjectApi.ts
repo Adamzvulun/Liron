@@ -43,7 +43,7 @@ import type { WireApi } from '../fellowship/wire.ts';
 import { NO_WIRE } from '../fellowship/liveLinks.ts';
 import { SpeechError, type SendChoice, type SpeechSource } from '../speech.ts';
 import { holdReloadWhile, holdRound } from '../staleTab.ts';
-import { resultsLeft } from '../player/paidContracts.ts';
+import { forgetUnsaid, resultsLeft } from '../player/paidContracts.ts';
 import { MEDIA_PATH, MEDIA_PATH_MAX, PACK_SOURCE } from '../content/patterns.ts';
 
 const MAX_XP = 10_000; // per call; the same limits are enforced again in the database
@@ -463,6 +463,7 @@ export function subjectApi<State extends object>(
 
     news = false;
     const since = resultsLeft();
+    forgetUnsaid();
     if (behind) state = undefined;
     const round = {
       reviews: [...reviews],

@@ -484,9 +484,13 @@ test('a kept line comes back as a card, is sung back, and its save says the cont
   await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
   await page.getByRole('button', { name: 'Sing it' }).click();
 
-  // Keep the second line.
+  // Keep the second line. Its save pays a contract too, said beside it (the review’s result
+  // below must then say only its own).
+  await payContract(page);
   await page.getByRole('button', { name: 'Keep this line' }).nth(1).click();
   await expect(page.getByRole('button', { name: 'Kept', exact: true })).toBeVisible();
+  await expect(page.getByText('Daily contract done: +10 gold.')).toBeVisible();
+  await page.unroute('**/rest/v1/rpc/save_session_on');
   expect(song.songbook_lines).toEqual([{ video_id: ID, line: 1 }]);
   // Opening a song alone is no session: `song-open` goes in the save of the first kept line.
   await expect
