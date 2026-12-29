@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { onChromium } from './engine.ts';
+import { onChromium, safari } from './engine.ts';
 import { ground, ratio } from './contrast.ts';
 import { expect, test, fadesDone, pastDoubleTap, watchTimers } from './fixtures.ts';
 import type { Page } from '@playwright/test';
@@ -463,14 +463,15 @@ test('pasted lyrics that can’t be saved say why and are kept, and those that m
  */
 async function readsWholeAndMovesNothing(page: Page) {
   const size = page.viewportSize() ?? { width: 1280, height: 720 };
-  const cdp = await page.context().newCDPSession(page);
-  const text = (percent: number) =>
-    cdp.send('Page.setFontSizes', { fontSizes: { standard: (16 * percent) / 100 } });
+  // WebKit has no CDP to set the text size with, so Safari’s run checks normal text alone.
+  const cdp = safari ? null : await page.context().newCDPSession(page);
+  const text = async (percent: number) =>
+    cdp?.send('Page.setFontSizes', { fontSizes: { standard: (16 * percent) / 100 } });
   const said = page.locator('.song__line .contract-paid');
   const words = (await said.textContent()) ?? '';
   for (const width of [320, 375, 412]) {
     await page.setViewportSize({ width, height: 667 });
-    for (const percent of [100, 125, 150, 175, 200]) {
+    for (const percent of safari ? [100] : [100, 125, 150, 175, 200]) {
       await text(percent);
       for (const line of [words, '2 daily contracts done: +25 gold.']) {
         const got = await said.evaluate((p: HTMLElement, line) => {
@@ -505,7 +506,6 @@ async function readsWholeAndMovesNothing(page: Page) {
         expect(got.whole, at).toBe(true);
         // Never a word or two to a line.
         expect(got.lines, at).toBeLessThanOrEqual(3);
-        console.log('AT', at);
       }
     }
   }
