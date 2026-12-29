@@ -675,6 +675,7 @@ test('Settings offline says it is the connection, the way back stays in the app,
   for (const fn of ['admin_messages', 'admin_requests'])
     await page.route(`**/rest/v1/rpc/${fn}`, (r) => r.fulfill({ json: [] }));
   await page.route('**/rest/v1/rpc/save_session_on', (r) => r.abort());
+  const form = page.waitForRequest(/\/assets\/MessageBoard-[^/]*\.js$/);
   await page.goto('/signal-tower?open=koch&run=short');
   const sent = page.waitForRequest('**/rpc/save_session_on', { timeout: 20_000 });
   await page.getByRole('button', { name: 'Begin' }).click();
@@ -685,6 +686,9 @@ test('Settings offline says it is the connection, the way back stays in the app,
     dispatchEvent(new PopStateEvent('popstate'));
   });
   await expect(gear(page)).toBeVisible();
+  // The message form, fetched early, shares files with Settings: cut off between a file’s fetch()
+  // and its module load, the browser keeps the failure. This import ends once all of them are in.
+  await page.evaluate((src) => import(src), (await form).url());
   await settingsOffline(page);
   await expect(page.getByRole('heading', { name: 'This page didn’t load' })).toBeFocused();
   const name = /back to the square/i;
