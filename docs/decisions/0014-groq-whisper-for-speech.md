@@ -52,6 +52,6 @@ Adam approved building the check (2026-11-04). It follows ADR 0011 #3 and #4 and
 ## Amendment (2026-12-28): asked once, not on every use
 Adam said yes (2026-12-26) to sending each recording without another press once a player has said yes one time ([#1791](https://github.com/Adamzvulun/Liron/issues/1791)). This replaces **Opt-in on every use** above.
 
-- **The choice** is `profiles.send_recordings`: null (not asked), true or false. The question comes on a Say it card at the coffee corner, after a take; Settings has a switch. The last answer wins: each save counts up `send_recordings_turn` and writes only over the count it just read, so a save that reaches the database late changes nothing (#1861).
+- **The choice** is `profiles.send_recordings`: null (not asked), true or false. The question comes on a Say it card at the coffee corner, after a take; Settings has a switch. The last answer wins: each save counts up `send_recordings_turn` and writes only over the count it just read, so a save given up on changes nothing once a later answer is saved (#1861).
 - **After a yes,** each take on a Say it card goes to Groq when recording stops. The choice is read from the profile before each such send; if it can't be read or saved, nothing is sent.
 - **Still a press:** a Say it recording after a no, the echo well's "What would they hear?" whatever the choice, the inn's "Say your line" and a song's "Sing it". Meeting a phrase and the word lessons send nothing.

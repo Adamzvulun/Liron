@@ -81,6 +81,7 @@ export function supabaseSendChoice(client: Db): SendChoice {
           .select('send_recordings_turn')
           .eq('id', id)
           .abortSignal(signal)
+          .retry(false) // else no connection takes 7 s of retries to say so
           .single<{ send_recordings_turn: number }>();
         if (held.error) throw failed(held.error.message);
         if (signal.aborted) break;

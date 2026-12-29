@@ -68,7 +68,8 @@ describe('supabaseSendChoice', () => {
     let sent: AbortSignal | undefined;
     const db = new PostgrestClient('http://db.test', {
       fetch: (_, init) =>
-        new Promise((_, reject) => {
+        new Promise((answer, reject) => {
+          if (init?.method !== 'PATCH') return answer(Response.json({ send_recordings_turn: 0 }));
           sent = init?.signal ?? undefined;
           sent?.addEventListener('abort', () => reject(new DOMException('gone', 'AbortError')));
         }),
@@ -99,6 +100,19 @@ describe('supabaseSendChoice', () => {
     expect(sent).toEqual(['GET']);
     after.mockRestore();
   });
+
+  it('says at once that there is no connection, after one request', async () => {
+    own.session = { user: { id: 'me' } };
+    let asked = 0;
+    const db = new PostgrestClient('http://db.test', {
+      fetch: async () => {
+        asked++;
+        throw new TypeError('Failed to fetch');
+      },
+    });
+    await expect(supabaseSendChoice(db as never).save(true)).rejects.toThrow('Failed to fetch');
+    expect(asked).toBe(1);
+  }, 15_000);
 
   it('reaches a subject through its api, and rejects with no database', async () => {
     const choice = { read: vi.fn(async () => false), save: vi.fn(async () => {}) };
