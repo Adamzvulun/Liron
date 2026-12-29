@@ -1,6 +1,7 @@
 import { isAuthApiError, isAuthSessionMissingError, type Session } from '@supabase/auth-js';
 import type { Db } from './db.ts';
 import { forgetKept } from '../progress/unsavedStore.ts';
+import { forgetPasswordWish, passwordSet } from './passwordWish.ts';
 
 // One other account kept on this device (#925, ADR 0067): the learning account and the keeper's
 // account switch in a tap. It is kept in localStorage, where auth-js keeps the current
@@ -198,6 +199,7 @@ export async function signOutHere(
   userId: string,
   keepWaiting = false,
 ): Promise<void> {
+  forgetPasswordWish(userId);
   if (!keepWaiting) forgetKept(userId); // first, before any wait: another tab can't write it back once signed out
   let token = '';
   try {
@@ -263,11 +265,15 @@ export async function asOwner<T>(run: () => Promise<T>): Promise<T> {
 
 /** Saves a new password, which stands even when the late answer's session is refused. */
 export async function savePassword(client: AccountClient, password: string) {
+  const id = signedInId(); // now: a late answer can find someone else here
   try {
-    return await asOwner(() => client.auth.updateUser({ password }));
+    const result = await asOwner(() => client.auth.updateUser({ password }));
+    if (!result.error) passwordSet(id);
+    return result;
   } catch (e) {
     if (!(e instanceof DeviceMoved)) throw e;
     console.error('Waymark: password saved for an account no longer signed in here', e);
+    passwordSet(id);
     return { error: null };
   }
 }

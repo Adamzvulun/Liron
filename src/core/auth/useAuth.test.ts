@@ -11,8 +11,8 @@ vi.mock('react', () => ({
 }));
 const page = vi.hoisted(() => ({
   behind: false,
-  waiting: '',
-  linked: false,
+  linked: '',
+  switched: false,
   switching: false,
   hear: (() => {}) as (event: string, session: unknown) => void,
   unmount: () => {},
@@ -26,10 +26,14 @@ vi.mock('./accounts.ts', async (original) => ({
   ...(await original<typeof import('./accounts.ts')>()),
   isSwitching: () => page.switching,
 }));
-vi.mock('./supabase.ts', () => ({
-  get waitingLink() {
-    return page.waiting;
+vi.mock('./passwordWish.ts', async (original) => ({
+  ...(await original<typeof import('./passwordWish.ts')>()),
+  get switchedUnder() {
+    return page.switched;
   },
+}));
+vi.mock('./supabase.ts', () => ({
+  waitingLink: '',
   get openedByLink() {
     return page.linked;
   },
@@ -46,8 +50,8 @@ vi.mock('./supabase.ts', () => ({
 
 afterEach(() => {
   page.switching = false;
-  page.waiting = '';
-  page.linked = false;
+  page.linked = '';
+  page.switched = false;
   set.mockClear();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -92,24 +96,9 @@ it('a reset link still leads to “Set your password” once the address is clea
     addEventListener: () => {},
     removeEventListener: () => {},
   });
-  page.linked = true;
-  const session = { user: { id: 'A' } };
+  page.linked = 'link';
+  const session = { access_token: 'link', user: { id: 'A' } };
   page.getSession = () => Promise.resolve({ data: { session } });
-  useAuth();
-  await vi.waitFor(() => expect(set).toHaveBeenCalledWith({ status: 'setPassword', session }));
-});
-
-// Taken in before this mounts, the link's fragment is already cleared (#1431).
-it('a link that waited still leads to “Set your password”', async () => {
-  vi.stubGlobal('window', {
-    location: { hash: '' },
-    addEventListener: () => {},
-    removeEventListener: () => {},
-  });
-  vi.stubGlobal('localStorage', { getItem: () => null });
-  const session = { user: { id: 'B' } };
-  page.waiting = 'B';
-  page.getSession = async () => ({ data: { session } });
   useAuth();
   await vi.waitFor(() => expect(set).toHaveBeenCalledWith({ status: 'setPassword', session }));
 });
@@ -126,16 +115,16 @@ it('a tab left on “Set your password” ends the kept copy only as its link op
     setItem: (k: string, v: string) => void device.set(k, v),
     removeItem: (k: string) => void device.delete(k),
   });
-  const session = { user: { id: 'B' } };
-  page.linked = true;
+  const session = { access_token: 'link', user: { id: 'B' } };
+  page.linked = 'link';
   page.getSession = async () => ({ data: { session } });
   useAuth();
   await vi.waitFor(() => expect(set).toHaveBeenCalledWith({ status: 'setPassword', session }));
-  expect(device.size).toBe(0);
+  expect(device.has(KEPT)).toBe(false);
   // Another tab keeps that account again; this one only hears of its session.
   device.set(KEPT, entry('B', 'later'));
   page.hear('TOKEN_REFRESHED', session);
-  expect(device.size).toBe(1);
+  expect(device.has(KEPT)).toBe(true);
 });
 
 // auth-js tells every tab of a reset link opened in one of them (#1440).
@@ -171,13 +160,90 @@ it('a reset link opened in another tab still asks a signed-out tab for the passw
   expect(set.mock.calls).toEqual([[{ status: 'setPassword', session }]]);
 });
 
+// Under another name: this is no component, so the hook rules don’t apply.
+const mount = useAuth;
+
+/** A browser’s storage, and a tab that opens signed in (or out). */
+function opens(session: unknown, device = new Map<string, string>()) {
+  vi.stubGlobal('window', {
+    location: { hash: '' },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  });
+  vi.stubGlobal('localStorage', {
+    getItem: (k: string) => device.get(k) ?? null,
+    setItem: (k: string, v: string) => void device.set(k, v),
+    removeItem: (k: string) => void device.delete(k),
+  });
+  set.mockClear();
+  page.getSession = async () => ({ data: { session } });
+  mount();
+  return device;
+}
+const shows = (status: string) =>
+  vi.waitFor(() => expect(set.mock.calls.at(-1)?.[0]).toMatchObject({ status }));
+const WISH = 'waymark-wants-password:A';
+const linked = { access_token: 'link', user: { id: 'A' } };
+const later = { access_token: 'own', user: { id: 'A' } };
+
+it('once a link is taken, a reload asks too, for that account only (#1797)', async () => {
+  page.linked = 'link';
+  const device = opens(linked);
+  await shows('setPassword');
+  expect([...device]).toEqual([[WISH, 'wanted']]);
+  page.linked = '';
+  opens(later, device);
+  await shows('setPassword');
+  opens({ access_token: 'own', user: { id: 'B' } }, device);
+  await shows('signedIn');
+});
+
+// The check of the link failed (500, 403, a cut line): the sign-in is another one, or none.
+it.each([
+  ['signed out', null],
+  ['signed in as before', later],
+])('a link that wasn’t taken leaves nothing to ask, %s (#1797)', async (_, session) => {
+  page.linked = 'link';
+  const device = opens(session);
+  await shows(session ? 'signedIn' : 'signedOut');
+  set.mockClear();
+  page.hear('SIGNED_IN', later); // signing in by hand
+  expect(set.mock.calls).toEqual([[{ status: 'signedIn', session: later }]]);
+  expect([...device]).toEqual([]);
+});
+
+it('the tab reloaded because that account came in under it doesn’t ask (#1797)', async () => {
+  page.switched = true;
+  opens(later, new Map([[WISH, 'wanted']]));
+  await shows('signedIn');
+});
+
+it.each(['rubbish', 'done'])('storage that says “%s” asks nothing', async (value) => {
+  opens(later, new Map([[WISH, value]]));
+  await shows('signedIn');
+});
+
+it('storage that is blocked asks after a link, and never locks out (#1797)', async () => {
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  page.linked = 'link';
+  const blocked = () => {
+    throw new Error('blocked');
+  };
+  vi.stubGlobal('window', {
+    location: { hash: '' },
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  });
+  vi.stubGlobal('localStorage', { getItem: blocked, setItem: blocked, removeItem: blocked });
+  page.getSession = async () => ({ data: { session: linked } });
+  useAuth();
+  await shows('setPassword');
+});
+
 const KEPT = 'waymark-other-account';
 const entry = (userId: string, token = 'r', from = '') =>
   JSON.stringify({ userId, name: '', access_token: 'a', refresh_token: token, from });
 const signedOut = { status: 'signedOut' };
-
-// Under another name: this is no component, so the hook rules don’t apply.
-const mount = useAuth;
 
 /** A tab signed in as A, which then hears of a sign-out while its storage still shows the login. */
 async function heard(kept?: string, answered = Promise.resolve()) {
