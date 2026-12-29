@@ -158,6 +158,21 @@ describe('deleteAccount', () => {
     expect(kept).toEqual([0]);
   });
 
+  it('keeps nothing about the password of the deleted account (#1797)', async () => {
+    const stored = new Map([['waymark-wants-password:A', 'done']]);
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => stored.get(k) ?? null,
+      setItem: (k: string, v: string) => void stored.set(k, v),
+      removeItem: (k: string) => void stored.delete(k),
+    });
+    const { client, raw } = fake();
+    raw.auth.getSession.mockResolvedValueOnce({
+      data: { session: { user: { id: 'A', email: 'a@x.com' } } },
+    } as never);
+    expect(await deleteAccount(client, 'pw')).toBeNull();
+    expect([...stored.keys()]).not.toContain('waymark-wants-password:A');
+  });
+
   it('sends no password on a page another account has taken over (#1146)', async () => {
     vi.resetModules(); // a page of its own
     const { isPageAccount } = await import('../auth/pageAccount.ts');
