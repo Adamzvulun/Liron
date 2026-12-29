@@ -2,6 +2,7 @@
 // come by (#1026, the-home.md §17).
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from 'react';
 import { setLookLost, useLookLost } from '../../avatar/lostLook.ts';
+import { guardTap } from '../../player/useDialogFocus.ts';
 import { Button } from '../../ui/Button.tsx';
 import { Panel } from '../../ui/Panel.tsx';
 import { PlaceWait } from '../../ui/PlaceWait.tsx';
@@ -148,6 +149,8 @@ export function CornerHouse({
 
   /** A climb drops the address's `#roof` or panel, so nothing reopens on the other floor. */
   const go = (to: RoomId) => {
+    // WebKit's second tap counts as a first one (#981): it mustn't press the stairs back.
+    guardTap();
     dropHash();
     climb(to);
     setLookLost(false);
