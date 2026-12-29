@@ -76,9 +76,9 @@ export function GiftOffer({
     // After a press it never scrolls: that would slide another button under the pointer. After a
     // key the page follows the focus, and Safari's focus() alone does not (#981). A late gift
     // answer comes here again: only focus that was lost is moved.
-    if (open === false) {
+    if (open === false && document.activeElement === document.body) {
       if (pressedAt.current !== null) opener.current?.focus({ preventScroll: true });
-      else if (document.activeElement === document.body) moveFocus(opener.current);
+      else moveFocus(opener.current);
     }
     const at = document.activeElement;
     if (open && (at === document.body || (list.current?.contains(at) && at?.matches(':disabled'))))

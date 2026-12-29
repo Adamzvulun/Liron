@@ -591,38 +591,59 @@ test.describe('the Market (#49)', () => {
     expect(spent).toHaveLength(1);
   });
 
-  test('a gift with no answer says so after 10 s, and the list can close (#1418)', async ({
+  for (const by of ['key', 'pointer'] as const) {
+    test(`a gift with no answer says so after 10 s, and the list closes by ${by} (#1418)`, async ({
+      page,
+    }) => {
+      await page.clock.install();
+      await signedIn(page, [], [], null, [], { gold: 500, ...withFriend() });
+      let answer = () => {};
+      const held = new Promise<void>((done) => (answer = done));
+      await page.route('**/rest/v1/rpc/give_item', async (route) => {
+        await held;
+        await route.fallback();
+      });
+      await page.goto('/market');
+      const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
+      await ware.getByRole('button', { name: 'Give to a friend' }).click();
+      await page.clock.fastForward(500);
+      await ware.getByRole('button', { name: 'Basma' }).click();
+      await page.clock.fastForward(10_000);
+      await expect(ware.getByText('No answer came. It may still have gone through.')).toBeVisible();
+      await page.clock.fastForward(500);
+      const cancel = ware.getByRole('button', { name: 'Cancel' });
+      await (by === 'key' ? cancel.press('Enter') : cancel.click());
+      await expect(ware.getByRole('group')).toHaveCount(0);
+      // Gone on by key since: the late answer leaves the focus where the player took it.
+      await expect(ware.getByRole('button', { name: 'Give to a friend' })).toBeFocused();
+      await page.keyboard.press('Shift+Tab');
+      await expect(ware.getByRole('button', { name: 'Give to a friend' })).not.toBeFocused();
+      const went = await page.evaluateHandle(() => document.activeElement);
+      answer();
+      await expect(ware.getByText('Red tarboosh is on its way to Basma.')).toBeVisible();
+      await expect(page.getByText('440 gold', { exact: true })).toBeVisible();
+      expect(
+        await went.evaluate((el) => el !== document.body && el === document.activeElement),
+      ).toBe(true);
+    });
+  }
+
+  test('at 320 px, Escape brings the opener back with its ware’s name (#1419)', async ({
     page,
   }) => {
-    await page.clock.install();
+    await page.setViewportSize({ width: 320, height: 568 });
     await signedIn(page, [], [], null, [], { gold: 500, ...withFriend() });
-    let answer = () => {};
-    const held = new Promise<void>((done) => (answer = done));
-    await page.route('**/rest/v1/rpc/give_item', async (route) => {
-      await held;
-      await route.fallback();
-    });
     await page.goto('/market');
     const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
-    await ware.getByRole('button', { name: 'Give to a friend' }).click();
-    await page.clock.fastForward(500);
-    await ware.getByRole('button', { name: 'Basma' }).click();
-    await page.clock.fastForward(10_000);
-    await expect(ware.getByText('No answer came. It may still have gone through.')).toBeVisible();
-    await page.clock.fastForward(500);
-    await ware.getByRole('button', { name: 'Cancel' }).press('Enter');
-    await expect(ware.getByRole('group')).toHaveCount(0);
-    // Gone on by key: the late answer leaves the focus where the player took it.
-    await expect(ware.getByRole('button', { name: 'Give to a friend' })).toBeFocused();
-    await page.keyboard.press('Shift+Tab');
-    await expect(ware.getByRole('button', { name: 'Give to a friend' })).not.toBeFocused();
-    const went = await page.evaluateHandle(() => document.activeElement);
-    answer();
-    await expect(ware.getByText('Red tarboosh is on its way to Basma.')).toBeVisible();
-    await expect(page.getByText('440 gold', { exact: true })).toBeVisible();
-    expect(await went.evaluate((el) => el !== document.body && el === document.activeElement)).toBe(
-      true,
-    );
+    const open = ware.getByRole('button', { name: 'Give to a friend' });
+    await open.focus();
+    await page.keyboard.press('Enter');
+    await expect(ware.getByRole('group')).toBeVisible();
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await page.keyboard.press('Escape');
+    await expect(open).toBeFocused();
+    await expect(open).toBeInViewport({ ratio: 1 });
+    await expect(ware.getByText('Red tarboosh', { exact: true })).toBeInViewport({ ratio: 1 });
   });
 
   test('while a gift is on its way, the list stays open (#1288)', async ({ page }) => {

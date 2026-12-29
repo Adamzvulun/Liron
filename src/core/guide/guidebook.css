@@ -269,6 +269,11 @@
     inset 0 0 0 5px var(--gold);
 }
 
+/* Scrolled to on a page turn, its focus ring comes too (#1419). */
+.guidebook__page h2 {
+  scroll-margin-block: 0.5rem;
+}
+
 .guidebook__entry:focus-visible,
 .guidebook :is(h1, h2):focus-visible {
   outline: 3px solid var(--ink);

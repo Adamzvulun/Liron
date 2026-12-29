@@ -358,6 +358,8 @@ test.describe('the Guidebook’s addresses and the browser’s Back', () => {
         await next.dispatchEvent('click');
         await expect(title(to)).toBeFocused();
         await expect(title(to)).toBeInViewport({ ratio: 1 });
+        // Room above it for its focus ring: 3 px, 3 px out.
+        expect((await title(to).boundingBox())?.y).toBeGreaterThanOrEqual(6);
       }
       await page.goBack();
       await atContents(page, true);
