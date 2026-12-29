@@ -1011,6 +1011,7 @@ export function CornerRoom({
   const [listed, setListed] = useState(false);
   const listName = where === 'roof' ? 'On the roof' : 'In this room';
   const cozy = held === null ? null : coziness(held);
+  const listHigh = useRef(0);
   useLayoutEffect(() => {
     if (!listed) return;
     const refit = () => {
@@ -1020,6 +1021,12 @@ export function CornerRoom({
       const top = list.scrollTop;
       fit(list, ways.current, bar.current?.querySelector('.corner__slot button'));
       list.scrollTop = top;
+      // A turned screen changes the list's height and can leave what the keyboard is on outside.
+      // Only then: a friend's step must not pull you from where you scrolled.
+      if (list.clientHeight === listHigh.current) return;
+      listHigh.current = list.clientHeight;
+      const on = document.activeElement;
+      if (on && list.contains(on)) on.scrollIntoView({ block: 'nearest' });
     };
     refit();
     window.addEventListener('resize', refit);

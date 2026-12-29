@@ -132,3 +132,26 @@ it('says under a tray with pieces in it that some may be missing (#1387)', () =>
     );
   }
 });
+
+it('draws a refused piece’s crossed outline over every piece (#1387)', () => {
+  const chair = FURNITURE_PIECES.find((d) => d.place === 'floor') as PieceDef;
+  const desk = STARTER.pieces.find((p) => p.id === 'home:desk') as { at: [number, number] };
+  open(STARTER, { owned: [chair.id] });
+  const tray = draw().find((el) => el.props['data-id'] === chair.id) as El;
+  (tray.props.onClick as (e: unknown) => void)({ detail: 1 });
+  // A key on the square the desk stands on.
+  const room = draw().find((el) => el.props.className === 'corner__room') as El;
+  (room.props.onClick as (e: unknown) => void)({
+    detail: 0,
+    target: {
+      closest: (s: string) =>
+        s === '[data-cell]' ? { getAttribute: () => desk.at.join(',') } : null,
+    },
+  });
+  const tree = draw();
+  const mark = tree.findIndex((el) => el.props['data-refused'] !== undefined);
+  const pieces = tree.flatMap((el, i) => (el.props['data-piece'] ? [i] : []));
+  expect(mark).toBeGreaterThan(-1);
+  expect(pieces.length).toBeGreaterThan(1);
+  expect(Math.max(...pieces)).toBeLessThan(mark);
+});

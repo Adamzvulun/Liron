@@ -639,6 +639,33 @@ test(
   },
 );
 
+// The list is shorter on its side: what the keyboard is on comes with it (#1387).
+test(
+  'turning the phone keeps the focused thing of the open list in sight',
+  { tag: '@phone' },
+  async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await open(page);
+    await listButton(page).focus();
+    await page.keyboard.press('Enter');
+    const last = list(page).getByRole('button').last();
+    await expect(async () => {
+      await page.keyboard.press('Tab');
+      await expect(last).toBeFocused({ timeout: 100 });
+    }).toPass();
+    await page.setViewportSize({ width: 844, height: 390 });
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await expect(last).toBeFocused();
+    // Fitted again at the same size, as when a friend takes a step: your own scrolling stays.
+    const top = await list(page).evaluate((nav) => {
+      nav.scrollTop = 0;
+      window.dispatchEvent(new Event('resize'));
+      return nav.scrollTop;
+    });
+    expect(top).toBe(0);
+  },
+);
+
 // The list keeps clear of what else is pressed (#1332). A friend's house has no Decorate, so
 // their list starts high.
 test('at 320x400, text at 200%, the open list covers no way out, nor the gold button', async ({
