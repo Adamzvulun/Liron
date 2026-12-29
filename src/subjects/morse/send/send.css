@@ -456,7 +456,8 @@ kbd {
       display: contents;
     }
 
-    /* A failed save of the last drill may arrive while you key: under the desk, not above it. */
+    /* A failed save of the last drill may arrive while you key: under the desk, not above it
+       (sideways, Sending may take the top row, below). */
     .lesson__warning {
       order: 1;
     }
@@ -677,7 +678,8 @@ kbd {
 
 /* A failed save stands under the desk with its button (#1698). It may arrive while you key, so
    nothing above the key gives way: upright, a short phone's key gets lower; sideways, where the key
-   is as tall as the words beside it, the text gives its second row. */
+   is as tall as the words beside it, the text gives its second row. Not in Sending where the row is
+   wide enough: there the message stands in the top row (below) and the text keeps both. */
 @media (max-width: 640px) and (max-height: 620px) and (orientation: portrait) {
   main.place-screen:has(.not-saved) .send__desk .send__key {
     flex-basis: calc(44px + 2rem);
@@ -689,6 +691,12 @@ kbd {
 @media (max-height: 500px) and (orientation: landscape) {
   main.place-screen:has(.not-saved) .send__desk .send__target {
     --rows: 1;
+  }
+
+  @container send-row (min-width: 33rem) {
+    main.place-screen:has(.not-saved) .lesson:not(.qso) > .send__desk .send__target {
+      --rows: 2;
+    }
   }
 }
 
@@ -715,6 +723,39 @@ kbd {
     .wire__state {
       width: 100%;
       padding-block: 0;
+    }
+
+    /* Sending, where the row is wide enough: a failed save that arrives while you key stands in
+       the top row, between the way back and the message icon, out of the flow, so nothing under it
+       moves (#1737). Elsewhere it stays under the desk: the Radio Room's words are in that row,
+       and large text wouldn't fit there. */
+    /* Sending’s own width, 760px at most, is what the message has: 33rem of it keeps the words to
+       two lines, which fit above the desk. A wider screen gives no more room. */
+    .lesson.send:not(.qso) {
+      position: relative;
+      container: send-row / inline-size;
+    }
+
+    @container send-row (min-width: 33rem) {
+      .lesson > .lesson__warning:has(~ .send__desk) {
+        position: absolute;
+        right: 56px;
+        bottom: 100%;
+        left: 8.5rem;
+        flex-wrap: nowrap;
+        padding-block: 1px;
+
+        > .btn {
+          flex: none;
+        }
+
+        /* In line with the two buttons of the row. */
+        &.not-saved--done {
+          box-sizing: border-box;
+          min-height: 46px;
+          bottom: calc(100% + 8px);
+        }
+      }
     }
   }
 
