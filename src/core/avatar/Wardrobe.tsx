@@ -164,14 +164,10 @@ export function Wardrobe({
   const [trying, retry] = useTryAgain(needs);
   const tryAgain = async (e: MouseEvent) => {
     const keyboard = e.detail === 0;
-    const first = () => whole.current?.querySelector('input:checked');
     // How far everything around the choices is scrolled: it tells whether you scrolled meanwhile.
-    const scrolled = () => {
-      let sum = 0;
-      for (let el = first(); el; el = el.parentElement) sum += el.scrollTop;
-      return sum;
-    };
-    const from = keyboard ? scrolled() : 0;
+    const from: [Element, number][] = [];
+    const checked = keyboard ? whole.current?.querySelector('input:checked') : null;
+    for (let el = checked ?? null; el; el = el.parentElement) from.push([el, el.scrollTop]);
     await retry();
     // The button goes with the line. A keyboard still on it goes to Save, or with nothing to save
     // to the first choice under it; a mouse or a finger had no place to lose.
@@ -180,7 +176,15 @@ export function Wardrobe({
       '.wardrobe__actions button:first-child:enabled, input:checked',
     );
     next?.focus({ preventScroll: true });
-    if (scrolled() === from) (next?.closest('label') ?? next)?.scrollIntoView({ block: 'nearest' });
+    // The shorter “Trying again…” line can pull the very bottom up by itself: that isn’t yours.
+    // (A fieldset can report less height than it shows.)
+    const stayed = from.every(
+      ([el, top]) =>
+        Math.abs(el.scrollTop - Math.min(top, Math.max(0, el.scrollHeight - el.clientHeight))) < 2,
+    );
+    // The choice itself, not its tile: its scroll-margin clears the mirror (wardrobe.css).
+    // A frame on, when the line and its button are gone and nothing moves any more.
+    if (stayed && next) requestAnimationFrame(() => next.scrollIntoView({ block: 'nearest' }));
   };
   const presses = useRef(0);
   const save = async () => {

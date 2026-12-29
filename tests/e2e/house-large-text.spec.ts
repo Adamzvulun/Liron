@@ -254,6 +254,28 @@ test(
     const at = await tryByKeyboard(kufi, () => bags.scrollIntoViewIfNeeded());
     await expect(panel.getByRole('radio', { name: 'Average' })).toBeFocused();
     expect(await scrolled()).toBe(at);
+    // With no scroll meanwhile, the choice it lands on is in sight, clear of the mirror: from
+    // among the gear, and from the very bottom, where the shorter line moves the scroll itself.
+    const toEnd = () =>
+      page.evaluate(() => {
+        for (const el of document.querySelectorAll('.room-panel, .room-panel *'))
+          el.scrollTop = el.scrollHeight;
+      });
+    for (const to of [() => bags.scrollIntoViewIfNeeded(), toEnd]) {
+      kufi.fail();
+      await arrive();
+      await to();
+      await tryByKeyboard(kufi);
+      const choice = panel.getByRole('radio', { name: 'Average' });
+      await expect(choice).toBeFocused();
+      const inSight = () =>
+        choice.evaluate((radio) => {
+          const r = radio.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return !!radio.closest('label')?.contains(hit);
+        });
+      await expect.poll(inSight).toBe(true);
+    }
     // With a change to save, the keyboard lands on Save.
     await panel.locator('label', { hasText: 'Walking staff' }).click();
     await tryByKeyboard(staff);

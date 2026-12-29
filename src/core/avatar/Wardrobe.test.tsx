@@ -83,6 +83,9 @@ it('says it is trying only of the pieces that were pressed for', async () => {
     'fetch',
     vi.fn(() => new Promise((_, no) => void down.push(() => no(new Error('down'))))),
   );
+  const own = shapes.load(shapesOf(DEFAULT_LOOK));
+  down.splice(0).forEach((one) => one());
+  await own;
   expect(draw().line).toContain('couldn’t be loaded');
   press();
   const first = down.splice(0);
