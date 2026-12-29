@@ -333,6 +333,8 @@ export function CornerDecorate({
   for (const p of drawn) artOf(p.href);
 
   const lift = (p: Placed, cell: Cell | null) => {
+    // WebKit sends a double tap as two single clicks (#981): the second mustn't set it back.
+    guardTap();
     d.pickUp(p, cell);
     if (!isFloor(p)) tell(onTheWall(DEFS.get(p.id) as PieceDef));
     if (cell) setCursor(cell);
@@ -376,9 +378,10 @@ export function CornerDecorate({
     pressing.current = false;
     // While Done is on its way the room takes no moves: the answer would drop them (#1441).
     if (saving) return;
-    // In the room only the second press of a double tap is dropped: a third, or a quick tap after
-    // setting down, counts on past 2 and is taken.
+    // The browser’s own count of a double tap: only its second is dropped here.
     if ((e.detail > 0 && drag.current?.moved) || e.detail === 2) return;
+    // Nor pick up again what this tap sets down.
+    if (held) guardTap();
     const target = e.target as Element;
     const wall = draft.pieces.find(
       (p) => p.id === target.closest('[data-wall]')?.getAttribute('data-wall'),

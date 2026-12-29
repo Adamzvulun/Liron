@@ -181,6 +181,8 @@ test.describe('the way in and back', () => {
       await tapCell(page, isMobile, [4, 7]);
       await expect(said(page, 'Set down the chair.')).toBeVisible();
       const withChair = plus(at('home-chair', 4, 7));
+      // Picked straight up again, on the same spot: sooner than this it is a double tap’s second.
+      await aMoment(page);
       await lift(page, isMobile, withChair, 'home-chair');
       const turn = button(page, 'Turn the chair');
       for (const way of ['facing right', 'facing the wall', 'facing left', 'facing the room']) {
@@ -192,6 +194,7 @@ test.describe('the way in and back', () => {
       await tapCell(page, isMobile, [4, 7]);
       await expect(said(page, 'Set down the chair.')).toBeVisible();
       await stands(page, 'home-chair', [4, 7], 'to-right');
+      await aMoment(page);
       await lift(page, isMobile, STARTER, 'home:desk');
       await expect(page.getByRole('button', { name: /^Turn/ })).toHaveCount(0);
       await button(page, 'Put it back').click();
