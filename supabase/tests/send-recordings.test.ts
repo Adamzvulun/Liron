@@ -71,7 +71,7 @@ describe('profiles.send_recordings', () => {
   });
 });
 
-// The last answer wins (#1861): the app’s own statements, run on the real table.
+// A late answer never replaces a newer one (#1861): the app’s own statements, run on the real table.
 
 /** One request of the app’s as SQL: the filters and columns it really sends. */
 async function run(url: string, init?: RequestInit) {
@@ -131,17 +131,122 @@ describe('the last answer about recordings', () => {
       expect(await choiceOf(A)).toBe(last);
       limit.mockRestore();
     });
-
-    it(`is saved as ${last} when a ${first} lands between its read and its write`, async () => {
-      let writes = 0;
-      await device(async (send) => {
-        if (writes++ === 0) await straight().save(first);
-        return send();
-      }).save(last);
-      expect(writes).toBe(2);
-      expect(await choiceOf(A)).toBe(last);
-    });
   }
+
+  /** A device that has seen what is saved now, as the card and Settings have. */
+  async function page(next: Parameters<typeof device>[0] = (send) => send()) {
+    const it = device(next);
+    await it.read();
+    return it;
+  }
+  /** Holds the first write until let through; `writes` counts them. */
+  function hanging() {
+    const held = { writes: 0, release: () => {} };
+    const gate = new Promise<void>((go) => (held.release = go));
+    const next: Parameters<typeof device>[0] = async (send) => {
+      if (held.writes++ === 0) await gate;
+      return send();
+    };
+    return { held, next };
+  }
+
+  it('stays no when another page’s yes is let through after it, and that yes is not saved', async () => {
+    const { held, next } = hanging();
+    const one = await page(next);
+    const two = await page();
+    const yes = expect(one.save(true)).rejects.toThrow('Couldn’t save');
+    await vi.waitFor(() => expect(held.writes).toBe(1));
+    await two.save(false);
+    held.release();
+    await yes;
+    expect(held.writes).toBe(1); // it didn’t go again
+    expect(await choiceOf(A)).toBe(false);
+    // The next press can save.
+    await one.save(true);
+    expect(await choiceOf(A)).toBe(true);
+  });
+
+  it('stays off when the card’s yes is let through after Settings, on the same page, went on and off', async () => {
+    const { held, next } = hanging();
+    const one = await page(next);
+    const yes = expect(one.save(true)).rejects.toThrow('Couldn’t save');
+    await vi.waitFor(() => expect(held.writes).toBe(1));
+    await one.read();
+    await one.save(true);
+    await one.save(false);
+    held.release();
+    await yes;
+    expect(await choiceOf(A)).toBe(false);
+  });
+
+  it('stays no when a save’s reads hang while another page says no', async () => {
+    let release = () => {};
+    const gate = new Promise<void>((go) => (release = go));
+    let slow = false;
+    const client = new PostgrestClient('http://db.test', {
+      fetch: async (url, init) => {
+        if (slow && init?.method !== 'PATCH') await gate;
+        return run(String(url), init);
+      },
+    });
+    const one = supabaseSendChoice(client as never);
+    await one.read();
+    const two = await page();
+    slow = true;
+    const yes = one.save(true).catch(() => {});
+    await two.save(false);
+    release();
+    await yes;
+    expect(await choiceOf(A)).toBe(false);
+  });
+
+  it('is no after a yes that landed but was given up on', async () => {
+    const giveUp = new AbortController();
+    let writes = 0;
+    let landed = false;
+    const one = await page(async (send, signal) => {
+      if (writes++) return send();
+      // Listening before the write goes, so that giving up is never missed.
+      const lost = new Promise<never>((_, reject) =>
+        signal?.addEventListener('abort', () => reject(new DOMException('gone', 'AbortError'))),
+      );
+      await send();
+      landed = true;
+      return lost;
+    });
+    const limit = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(giveUp.signal);
+    const yes = expect(one.save(true)).rejects.toThrow('Couldn’t save');
+    await vi.waitFor(() => expect(landed).toBe(true));
+    expect(await choiceOf(A)).toBe(true);
+    giveUp.abort();
+    await yes;
+    limit.mockRestore();
+    await one.save(false);
+    expect(await choiceOf(A)).toBe(false);
+  });
+
+  it('tries a no again over a newer answer, and it wins', async () => {
+    let writes = 0;
+    const one = await page((send) => (writes++, send()));
+    await (await page()).save(true);
+    await one.save(false);
+    expect(writes).toBe(2);
+    expect(await choiceOf(A)).toBe(false);
+  });
+
+  it('saves with one request, over what the page has read', async () => {
+    let asked = 0;
+    const client = new PostgrestClient('http://db.test', {
+      fetch: (url, init) => (asked++, run(String(url), init)),
+    });
+    const one = supabaseSendChoice(client as never);
+    await one.read();
+    asked = 0;
+    await one.save(true);
+    await one.save(false);
+    expect(asked).toBe(2);
+    expect(await choiceOf(A)).toBe(false);
+  });
 
   it('rejects, and doesn’t go round again, with no profile', async () => {
     let asked = 0;

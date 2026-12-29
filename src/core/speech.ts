@@ -56,36 +56,47 @@ export function supabaseSendChoice(client: Db): SendChoice {
     if (!id) throw new SpeechError('signed-out');
     return id;
   };
+  // How many answers this page has seen saved, by account (#1861): a save writes only over
+  // that many, so it never replaces an answer the player couldn’t have known of.
+  const seen = new Map<string, number>();
+  // Never lowered: an old answer may come late.
+  const saw = (id: string, turn: number) => seen.set(id, Math.max(turn, seen.get(id) ?? 0));
   return {
     async read() {
       const id = await own();
       const { data, error } = await client
         .from('profiles')
-        .select('send_recordings')
+        .select('send_recordings, send_recordings_turn')
         .eq('id', id)
         .abortSignal(AbortSignal.timeout(CHOICE_WAIT_MS))
-        .single<{ send_recordings: boolean | null }>();
+        .single<{ send_recordings: boolean | null; send_recordings_turn: number }>();
       if (error) throw new Error(`Couldn’t read the recordings choice: ${error.message}`);
+      saw(id, data.send_recordings_turn);
       return data.send_recordings;
     },
     async save(on) {
+      // What the player had seen at the press: taken before anything is waited for.
+      const atPress = new Map(seen);
       const id = await own();
       // One limit for every try: once it is over nothing more is begun.
       const signal = AbortSignal.timeout(CHOICE_WAIT_MS);
       const failed = (why: string) => new Error(`Couldn’t save the recordings choice: ${why}`);
-      // The write lands only over the count just read (#1861): a save given up on, arriving
-      // after a later answer, changes nothing. None changed: another came in between.
-      while (!signal.aborted) {
-        const held = await client
+      const count = async () => {
+        const { data, error } = await client
           .from('profiles')
           .select('send_recordings_turn')
           .eq('id', id)
           .abortSignal(signal)
           .retry(false) // else no connection takes 7 s of retries to say so
           .single<{ send_recordings_turn: number }>();
-        if (held.error) throw failed(held.error.message);
+        if (error) throw failed(error.message);
+        saw(id, data.send_recordings_turn);
+        return data.send_recordings_turn;
+      };
+      let turn = atPress.get(id);
+      while (!signal.aborted) {
+        turn ??= await count();
         if (signal.aborted) break;
-        const turn = held.data.send_recordings_turn;
         const wrote = await client
           .from('profiles')
           .update({ send_recordings: on, send_recordings_turn: turn + 1 })
@@ -94,7 +105,18 @@ export function supabaseSendChoice(client: Db): SendChoice {
           .select('id')
           .abortSignal(signal);
         if (wrote.error) throw failed(wrote.error.message);
-        if (wrote.data.length) return;
+        if (wrote.data.length) {
+          saw(id, turn + 1);
+          return;
+        }
+        turn = undefined;
+        // Another answer came first. A “no” goes again, since in doubt nothing is sent; a
+        // “yes” never does. It only looks, so that the next press can save.
+        if (on) {
+          if (!signal.aborted)
+            await count().catch((e: unknown) => console.warn('recordings choice: not read', e));
+          throw failed('another answer came first');
+        }
       }
       throw failed('no answer in time');
     },

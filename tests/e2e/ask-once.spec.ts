@@ -97,13 +97,11 @@ async function onSayIt(page: Page, choice = chose(), writes: unknown[] = []) {
   return check;
 }
 
-/** A read of the answer itself, not the count a save reads before it writes (#1861). */
-const readsAnswer = (url: string) =>
-  url.includes('send_recordings') && !url.includes('send_recordings_turn');
-
 /** The app's next read of the choice: ask for it before the press that causes it. */
 const choiceRead = (page: Page) =>
-  page.waitForResponse((r) => r.request().method() === 'GET' && readsAnswer(r.url()));
+  page.waitForResponse(
+    (r) => r.request().method() === 'GET' && r.url().includes('send_recordings'),
+  );
 
 /** The reads or the writes of the choice wait until released, or fail. */
 async function onChoice(page: Page, method: 'GET' | 'PATCH') {
@@ -114,9 +112,8 @@ async function onChoice(page: Page, method: 'GET' | 'PATCH') {
   };
   await page.route('**/rest/v1/profiles?*', async (route) => {
     const r = route.request();
-    const ours =
-      method === 'GET' ? readsAnswer(r.url()) : r.postData()?.includes('send_recordings');
-    if (r.method() !== method || !ours) return route.fallback();
+    const about = method === 'GET' ? r.url() : (r.postData() ?? '');
+    if (r.method() !== method || !about.includes('send_recordings')) return route.fallback();
     if (state.mode === 'hold') await new Promise<void>((go) => waiting.push(go));
     if (state.mode === 'fail') return route.fulfill({ status: 500, json: { message: 'no' } });
     await route.fallback();
@@ -213,13 +210,15 @@ test('Settings has the switch before the question ever came: on sends, off stops
   await expect(row).toContainText(/\binn\b/i);
   await expect(row).toContainText(/song/i);
   // Switching on lands, but its answer is lost: what is held is shown, never off.
-  let lost = false; // the first write only: a save reads before it writes (#1861)
-  await page.route('**/rest/v1/profiles?*', (route) => {
-    if (lost || route.request().method() !== 'PATCH') return route.fallback();
-    lost = true;
-    choice.send_recordings = true;
-    return route.fulfill({ status: 500, json: { message: 'no' } });
-  });
+  await page.route(
+    '**/rest/v1/profiles?*',
+    (route) => {
+      if (route.request().method() !== 'PATCH') return route.fallback();
+      choice.send_recordings = true;
+      return route.fulfill({ status: 500, json: { message: 'no' } });
+    },
+    { times: 1 },
+  );
   await toggle.focus();
   const readBack = choiceRead(page);
   await page.keyboard.press('Space');
@@ -400,7 +399,7 @@ test('a take replaced or left while the choice is being read is never sent', asy
   await expect(page.getByText('Groq heard')).toHaveCount(0);
 });
 
-test('a yes given up on, landing after a saved no, leaves the no', async ({ page, isMobile }) => {
+test('a yes that reaches the server after a saved no leaves the no', async ({ page, isMobile }) => {
   test.skip(isMobile, 'the same on both');
   test.slow(); // the save's own 10 s
   const choice = chose();
@@ -409,6 +408,18 @@ test('a yes given up on, landing after a saved no, leaves the no', async ({ page
   const saving = await onChoice(page, 'PATCH');
   saving.mode = 'hold';
   await record(page);
+  await answerWith(page, yes);
+  // Let through while still waited for, after a no from another device: not saved, and said.
+  await pastDoubleTap(page);
+  Object.assign(choice, { send_recordings: false, send_recordings_turn: 1 });
+  saving.release();
+  await expect(couldnt(page)).toBeVisible();
+  expect(choice.send_recordings).toBe(false);
+
+  // Given up on after 10 s, and let through after a no from this card.
+  arrived.length = 0;
+  choice.send_recordings = null; // so that the card asks again
+  await again(page);
   await answerWith(page, yes);
   await expect(couldnt(page)).toBeVisible({ timeout: 15_000 });
   saving.mode = 'pass';
