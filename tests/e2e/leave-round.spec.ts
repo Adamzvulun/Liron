@@ -37,11 +37,19 @@ test('a Morse copy run under way: Back asks first, the run goes on, Back again l
   await expect(copied).toHaveText('KM');
   await expect(page.getByText(ASKS)).toHaveCount(0);
 
+  // Space, with the focus left on the way back, is a skip, and playing on as well.
+  await pastDoubleTap(page);
+  await wayBack(page, 'Tower hall').click();
+  await expect(page.getByText(ASKS)).toBeVisible();
+  await page.keyboard.press(' ');
+  await expect(copied).toContainText('–');
+  await expect(page.getByText(ASKS)).toHaveCount(0);
+
   // Meant this time: once to be asked, again to leave.
   await pastDoubleTap(page);
   await page.goBack();
   await expect(page.getByText(ASKS)).toBeVisible();
-  await expect(copied).toHaveText('KM');
+  await expect(copied).toContainText('KM');
   await pastDoubleTap(page);
   await page.goBack();
   await expect(rooms(page)).toBeVisible();
@@ -50,6 +58,7 @@ test('a Morse copy run under way: Back asks first, the run goes on, Back again l
 
   // A reload in mid-round shows the hall, as in a station with nothing under way.
   await page.getByRole('button', { name: /^Lessons\b/ }).click();
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: 'Begin' }).click();
   await key('K').click();
   await expect(copied).toHaveText('K');
@@ -119,11 +128,12 @@ test('a round at the scribe’s table: the way back asks first, and a second pre
   await next.click();
   await expect(page.getByText(/^Listen · 2 of \d+$/i)).toBeVisible();
 
+  // By keyboard, with nothing played in between: Enter asks, Enter again leaves.
   await pastDoubleTap(page);
-  await wayBack(page, 'Caravanserai').click();
+  await wayBack(page, 'Caravanserai').press('Enter');
   await expect(page.getByText(ASKS)).toBeVisible();
   await pastDoubleTap(page);
-  await wayBack(page, 'Caravanserai').click();
+  await page.keyboard.press('Enter');
   await expect(rooms(page)).toBeVisible();
   await expect(wayBack(page, 'Caravanserai')).toHaveCount(0);
 });

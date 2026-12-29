@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { openStep } from './backStep.ts';
+import { spaceIsForButton } from './spaceKey.ts';
 import { playsOn, question, useAnyRound } from './leaveRound.ts';
 import './leaveRound.css';
 
@@ -25,12 +26,16 @@ function Asking() {
       return false;
     });
     // Playing on takes the question back, so a later Back asks again. A click on the way back is
-    // not playing on, nor is the key that presses it; typing with the focus left there is.
+    // not playing on, nor is the key that presses it; typing with the focus left there is, and
+    // lets the focus go, so the Enter that answers isn't the button’s.
     const playOn = (e: Event) => {
       const key = e instanceof KeyboardEvent ? e : null;
       if (key && !playsOn(key)) return;
-      const onBack = e.target instanceof Element && e.target.closest('.back');
-      if (onBack && (!key || key.key === 'Enter' || key.key === ' ')) return;
+      const onBack = e.target instanceof Element && e.target.closest<HTMLElement>('.back');
+      if (onBack) {
+        if (!key || key.key === 'Enter' || (key.key === ' ' && spaceIsForButton(onBack))) return;
+        onBack.blur();
+      }
       takeBack();
     };
     window.addEventListener('click', playOn, true);

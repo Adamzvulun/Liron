@@ -1,3 +1,4 @@
+import { useRound } from '../../../core/ui/leaveRound.ts';
 import { useEffect, useRef, useState } from 'react';
 import type { Db } from '../../../core/auth/db.ts';
 import { FitWord } from '../ArabicText.tsx';
@@ -230,6 +231,7 @@ function CardView({
   const [done, setDone] = useState<Tries[]>([]);
   const [wrong, setWrong] = useState<string[]>([]);
   const blank = card.blanks[done.length];
+  useRound(done.length > 0 || wrong.length > 0);
   const choicesEl = useRef<HTMLDivElement>(null);
 
   // A disabled wrong choice would drop focus: it moves to the first one left.
@@ -477,6 +479,8 @@ export function SongReview({ api, db, onClose }: { api: SubjectApi; db: Db; onCl
 
   const card = Array.isArray(cards) ? cards[all.length] : undefined;
   const right = all.filter(sungBack).length;
+  // The review saves only after its last line.
+  useRound(!!card && all.length > 0);
   return (
     <section className="lesson arabic song" aria-label="Sing it back">
       <div className="lesson__card wood-board">

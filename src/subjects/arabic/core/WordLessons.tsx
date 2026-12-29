@@ -1,3 +1,4 @@
+import { useRound } from '../../../core/ui/leaveRound.ts';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { lessonNow } from '../../../core/pause.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
@@ -1001,6 +1002,7 @@ export function Ask({
   const sound = useSound(rawPlay);
   const { play } = sound;
   const [picked, setPicked] = useState<string | null>(null);
+  useRound(!test && (index > 0 || picked !== null)); // the entrance test says to leave any time
   // “Next” takes the focus: not for the Enter that answered, still held (#1412).
   useEffect(() => {
     if (picked !== null) guardPage(true);
