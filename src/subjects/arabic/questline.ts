@@ -64,6 +64,9 @@ export const REGULARS: readonly Regular[] = items
   .map((i) => Regular.parse(i.data))
   .sort((a, b) => a.number - b.number);
 
+/** The number the hall and the road give a word chapter: the letters are their chapter 1. */
+export const hallChapter = (wordChapter: number) => wordChapter + 1;
+
 /** Words met per milestone on a regular's chapter. */
 export const WORDS_PER_MILESTONE = 10;
 
@@ -105,6 +108,16 @@ export function regularStatus(p: ArabicProgress, number?: number) {
 
 /** Lessons passed so far: every lesson before the current one, or all of them when done. */
 export const lessonsPassed = (p: ArabicProgress) => (p.done ? CHAPTER.lessons : p.lesson - 1);
+
+/**
+ * The milestones the hall counts and lights, by number: those of lessons passed, not of lessons a
+ * player was placed past (#1672). The Painted Sign, once read, proves them all.
+ */
+export function milestonesPassed(p: ArabicProgress): number[] {
+  const { lit } = questStatus(p);
+  const skipped = p.guest ? 0 : Math.min(p.placed, lit);
+  return Array.from({ length: lit - skipped }, (_, i) => skipped + i + 1);
+}
 
 /** Where the learner stands on the road: milestones lit, the newest beat, the trial. */
 export function questStatus(p: ArabicProgress) {

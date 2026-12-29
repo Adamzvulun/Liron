@@ -17,7 +17,7 @@ import {
   wordsOpen,
   type ArabicProgress,
 } from '../progress.ts';
-import { CHAPTER, questStatus, regularStatus } from '../questline.ts';
+import { CHAPTER, milestonesPassed, questStatus, regularStatus } from '../questline.ts';
 import { RankUp } from '../../../core/ranks/RankUp.tsx';
 import { heldRanks, needLine } from '../../../core/ranks/ranks.ts';
 import { ARABIC_RANKS, arabicStanding } from '../ranks.ts';
@@ -164,6 +164,7 @@ export function Courtyard({
   };
 
   const quest = questStatus(progress);
+  const stones = milestonesPassed(progress);
   const lesson = LESSONS[progress.lesson - 1];
   const echoPair = currentPair(progress);
 
@@ -238,8 +239,8 @@ export function Courtyard({
         <>
           {progress.done && <Cutout place="court" name="open" at="doorway" />}
           {/* Over the open gate, whose edge reaches two of them on a phone. */}
-          {Array.from({ length: quest.lit }, (_, i) => (
-            <Cutout key={i} place="court" name="milestone" at={`milestone${i + 1}`} />
+          {stones.map((n) => (
+            <Cutout key={n} place="court" name="milestone" at={`milestone${n}`} />
           ))}
         </>
       ),
@@ -248,7 +249,7 @@ export function Courtyard({
           className={`hall-spot khan__count wood-board${gate ? ' is-under' : ''}`}
           style={spotStyle('court', gate ? 'gate' : 'doorway')}
         >
-          {quest.lit} of {quest.chapter.lessons} milestones
+          {stones.length} of {quest.chapter.lessons} milestones
         </p>
       ),
     },
