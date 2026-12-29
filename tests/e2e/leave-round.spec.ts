@@ -118,6 +118,7 @@ test('200% text on a small phone: the question stays in sight, and no key moves'
   await expect(asks).toBeVisible();
   const under = await back.evaluate((b) => b.getBoundingClientRect().bottom);
   expect((await asks.boundingBox())?.y).toBeGreaterThanOrEqual(under);
+  expect((await asks.boundingBox())?.y).toBeLessThan(under + 20);
 });
 
 test('a room visited from the journey: left or reloaded mid-round, the journey shows', async ({
