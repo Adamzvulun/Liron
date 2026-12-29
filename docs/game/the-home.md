@@ -67,7 +67,7 @@ So the lantern, the picture and the letterbox stay over the bed, and the shelf s
 | Anything else | A one-line description | The same |
 
 - **A panel opens over the room** as a dialog, with its focus kept inside and given back (`useDialogFocus`). Closing it leaves you standing by the piece.
-- **Today's addresses still work.** `/house` opens the room. A link to the wardrobe opens the room with the wardrobe open. A piece of the look whose file can’t be loaded is said under the mirror’s buttons, with **Try again** (#1418).
+- **Today's addresses still work.** `/house` opens the room. A link to the wardrobe opens the room with the wardrobe open. A piece of the look whose file can’t be loaded is said under the mirror’s buttons, with **Try again** (#1418). The room says it too, with its own **Try again**, and says when a piece is slow to load (#1694).
 - **A plain list.** "In this room" (on a roof, "On the roof") lists every piece that does something, as buttons. It is for the keyboard, for screen readers, and for anyone who'd rather not walk. Using an entry walks there and opens it, so the room never has to be walked to be used. A screen reader hears sitting down and getting up, the lantern, where a walk by arrow ended or what stopped it, and a friend sitting down or getting up.
 
 ## 6. Decorating

@@ -19,7 +19,7 @@ import {
 import { paintPet, petSide } from '../../avatar/figure.ts';
 import type { Look } from '../../avatar/looks.ts';
 import { AVATAR_BOX } from '../../avatar/paint.ts';
-import { shapes, shapesOf, useShapes } from '../../avatar/shapes.ts';
+import { shapes, shapesOf, useShapes, useTryAgain } from '../../avatar/shapes.ts';
 import { useTitle } from '../../useTitle.ts';
 import { stoodAt, stoodIn } from '../../messages/lastPlace.ts';
 import { BackLink } from '../../ui/BackLink.tsx';
@@ -52,6 +52,7 @@ import { cellAt, floorPoint, HALF_H, HALF_W } from './grid.ts';
 import { GLOW, roomScene, walkable, withFigure, type Drawn } from './pictures.ts';
 import { PLACES } from './places.ts';
 import { useExtras, type Extras } from './useExtras.ts';
+import { useLookLine } from './useLookLine.ts';
 import { useSaid, type News } from './useNews.ts';
 import { middleOf, uprightHeight, viewBoxFor, type Box } from './view.ts';
 import {
@@ -728,9 +729,20 @@ export function CornerRoom({
     (f) => (friendsTried || f.id === lostId) && !shapes.figure(f.look),
   )?.id;
   if (lostNow !== lostId) setLostId(lostNow);
+  const lookLine = useLookLine(look, tried);
+  const room = useRef<HTMLDivElement>(null);
+  const [trying, tryAgain] = useTryAgain(shapesOf(look));
+  // “Try again” goes with its line, at a press or at a later try: the focus it had goes to the room.
+  const tryLook = useCallback((button: HTMLButtonElement | null) => {
+    if (!button) return;
+    return () => {
+      if (document.activeElement === button) room.current?.focus();
+    };
+  }, []);
+
   // Too little room for a friend’s line among the bar’s (large text): it takes the strip.
   const [cramped, setCramped] = useState(false);
-  if (cramped && !lostNow) setCramped(false);
+  if (cramped && !lostNow && lookLine !== 'lost') setCramped(false);
   const fitLine = useCallback((line: HTMLElement | null) => {
     if (!line) return;
     const sized = new ResizeObserver(() => {
@@ -1163,6 +1175,7 @@ export function CornerRoom({
         </div>
         <MessageIcon />
         <div
+          ref={room}
           className="corner__room"
           role="group"
           aria-label={`${whose} ${place.word}, seen from the corner. Tap the floor, or use the arrow keys, to walk.`}
@@ -1366,9 +1379,24 @@ export function CornerRoom({
               !lost &&
               !unread &&
               failed(cramped ? 'place__loading corner__failed' : 'corner__friend-lost', fitLine)}
+            {lookLine === 'lost' && !lost && (
+              <p
+                ref={fitLine}
+                className={cramped ? 'place__loading corner__failed' : 'corner__look-lost'}
+                role="alert"
+              >
+                {trying
+                  ? 'Trying again…'
+                  : 'Part of your look couldn’t be loaded. Check your connection.'}{' '}
+                <Button ref={tryLook} kind="plain" busy={trying} onClick={() => void tryAgain()}>
+                  Try again
+                </Button>
+              </p>
+            )}
             <p className="corner__said" role="status" aria-atomic={false}>
               {say || (
                 <>
+                  {lookLine === 'slow' && <span>Your look is still loading. </span>}
                   {lostRoom && <span>{lostRoom}</span>}
                   {lostRoom && noted && ' '}
                   {noted && (

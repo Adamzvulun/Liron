@@ -157,6 +157,59 @@ describe('Decline that isn’t answered yet, or ever', () => {
   });
 });
 
+describe('an invite answered “sent” while a Decline is out', () => {
+  const row = {
+    id: 'r1',
+    name: 'Asker',
+    email: 'asker@x.com',
+    learn: null,
+    created_at: '2027-03-01T10:00:00Z',
+  };
+  const refused = () =>
+    call(Promise.resolve({ data: null, error: { message: 'no such request' } }));
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ['done', ok],
+    ['refused as gone', refused],
+    ['lost, and gone from the list', lost],
+  ])('still says so when the Decline ends %s', async (_, end) => {
+    vi.useFakeTimers();
+    let sent: (r: Response) => void = () => {};
+    vi.stubGlobal('fetch', () => new Promise((done) => (sent = done)));
+    let rows = [row];
+    let finish: () => void = () => {};
+    const client = {
+      rpc: (fn: string) =>
+        fn === 'admin_requests'
+          ? ok(rows)
+          : call(new Promise<void>((done) => (finish = done)).then(end)),
+    } as never;
+    const draw = mount(Requests, { client });
+    type View = { onAccept: (id: string) => void; onDecline: (id: string) => void };
+    const view = () => draw().props as unknown as View;
+    const pass = async (ms = 0) => {
+      await vi.advanceTimersByTimeAsync(ms);
+      draw();
+    };
+    draw();
+    await pass();
+    view().onAccept('r1');
+    await pass(15_000);
+    view().onDecline('r1');
+    expect(html(draw())).toContain('Declining…');
+    sent(new Response(JSON.stringify({ already: false })));
+    await pass();
+    rows = [];
+    finish();
+    await pass();
+    expect(html(draw())).not.toContain('Declining…');
+    expect(html(draw())).toContain('Invite sent.');
+  });
+});
+
 describe('Mark as fixed', () => {
   const group = {
     message: 'The lantern broke',

@@ -51,3 +51,35 @@ describe('who hears that shapes are in', () => {
     expect([had.mock.calls.length, left.mock.calls.length]).toEqual([0, 0]);
   });
 });
+
+describe('a player’s try', () => {
+  it('is not lost in a load that was already failing (#1694)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const asked: { give: (data: unknown) => void; fail: (error: Error) => void }[] = [];
+    const source = vi.fn(
+      () => new Promise<unknown>((give, fail) => void asked.push({ give, fail })),
+    );
+    const store = shapeStore({ hat: source });
+    void store.load(['hat']);
+    let pressed: Promise<void> | undefined;
+    expect(() => (pressed = store.retry(['hat']))).not.toThrow();
+    expect(source).toHaveBeenCalledTimes(1);
+    asked[0]?.fail(new Error('down'));
+    await vi.waitFor(() => expect(source).toHaveBeenCalledTimes(2));
+    asked[1]?.give({});
+    await pressed;
+    expect(store.ready(['hat'])).toBe(true);
+    vi.restoreAllMocks();
+  });
+
+  it('is one request with nothing on its way', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const source = vi.fn(() => Promise.reject(new Error('down')));
+    const store = shapeStore({ hat: source });
+    let pressed: Promise<void> | undefined;
+    expect(() => (pressed = store.retry(['hat']))).not.toThrow();
+    await pressed;
+    expect(source).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
+  });
+});

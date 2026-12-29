@@ -878,6 +878,7 @@ export function CornerDecorate({
                     ))}
                   </ul>
                 )}
+                {d.tray.length > 0 && d.unoffered && <p className="deco__empty">{d.unoffered}</p>}
               </div>
             </Panel>
           </div>
