@@ -88,7 +88,9 @@ export function PlayerList({
         />
       </label>
       {/* Always there, so a screen reader hears it fill. */}
-      <p role="status">{said}</p>
+      <p role="status" className="admin-players__said">
+        {said}
+      </p>
       {shown.length === 0 ? (
         <p>{state.length === 0 ? 'No players yet.' : 'No player matches that.'}</p>
       ) : (

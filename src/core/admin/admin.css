@@ -853,6 +853,11 @@
   display: none;
 }
 
+/* The status line stands ready, and takes no room until it says something. */
+.admin-players__said:empty {
+  margin: 0;
+}
+
 @media (min-width: 900px) {
   .admin-players__cards {
     display: none;
