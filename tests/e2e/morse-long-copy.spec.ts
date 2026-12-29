@@ -44,6 +44,9 @@ test.describe('The Long Copy in the Codebook (#509)', () => {
     const right = Number((await summary.innerText())[0]);
     const answers = page.getByRole('listitem').filter({ hasText: 'You said' });
     await expect(answers).toHaveCount(3);
+    // Each question stands apart from the next (#1413).
+    const [first, second] = await Promise.all([0, 1].map((i) => answers.nth(i).boundingBox()));
+    expect((second?.y ?? 0) - (first?.y ?? 0) - (first?.height ?? 0)).toBeGreaterThanOrEqual(8);
     await expect(answers.filter({ hasText: '✓ Right.' })).toHaveCount(right);
     await expect(answers.filter({ hasText: '✕ It was' })).toHaveCount(3 - right);
     await expect.poll(() => calls.filter((c) => c.rpc === 'record_result').length).toBe(1);

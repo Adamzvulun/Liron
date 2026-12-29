@@ -288,6 +288,130 @@ test('a save that fails while you key says so, doesn’t push the key, and Try a
   expect.soft(await stand(), 'once it is saved').toEqual(before);
 });
 
+// Sideways the desk holds its height from the first press, so a message had no room (#1737).
+test('sideways, a save that fails while you key says so in sight, with Try again, and moves nothing', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
+  // The lamp passed, so that the Far Station is open too.
+  await signedIn(page, [], [], { ...beginner, rankTrials: ['lamp-signal'] });
+  const alert = page.getByRole('alert');
+  const tryAgain = button(page, 'Try again');
+  const startOver = button(page, 'Start over');
+  const SAVE = '**/rest/v1/rpc/save_session_on';
+  const stand = async () => ({
+    key: await key(page).boundingBox(),
+    startOver: await startOver.boundingBox(),
+    done: await done(page).boundingBox(),
+  });
+  const sideways = [
+    // The narrowest with the message in the top row.
+    [640, 360],
+    [667, 375],
+    [844, 390],
+    [932, 430],
+  ] as const;
+  for (const [width, height] of sideways) {
+    await test.step(`${width}x${height}`, async () => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/signal-tower?open=sending');
+      await button(page, 'Sit at the key').click();
+      await expect(letter(page)).toBeVisible();
+      // The save of the first drill is slow, and then fails: you are keying the next one by then.
+      let fail: (() => Promise<void>) | undefined;
+      await page.route(SAVE, (route) => {
+        fail = () => route.fulfill({ status: 500, json: { message: 'down' } });
+      });
+      await pastDoubleTap(page);
+      await key(page).tap();
+      await done(page).click();
+      const another = button(page, 'Key another');
+      await expect(another).toBeVisible();
+      await pastDoubleTap(page);
+      await another.click();
+      await expect(letter(page)).toBeVisible();
+      await pastDoubleTap(page);
+      await key(page).tap();
+      await expect(done(page)).toBeEnabled();
+      const before = await stand();
+      await expect(alert).toHaveCount(0);
+      await expect.poll(() => !!fail, { message: 'the save was sent' }).toBe(true);
+      await fail?.();
+      await expect(alert).toContainText('Not saved yet.');
+      const seen = () =>
+        hidden({ ...desk(page), 'Start over': startOver, message: alert, 'Try again': tryAgain });
+      expect.soft(await settled(page, seen), `${width}x${height}, not saved`).toEqual([]);
+      expect.soft(await stand(), `${width}x${height}, as the message comes`).toEqual(before);
+      // With larger text it doesn't stand off the top of the page, where no scroll goes (168.75%
+      // is where a wide row once took it there; at 225%, 200% text, it is under the desk).
+      for (const size of ['168.75%', '225%']) {
+        const large = await page.addStyleTag({
+          content: `:root { font-size: ${size} !important }`,
+        });
+        const top = await page.locator('.not-saved').evaluate((el) => {
+          return el.getBoundingClientRect().top + scrollY;
+        });
+        expect.soft(top, `${width}x${height}, at ${size}`).toBeGreaterThanOrEqual(0);
+        await large.evaluate((el) => (el as Element).remove());
+        await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+      }
+      // It gets through while you key.
+      await page.unroute(SAVE);
+      await tryAgain.tap();
+      const saved = page.getByText('It’s saved now.');
+      await expect(saved).toBeVisible();
+      expect
+        .soft(
+          await settled(page, () => hidden({ ...desk(page), 'saved line': saved })),
+          `${width}x${height}, saved`,
+        )
+        .toEqual([]);
+      expect.soft(await stand(), `${width}x${height}, once it is saved`).toEqual(before);
+    });
+  }
+
+  // The Radio Room's words are in the top row: there the message stays under the desk, and the
+  // text gives its second row to it (one already up when the turn begins). Low screens, with the browser's bars.
+  await page.route(SAVE, (route) => route.fulfill({ status: 500, json: { message: 'down' } }));
+  await page.setViewportSize({ width: 667, height: 331 });
+  await page.goto('/signal-tower?open=far');
+  const turn = async () => {
+    await page.getByLabel('Their call').fill('X');
+    await button(page, 'Over').click();
+    await expect(letter(page)).toBeVisible();
+  };
+  const press = async () => {
+    await pastDoubleTap(page);
+    await key(page).tap();
+    await done(page).click();
+  };
+  // A first contact with nothing right: its save fails.
+  await button(page, 'Tune in').click();
+  await turn();
+  await press();
+  await expect(page.getByText('AGN?')).toBeVisible();
+  await press();
+  for (const field of ['Signal report (RST)', 'Their name', 'Their town (QTH)'])
+    await page.getByLabel(field).fill('X');
+  await button(page, 'Over').click();
+  await press();
+  await press();
+  await page.getByRole('radio', { name: 'KN' }).check();
+  await button(page, 'Over').click();
+  await expect(alert).toContainText('Not saved yet.');
+  await page.locator('.send__result').getByRole('button', { name: 'Try again' }).click();
+  await turn();
+  for (const [width, height] of [
+    [667, 331],
+    [844, 340],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+    const seen = () => hidden({ ...desk(page), message: alert, 'Try again': tryAgain });
+    expect.soft(await settled(page, seen), `Far Station ${width}x${height}`).toEqual([]);
+  }
+});
+
 // Where there is no Hear it, nothing is under the middle of the key (#1598, reached the live site).
 // A finger, not a mouse: a phone gives a tap near a button to that button.
 test('on the wire, a tap just under the middle of the key keeps your line and sends nothing', async ({

@@ -42,6 +42,8 @@ import { Button } from '../../../core/ui/Button.tsx';
 import { spaceIsForButton } from '../../../core/ui/spaceKey.ts';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { useAfresh } from '../../../core/road/roadHere.ts';
+import { guardTap } from '../../../core/player/useDialogFocus.ts';
+import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
 
 // The telegraph table (#35, #36, #37): key a short text with the space bar or the brass key,
 // hear it as you key, watch the tower read it, then see how clean your fist is.
@@ -93,6 +95,11 @@ export function SendDrill({
   const [saveFailed, setSaveFailed] = useState(false);
   const [stage, setStage] = useState<Stage>({ kind: start === 'lamp' ? 'lamp-intro' : 'intro' });
   const audio = useDeskAudio();
+  // The door to the next screen goes with the old one: a keyboard’s focus goes to its heading.
+  useEffect(() => {
+    if (stage.kind !== 'intro' && stage.kind !== 'lamp-intro') return;
+    if (isLost(document.activeElement)) moveFocus(document.querySelector('section.lesson h2'));
+  }, [stage.kind]);
 
   useEffect(() => {
     let live = true;
@@ -132,6 +139,11 @@ export function SendDrill({
     if (afresh()) return;
     void audio()?.tone.unlock();
     setStage({ kind: 'keying', text: lampText(), lamp: true });
+  };
+  // A double tap on a way between practice and the trial presses nothing on the screen it opens.
+  const show = (kind: 'intro' | 'lamp-intro') => {
+    guardTap();
+    setStage({ kind });
   };
   const finishLamp = (text: string, decoded: Decoded, seconds: number) => {
     const result = lampResult(text, decoded);
@@ -205,7 +217,7 @@ export function SendDrill({
             </Button>
           )}
           {lampReady && (
-            <Button kind="plain" onClick={() => setStage({ kind: 'lamp-intro' })}>
+            <Button kind="plain" onClick={() => show('lamp-intro')}>
               {lampPassed(progress) ? 'The Lamp Signal · passed' : 'Trial · The Lamp Signal'}
             </Button>
           )}
@@ -221,7 +233,7 @@ export function SendDrill({
           ready={lampReady}
           passed={lampPassed(progress)}
           onBegin={beginLamp}
-          onPractice={() => setStage({ kind: 'intro' })}
+          onPractice={() => show('intro')}
         />
       )}
       {stage.kind === 'keying' && (
@@ -241,11 +253,7 @@ export function SendDrill({
         <Result stage={stage} onAgain={stage.words === undefined ? begin : beginWords} />
       )}
       {stage.kind === 'lamp-result' && (
-        <LampResultCard
-          stage={stage}
-          onAgain={beginLamp}
-          onPractice={() => setStage({ kind: 'intro' })}
-        />
+        <LampResultCard stage={stage} onAgain={beginLamp} onPractice={() => show('intro')} />
       )}
     </section>
   );
