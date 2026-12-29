@@ -39,10 +39,18 @@ export function shapeStore(sources: Sources) {
   const loaded = new Map<string, unknown>();
   const pending = new Map<string, Promise<void>>();
   const waiting = new Set<() => void>();
+  const failed = new Set<string>();
+  const failing = new Set<(key: string) => void>();
   // A piece with no file has nothing to wait for.
   const wanted = (keys: string[]) =>
     keys.filter((k) => Object.hasOwn(sources, k) && !loaded.has(k));
-  return {
+  const store = {
+    /** A player’s try. One that only joined a load then failing asks once more after it. */
+    async retry(keys: string[]): Promise<void> {
+      const joined = wanted(keys).some((k) => pending.has(k));
+      await store.load(keys);
+      if (joined) await store.load(keys);
+    },
     ready: (keys: string[]) => wanted(keys).length === 0,
     /**
      * Calls once all of these are in, whoever asked for them; never if they are already. In the
@@ -57,6 +65,14 @@ export function shapeStore(sources: Sources) {
       };
       if (wanted(keys).length) waiting.add(check);
       return () => void waiting.delete(check);
+    },
+    /** One of these has failed and isn’t here yet, though it may be on its way again. */
+    missing: (keys: string[]) => wanted(keys).some((k) => failed.has(k)),
+    /** Calls as one of these fails, others still loading or not. Returns how to stop. */
+    whenFailed(keys: string[], call: () => void): () => void {
+      const check = (key: string) => keys.includes(key) && call();
+      failing.add(check);
+      return () => void failing.delete(check);
     },
     /** A loaded piece, for `paintPet`, which needs no body. */
     piece: (id: string) => loaded.get(id) as Piece | undefined,
@@ -75,6 +91,8 @@ export function shapeStore(sources: Sources) {
               .catch((error: unknown) => {
                 console.error(`Waymark: the figure’s ${key} did not load`, error);
                 reportError(error);
+                failed.add(key);
+                failing.forEach((check) => check(key));
               })
               .finally(() => pending.delete(key));
             pending.set(key, going);
@@ -98,6 +116,7 @@ export function shapeStore(sources: Sources) {
       };
     },
   };
+  return store;
 }
 
 export const shapes = shapeStore(SOURCES);
@@ -114,6 +133,8 @@ export function useShapes(needs: string[]): boolean {
   const key = needs.join(' ');
   // A new object each time, so the same key tried again still draws again.
   const [tried, setTried] = useState({ key: '' });
+  // Draws again as one fails, so `shapes.missing` is read: `tried` waits for them all.
+  const [, setFails] = useState(0);
 
   useEffect(() => {
     let here = true;
@@ -122,6 +143,7 @@ export function useShapes(needs: string[]): boolean {
     const keys = key.split(' ');
     // What another brought in is drawn at once, not at this one’s own next try.
     const stop = shapes.whenHere(keys, () => setTried({ key }));
+    const unheard = shapes.whenFailed(keys, () => setFails((n) => n + 1));
     const go = () =>
       void shapes.load(keys).then(() => {
         if (!here) return;
@@ -134,9 +156,26 @@ export function useShapes(needs: string[]): boolean {
     return () => {
       here = false;
       stop();
+      unheard();
       clearTimeout(timer);
     };
   }, [key]);
 
   return shapes.ready(needs) || tried.key === key;
+}
+
+/**
+ * “Try again”: true while the press is being answered, so it can be said. Only of the pieces it
+ * was pressed for: another that fails meanwhile can be pressed for itself.
+ */
+export function useTryAgain(needs: string[]) {
+  const [pressed, setPressed] = useState<string[]>();
+  const trying = !!pressed && needs.every((k) => pressed.includes(k) || !shapes.missing([k]));
+  const tryAgain = async () => {
+    setPressed(needs);
+    await shapes.retry(needs);
+    // A later press says so itself.
+    setPressed((now) => (now === needs ? undefined : now));
+  };
+  return [trying, tryAgain] as const;
 }

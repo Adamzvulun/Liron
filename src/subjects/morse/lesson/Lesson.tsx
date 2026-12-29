@@ -151,7 +151,7 @@ export function KochLesson({ api, onTest }: { api: SubjectApi; onTest?: () => vo
   };
 
   return (
-    <section className="lesson" aria-label={`Koch lesson ${lessonNo}`}>
+    <section className="lesson" aria-label={`Lesson ${lessonNo}`}>
       <header className="lesson__top">
         <span className="lesson__badge">Lesson {lessonNo}</span>
         <span className="lesson__letters" aria-label="Letters you have">

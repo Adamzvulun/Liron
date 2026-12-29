@@ -54,4 +54,4 @@ Adam said yes (2026-12-26) to sending each recording without another press once 
 
 - **The choice** is `profiles.send_recordings`: null (not asked), true or false. The question comes on a Say it card at the coffee corner, after a take; Settings has a switch. An answer is written only over the one its page had seen, counted in `send_recordings_turn`: a yes that finds a newer answer is not saved, and a no tries again (#1861).
 - **After a yes,** each take on a Say it card goes to Groq when recording stops. The choice is read from the profile before each such send; if it can't be read or saved, nothing is sent.
-- **Still a press:** a Say it recording after a no, the echo well's "What would they hear?" whatever the choice, the inn's "Say your line" and a song's "Sing it". Meeting a phrase and the word lessons send nothing.
+- **Still a press:** a Say it recording after a no, the echo well's "What would they hear?" whatever the choice, the inn's "Say your line" and a song's "Sing it". Since #1793 meeting a phrase works as a Say it card does, question included, and a take with no sound in it is never sent. The word lessons send nothing.

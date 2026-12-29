@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Db } from '../../../core/auth/db.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { Button } from '../../../core/ui/Button.tsx';
+import { ContractPaid } from '../../../core/player/ContractPaid.tsx';
 import { latinToHebrew } from '../phrases/hebrew.ts';
 import { normalizeArabic } from '../phrases/understood.ts';
 import {
@@ -92,6 +93,10 @@ export function Karaoke({
   const [kept, setKept] = useState<ReadonlySet<number>>(new Set());
   const [nudgeError, setNudgeError] = useState(false);
   const [keepError, setKeepError] = useState(false);
+  // The line whose keeping was saved last: a contract that save paid is said beside it.
+  const [saidAt, setSaidAt] = useState<number | null>(null);
+  // Lines pressed on this visit: each keeps room for what its save may say (song.css).
+  const [pressed, setPressed] = useState<ReadonlySet<number>>(new Set());
   const [keeping, setKeeping] = useState(false);
   /** `song-open` waits for the first kept line: a save of its own would count as a session with no learning. */
   const openSent = useRef(false);
@@ -336,11 +341,13 @@ export function Karaoke({
   const keep = async (line: number) => {
     setKeepError(false);
     setKeeping(true);
+    setPressed((p) => new Set([...p, line]));
     const { data, error } = await db.rpc('keep_song_line', { p_video: video, p_line: line });
     setKeeping(false);
     if (error) return setKeepError(true);
     setKept((k) => new Set([...k, line]));
     if (data !== true) return; // already kept: it counts once
+    setSaidAt(line);
     const events = [
       ...(openSent.current ? [] : [{ kind: 'song-open' }]),
       { kind: 'song-line-kept' },
@@ -639,14 +646,17 @@ export function Karaoke({
                   )}
                   {e && !hideEnglish && <p className="song__en">{e.en}</p>}
                   {song && (
-                    <button
-                      type="button"
-                      className="song__link"
-                      disabled={keeping || kept.has(i) || kept.size >= KEEP_MAX}
-                      onClick={() => void keep(i)}
-                    >
-                      {kept.has(i) ? 'Kept' : 'Keep this line'}
-                    </button>
+                    <div className={`song__keep${pressed.has(i) ? ' is-pressed' : ''}`}>
+                      <button
+                        type="button"
+                        className="song__link"
+                        disabled={keeping || kept.has(i) || kept.size >= KEEP_MAX}
+                        onClick={() => void keep(i)}
+                      >
+                        {kept.has(i) ? 'Kept' : 'Keep this line'}
+                      </button>
+                      {saidAt === i && <ContractPaid />}
+                    </div>
                   )}
                   {here >= 0 && words[here] && (
                     <div

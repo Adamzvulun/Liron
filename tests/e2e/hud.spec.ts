@@ -153,7 +153,7 @@ test("the Notice Board lists today's contracts; the HUD says how many are done (
     true,
   );
   const run = quests.getByRole('link', { name: /Signal Tower contract/ });
-  await expect(run).toContainText('Pass a Koch run at 90%');
+  await expect(run).toContainText('Copy a run of letters at 90%');
   await expect(run).toContainText('0/1');
   await expect(run).toContainText('20 gold');
   // The habit contract's place is this board: it shows its count and is no link (#1414).

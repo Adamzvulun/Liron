@@ -135,3 +135,152 @@ test(
       });
   },
 );
+
+// The leftovers of a look that didn’t come (#1694), with its line up.
+test(
+  'a lost look’s “Try again” keeps its ring off the words, the keyboard’s place and the report button clear',
+  { tag: '@phone' },
+  async ({ page, hasTouch }) => {
+    // A piece’s file fails until `mend`, then waits to be let through.
+    const broken = async (piece: string) => {
+      let down = true;
+      let release = () => {};
+      let held = Promise.resolve();
+      await page.route(`**/assets/${piece}-*.json`, async (route) => {
+        if (down) return route.abort();
+        await held;
+        await route.fallback();
+      });
+      return {
+        fail: () => (down = true),
+        mend: () => {
+          held = new Promise<void>((done) => (release = done));
+          down = false;
+        },
+        release: () => release(),
+      };
+    };
+    const kufi = await broken('kufi');
+    const staff = await broken('staff');
+    await signedIn(page, [], [], undefined, [], {
+      avatar: { build: 'average', gear: { head: 'kufi' } },
+      owned: ['kufi'],
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/house');
+    const line = page.getByRole('alert').filter({ hasText: 'Part of your look' });
+    await expect(line).toBeVisible();
+
+    // How far the words end from the button: along their line, or above it. The ring reaches 6px.
+    const gap = await line.evaluate((p) => {
+      const words = p.firstChild as Text;
+      const end = document.createRange();
+      const at = words.data.trimEnd().length;
+      end.setStart(words, at - 1);
+      end.setEnd(words, at);
+      const dot = end.getBoundingClientRect();
+      const button = (p.querySelector('button') as HTMLElement).getBoundingClientRect();
+      return Math.max(button.left - dot.right, button.top - dot.bottom);
+    });
+    expect(gap).toBeGreaterThanOrEqual(6);
+
+    await page.setViewportSize({ width: 320, height: 568 });
+    await doubled(page);
+    const edges = async (role: 'link' | 'button', name: string) => {
+      const box = await page.getByRole(role, { name }).boundingBox();
+      return { left: box?.x ?? NaN, right: (box?.x ?? NaN) + (box?.width ?? NaN) };
+    };
+    const back = await edges('link', '← Back to the square');
+    const report = await edges('button', 'Report a problem or send an idea');
+    expect(back.right).toBeLessThanOrEqual(report.left);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const panel = page.getByRole('dialog', { name: 'Wardrobe' });
+    const again = panel.getByRole('button', { name: 'Try again' });
+    const said = panel.locator('.wardrobe__status');
+    // The address opens the Wardrobe on arrival only, and presses are not taken while it opens.
+    const arrive = async () => {
+      await page.goto('/house#wardrobe');
+      await page.reload();
+      await expect(again).toBeVisible();
+      await expect(page.locator('.room-panel--opening')).toHaveCount(0);
+    };
+    const press = () => (hasTouch ? again.tap() : again.click());
+    const bags = panel.getByRole('group', { name: 'Back', exact: true });
+    const scrolled = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('*')].reduce((sum, el) => sum + el.scrollTop, 0),
+      );
+
+    // By pointer: you scroll on while it loads, and stay where you are.
+    await arrive();
+    kufi.mend();
+    await press();
+    await expect(said).toContainText('Trying again…');
+    await bags.scrollIntoViewIfNeeded();
+    const there = await scrolled();
+    expect(there).toBeGreaterThan(0);
+    kufi.release();
+    await expect(again).toHaveCount(0);
+    expect(await scrolled()).toBe(there);
+    await expect(panel.getByRole('radio', { name: 'Average' })).not.toBeFocused();
+
+    // Another piece picked while one is being tried: the line stays, and the new one can be tried.
+    kufi.fail();
+    await arrive();
+    kufi.mend();
+    await press();
+    await panel.locator('label', { hasText: 'Courier satchel' }).click();
+    await expect(said).toContainText('Trying again…');
+    await panel.locator('label', { hasText: 'Walking staff' }).click();
+    await expect(said).toContainText('couldn’t be loaded');
+    await expect(again).not.toHaveAttribute('aria-busy', 'true');
+    kufi.release();
+
+    // By keyboard: it keeps its place, and a scroll made meanwhile stays.
+    kufi.fail();
+    await arrive();
+    const tryByKeyboard = async (file: typeof kufi, meanwhile?: () => Promise<void>) => {
+      await again.focus();
+      file.mend();
+      await page.keyboard.press('Enter');
+      await expect(panel).toContainText('Trying again…');
+      await meanwhile?.();
+      const at = await scrolled();
+      file.release();
+      await expect(again).toHaveCount(0);
+      return at;
+    };
+    const at = await tryByKeyboard(kufi, () => bags.scrollIntoViewIfNeeded());
+    await expect(panel.getByRole('radio', { name: 'Average' })).toBeFocused();
+    // The app scrolls a frame after the focus: that frame has its turn first.
+    await page.evaluate(() => new Promise(requestAnimationFrame));
+    expect(await scrolled()).toBe(at);
+    // With no scroll meanwhile, the choice it lands on is in sight, clear of the mirror: from
+    // among the gear, and from the very bottom, where the shorter line moves the scroll itself.
+    const toEnd = () =>
+      page.evaluate(() => {
+        for (const el of document.querySelectorAll('.room-panel, .room-panel *'))
+          el.scrollTop = el.scrollHeight;
+      });
+    for (const to of [() => bags.scrollIntoViewIfNeeded(), toEnd]) {
+      kufi.fail();
+      await arrive();
+      await to();
+      await tryByKeyboard(kufi);
+      const choice = panel.getByRole('radio', { name: 'Average' });
+      await expect(choice).toBeFocused();
+      const inSight = () =>
+        choice.evaluate((radio) => {
+          const r = radio.getBoundingClientRect();
+          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return !!radio.closest('label')?.contains(hit);
+        });
+      await expect.poll(inSight).toBe(true);
+    }
+    // With a change to save, the keyboard lands on Save.
+    await panel.locator('label', { hasText: 'Walking staff' }).click();
+    await tryByKeyboard(staff);
+    await expect(panel.getByRole('button', { name: 'Save my look' })).toBeFocused();
+  },
+);

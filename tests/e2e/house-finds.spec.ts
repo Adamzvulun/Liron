@@ -365,3 +365,57 @@ test('J: Enter held on “Store the chair” does it once (#1458)', async ({ pag
   await expect(button(page, 'Pick up the chair')).toBeVisible();
   await expect(piece(page, 'home-chair')).toHaveCount(0);
 });
+
+// Group 3: it is on the live site (2.8.0's notes, “Known, and left”).
+test('a piece of your look that is slow or fails to load is said in the room, and tried again (#1694)', async ({
+  page,
+}) => {
+  await page.clock.install();
+  await signedIn(page, [], [], null, [], {
+    owned: ['tarboosh'],
+    avatar: { build: 'average', gear: { torso: 'tunic', head: 'tarboosh' } },
+  });
+  // The hat's file: held, then failing, then there.
+  let hat: 'held' | 'down' | 'up' = 'held';
+  let asked = 0;
+  let fail = () => {};
+  const failed = new Promise<void>((done) => (fail = done));
+  await page.route('**/assets/tarboosh*.json', async (route) => {
+    asked += 1;
+    if (hat === 'up') return route.fallback();
+    if (hat === 'held') await failed;
+    await route.abort();
+  });
+  await page.goto('/house');
+  await expect(button(page, 'In this room')).toBeVisible();
+  const line = (words: RegExp) =>
+    page.getByRole('status').or(page.getByRole('alert')).filter({ hasText: words });
+  const slow =
+    /your (look|figure)\b.*\b(still|loading)|\b(still|loading)\b.*\byour (look|figure)\b/i;
+  await expect.soft(line(slow), 'while the hat is on its way').toBeVisible();
+  hat = 'down';
+  fail();
+  const lost = /\b(look|figure)\b.*couldn’t (be )?load/i;
+  await expect(line(lost)).toBeVisible();
+  await expect(line(slow)).toHaveCount(0);
+  const again = page.getByRole('button', { name: /try again/i });
+  await expect(again).toBeVisible();
+  const figure = page.locator('.corner__scene g[data-facing]:not([data-friend])');
+  await expect(figure.locator('[data-part="legL"]')).toBeAttached();
+  const hatless = await figure.innerHTML();
+  // The page's own next try waits for a clock that stands still: only the button asks now.
+  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+  let before = asked;
+  await again.click();
+  await expect.poll(() => asked).toBeGreaterThan(before);
+  await expect(line(lost)).toBeVisible();
+  hat = 'up';
+  before = asked;
+  await again.press('Enter');
+  await expect.poll(() => asked).toBeGreaterThan(before);
+  await expect(line(lost)).toHaveCount(0);
+  await expect(again).toHaveCount(0);
+  await expect.poll(() => figure.innerHTML()).not.toBe(hatless);
+  // The keyboard isn't dropped with the button.
+  await expect(page.locator('body')).not.toBeFocused();
+});

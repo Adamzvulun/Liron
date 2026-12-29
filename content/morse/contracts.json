@@ -12,7 +12,7 @@
         "kind": "run-90",
         "target": 1,
         "gold": 20,
-        "text": "Pass a Koch run at 90%"
+        "text": "Copy a run of letters at 90%"
       }
     },
     {
@@ -24,7 +24,7 @@
         "kind": "run",
         "target": 3,
         "gold": 15,
-        "text": "Finish 3 Koch runs"
+        "text": "Finish 3 runs of letters"
       }
     },
     {
@@ -189,7 +189,7 @@
         "kind": "run-90",
         "target": 3,
         "gold": 35,
-        "text": "Pass 3 Koch runs at 90%",
+        "text": "Copy 3 runs of letters at 90%",
         "requires": "trial-forty-winters",
         "tier": 1
       }

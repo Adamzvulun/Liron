@@ -3,7 +3,7 @@ import type { SubjectApi } from '../../../core/subject.ts';
 import { parseProgress, unlockedChars, type MorseProgress } from '../lesson/progress.ts';
 import { scoreCopy, type RunScore } from '../lesson/score.ts';
 import { readAsked } from './asked.ts';
-import { decode, START_DIT_MS, wpmFor, type Decoded, type Mark } from './decoder.ts';
+import { decode, shownWpm, START_DIT_MS, wpmFor, type Decoded, type Mark } from './decoder.ts';
 import { analyseFist, STEADY, type Fist, type Measure } from './fist.ts';
 import {
   applyDrill,
@@ -13,6 +13,7 @@ import {
   WORD_DRILL,
   wordDrillText,
   xpForDrill,
+  savedDit,
 } from './drill.ts';
 import {
   applyLamp,
@@ -41,6 +42,8 @@ import { Button } from '../../../core/ui/Button.tsx';
 import { spaceIsForButton } from '../../../core/ui/spaceKey.ts';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { useAfresh } from '../../../core/road/roadHere.ts';
+import { guardTap } from '../../../core/player/useDialogFocus.ts';
+import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
 
 // The telegraph table (#35, #36, #37): key a short text with the space bar or the brass key,
 // hear it as you key, watch the tower read it, then see how clean your fist is.
@@ -92,6 +95,11 @@ export function SendDrill({
   const [saveFailed, setSaveFailed] = useState(false);
   const [stage, setStage] = useState<Stage>({ kind: start === 'lamp' ? 'lamp-intro' : 'intro' });
   const audio = useDeskAudio();
+  // The door to the next screen goes with the old one: a keyboard’s focus goes to its heading.
+  useEffect(() => {
+    if (stage.kind !== 'intro' && stage.kind !== 'lamp-intro') return;
+    if (isLost(document.activeElement)) moveFocus(document.querySelector('section.lesson h2'));
+  }, [stage.kind]);
 
   useEffect(() => {
     let live = true;
@@ -131,6 +139,11 @@ export function SendDrill({
     if (afresh()) return;
     void audio()?.tone.unlock();
     setStage({ kind: 'keying', text: lampText(), lamp: true });
+  };
+  // A double tap on a way between practice and the trial presses nothing on the screen it opens.
+  const show = (kind: 'intro' | 'lamp-intro') => {
+    guardTap();
+    setStage({ kind });
   };
   const finishLamp = (text: string, decoded: Decoded, seconds: number) => {
     const result = lampResult(text, decoded);
@@ -204,7 +217,7 @@ export function SendDrill({
             </Button>
           )}
           {lampReady && (
-            <Button kind="plain" onClick={() => setStage({ kind: 'lamp-intro' })}>
+            <Button kind="plain" onClick={() => show('lamp-intro')}>
               {lampPassed(progress) ? 'The Lamp Signal · passed' : 'Trial · The Lamp Signal'}
             </Button>
           )}
@@ -220,7 +233,7 @@ export function SendDrill({
           ready={lampReady}
           passed={lampPassed(progress)}
           onBegin={beginLamp}
-          onPractice={() => setStage({ kind: 'intro' })}
+          onPractice={() => show('intro')}
         />
       )}
       {stage.kind === 'keying' && (
@@ -240,11 +253,7 @@ export function SendDrill({
         <Result stage={stage} onAgain={stage.words === undefined ? begin : beginWords} />
       )}
       {stage.kind === 'lamp-result' && (
-        <LampResultCard
-          stage={stage}
-          onAgain={beginLamp}
-          onPractice={() => setStage({ kind: 'intro' })}
-        />
+        <LampResultCard stage={stage} onAgain={beginLamp} onPractice={() => show('intro')} />
       )}
     </section>
   );
@@ -716,7 +725,7 @@ function Gauge({ label, m, unit }: { label: string; m?: Measure; unit: string })
   );
 }
 
-function Result({
+export function Result({
   stage,
   onAgain,
 }: {
@@ -735,7 +744,7 @@ function Result({
             {words} of {text.split(' ').length} words ·{' '}
           </>
         )}
-        {score.right} of {score.played} letters read right · {fist.wpm} wpm
+        {score.right} of {score.played} letters read right · {shownWpm(savedDit(decoded.ditMs))} wpm
       </p>
       <dl className="send__compare">
         <div>
@@ -803,7 +812,7 @@ function LampIntro({
         The beacon’s lamp has a shutter, and a keyer works it by hand. Send {LAMP_WORDS} common
         words with the straight key.
         {!replay &&
-          ` The tower must read ${LAMP_PASS} of them, and your keying must be ${Math.round(1200 / KEYER_DIT_MS)} wpm or faster.`}
+          ` The tower must read ${LAMP_PASS} of them, and your keying must be ${shownWpm(KEYER_DIT_MS)} wpm or faster.`}
       </p>
       {passed && !replay && (
         <p className="lesson__note">Passed. You can send it again for practice.</p>
@@ -871,7 +880,7 @@ function LampResultCard({
           ? 'The lamp speaks for you'
           : !result.read
             ? `The tower needs ${LAMP_PASS} words`
-            : `Faster: ${Math.round(1200 / KEYER_DIT_MS)} wpm`}
+            : `Faster: ${shownWpm(KEYER_DIT_MS)} wpm`}
       </h2>
       {sent}
       <p className="lesson__note round-xp">+{xp} XP</p>

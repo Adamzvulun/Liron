@@ -281,12 +281,18 @@
   pointer-events: auto;
 }
 
-/* A friend’s figure that didn’t come: it can be pressed. Past this it
+/* A friend’s figure, or part of your look, that didn’t come: it can be pressed. Past this it
    takes the strip under the room (CornerRoom.tsx). */
-.corner__bar .corner__friend-lost {
+.corner__bar :is(.corner__friend-lost, .corner__look-lost) {
   max-height: 30cqh;
   overflow: hidden;
   pointer-events: auto;
+}
+
+/* By keyboard the button’s ring reaches 6px out: it stays off the line’s words. */
+.corner__failed .btn,
+.corner__bar :is(.corner__friend-lost, .corner__look-lost) .btn {
+  margin: var(--space-1) 0 0 var(--space-1);
 }
 
 .corner__slot {
@@ -526,9 +532,13 @@
   }
 }
 
-.corner:has(.corner__failed, :where(.corner__foot--upright) > .first-visit)
-  :is(.corner__ways, .corner__things > .btn) {
+.corner:has(.corner__failed, :where(.corner__foot--upright) > .first-visit) .corner__things > .btn {
   max-width: calc(100% - 24px);
+}
+
+/* Up here the way back stops short of the report button (#1694): large text wraps in it. */
+.corner:has(.corner__failed, :where(.corner__foot--upright) > .first-visit) .corner__ways {
+  max-width: calc(100% - 80px);
 }
 
 /* As in the halls: on a phone the title is left to screen readers, and the way back names the

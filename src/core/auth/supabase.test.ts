@@ -58,7 +58,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  await db.auth.stopAutoRefresh();
+  await db?.auth.stopAutoRefresh();
   vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
@@ -143,6 +143,33 @@ describe('an emailed link', () => {
     const { data } = await db.auth.getSession();
     expect(data.session?.access_token).toBe(jwt('adam'));
     expect(stored.get(NAME)).toContain(jwt('adam'));
+  });
+
+  // auth-js leaves the link in history: Back and a reload open it again (#1797).
+  it('asks no more when its history entry is met again after the password is set', async () => {
+    const hash = `#access_token=${jwt('adam')}&refresh_token=r&type=recovery`;
+    let state: unknown = null;
+    vi.stubGlobal('window', {
+      location: { hash },
+      history: {
+        get state() {
+          return state;
+        },
+        replaceState: (next: unknown) => void (state = next),
+      },
+    });
+    const opened = async () => {
+      vi.resetModules();
+      return (await import('./supabase.ts')).openedByLink;
+    };
+    vi.stubEnv('VITE_SUPABASE_URL', ''); // no client: only the address is read here
+    expect(await opened()).toBe(jwt('adam'));
+    expect(await opened()).toBe(jwt('adam')); // reloaded before anything was saved
+    stored.set('waymark-wants-password:adam', 'done');
+    expect(await opened()).toBe('');
+    state = null; // a new link, on an entry of its own
+    expect(await opened()).toBe(jwt('adam'));
+    expect(stored.has('waymark-wants-password:adam')).toBe(false);
   });
 });
 

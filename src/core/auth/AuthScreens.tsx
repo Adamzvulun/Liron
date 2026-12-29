@@ -12,7 +12,8 @@ import { workElsewhere } from '../staleTab.ts';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { isAuthApiError, isAuthRetryableFetchError } from '@supabase/auth-js';
-import { endKept, savePassword, signedInId } from './accounts.ts';
+import { passwordTyped, savePassword, signOutHere, signedInId } from './accounts.ts';
+import { isPageAccount, pageOwner } from './pageAccount.ts';
 import { EXPIRED, forgetGateLinkError, gateLinkError } from './linkError.ts';
 import { settings, supabase, waitingBehind } from './supabase.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
@@ -309,7 +310,7 @@ export function LoginScreen() {
       password,
     });
     setBusy(false);
-    if (!error) return endKept(data.user.id);
+    if (!error) return passwordTyped(data.user.id);
     // Only a refused login means a wrong password; offline or a busy server isn't the player's
     // fault, and shouldn't send them to reset it (review, 2026-11-15).
     setMessage({ kind: 'error', text: signInRefused(error) });
@@ -416,6 +417,17 @@ export function SetPasswordScreen({ email, onDone }: { email?: string; onDone: (
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Rounds kept on this device wait for the account (#1698): leaving here gives no warning.
+  function signOut() {
+    // Another tab may have put someone else on the device: then this page starts afresh (#1142).
+    const here = signedInId();
+    if (here && !isPageAccount(here)) return;
+    if (supabase)
+      void signOutHere(supabase, pageOwner(), true).catch((e: unknown) =>
+        console.error('Waymark: signing out failed', e),
+      );
+  }
+
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!supabase) return;
@@ -427,7 +439,7 @@ export function SetPasswordScreen({ email, onDone }: { email?: string; onDone: (
     }
     setBusy(true);
     setError(null);
-    const { error } = await savePassword(supabase, password).catch((e: unknown) => {
+    const { error } = await savePassword(supabase, password, true).catch((e: unknown) => {
       console.error('Waymark: saving the password failed', e);
       return { error: { code: undefined } };
     });
@@ -477,6 +489,10 @@ export function SetPasswordScreen({ email, onDone }: { email?: string; onDone: (
             {error}
           </p>
         )}
+        {/* The way out for whoever this screen isn’t for. */}
+        <Button kind="quiet" busy={busy} onClick={signOut}>
+          Sign out
+        </Button>
       </form>
     </Gate>
   );
@@ -484,6 +500,12 @@ export function SetPasswordScreen({ email, onDone }: { email?: string; onDone: (
 
 /** Leaves the join page for the sign-in screen. */
 const toSignIn = () => window.location.assign('/login');
+
+/**
+ * A second try says “Checking…” at least this long, so the second of a double tap (500 ms,
+ * `useDialogFocus`) finds nothing to press, however fast the answer (#1414).
+ */
+const RETRY_MS = 500;
 
 /**
  * The page an invite link opens (ADR 0052): the friend chooses their own email and password,
@@ -502,10 +524,13 @@ export function JoinScreen({ code }: { code: string }) {
   const [made, setMade] = useState(false);
   // A try whose answer never came: the account may have been made, and the link used by it.
   const lost = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [tries, setTries] = useState(0);
 
   useEffect(() => {
     let live = true;
-    void checkInvite(code).then((check) => {
+    const shown = tries ? new Promise((done) => setTimeout(done, RETRY_MS)) : null;
+    void Promise.all([checkInvite(code), shown]).then(([check]) => {
       if (!live) return;
       setState(check.state);
       setFrom(check.from);
@@ -513,7 +538,14 @@ export function JoinScreen({ code }: { code: string }) {
     return () => {
       live = false;
     };
-  }, [code]);
+  }, [code, tries]);
+
+  function tryAgain() {
+    // The button goes with the press: the title, which stays, takes the keyboard’s place.
+    heading.current?.focus();
+    setState('checking');
+    setTries(tries + 1);
+  }
 
   async function create(e: FormEvent) {
     e.preventDefault();
@@ -559,7 +591,7 @@ export function JoinScreen({ code }: { code: string }) {
 
   if (made) {
     return (
-      <Gate title="Your account is ready">
+      <Gate title="Your account is ready" titleRef={heading}>
         <p className="auth__text">
           Sign in with <strong className="auth__email">{email.trim()}</strong> and the password you
           just chose.
@@ -571,7 +603,7 @@ export function JoinScreen({ code }: { code: string }) {
 
   if (state === 'checking') {
     return (
-      <Gate title="Create your account">
+      <Gate title="Create your account" titleRef={heading}>
         <p className="auth__text auth__loading" role="status">
           Checking your invite…
         </p>
@@ -586,8 +618,15 @@ export function JoinScreen({ code }: { code: string }) {
           ? JOIN_PROBLEM['not-set-up']
           : 'Couldn’t check your invite. Check your connection and try again.';
     return (
-      <Gate title={state === 'closed' ? 'Invite link expired' : 'Create your account'}>
-        <p className="auth__text">{text}</p>
+      <Gate
+        title={state === 'closed' ? 'Invite link expired' : 'Create your account'}
+        titleRef={heading}
+      >
+        {/* Keyed, so it is a new element after “Checking…” and said again, same words or not. */}
+        <p key="said" className="auth__text" role="alert">
+          {text}
+        </p>
+        {state === 'failed' && <Button onClick={tryAgain}>Try again</Button>}
         <Button kind="quiet" onClick={toSignIn}>
           Go to sign in
         </Button>
@@ -595,7 +634,7 @@ export function JoinScreen({ code }: { code: string }) {
     );
   }
   return (
-    <Gate title="Create your account">
+    <Gate title="Create your account" titleRef={heading}>
       <form className="auth__form" onSubmit={create}>
         <p className="auth__text auth__text--tight">
           {from ? (

@@ -9,11 +9,11 @@ import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
 import { coreWordsFrom, type CoreWord, type WordQuestion } from '../core/coreWords.ts';
-import { WORD_CHAPTERS } from '../core/wordChapters.ts';
 import { Ask } from '../core/WordLessons.tsx';
 import { LESSON_COUNT, LESSONS } from '../letters.ts';
 import { NoDeck } from '../NoDeck.tsx';
 import { notBegun, parseProgress, place, skippedTrials, type ArabicProgress } from '../progress.ts';
+import { knownChapters, saveStart, startName, startTitle } from './start.ts';
 import { DECK, wordsFrom, type Word } from '../words.ts';
 import {
   earlierStarts,
@@ -40,14 +40,6 @@ function BackStep({ onBack }: { onBack: () => void }) {
   });
   return null;
 }
-
-const chapterTitle = (chapter: number) => WORD_CHAPTERS[chapter - 1]?.title ?? '';
-
-/** Where a player with `known` starts, as a way to choose it. */
-const startName = (known: number) =>
-  known < LESSON_COUNT
-    ? `Lesson ${known + 1}: ${LESSONS[known]?.title ?? ''}`
-    : `Word chapter ${known - LESSON_COUNT + 1}: ${chapterTitle(known - LESSON_COUNT + 1)}`;
 
 export function Entrance({ api, onLeave }: { api: SubjectApi; onLeave: () => void }) {
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
@@ -153,15 +145,10 @@ export function Entrance({ api, onLeave }: { api: SubjectApi; onLeave: () => voi
     setBusy(true);
     setSaveFailed(false);
     try {
-      // Read again: Arabic may have been begun since, in another tab or on another device.
-      const now = parseProgress(await api.loadState());
-      if (!notBegun(now)) {
-        setProgress(now);
-      } else {
-        await api.saveState(place(now, known), { keep: false });
-        // “Start earlier” has a history entry open: taken out first, or leaving lands back here.
-        if (here.current) dropBackStep(onLeave);
-      }
+      const begunSince = await saveStart(api, known);
+      if (begunSince) setProgress(begunSince);
+      // “Start earlier” has a history entry open: taken out first, or leaving lands back here.
+      else if (here.current) dropBackStep(onLeave);
     } catch (e) {
       console.error(e);
       setSaveFailed(true);
@@ -232,7 +219,7 @@ export function Entrance({ api, onLeave }: { api: SubjectApi; onLeave: () => voi
             <h2 className="lesson__title">The letters are done: words come next</h2>
             <p>
               Up to 3 rounds of {ROUND_SIZE.words} words find your word chapter. Or stop here and
-              start at the first one.
+              start with the first words.
             </p>
             <Button onClick={startRound}>Start the words</Button>
             <Button kind="plain" onClick={() => go('end')}>
@@ -257,7 +244,6 @@ export function Entrance({ api, onLeave }: { api: SubjectApi; onLeave: () => voi
 
   const end = (known: number) => {
     const skipped = skippedTrials(place(progress, known)).length;
-    const chapter = known - LESSON_COUNT + 1;
     const warning = saveFailed && (
       <p className="lesson__warning" role="alert">
         Your start couldn’t be saved. Check your connection and try again.
@@ -294,11 +280,7 @@ export function Entrance({ api, onLeave }: { api: SubjectApi; onLeave: () => voi
             <Ar className="arabic__chip">{letter}</Ar>
           </p>
         )}
-        <h2 className="lesson__title">
-          {known < LESSON_COUNT
-            ? `You start at lesson ${known + 1}`
-            : `You start at word chapter ${chapter}: ${chapterTitle(chapter)}`}
-        </h2>{' '}
+        <h2 className="lesson__title">{startTitle(known)}</h2>{' '}
         {!known ? (
           <p>That’s a good place to begin. Lesson 1 takes the first letters one at a time.</p>
         ) : known < LESSON_COUNT ? (
@@ -309,9 +291,7 @@ export function Entrance({ api, onLeave }: { api: SubjectApi; onLeave: () => voi
         ) : (
           <p>
             You read all the letters
-            {chapter > 1 &&
-              ` and knew the words of ${chapter === 2 ? 'word chapter 1' : `word chapters 1 ${chapter === 3 ? 'and' : 'to'} ${chapter - 1}`}`}
-            .
+            {known > LESSON_COUNT && ` and knew the words of ${knownChapters(known)}`}.
           </p>
         )}
         {skipped > 0 && (
