@@ -2,7 +2,8 @@ import type { ContentSource } from '../content/privateContent.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { Refused, memoryStore, type Award } from './store.ts';
 import { subjectApi } from './subjectApi.ts';
-import { leaveResult } from '../player/paidContracts.ts';
+import { leaveResult, paidLine } from '../player/paidContracts.ts';
+import { createPlayer } from '../player/player.ts';
 
 describe('subjectApi', () => {
   it('is bound to one subject', async () => {
@@ -862,5 +863,97 @@ describe('a contract the save paid is told with its award (#1414, 99)', () => {
     answer();
     await saving;
     expect(told()).toEqual([undefined]);
+  });
+});
+
+describe('a contract paid by a round that earns no award (#1414)', () => {
+  const id = (n: number) => `00000000-0000-4000-8000-00000000001${n}`;
+  const quiet = async (contractsPaid = ['c0']) => {
+    leaveResult();
+    const base = memoryStore();
+    const line = { online: true, wait: Promise.resolve() };
+    const seen = new Set<string>();
+    const store = {
+      ...base,
+      todaysContracts: async () => ({
+        day: '2026-12-29',
+        contracts: [
+          { id: 'c0', subject: null, text: '', progress: 1, target: 1, gold: 10, paid: true },
+        ],
+        paidNow: [],
+        gold: 10,
+      }),
+      saveSession: async (...[, session]: Parameters<typeof base.saveSession>) => {
+        if (!line.online) throw new Error('offline');
+        await line.wait;
+        const duplicate = seen.has(session.sessionId);
+        seen.add(session.sessionId);
+        const paid = duplicate ? [] : contractsPaid;
+        return { duplicate, award: null, contractsPaid: paid, stateKept: null, saveId: null };
+      },
+    };
+    const player = createPlayer(store);
+    await player.loadContracts();
+    const tell = vi.fn(player.tellContracts);
+    const api = subjectApi(
+      { id: 'morse' },
+      store,
+      player.applyAward,
+      null,
+      null,
+      null,
+      undefined,
+      undefined,
+      null,
+      tell,
+    );
+    return { api, line, player, tell };
+  };
+
+  it('is told on the round’s own save, and the purse and today stay', async () => {
+    const { api, player, tell } = await quiet();
+    const { wallet, today } = player.getSnapshot();
+    await api.saveSession({ sessionId: id(1) });
+    expect(tell.mock.calls).toEqual([[['c0']]]);
+    expect(paidLine()).toBe('Daily contract done: +10 gold.');
+    expect(player.getSnapshot().wallet).toBe(wallet);
+    expect(player.getSnapshot().today).toBe(today);
+  });
+
+  it('is not told once the result was left before the answer', async () => {
+    const { api, line, tell } = await quiet();
+    let answer = () => {};
+    line.wait = new Promise<void>((done) => (answer = done));
+    const saving = api.saveSession({ sessionId: id(2) });
+    leaveResult();
+    answer();
+    await saving;
+    expect(tell).not.toHaveBeenCalled();
+    expect(paidLine()).toBe('');
+  });
+
+  it('is not told for a round kept and sent later', async () => {
+    const { api, line, tell } = await quiet();
+    line.online = false;
+    await expect(api.saveSession({ sessionId: id(3) })).rejects.toThrow('offline');
+    line.online = true;
+    await api.saveNow();
+    expect(tell).not.toHaveBeenCalled();
+    expect(paidLine()).toBe('');
+  });
+
+  it('is told once for the same session sent twice', async () => {
+    const { api, tell } = await quiet();
+    await api.saveSession({ sessionId: id(4) });
+    await api.saveSession({ sessionId: id(4) });
+    expect(tell.mock.calls).toEqual([[['c0']]]);
+    expect(paidLine()).toBe('Daily contract done: +10 gold.');
+  });
+
+  it('says nothing when nothing was paid', async () => {
+    const { api, tell } = await quiet([]);
+    await api.saveSession({ sessionId: id(5) });
+    expect(tell).not.toHaveBeenCalled();
+    expect(paidLine()).toBe('');
   });
 });
