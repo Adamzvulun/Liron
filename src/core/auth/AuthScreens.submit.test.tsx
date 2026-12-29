@@ -88,6 +88,17 @@ it('“Set your password” has a way out, which keeps the rounds waiting on the
   expect(page.forgetKept).not.toHaveBeenCalled();
 });
 
+it('a press after another tab put someone else on the device starts the page afresh', () => {
+  const assign = vi.fn();
+  vi.stubGlobal('window', { location: { assign } });
+  isPageAccount('A');
+  device.set('sb-x-auth-token', JSON.stringify({ access_token: 'b', user: { id: 'B' } }));
+  signOutButton()?.props.onClick?.();
+  expect(assign).toHaveBeenCalledWith('/');
+  expect(device.get(WISH)).toBe('wanted');
+  expect(page.signOut).not.toHaveBeenCalled();
+});
+
 it('it takes no press while a save is under way', () => {
   page.busy = true;
   expect(signOutButton()?.props.busy).toBe(true);

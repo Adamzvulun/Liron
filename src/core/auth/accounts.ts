@@ -197,8 +197,9 @@ const isEnded = (session: string) => {
 /**
  * Signs `userId` out of this device. The stored login goes first, before any wait, so it never
  * depends on the network; the service is told after, and that may fail (#1448). Another account's
- * login is left alone (#1142). `keepWaiting`: the sign-in ran out and the player is signing in
- * again, so the rounds kept on the device wait for it (#1698).
+ * login is left alone (#1142). `keepWaiting`: the rounds kept on the device wait for the account
+ * (#1698), as the player is signing in again after the sign-in ran out, or pressed “Sign out” on
+ * “Set your password”, which gives no warning.
  */
 export async function signOutHere(
   client: AccountClient,

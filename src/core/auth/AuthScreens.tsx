@@ -13,7 +13,7 @@ import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { isAuthApiError, isAuthRetryableFetchError } from '@supabase/auth-js';
 import { passwordTyped, savePassword, signOutHere, signedInId } from './accounts.ts';
-import { pageOwner } from './pageAccount.ts';
+import { isPageAccount, pageOwner } from './pageAccount.ts';
 import { EXPIRED, forgetGateLinkError, gateLinkError } from './linkError.ts';
 import { settings, supabase, waitingBehind } from './supabase.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
@@ -419,6 +419,9 @@ export function SetPasswordScreen({ email, onDone }: { email?: string; onDone: (
 
   // Rounds kept on this device wait for the account (#1698): leaving here gives no warning.
   function signOut() {
+    // Another tab may have put someone else on the device: then this page starts afresh (#1142).
+    const here = signedInId();
+    if (here && !isPageAccount(here)) return;
     if (supabase)
       void signOutHere(supabase, pageOwner(), true).catch((e: unknown) =>
         console.error('Waymark: signing out failed', e),
