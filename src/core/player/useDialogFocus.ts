@@ -133,7 +133,8 @@ export function guardButtons(e: { target: EventTarget }) {
  * still held, so a quick player’s next fresh press is taken.
  */
 export function guardPage(heldOnly = false) {
-  heard = heldOnly ? '' : lastKey;
+  // “Held only” takes nothing away from a full guard set a moment before (a lesson’s new card).
+  if (!heldOnly || now() - changedAt >= DOUBLE_PRESS_MS) heard = heldOnly ? '' : lastKey;
   if (!heldOnly) changedAt = now();
   // A Space clicks when let go: one held across the change clicks nothing (#1708).
   if (spaceDown) spaceHeldBack = true;

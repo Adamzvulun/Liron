@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { levelProgress } from '../../src/core/progress/economy.ts';
-import { expect, fadesDone, test, lineEndsSoon } from './fixtures.ts';
+import { expect, fadesDone, test, lineEndsSoon, pastDoubleTap } from './fixtures.ts';
 import { payContract } from './contract-paid.ts';
 import { KEEPER_ID, PASSWORD, signedIn, WALLET, listenForMorse } from './fake-supabase.ts';
 import { openStation } from './inn.ts';
@@ -79,7 +79,12 @@ async function morseRun(page: Page, button = 'Begin', drop = async () => {}) {
 /** Script lesson 1, meet and practice, to its result. `drop` happens at the first question. */
 async function arabicLesson(page: Page, drop: () => Promise<unknown>) {
   await startArabic(page);
-  for (let i = 0; i < 7; i++) await page.getByRole('button', { name: 'Next' }).click();
+  // A card at a time: a second press at once turns none (#1412).
+  for (let i = 0; i < 7; i++) {
+    await pastDoubleTap(page);
+    await page.getByRole('button', { name: 'Next' }).click();
+  }
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: 'Start practice' }).click();
   const choice = page.getByRole('group', { name: 'Choices' }).getByRole('button').first();
   await expect(choice).toBeVisible();
@@ -704,6 +709,8 @@ test.describe('a result whose save is answered late, on a small phone', () => {
       await playLesson(page, () => page.goto('/caravanserai?open=lesson'));
       await expect(page.getByText('Session done')).toBeVisible();
       const before = await pressable(page);
+      // Late: the result has stood a moment, and a finger is on its way.
+      await pastDoubleTap(page);
       answer();
       await expect(page.locator('.road-next__go')).toBeVisible();
       await expect(paid).toBeVisible();
@@ -723,6 +730,8 @@ test.describe('a result whose save is answered late, on a small phone', () => {
       await page.keyboard.type('mmmmmmmmmmmmmmmm', { delay: 60 });
       await expect(page.locator('.lesson__cell.is-miss').first()).toBeVisible(SLOW);
       const before = await pressable(page);
+      // Late: the result has stood a moment, and a finger is on its way.
+      await pastDoubleTap(page);
       answer();
       await expect(paid).toBeVisible();
       expect(await pressable(page)).toEqual(expect.arrayContaining(before));

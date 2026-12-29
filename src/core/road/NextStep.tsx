@@ -3,15 +3,18 @@
 // line of story of any step this session finished. Outside a hall it shows nothing, or only the
 // screen’s own button if it was given that one (`again`). A step played again (replay.ts) ends
 // with that screen's two buttons instead.
+// What isn't there soon after the result comes up goes below the screen's buttons instead (#1412).
 import {
   useCallback,
   useContext,
   useEffect,
+  Fragment,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { HALL_DOOR } from './road.ts';
 import { RoadHereContext, useAfresh, type RoadHere, type RoadReading } from './roadHere.ts';
 import { PlayAgainButtons } from './PlayAgainButtons.tsx';
@@ -19,6 +22,7 @@ import { usePlayingAgain } from './replay.ts';
 import { Button } from '../ui/Button.tsx';
 import { ContractPaid } from '../player/ContractPaid.tsx';
 import { leaveResult } from '../player/paidContracts.ts';
+import { useBelow } from './useBelow.ts';
 import { guardPage, guardTap } from '../player/useDialogFocus.ts';
 import { focusStation } from '../ui/screenFocus.ts';
 import { questWords, stoodAt } from '../messages/lastPlace.ts';
@@ -147,6 +151,11 @@ export function NextStep({
   // 2026-11-19).
   const hall = useRef({ before: here?.before ?? null, seen: here?.seen });
   const announced = useRef(false);
+  // What isn’t here soon goes below the result’s buttons, not between them (#1412).
+  const mark = useRef<HTMLSpanElement>(null);
+  const below = useBelow(mark, () => !!now);
+  // Only the way on is gold, and a button already there keeps its look.
+  const gold = useMemo(() => !!below?.querySelector('.btn--main'), [below]);
   // The result takes the last press's place: the second of a double tap leaves nothing (#1412).
   useEffect(() => {
     guardTap();
@@ -188,6 +197,7 @@ export function NextStep({
     const words = answer.now.kind === 'step' ? answer.now.step.invite : answer.now.line;
     return (
       <Button
+        kind={gold ? 'plain' : 'main'}
         className="road-next__go"
         onClick={() => {
           if (door !== here.view || !onHere) return here.go(door);
@@ -203,17 +213,21 @@ export function NextStep({
   // A step played again finishes nothing and goes nowhere on the road.
   if (playing) return <PlayAgainButtons />;
   const text = here?.text ?? ((w: string) => w);
+  const arrivals = [
+    ...(finished ?? []).map((s) => (
+      <div key={s.id} className="road-next__done">
+        <p className="road-next__kicker">A step of your road</p>
+        <p className="road-next__title">{s.title}</p>
+        {s.beat && s.beat !== told && <p className="road-next__beat">{text(s.beat)}</p>}
+      </div>
+    )),
+    <Fragment key="next">{next()}</Fragment>,
+  ];
   // Each in its own place, so the screen's button stays the same one when the road arrives.
   return (
     <>
-      {(finished ?? []).map((s) => (
-        <div key={s.id} className="road-next__done">
-          <p className="road-next__kicker">A step of your road</p>
-          <p className="road-next__title">{s.title}</p>
-          {s.beat && s.beat !== told && <p className="road-next__beat">{text(s.beat)}</p>}
-        </div>
-      ))}
-      {next()}
+      <span ref={mark} hidden />
+      {!below && arrivals}
       {again && (
         <Button
           onClick={() => {
@@ -225,6 +239,7 @@ export function NextStep({
           {again}
         </Button>
       )}
+      {below && createPortal(<div className="road-late">{arrivals}</div>, below)}
       <ContractPaid />
     </>
   );

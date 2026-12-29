@@ -55,14 +55,20 @@ test.describe('Arabic script lessons (#38–#41)', () => {
     await expect(page.getByRole('list', { name: 'Its shapes' }).getByRole('listitem')).toHaveCount(
       4,
     );
-    for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Next' }).click();
+    // A card at a time: a second press at once turns none (#1412).
+    const nextCard = async () => {
+      await pastDoubleTap(page);
+      await page.getByRole('button', { name: 'Next' }).click();
+    };
+    for (let i = 0; i < 4; i++) await nextCard();
     await expect(page.getByText('Like י', { exact: true })).toBeVisible();
     // Then lesson 1's vowel marks (#40): fatha, kasra, damma, each with its niqqud twin.
-    await page.getByRole('button', { name: 'Next' }).click();
+    await nextCard();
     await expect(page.getByText('Meet a vowel mark · 6 of 8')).toBeVisible();
     await expect(page.getByText(/fatḥa/)).toBeVisible();
-    await page.getByRole('button', { name: 'Next' }).click();
-    await page.getByRole('button', { name: 'Next' }).click();
+    await nextCard();
+    await nextCard();
+    await pastDoubleTap(page);
     await page.getByRole('button', { name: 'Start practice' }).click();
 
     // Practice: answer every question (the first choice), then see the result.

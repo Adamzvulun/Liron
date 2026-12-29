@@ -225,10 +225,13 @@ export function ScriptLesson({
 
   const meetIndex = stage?.kind === 'meet' ? stage.index : -1;
   const meetCard = cards[meetIndex];
-  const nextCard = () =>
-    meetIndex + 1 < cards.length
-      ? setStage({ kind: 'meet', index: meetIndex + 1 })
-      : startPractice();
+  const nextCard = () => {
+    // The second of a double press, by tap or key, turns no second card (#1412).
+    guardTap();
+    guardPage();
+    if (meetIndex + 1 < cards.length) setStage({ kind: 'meet', index: meetIndex + 1 });
+    else startPractice();
+  };
 
   const current = stage?.kind === 'practice' ? stage.questions[stage.index] : undefined;
   return (
@@ -272,6 +275,14 @@ export function ScriptLesson({
           onTest={offers && notBegun(progress) ? onTest : undefined}
         />
       )}
+      {/* “Next” keeps the focus, so the new card is told here. There before it has words. */}
+      <p className="visually-hidden" role="status">
+        {meetCard && meetIndex > 0 && (
+          <>
+            New card, {meetIndex + 1} of {cards.length}: <Ar>{meetCard.name}</Ar>
+          </>
+        )}
+      </p>
       {meetCard && isMark(meetCard) && (
         <MeetMark
           mark={meetCard}
@@ -706,6 +717,10 @@ export function Practice({
   // The last fade: no choices. Read it aloud, hear it, and say whether you had it (index 0).
   const aloud = question.kind === 'read' && question.script === 'say';
   const [heardIt, setHeardIt] = useState(false);
+  // “Hear it again” takes the focus in its place: not for that press, still held.
+  useEffect(() => {
+    if (heardIt) guardPage(true);
+  }, [heardIt]);
   // “Next” takes the focus: not for the Enter that answered, still held (#1412).
   useEffect(() => {
     if (picked !== null) guardPage(true);
@@ -809,7 +824,12 @@ export function Practice({
               </>
             ) : (
               <>
-                <button type="button" className="arabic__listen" onClick={() => play(word.audio)}>
+                <button
+                  type="button"
+                  className="arabic__listen"
+                  onClick={() => play(word.audio)}
+                  autoFocus
+                >
                   ▶ Hear it again
                 </button>
                 <p className="arabic__note">
