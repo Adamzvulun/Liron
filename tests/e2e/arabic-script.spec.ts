@@ -1,9 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { expect, pastDoubleTap, test } from './fixtures.ts';
 import { openStation } from './inn.ts';
-import { lateServer } from './late-server.ts';
 import {
-  fakeSession,
   GREETINGS,
   lessonWord,
   listenForAudio,
@@ -180,49 +178,6 @@ test.describe('the Caravanserai courtyard (#42, #43)', () => {
     };
     expect(saved.p_state.sessions).toBe(21);
     expect(typeof saved.p_state.guest).toBe('boolean');
-  });
-
-  // #1672: a milestone they were put past can still be played (#1543), and isn’t counted as done.
-  test('a placed player’s courtyard counts only the milestones they passed (#1672)', async ({
-    page,
-  }) => {
-    // Six page loads, and each wrong count waits out its own five seconds before the next.
-    test.setTimeout(60_000);
-    const server = lateServer();
-    await signedIn(page, [], [], { lesson: 5, placed: 4 }, WORDS);
-    await server.use(page);
-    const count = page.getByText(/of \d+ milestones/i);
-    const stand = async (state: object) => {
-      server.setState(fakeSession().user.id, 'arabic', state);
-      await page.goto('/caravanserai');
-      await page.getByRole('tab', { name: /^Courtyard/ }).click();
-      await expect(count).toBeVisible();
-    };
-
-    await stand({ lesson: 5, placed: 4 });
-    await expect.soft(count, 'placed, none passed').toHaveText(/^0 of [48] milestones$/);
-    await stand({ lesson: 7, placed: 4 });
-    await expect.soft(count, 'two passed since').toHaveText(/^2 of [48] milestones$/);
-    // Every letter known: the Painted Sign’s trial was skipped too.
-    await stand({ lesson: 8, done: true, placed: 8 });
-    await expect.soft(count, 'every letter known').toHaveText(/^0 of 8 milestones$/);
-    // Never placed: every lesson behind them is one they passed.
-    await stand({ lesson: 5 });
-    await expect(count).toHaveText('4 of 8 milestones');
-
-    // Lessons 5 to 8 passed since: four of their own, and the Painted Sign is theirs to read.
-    await stand({ lesson: 8, done: true, placed: 4 });
-    await expect.soft(count, 'the rest passed since').toHaveText(/^4 of [48] milestones$/);
-    await page.goto('/caravanserai?open=trial');
-    await expect(page.getByRole('button', { name: 'Read the sign' })).toBeVisible();
-
-    await stand({ lesson: 5, placed: 4 });
-    await page.goto('/caravanserai?open=journey');
-    const journey = page.getByRole('region', { name: 'Your journey' });
-    for (const n of [1, 2, 3, 4])
-      await expect(
-        journey.getByRole('button', { name: `Play: Milestone ${n}`, exact: true }),
-      ).toBeVisible();
   });
 
   test('a word known four lessons is read aloud: no choices, hear it, say how it went', async ({

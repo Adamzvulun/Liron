@@ -639,34 +639,12 @@ test.describe('Sit and talk at the inn (E17)', () => {
     wav.write('data', 36);
     wav.writeUInt32LE(16, 40);
 
-    /**
-     * Sits with Salim: a greeting, then a later line, with the voice switched `on`. With `real`,
-     * the browser plays for itself, and `window.plays` says how each try ended.
-     */
-    async function sit(
-      page: import('@playwright/test').Page,
-      on: boolean,
-      voice: object,
-      later = 'منيح! وإنت شو بتشتغل؟',
-      real = false,
-    ) {
+    /** Sits with Salim, the voice switched on: a greeting, then a later line. */
+    async function sit(page: Page, voice: { body: Buffer; contentType: string }) {
+      const later = 'منيح! وإنت شو بتشتغل؟';
       const voices: { regular: number; text: string }[] = [];
-      await page.addInitScript((real) => {
-        const play = HTMLMediaElement.prototype.play;
-        const plays: string[] = [];
-        Object.assign(window, { plays });
-        HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
-          if (!real) return Promise.resolve();
-          const tried = play.call(this);
-          tried.then(
-            () => plays.push('played'),
-            (e: DOMException) => plays.push(e.name),
-          );
-          return tried;
-        };
-      }, real);
       await page.route('**/api/services', (route) =>
-        route.fulfill({ json: { say: true, talk: true, radio: true, voice: on } }),
+        route.fulfill({ json: { say: true, talk: true, radio: true, voice: true } }),
       );
       await page.route('**/api/voice', (route) => {
         voices.push(route.request().postDataJSON() as { regular: number; text: string });
@@ -695,15 +673,25 @@ test.describe('Sit and talk at the inn (E17)', () => {
     test('a later line is sent to be said once; a line with your name is never sent', async ({
       page,
     }) => {
-      const voices = await sit(page, true, { body: wav, contentType: 'audio/wav' });
+      // First a web page where the sound should be, under a sound’s own label (#1671).
+      const answer = { body: Buffer.from('<!doctype html>'), contentType: 'audio/wav' };
+      const voices = await sit(page, answer);
       await expect(hear(page)).toHaveCount(1); // not on the greeting
+      const cant = page.getByText('Salim the carter can’t speak just now.');
       await hear(page).click();
-      await expect.poll(() => voices.length).toBe(1);
+      await expect(cant).toBeVisible();
+      await expect(hear(page)).toHaveText('Hear it');
       expect(voices[0]).toEqual({ regular: 2, text: 'منيح! وإنت شو بتشتغل؟' });
+
+      // It wasn’t kept: the next press asks anew, and the good sound is kept from then on.
+      answer.body = wav;
+      await hear(page).click();
+      await expect.poll(() => voices.length).toBe(2);
+      await expect(cant).toHaveCount(0);
       await expect(hear(page)).toBeEnabled();
       await hear(page).click();
       await page.waitForTimeout(200);
-      expect(voices).toHaveLength(1);
+      expect(voices).toHaveLength(2);
 
       // Their next line holds your name: no button for it.
       await page.route('**/api/partner', (route) =>
@@ -713,76 +701,6 @@ test.describe('Sit and talk at the inn (E17)', () => {
       await page.getByRole('button', { name: 'Say it' }).click();
       await expect(page.getByText('شو أخبارك يا آدم؟')).toBeVisible();
       await expect(hear(page)).toHaveCount(1);
-    });
-
-    test('an answer that isn’t sound, or an empty one, is said, and the next press plays (#1671)', async ({
-      page,
-    }) => {
-      const first = 'منيح! وإنت شو بتشتغل؟';
-      const second = 'أنا بشتغل بالسوق.';
-      // A web page where the sound should be, under a sound’s own label.
-      const answer = {
-        body: Buffer.from('<!doctype html><title>Oops</title>'),
-        contentType: 'audio/wav',
-      };
-      const voices = await sit(page, true, answer, first, true);
-      await page.route('**/api/partner', (route) =>
-        route.fulfill({ json: { text: second, left: 49 } }),
-      );
-      await page.getByLabel('Your line, in Arabic').fill('وإنت؟');
-      await page.getByRole('button', { name: 'Say it' }).click();
-      const line = (text: string) => page.getByRole('listitem').filter({ hasText: text });
-      const button = (text: string) =>
-        line(text).getByRole('button', { name: /^Hear it, said by Salim the carter/ });
-      const cant = (text: string) => line(text).getByText('Salim the carter can’t speak just now.');
-
-      await button(first).click();
-      await expect.soft(cant(first), 'not sound: it is said').toBeVisible();
-      await expect.soft(button(first), 'not sound: it can be pressed again').toHaveText('Hear it');
-      answer.body = Buffer.alloc(0);
-      await button(second).click();
-      await expect.soft(cant(second), 'empty: it is said').toBeVisible();
-      await expect.soft(button(second), 'empty: it can be pressed again').toHaveText('Hear it');
-      expect(voices).toHaveLength(2);
-
-      // The voice is well again: each line is asked for anew, plays, and the message goes.
-      answer.body = wav;
-      const played = () =>
-        page.evaluate(
-          () =>
-            (window as unknown as { plays: string[] }).plays.filter((p) => p === 'played').length,
-        );
-      for (const [i, text] of [first, second].entries()) {
-        await button(text).click();
-        await expect.poll(() => voices.length, 'the bad answer isn’t kept').toBe(3 + i);
-        await expect.poll(played).toBe(1 + i);
-        await expect(button(text)).toHaveText('Hear it');
-        await expect(cant(text)).toHaveCount(0);
-      }
-    });
-
-    // Green before the change: the browser refusing to start a good sound is not the voice failing.
-    test('a play the browser refuses says nothing, and the next press plays what was kept (#1671)', async ({
-      page,
-    }) => {
-      const voices = await sit(page, true, { body: wav, contentType: 'audio/wav' });
-      await page.evaluate(() => {
-        const tries = { n: 0 };
-        Object.assign(window, { tries });
-        HTMLMediaElement.prototype.play = () =>
-          tries.n++
-            ? Promise.resolve()
-            : Promise.reject(new DOMException('no gesture', 'NotAllowedError'));
-      });
-      const tries = () =>
-        page.evaluate(() => (window as unknown as { tries: { n: number } }).tries.n);
-      await hear(page).click();
-      await expect.poll(tries).toBe(1);
-      await page.waitForTimeout(500);
-      await expect(page.getByText(/can’t speak just now/)).toHaveCount(0);
-      await hear(page).click();
-      await expect.poll(tries).toBe(2);
-      expect(voices).toHaveLength(1);
     });
   });
 

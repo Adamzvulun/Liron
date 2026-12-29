@@ -13,6 +13,7 @@ import { LineInput } from './LineInput.tsx';
 import { Glosses } from './Glosses.tsx';
 import { DECK } from '../words.ts';
 import { hidesVoice } from './voiceHide.ts';
+import { unplayable } from './unplayable.ts';
 import {
   afterChat,
   CHAT_XP,
@@ -107,12 +108,18 @@ function HearIt({
     };
   }, []);
   const key = `${regular.number}:${text}`;
-  // A refused play() (a browser that no longer counts the tap) keeps the button: the audio is kept.
   const play = (url: string) => {
     setState('idle');
-    newRecording(url)
-      .play()
-      .catch(() => undefined);
+    void unplayable(newRecording(url).play()).then((bad) => {
+      // After the chat has closed, its URLs are already revoked, and there is no one to tell.
+      if (!bad || !live.current) return;
+      // Not kept, so the next press asks for it anew.
+      if (urls.current.get(key) === url) {
+        urls.current.delete(key);
+        URL.revokeObjectURL(url);
+      }
+      setState('failed');
+    });
   };
   const press = () => {
     if (state === 'loading') return;
@@ -141,21 +148,23 @@ function HearIt({
         {regular.who}’s voice is resting until tomorrow.
       </p>
     );
-  if (state === 'failed')
-    return (
-      <p className="arabic__note" role="status">
-        {regular.who} can’t speak just now.
-      </p>
-    );
+  // The button stays, to press again.
   return (
-    <Button
-      kind="plain"
-      aria-label={`Hear it, said by ${regular.who}`}
-      busy={state === 'loading'}
-      onClick={press}
-    >
-      {state === 'loading' ? '…' : 'Hear it'}
-    </Button>
+    <>
+      <Button
+        kind="plain"
+        aria-label={`Hear it, said by ${regular.who}`}
+        busy={state === 'loading'}
+        onClick={press}
+      >
+        {state === 'loading' ? '…' : 'Hear it'}
+      </Button>
+      {state === 'failed' && (
+        <p className="arabic__note" role="status">
+          {regular.who} can’t speak just now.
+        </p>
+      )}
+    </>
   );
 }
 

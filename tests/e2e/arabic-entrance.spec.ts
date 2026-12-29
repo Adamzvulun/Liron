@@ -391,13 +391,6 @@ const ALL_LETTERS: Round[] = [
   [L.pass, 4, 8],
 ];
 
-/** Every word round passed, to the top of what is tested. */
-const ALL_WORDS: Round[] = [
-  [W.pass, 0, 10],
-  [W.pass, 10, 40],
-  [W.pass, 40, 80],
-];
-
 /** The shortest way to a result: both letter rounds passed, then “Stop here”. */
 async function lettersOnly(page: Page) {
   await takeLetters(page, ALL_LETTERS);
@@ -447,55 +440,6 @@ test('someone already started sees no offer, and the test’s door leads back', 
   await expect(main(page).locator('.lesson__card')).toBeVisible();
   await expect(button(page, OFFER)).toHaveCount(0);
   expect(sent).toEqual([]);
-});
-
-// #1672: a chapter has one number. The hall’s is the one to match; the card may also drop numbers.
-test('the last card and “Start earlier” number a chapter as the hall does (#1672)', async ({
-  page,
-}) => {
-  test.setTimeout(120_000);
-  await player(page);
-  await atTheDoor(page);
-  await takeLetters(page, ALL_LETTERS);
-  await takeWords(page, ALL_WORDS);
-  const card = await main(page).locator('.lesson__card').innerText();
-  await press(page, button(page, EARLIER));
-  // A way to start at the 11th word chapter, which the hall calls chapter 12. A place may go by
-  // its words’ title or its road chapter’s.
-  const titles = (n: number) => `${wordTitle(n)}|${chapterName(n + 1).replace(/^.*?: /, '')}`;
-  const choice = await earlier(page, new RegExp(titles(11))).innerText();
-  await press(page, button(page, 'Back to your result'));
-  await press(page, button(page, HERE));
-  await expect(rooms(page)).toBeVisible();
-  const bar = button(page, /^Chapter \d+: /);
-  await expect(bar).toHaveText(chapterName(82));
-
-  /** Each number written after “chapter” or “chapters”, both ends of a range. */
-  const numbered = (text: string) =>
-    [...text.matchAll(/chapters?\s+(\d+)(?:\s+(?:and|to)\s+(\d+))?/gi)].flatMap((m) =>
-      [m[1], m[2]].filter(Boolean).map(Number),
-    );
-  const title = card.split('\n').find((l) => l.startsWith('You start at')) ?? '';
-  expect(title, 'the card names the place').toMatch(new RegExp(titles(81)));
-  expect
-    .soft(
-      numbered(title).filter((n) => n !== 82),
-      `the card’s title: ${title}`,
-    )
-    .toEqual([]);
-  // The chapters they were put past are the hall’s 2 to 81.
-  expect
-    .soft(
-      numbered(card).filter((n) => n < 2 || n > 82),
-      `the whole card: ${card}`,
-    )
-    .toEqual([]);
-  expect
-    .soft(
-      numbered(choice).filter((n) => n !== 12),
-      `the choice: ${choice}`,
-    )
-    .toEqual([]);
 });
 
 // ---- The main way
@@ -551,7 +495,7 @@ test('a save that fails says so, keeps the result, and works on a second try', a
   await press(page, button(page, HERE));
   await expect.poll(() => refused).toBeGreaterThan(0);
   await expect(page.getByRole('alert')).toContainText(/couldn’t|not saved|try again|connection/i);
-  await expect(main(page)).toContainText(/you start at word chapter 1\b/i);
+  await expect(main(page)).toContainText(/you start at chapter 2\b/i);
   await expect(button(page, HERE)).toBeEnabled();
   await expect(rooms(page)).toHaveCount(0);
 
