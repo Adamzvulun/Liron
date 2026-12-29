@@ -96,7 +96,7 @@ At most every three hours if something changed (#1824), `checkpoint.yml` runs ev
 `safari.yml` runs the browser tests on WebKit as an iPhone, for the full check (#978). A failed test leaves it green, so read the summaries; red means no report or no pass, and a merge of that commit waits for it. **To start it,** push a change to that file on a branch `claude/safari-<anything>`. “CDP session is only available in Chromium” and “Unknown permission” there aren’t faults of the app. It isn’t a real iPhone: it shows nothing of its memory, sound, microphone or keyboard.
 
 ## Cost
-A ready pull request into `dev` runs the browser tests but `@timing` in **four** parts, the checkpoint and a pull request into `main` in **eight** (#1866, Adam, 2026-12-29: each machine builds the app before its first test). `merge-when-green.sh` asks for the set by the base: into `main` the eight; into `dev` the four, or the eight that a run made while its branch or base was another’s.
+Each machine builds the app before its first test, so a ready pull request into `dev` has four (#1866). `merge-when-green.sh` asks for the parts by the base: into `main` the eight; into `dev` the four, or the eight if the run made no four (it ran before #1866, or while the base wasn’t `dev`).
 
 The limit of 25 minutes a part (`timing`: 20), and the number of parts, are Adam’s to change (#1573, #1640). `PWTEST_SHARD_WEIGHTS` in `ci.yml` has one set for four and one for eight. When the parts drift apart, set each weight of a set to the old weight × its parts’ average test-step time ÷ that part’s, over several full runs.
 

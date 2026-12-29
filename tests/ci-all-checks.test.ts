@@ -170,6 +170,13 @@ describe('the browser tests’ parts', () => {
     }
   });
 
+  // `timing` and the changed specs, args and all: the numbered parts alone may differ by base.
+  it('leave every other part alike into dev and into main', () => {
+    const rest = (list: Part[]) => list.filter((p) => !/^\d+ of \d+$/.test(p.part));
+    const [dev = [], main = []] = full.map(rest);
+    expect(dev).toEqual(main);
+  });
+
   // Their names are written in more than ci.yml's matrix: a change must not miss one.
   it('are as many in the merge script, and each is named for a second try', () => {
     expect(

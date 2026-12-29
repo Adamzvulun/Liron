@@ -390,7 +390,11 @@ echo "places $*" >>"${join(repo, '.git', 'gh-calls')}"
   for filter; do :; done
 ${POLLED}  case "$*" in
   *mergeable_state*) echo clean ;;
-  *base.ref*) echo dev ;;
+  *base.ref*)
+  # calls.base: another base than dev. calls.retarget: what every read after the first one gets.
+  if [ -f "${calls}.retarget" ] && [ "$(grep -c '[.]base[.]ref' "${calls}")" -gt 1 ]; then
+    grep . "${calls}.retarget"
+  else cat "${calls}.base" 2>/dev/null || echo dev; fi ;;
   *head.ref*) echo feature ;;
   *.draft*) cat "${calls}.draft" 2>/dev/null || echo false ;;
   *.body*)
@@ -577,6 +581,16 @@ ${POLLED}  case "$*" in
         expect(merge()).toContain('merged: true');
       });
 
+      // The wait can be hours, and everything was judged for the base read before it.
+      it.each([
+        ['is retargeted to main', 'main\n'],
+        ['can’t be read again', ''],
+      ])('refuses when the base %s before the merge', (_, later) => {
+        github(green);
+        put('.git/gh-calls.retarget', later);
+        refused('NOT MERGED: the base of #1 is no longer dev, or can’t be read; run this again');
+      });
+
       // Four browser parts into dev, eight into main (#1866).
       describe('and the four parts into dev', () => {
         const eights = split(8).map((p) => `browser (${p})`);
@@ -586,10 +600,9 @@ ${POLLED}  case "$*" in
           ...Object.fromEntries(split(4).map((p) => [`browser (${p})`, 'success'])),
         };
         const unrun = "NOT MERGED: the full checks didn't run: browser (";
-        const intoMain = () => {
-          git('push', '-q', 'origin', 'dev:main');
-          const gh = join(repo, '.git', 'bin', 'gh');
-          writeFileSync(gh, readFileSync(gh, 'utf8').replace('echo dev ;;', 'echo main ;;'));
+        const into = (base: string) => {
+          git('push', '-q', 'origin', `dev:${base}`);
+          put('.git/gh-calls.base', `${base}\n`);
         };
 
         it('merges them into dev', () => {
@@ -597,15 +610,15 @@ ${POLLED}  case "$*" in
           expect(merge()).toContain('merged: true');
         });
 
-        it('refuses them into main', () => {
-          intoMain();
+        it.each(['main', 'claude/a-stacked-branch'])('refuses them into %s', (base) => {
+          into(base);
           github(fourRun);
           refused("NOT MERGED: the full checks didn't run: browser (1 of 4) (from another split)");
           expect(merge()).toContain('browser (1 of 8) (missing)');
         });
 
         it('merges the eight into main', () => {
-          intoMain();
+          into('main');
           github(green);
           expect(merge()).toContain('merged: true');
         });
@@ -634,7 +647,6 @@ ${POLLED}  case "$*" in
           verdict(sha);
           github(green);
           expect(merge()).toContain('merged: true');
-          github(without('all checks'));
           github({ ...fourRun, 'browser (4 of 4)': 'skipped' });
           refused(`${unrun}4 of 4) (skipped)`);
         });

@@ -316,5 +316,10 @@ while :; do
 done
 # Asked again: a review may have asked for changes during the wait.
 scripts/verdict-ok.sh "$sha" "origin/$base"
+# And the base: the wait can be hours, and the parts and all the above were judged for this one.
+now=$(gh api "repos/$repo/pulls/$pr" --jq .base.ref) && [ "$now" = "$base" ] || {
+  echo "NOT MERGED: the base of #$pr is no longer $base, or can’t be read; run this again"
+  exit 1
+}
 gh api -X PUT "repos/$repo/pulls/$pr/merge" -f merge_method="$method" -f sha="$sha" \
   -f commit_title="$title" -f commit_message="$message" --jq '"merged: \(.merged)"'
