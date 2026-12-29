@@ -182,6 +182,7 @@ export function keeperAnswers(days: object[], who: object): Record<string, unkno
         players: 2,
         last_seen: '2027-03-05T10:00:00Z',
         route: '/caravanserai',
+        names: ['Dana', 'Noa'],
         example_id: 42,
         per_day: [0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2, 0, 1, 1],
       },

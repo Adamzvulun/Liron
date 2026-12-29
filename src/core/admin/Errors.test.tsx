@@ -39,6 +39,17 @@ describe('the error list', () => {
     expect(html).toContain('Last 14 days, oldest first: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 4, 2.');
     expect(draw([g({})])).not.toContain('in 14 days'); // an older reply without the field
   });
+  it('names who met each one, and says how many more there are (#1415)', () => {
+    expect(draw([g({ names: ['Noa', 'Dana'] })])).toContain(
+      '<p>Who: <bdi>Noa</bdi>, <bdi>Dana</bdi></p>',
+    );
+    expect(draw([g({ players: 14, names: ['Noa', 'Dana'] })])).toContain(
+      '<bdi>Dana</bdi> and 12 more</p>',
+    );
+    expect(draw([g({ players: 1, names: [] })])).toContain('<p>Who: a player with no name</p>');
+    expect(draw([g({ names: [] })])).toContain('<p>Who: players with no name</p>');
+    expect(draw([g({})])).not.toContain('Who:'); // an older database
+  });
   it('says so when loading, empty or failed', () => {
     expect(draw('loading')).toContain('Loading errors');
     expect(draw([])).toContain('No errors');

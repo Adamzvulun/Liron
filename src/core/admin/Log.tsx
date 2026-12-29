@@ -24,6 +24,7 @@ const WORDS: Partial<Record<string, string>> = {
   gift: 'Gave a gift',
   reset_progress: 'Reset a road',
   error_fixed: 'Marked an error as fixed',
+  error_unfixed: 'Brought back a fixed error',
   announcement_post: 'Posted a message',
   announcement_clear: 'Cleared the message',
   close_message: 'Closed a message',

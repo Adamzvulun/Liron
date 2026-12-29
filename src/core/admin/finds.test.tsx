@@ -167,22 +167,65 @@ describe('Mark as fixed', () => {
     route: '/caravanserai',
     example_id: 1,
   };
-  const room = async () => {
+  /** `undo`: what the database does with the Undo, the first time it is pressed. */
+  const room = async (mark: 'taken' | 'silent', undo: 'taken' | 'refused' | 'lost' = 'taken') => {
+    const server = { fixed: false, undos: [] as unknown[] };
     const client = {
-      rpc: (fn: string) => {
-        return fn === 'admin_errors' ? ok([group]) : never();
+      rpc: (fn: string, args?: unknown) => {
+        if (fn === 'admin_errors') return ok(server.fixed ? [] : [group]);
+        if (fn === 'admin_mark_error_fixed') {
+          if (mark === 'silent') return never();
+          server.fixed = true;
+          return ok();
+        }
+        server.undos.push([fn, args]);
+        if (undo === 'refused') return call(Promise.resolve({ error: { message: 'no' } }));
+        if (undo === 'lost') return lost();
+        server.fixed = false;
+        return ok();
       },
     } as never;
     const draw = mount(Errors, { client });
     draw();
     await settle();
     pressOf(draw(), /^Mark as fixed$/)?.();
-    return draw;
+    return { draw, server };
+  };
+  const marked = async (undo?: 'taken' | 'refused' | 'lost') => {
+    const r = await room('taken', undo);
+    await vi.waitFor(() => expect(html(r.draw())).toContain('as fixed.'));
+    return r;
   };
 
   it('says it is on its way', async () => {
-    const draw = await room();
+    const { draw } = await room('silent');
     expect(html(draw())).toContain('Marking…');
+  });
+  it('can be undone, once however often it is pressed, and the group comes back', async () => {
+    const { draw, server } = await marked();
+    const undo = pressOf(draw(), /^Undo$/);
+    expect(undo, 'a button to take it back').toBeDefined();
+    undo?.();
+    pressOf(draw(), /Undo/)?.(); // a double tap
+    await vi.waitFor(() => expect(html(draw())).toContain('class="admin__error"'));
+    expect(server.undos).toEqual([
+      ['admin_unmark_error_fixed', { p_message: group.message, p_version: group.version }],
+    ]);
+    expect(html(draw())).not.toContain('as fixed.');
+    expect(html(draw())).toContain('Brought “The lantern broke” back.');
+  });
+  it('keeps the Undo when it is refused', async () => {
+    const { draw } = await marked('refused');
+    pressOf(draw(), /^Undo$/)?.();
+    await vi.waitFor(() => expect(html(draw())).toContain('Couldn’t undo it. Try again.'));
+    expect(html(draw())).toContain('as fixed.');
+    expect(pressOf(draw(), /^Undo$/)).toBeDefined();
+  });
+  it('says an Undo with no answer may have gone through', async () => {
+    const { draw } = await marked('lost');
+    pressOf(draw(), /^Undo$/)?.();
+    await vi.waitFor(() => expect(html(draw())).toContain('No answer. It may have been undone.'));
+    expect(pressOf(draw(), /^Undo$/)).toBeDefined();
   });
 });
 

@@ -77,14 +77,14 @@ describe('contract lines', () => {
     expect(contracts).not.toEqual([]);
     for (const { id, data: c } of contracts) {
       try {
-        // "Finish 3 Koch runs": the count is the target.
+        // "Finish 3 runs of letters": the count is the target.
         for (const [, n] of c.text.matchAll(/(\d+)(?!\d|%)/g))
           expect.soft(Number(n), id).toBe(c.target);
         if (c.target > 1)
           expect
             .soft(c.text.includes(String(c.target)) || c.text.includes(WORDS[c.target] ?? '?'), id)
             .toBe(true);
-        // "Pass a Koch run at 90%": the score is the one its event is named for (run-90).
+        // "Copy a run of letters at 90%": the score is the one its event is named for (run-90).
         const pct = [...c.text.matchAll(/(\d+)%/g)].map((m) => m[1]);
         const named = /-(\d+)$/.exec(c.kind ?? '')?.[1];
         expect.soft(pct, id).toEqual(named ? [named] : []);
