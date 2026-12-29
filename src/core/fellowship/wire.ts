@@ -141,9 +141,14 @@ export function supabaseWire(
       let live: Awaited<ReturnType<Db['live']>> | null = null;
       let me: string | undefined;
       const now = () => performance.now();
-      const say = (event: string, payload: Record<string, unknown> = {}) =>
+      // The screen has said the line is down, or never opened. The channel may still rejoin by
+      // itself: then nothing but the goodbye goes out, and nothing of theirs is played (#1662).
+      const over = () => watch.state === 'lost' || watch.state === 'failed';
+      const say = (event: string, payload: Record<string, unknown> = {}) => {
+        if (over() && event !== 'bye') return;
         // `u` says who sent it: your own other tabs are on this line too (#1302).
         void channel?.send({ type: 'broadcast', event, payload: { ...payload, u: me } });
+      };
       // Only the friend's, or an older tab's, which names no sender.
       const theirs = (p: unknown) => {
         const u = (p as { u?: unknown } | null | undefined)?.u;
@@ -177,8 +182,7 @@ export function supabaseWire(
             const p = payload as { d?: unknown; t?: unknown } | null | undefined;
             if (!theirs(p) || typeof p?.t !== 'number' || !Number.isFinite(p.t)) return;
             watch.heard(now());
-            // A lost line stays lost: nothing of theirs sounds after the screen said so.
-            if (watch.state !== 'lost') h.onEdge({ down: p.d === 1, t: p.t });
+            if (!over()) h.onEdge({ down: p.d === 1, t: p.t });
           })
           .on('broadcast', { event: 'here' }, ({ payload }) => {
             if (!theirs(payload)) return;

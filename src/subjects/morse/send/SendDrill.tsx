@@ -804,7 +804,7 @@ function LampIntro({
         The beacon’s lamp has a shutter, and a keyer works it by hand. Send {LAMP_WORDS} common
         words with the straight key.
         {!replay &&
-          ` The tower must read ${LAMP_PASS} of them, and your keying must be ${Math.round(1200 / KEYER_DIT_MS)} wpm or faster.`}
+          ` The tower must read ${LAMP_PASS} of them, and your keying must be ${shownWpm(KEYER_DIT_MS)} wpm or faster.`}
       </p>
       {passed && !replay && (
         <p className="lesson__note">Passed. You can send it again for practice.</p>
@@ -872,7 +872,7 @@ function LampResultCard({
           ? 'The lamp speaks for you'
           : !result.read
             ? `The tower needs ${LAMP_PASS} words`
-            : `Faster: ${Math.round(1200 / KEYER_DIT_MS)} wpm`}
+            : `Faster: ${shownWpm(KEYER_DIT_MS)} wpm`}
       </h2>
       {sent}
       <p className="lesson__note round-xp">+{xp} XP</p>

@@ -110,20 +110,21 @@ describe('closing the line (review, 2026-11-19)', () => {
     expect(states).toEqual(before);
   });
 
-  // The screen has said “The line is down”: nothing of theirs may sound after that (#1662).
-  it('plays nothing of theirs once the line is lost', async () => {
+  /** A line by hand: its statuses and the friend’s messages are played in, what it sends kept. */
+  async function byHand() {
     let onStatus: (s: string) => void = () => {};
     let clock = 0;
     vi.spyOn(performance, 'now').mockImplementation(() => clock);
     const handlers = new Map<string, (m: { payload: unknown }) => void>();
+    const sent: string[] = [];
     const channel = {
-      state: 'errored',
+      state: 'joined',
       on: (_t: string, { event }: { event: string }, f: (m: { payload: unknown }) => void) => (
         handlers.set(event, f),
         channel
       ),
       subscribe: (f: (s: string) => void) => ((onStatus = f), channel),
-      send: async () => 'ok',
+      send: async (m: { event: string }) => void sent.push(m.event),
     };
     const client = {
       auth: { getSession: async () => ({ data: { session: { user: { id: 'a' } } } }) },
@@ -135,19 +136,72 @@ describe('closing the line (review, 2026-11-19)', () => {
     };
     const states: string[] = [];
     const onEdge = vi.fn();
-    const link = supabaseWire(client as unknown as Db, async () => []).open('b', {
-      onState: (s) => states.push(s),
+    const open = async () => {
+      handlers.clear();
+      const link = supabaseWire(client as unknown as Db, async () => []).open('b', {
+        onState: (s) => states.push(s),
+        onEdge,
+      });
+      await vi.waitFor(() => expect(handlers.has('key')).toBe(true));
+      return link;
+    };
+    return {
+      link: await open(),
+      open,
+      sent,
+      states,
       onEdge,
-    });
-    await vi.waitFor(() => expect(handlers.has('key')).toBe(true));
-    onStatus('SUBSCRIBED');
-    onStatus('CHANNEL_ERROR');
-    clock = LOST_AFTER_MS + 1;
-    onStatus('CHANNEL_ERROR');
-    expect(states.at(-1)).toBe('lost');
-    handlers.get('key')?.({ payload: { d: 1, t: 5 } });
-    expect(onEdge).not.toHaveBeenCalled();
-    link.close();
+      status: (s: string) => onStatus(s),
+      hear: (event: string, payload: unknown = {}) => handlers.get(event)?.({ payload }),
+      later: (ms: number) => (clock += ms),
+    };
+  }
+
+  // The screen has said “The line is down”: nothing of theirs may sound after that (#1662).
+  it('plays nothing of theirs once the line is lost, and says only goodbye', async () => {
+    const line = await byHand();
+    line.status('SUBSCRIBED');
+    line.status('CHANNEL_ERROR');
+    // Only dropped: your key still goes out.
+    line.link.key(true, 1);
+    expect(line.sent).toEqual(['here', 'key']);
+    line.later(LOST_AFTER_MS + 1);
+    line.status('CHANNEL_ERROR');
+    expect(line.states.at(-1)).toBe('lost');
+    line.sent.length = 0;
+    // The channel comes back by itself: the friend must not be told you’re on the line.
+    line.later(1_000);
+    line.status('SUBSCRIBED');
+    line.hear('here');
+    line.hear('key', { d: 1, t: 5 });
+    line.link.key(true, 1);
+    expect(line.sent).toEqual([]);
+    expect(line.onEdge).not.toHaveBeenCalled();
+    line.link.close();
+    expect(line.sent).toEqual(['bye']);
+    vi.restoreAllMocks();
+  });
+
+  it('does the same after a first join that failed and then got through', async () => {
+    const line = await byHand();
+    line.status('TIMED_OUT');
+    expect(line.states).toEqual(['failed']);
+    line.later(1_000);
+    line.status('SUBSCRIBED');
+    line.hear('here');
+    line.hear('key', { d: 1, t: 5 });
+    line.link.key(true, 1);
+    expect(line.sent).toEqual([]);
+    expect(line.onEdge).not.toHaveBeenCalled();
+    line.link.close();
+    expect(line.sent).toEqual(['bye']);
+    // “Try again” opens a line of its own, which talks.
+    line.sent.length = 0;
+    const again = await line.open();
+    line.status('SUBSCRIBED');
+    again.key(true, 1);
+    expect(line.sent).toEqual(['here', 'key']);
+    again.close();
     vi.restoreAllMocks();
   });
 
