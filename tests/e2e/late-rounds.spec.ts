@@ -2,10 +2,11 @@ import AxeBuilder from '@axe-core/playwright';
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { levelProgress } from '../../src/core/progress/economy.ts';
 import { expect, fadesDone, test, lineEndsSoon } from './fixtures.ts';
+import { payContract } from './contract-paid.ts';
 import { KEEPER_ID, PASSWORD, signedIn, WALLET, listenForMorse } from './fake-supabase.ts';
 import { openStation } from './inn.ts';
 import { goOffline, goOnline, lateServer, waiting, type LateServer } from './late-server.ts';
-import { go } from './play-lesson.ts';
+import { go, playLesson } from './play-lesson.ts';
 import { ADAM, besideKeeperInHall, playMorse, startArabic, who, WORDS } from './two-accounts.ts';
 import { morseSeed, MORSE_ROAD } from '../../src/subjects/morse/road.ts';
 
@@ -670,4 +671,61 @@ test('Morse trial: “Try again” behind another device opens the newest, and t
   await openedAfresh(page);
   await miss();
   await keptWhole(server, 'morse', 2);
+});
+
+/** What a player can press, and where on the screen it is. */
+const pressable = async (page: Page) => {
+  await fadesDone(page);
+  return page.locator(':is(button, a[href], input, summary):visible').evaluateAll((all) =>
+    all.map((e) => {
+      const { x, y } = e.getBoundingClientRect();
+      return `${e.textContent.trim()} at ${Math.round(x)},${Math.round(y)}`;
+    }),
+  );
+};
+
+test.describe('a result whose save is answered late, on a small phone', () => {
+  test.use({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
+
+  // “Practice again” stepped down for “Next:” to take its place; in the tower “Daily contract
+  // done” pushed the red letters of the review down.
+  test('“Next:” and “Daily contract done” move nothing under the finger (#1412)', async ({
+    page,
+  }) => {
+    const paid = page.getByText('Daily contract done: +10 gold.');
+
+    await test.step('a script lesson: the road’s button and the contract', async () => {
+      // Lesson 1 with every card met, so the table opens on “Practice”.
+      const met = ['alef', 'beh', 'teh', 'noon', 'yeh'].map((l) => `letter:${l}`);
+      met.push('mark:fatha', 'mark:kasra', 'mark:damma');
+      await signedIn(page, [], [], { lesson: 1, streak: 0, met, done: false, sessions: 1 }, WORDS);
+      let answer = () => {};
+      await payContract(page, new Promise<void>((done) => (answer = done)));
+      await playLesson(page, () => page.goto('/caravanserai?open=lesson'));
+      await expect(page.getByText('Session done')).toBeVisible();
+      const before = await pressable(page);
+      answer();
+      await expect(page.locator('.road-next__go')).toBeVisible();
+      await expect(paid).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Practice again' })).toBeVisible();
+      expect(await pressable(page)).toEqual(expect.arrayContaining(before));
+    });
+
+    await test.step('a Koch run: the contract, over the letters of the review', async () => {
+      // Every letter played is then K, and every one copied M: all missed, so all can be pressed.
+      await page.addInitScript(() => (Math.random = () => 0));
+      await signedIn(page, [], [], MORSE);
+      let answer = () => {};
+      await payContract(page, new Promise<void>((done) => (answer = done)));
+      await openTower(page);
+      await page.getByRole('button', { name: 'Begin' }).click();
+      await expect(page.locator('.lesson__pad .lesson__key')).toHaveCount(2);
+      await page.keyboard.type('mmmmmmmmmmmmmmmm', { delay: 60 });
+      await expect(page.locator('.lesson__cell.is-miss').first()).toBeVisible(SLOW);
+      const before = await pressable(page);
+      answer();
+      await expect(paid).toBeVisible();
+      expect(await pressable(page)).toEqual(expect.arrayContaining(before));
+    });
+  });
 });
