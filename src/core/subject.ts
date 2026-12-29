@@ -324,7 +324,7 @@ export interface SubjectApi<State extends object = Record<string, unknown>> {
    * "Did it understand you?" (ADR 0014): what the speech model hears in a recording of the
    * learner (Palestinian Arabic for now). Sends the audio to Groq through our own function, so
    * call it only when the learner asks for the check, or when `recordingsChoice` has just
-   * answered yes. Fails with a `SpeechError`, e.g. when today's checks are used up.
+   * answered yes. Fails with a `SpeechError`, e.g. when the shared checks are used up.
    */
   transcribe(audio: Blob, use?: 'song'): Promise<Heard>;
   /**
