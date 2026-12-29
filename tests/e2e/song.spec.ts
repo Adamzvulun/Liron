@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { onChromium } from './engine.ts';
 import { ground, ratio } from './contrast.ts';
-import { expect, test, fadesDone, pastDoubleTap } from './fixtures.ts';
+import { expect, test, fadesDone, pastDoubleTap, watchTimers } from './fixtures.ts';
 import { lessonWord, signedIn, type Extras, type SaveSessionArgs } from './fake-supabase.ts';
 import { openStation } from './inn.ts';
 import { cantKeep } from './cant-keep.ts';
@@ -179,8 +179,10 @@ function keepLine(song: NonNullable<Extras['song']>) {
 async function heard(page: import('@playwright/test').Page, asked: Record<string, unknown>[]) {
   await page.goto('/caravanserai?open=song');
   await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
+  const timerSet = await watchTimers(page);
   await page.getByRole('button', { name: 'Sing it' }).click();
   await expect.poll(() => asked.filter((a) => a.op === 'listen').length).toBe(1);
+  await timerSet(30_000);
   await page.clock.fastForward(30_000);
   await expect(page.getByText('Moon and sun')).toBeVisible();
 }
@@ -244,6 +246,7 @@ test('the singer’s corner, from a link to a lit line', async ({ page }) => {
   await link.fill(LINK);
   await page.getByRole('button', { name: 'Sing it' }).click();
   await expect(page.getByText('This song isn’t in Arabic.')).toBeVisible();
+  const timerSet = await watchTimers(page);
   await tryAgain(page).click();
   await expect(page.getByText('The singer is learning this one…')).toBeVisible();
   // A song opened now can have a line kept, before the list is read again.
@@ -258,6 +261,7 @@ test('the singer’s corner, from a link to a lit line', async ({ page }) => {
 
   // The first listen was busy; the retry at 30 s hears the song, with no tap.
   await expect.poll(() => asked.filter((a) => a.op === 'listen').length).toBe(1);
+  await timerSet(30_000);
   await page.clock.fastForward(30_000);
   await expect(page.getByText('heard by ear')).toBeVisible();
   await expect(page.getByText('The singer is learning this one…')).toBeHidden();
