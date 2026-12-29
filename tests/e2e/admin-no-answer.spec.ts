@@ -921,8 +921,15 @@ test.describe('a lost or missing answer', () => {
           server.done = false;
           return route.fulfill({ json: null });
         });
+        // The list after it is slow: nothing is said to be back before it is read.
+        const slow: Route[] = [];
+        await page.route(`**/rest/v1/rpc/${it.list}`, (route) => void slow.push(route));
         await pastDoubleTap(page);
         await panel.getByRole('button', { name: 'Undo' }).click();
+        await expect.poll(() => slow.length).toBe(1);
+        await expect.soft(panel.getByRole('button', { name: 'Undoing…' })).toBeVisible();
+        await expect.soft(panel.getByText('Brought'), 'not back yet').toHaveCount(0);
+        await slow[0]?.fallback();
         await expect.soft(own, 'Undo brings the group back').toBeVisible();
         await expect
           .soft(panel.getByRole('status').filter({ hasText: 'Brought' }), 'and takes the focus')

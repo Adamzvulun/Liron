@@ -79,7 +79,7 @@ export function DoneNote({
 }) {
   return (
     <p role="status" tabIndex={-1} ref={noteRef}>
-      {message ? `Marked “${message}” as fixed.` : back ? `Brought “${back}” back.` : ''}
+      {message ? `Marked “${message}” as fixed.` : (back ?? '')}
     </p>
   );
 }
@@ -90,6 +90,7 @@ export function ErrorList({
   client,
   now,
   fixing = null,
+  undoing = false,
   failed = null,
   maybe = null,
   onFix = () => {},
@@ -101,6 +102,7 @@ export function ErrorList({
   now: number;
   /** Key of the group being marked, and of one whose mark failed. */
   fixing?: string | null;
+  undoing?: boolean;
   failed?: string | null;
   /** Key of one whose mark got no answer, and may have gone through. */
   maybe?: string | null;
@@ -155,7 +157,7 @@ export function ErrorList({
             className="admin__tab"
             aria-describedby={`error-message-${g.example_id}`}
             // Not `disabled`: that drops keyboard focus while it is on its way.
-            aria-disabled={fixing === keyOf(g) || undefined}
+            aria-disabled={fixing !== null || undoing || undefined}
             onClick={() => onFix(g)}
           >
             {fixing === keyOf(g) ? 'Marking…' : 'Mark as fixed'}
@@ -179,6 +181,8 @@ export function Errors({ client = supabase }: { client?: Client | null }) {
   const [back, setBack] = useState<string | null>(null);
   const [undoing, setUndoing] = useState(false);
   const [unsaid, setUnsaid] = useState<'refused' | 'noAnswer' | null>(null);
+  // An Undo answered, or not (`sure`), waiting for the list to be read again.
+  const after = useRef<{ g: ErrorGroup; sure: boolean } | null>(null);
   const doneRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
     if (done || back) doneRef.current?.focus(); // the card or Undo the focus was on is gone
@@ -218,12 +222,13 @@ export function Errors({ client = supabase }: { client?: Client | null }) {
     const g = done;
     setUndoing(true);
     setUnsaid(null);
-    void unmarkFixed(client, g, waiting()).then(async (said) => {
-      const ok = said === 'noAnswer' ? (await listed(client, g)) === true : said;
-      setUndoing(false);
-      if (!ok) return setUnsaid(said === 'noAnswer' ? said : 'refused');
-      setDone(null);
-      setBack(g.message);
+    void unmarkFixed(client, g, waiting()).then((said) => {
+      if (!said) {
+        setUndoing(false);
+        return setUnsaid('refused');
+      }
+      after.current = { g, sure: said === true };
+      setState('loading');
       setTries((n) => n + 1); // the list is read again, the group in its place
     });
   };
@@ -231,9 +236,30 @@ export function Errors({ client = supabase }: { client?: Client | null }) {
   useEffect(() => {
     if (!client) return;
     let live = true;
-    void Promise.resolve(client.rpc('admin_errors', { p_days: days })).then(
-      ({ data, error }) => live && setState(error ? 'error' : ((data ?? []) as ErrorGroup[])),
-      () => live && setState('error'),
+    // Only the list just read says what may be claimed: the group may be older than the time shown.
+    const read = (list: ErrorGroup[] | 'error') => {
+      if (!live) return;
+      setState(list);
+      if (!after.current) return;
+      const { g, sure } = after.current;
+      after.current = null;
+      setUndoing(false);
+      const here = list !== 'error' && list.some((x) => keyOf(x) === keyOf(g));
+      if (!sure && !here) return setUnsaid('noAnswer');
+      setDone(null);
+      setBack(
+        list === 'error'
+          ? 'It’s undone.'
+          : here
+            ? `Brought “${g.message}” back.`
+            : `“${g.message}” is no longer marked as fixed. It wasn’t seen in the last ${days} days.`,
+      );
+    };
+    const signal = waiting(); // a list that never comes gives Try again, not “Loading” for good
+    const call = client.rpc('admin_errors', { p_days: days }).abortSignal(signal);
+    void within(call, signal).then(
+      ({ data, error }) => read(error ? 'error' : ((data ?? []) as ErrorGroup[])),
+      () => read('error'),
     );
     return () => {
       live = false;
@@ -260,9 +286,9 @@ export function Errors({ client = supabase }: { client?: Client | null }) {
           </button>
         ))}
       </div>
-      <DoneNote message={done?.message ?? null} back={back} noteRef={doneRef} />
-      {done && (
-        <>
+      <div className="tool__actions admin__done">
+        <DoneNote message={done?.message ?? null} back={back} noteRef={doneRef} />
+        {done && (
           <button
             type="button"
             className="admin__tab"
@@ -271,15 +297,16 @@ export function Errors({ client = supabase }: { client?: Client | null }) {
           >
             {undoing ? 'Undoing…' : 'Undo'}
           </button>
-          {unsaid === 'refused' && <p role="alert">Couldn’t undo it. Try again.</p>}
-          {unsaid === 'noAnswer' && <p role="alert">No answer. It may have been undone.</p>}
-        </>
-      )}
+        )}
+      </div>
+      {done && unsaid === 'refused' && <p role="alert">Couldn’t undo it. Try again.</p>}
+      {done && unsaid === 'noAnswer' && <p role="alert">No answer. It may have been undone.</p>}
       <ErrorList
         state={state}
         client={client}
         now={now}
         fixing={fixing}
+        undoing={undoing}
         failed={failed}
         maybe={maybe}
         onFix={fix}
