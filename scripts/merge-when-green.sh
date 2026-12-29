@@ -27,18 +27,21 @@ cd "$(dirname "$0")/.."
 git fetch --quiet origin "+refs/heads/$base:refs/remotes/origin/$base" \
   "+refs/heads/$head:refs/remotes/origin/$head" || { echo "NOT MERGED: couldn't fetch $base and $head"; exit 1; }
 scripts/verdict-ok.sh "$sha" "origin/$base"
-# Which parts make a full set, by the ci.yml of this very commit: eight parts of the browser tests,
-# with the changed specs in two halves or (a commit from before #1567) whole. Whole only while the
-# base's ci.yml has them whole too, or from a branch that left ci.yml alone, so that no pull request
-# gets fewer parts for itself once the base has the halves. Anything else is refused.
+# Which parts make a full set goes by the base: four parts of the browser tests into dev, eight into
+# main (#1866). Into dev the eight also count: a branch from before this change, or a run made while
+# its base was another. ci.yml of this very commit must name a whole set: both (the four first), the
+# eight alone (from before), or the eight with the changed specs whole (from before #1567). Whole only
+# while the base's ci.yml has them whole too, or from a branch that left ci.yml alone, so that no
+# pull request gets fewer parts for itself once the base has the halves. Anything else is refused.
 # shortcut: `whole` can go once main, dev and every open pull request make the halves.
 ci=.github/workflows/ci.yml
 of() { seq -s, -f "%g of $1" 1 "$1"; }
 parts() { git show "$1:$ci" | sed -nE 's/^ *\{"part":"((changed specs )?[0-9]+ of [0-9]+)".*/\1/p' | paste -sd,; }
 ours=$(parts "$sha") || { echo "NOT MERGED: couldn't read $ci of $sha"; exit 1; }
-# The parts in the file's order: the draft's three, then the full run's.
-halves="changed specs 1 of 3,changed specs 2 of 3,changed specs 3 of 3,$(of 8),changed specs 1 of 2,changed specs 2 of 2"
-if [ "$ours" = "$halves" ]; then
+# The parts in the file's order: the draft's three, then each full run's with its halves.
+draft3="changed specs 1 of 3,changed specs 2 of 3,changed specs 3 of 3"
+two="changed specs 1 of 2,changed specs 2 of 2"
+if [ "$ours" = "$draft3,$(of 4),$two,$(of 8),$two" ] || [ "$ours" = "$draft3,$(of 8),$two" ]; then
   old=false
 elif [ "$ours" = "$(of 8)" ] && { [ "$(parts "origin/$base")" = "$ours" ] ||
   { fork=$(git merge-base "$sha" "origin/$base") && git diff --quiet "$fork" "$sha" -- "$ci"; }; }; then
@@ -133,12 +136,16 @@ trap finish EXIT
 # `all checks` needs the other jobs, so GitHub makes its run only once they are done: "every run
 # has finished" isn't enough, and it is waited for by name. Each poll judges one snapshot as a
 # whole, so a run made between two calls can't be half seen.
-# What ci.yml makes on a pull request that isn't a draft, besides `all checks` itself
+# What ci.yml makes on a pull request into main that isn't a draft, besides `all checks` itself
 # (tests/ci-all-checks.test.ts keeps the two alike). Each must have run and ended in success, in the
 # same run as `all checks`: GitHub counts a skipped check as passed, and one commit can hold a
 # draft's run too (#1393).
 full='["check","planted bugs","races","browser (timing)","browser (changed specs 1 of 2)","browser (changed specs 2 of 2)","browser (1 of 8)","browser (2 of 8)","browser (3 of 8)","browser (4 of 8)","browser (5 of 8)","browser (6 of 8)","browser (7 of 8)","browser (8 of 8)"]'
 whole='["check","planted bugs","races","browser (timing)","browser (changed specs)","browser (1 of 8)","browser (2 of 8)","browser (3 of 8)","browser (4 of 8)","browser (5 of 8)","browser (6 of 8)","browser (7 of 8)","browser (8 of 8)"]'
+# Into dev these four stand in for the eight when the run made them (its ci.yml is the merge's).
+four='["browser (1 of 4)","browser (2 of 4)","browser (3 of 4)","browser (4 of 4)"]'
+into_dev=false
+[ "$base" != dev ] || into_dev=true
 idle=0
 while :; do
   verdict=$(api 'if .total_count > (.check_runs | length) then "unseen: \(.total_count)"
@@ -154,7 +161,10 @@ while :; do
               | [$runs[] | select(.check_suite.id == $suite)] as $mine
               # Both halves when its run made either: its ci.yml is the merge with the base.
               | (if '"$old"' and (any($mine[]; .name | test("^browser \\(changed specs \\d")) | not)
-                  then '"$whole"' else '"$full"' end) as $want
+                  then '"$whole"' else '"$full"' end) as $eight
+              | (if '"$into_dev"' and any($mine[]; .name | test("^browser \\(\\d+ of 4\\)$"))
+                  then ($eight | map(select(endswith(" of 8)") | not))) + '"$four"'
+                  else $eight end) as $want
               | ($want[] as $name
                   | [$mine[] | select(.name == $name) | .conclusion] as $ends
                   | select($ends == [] or any($ends[]; . != "success"))

@@ -577,6 +577,69 @@ ${POLLED}  case "$*" in
         expect(merge()).toContain('merged: true');
       });
 
+      // Four browser parts into dev, eight into main (#1866).
+      describe('and the four parts into dev', () => {
+        const eights = split(8).map((p) => `browser (${p})`);
+        const rest = Object.entries(green).filter(([n]) => !eights.includes(n));
+        const fourRun: Runs = {
+          ...Object.fromEntries(rest),
+          ...Object.fromEntries(split(4).map((p) => [`browser (${p})`, 'success'])),
+        };
+        const unrun = "NOT MERGED: the full checks didn't run: browser (";
+        const intoMain = () => {
+          git('push', '-q', 'origin', 'dev:main');
+          const gh = join(repo, '.git', 'bin', 'gh');
+          writeFileSync(gh, readFileSync(gh, 'utf8').replace('echo dev ;;', 'echo main ;;'));
+        };
+
+        it('merges them into dev', () => {
+          github(fourRun);
+          expect(merge()).toContain('merged: true');
+        });
+
+        it('refuses them into main', () => {
+          intoMain();
+          github(fourRun);
+          refused("NOT MERGED: the full checks didn't run: browser (1 of 4) (from another split)");
+          expect(merge()).toContain('browser (1 of 8) (missing)');
+        });
+
+        it('merges the eight into main', () => {
+          intoMain();
+          github(green);
+          expect(merge()).toContain('merged: true');
+        });
+
+        it.each(split(4))('refuses part %s missing, skipped or red', (p) => {
+          const name = `browser (${p})`;
+          github(Object.fromEntries(Object.entries(fourRun).filter(([n]) => n !== name)));
+          refused(`${unrun}${p}) (missing)`);
+          github({ ...fourRun, [name]: 'skipped' });
+          refused(`${unrun}${p}) (skipped)`);
+          github({ ...fourRun, [name]: 'failure' });
+          refused(`NOT MERGED: red checks: ${name}`);
+        });
+
+        it('refuses the four with one of the eight beside them', () => {
+          github({ ...fourRun, 'browser (8 of 8)': 'success' });
+          refused('browser (8 of 8) (from another split)');
+        });
+
+        // The run is of the merge with today's dev, whatever the branch's own ci.yml says.
+        it('holds a commit from before to all four when its run made any', () => {
+          git('checkout', '-q', 'dev');
+          commit(CI, workflow([...split(8), ...specs(2)], specs(3)));
+          git('checkout', '-qB', 'feature');
+          sha = commit('docs/a.md', 'from before\n');
+          verdict(sha);
+          github(green);
+          expect(merge()).toContain('merged: true');
+          github(without('all checks'));
+          github({ ...fourRun, 'browser (4 of 4)': 'skipped' });
+          refused(`${unrun}4 of 4) (skipped)`);
+        });
+      });
+
       // The changed specs, once whole and now in two halves (#1567): which set is full goes by the
       // commit's own ci.yml.
       describe('and the changed specs’ halves', () => {
@@ -678,6 +741,8 @@ ${POLLED}  case "$*" in
 
         it.each([
           ['four parts', split(4), []],
+          ['the four and no eight', [...split(4), ...specs(2)], specs(3)],
+          ['the eight before the four', [...then, ...specs(2), ...split(4), ...specs(2)], specs(3)],
           ['one part missing', [...split(8).slice(1), ...specs(2)], specs(3)],
           ['one half only', [...then, 'changed specs 1 of 2'], specs(3)],
           ['three on a full run', [...then, ...specs(3)], specs(3)],
