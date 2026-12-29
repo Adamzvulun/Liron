@@ -1,3 +1,4 @@
+import { useRound } from '../../../core/ui/leaveRound.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FitWord } from '../ArabicText.tsx';
 import { MAX_DUE_ONLY, type ReviewGrade, type SubjectApi } from '../../../core/subject.ts';
@@ -85,6 +86,10 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
   const [saveFailed, setSaveFailed] = useState(false);
   const [stage, setStage] = useState<Stage>({ kind: 'start' });
   const [started, setStarted] = useState(0);
+  useRound(
+    (stage.kind === 'understand' && stage.index > 0) ||
+      (stage.kind === 'say' && (stage.index > 0 || stage.marks.length > 0)),
+  );
   // The set's recordings, signed together as soon as it's known (#124).
   const setAudio = (all?.[Math.min(progress?.phraseSet ?? 1, PHRASE_SETS.length) - 1] ?? []).map(
     (p) => p.audio,
@@ -456,6 +461,7 @@ function Understand({
   useEffect(() => {
     if (picked !== null) guardPage(true);
   }, [picked]);
+  useRound(picked !== null);
   const { phrase } = question;
   const deaf = picked === null && sound.deaf([phrase.audio]);
   useEffect(() => {

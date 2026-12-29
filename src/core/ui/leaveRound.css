@@ -1,0 +1,11 @@
+/* The word before a round is dropped (#1416): the hall's warning box, in the page's own cream. */
+.leave-round {
+  margin: 0;
+  padding: 10px 14px;
+  border: 2px solid var(--coral);
+  border-radius: var(--radius-small);
+  background: var(--board);
+  color: var(--cream);
+  font-weight: 700;
+  scroll-margin: var(--space-3);
+}

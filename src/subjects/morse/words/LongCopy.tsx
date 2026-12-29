@@ -1,3 +1,4 @@
+import { useRound } from '../../../core/ui/leaveRound.ts';
 import { lessonNow } from '../../../core/pause.ts';
 import { Xp } from '../../../core/player/Xp.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -50,6 +51,7 @@ export function LongCopy({
   const [saveFailed, setSaveFailed] = useState(false);
   const [picked, setPicked] = useState(false);
   const [answers, setAnswers] = useState<string[] | null>(null);
+  useRound(score === null && (typed !== '' || picked));
   const player = useRef<MorsePlayer | null>(null);
   const started = useRef(0);
 

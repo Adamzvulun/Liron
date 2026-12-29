@@ -1,3 +1,4 @@
+import { useRound } from '../../../core/ui/leaveRound.ts';
 import { useEffect, useMemo, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
@@ -65,6 +66,7 @@ export function Spell({ api }: { api: SubjectApi }) {
   const [started] = useState(() => lessonNow());
   const [saved, setSaved] = useState<'no' | 'yes' | 'failed'>('no');
   const [empty, setEmpty] = useState(false);
+  useRound(!!round && index < round.length && (index > 0 || typed !== ''));
 
   useEffect(() => {
     let live = true;

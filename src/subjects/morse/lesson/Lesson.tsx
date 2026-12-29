@@ -1,3 +1,4 @@
+import { useRound } from '../../../core/ui/leaveRound.ts';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { charLabel, MORSE_CHARS } from '../code.ts';
@@ -203,6 +204,7 @@ export function KochLesson({ api, onTest }: { api: SubjectApi; onTest?: () => vo
       )}
       {stage.kind === 'run' && (
         <Run
+          asks
           unlocked={unlocked}
           newChar={stage.warmup ? undefined : newest}
           weights={weightsFor(progress, due)}
@@ -401,6 +403,7 @@ function Drill({
   // The pause after an answer ends with the screen (review, 2026-11-15).
   const pause = useRef(() => {});
   useEffect(() => () => pause.current(), []);
+  useRound(trial > 0 || feedback !== null);
 
   const choose = (c: string) => {
     if (feedback) return;
@@ -469,8 +472,11 @@ export function Run({
   count,
   player,
   plan: given,
+  asks,
   onDone,
 }: {
+  /** Leaving mid-run is asked about first (the entrance test tells the player to leave at any time). */
+  asks?: boolean;
   /** The letters to play, instead of a run built here (the entrance test). */
   plan?: RunPlan;
   unlocked: string[];
@@ -494,6 +500,7 @@ export function Run({
   const copiedRef = useRef<string[]>([]);
   const [progress, setProgress] = useState(0);
   const [playing, setPlaying] = useState(true);
+  useRound(!!asks && copied.length > 0);
 
   const add = useCallback((c: string) => {
     copiedRef.current = c === '⌫' ? copiedRef.current.slice(0, -1) : [...copiedRef.current, c];

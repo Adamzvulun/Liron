@@ -1,3 +1,4 @@
+import { useRound } from '../../../core/ui/leaveRound.ts';
 import { useCallback, useEffect, useState } from 'react';
 import { lessonNow } from '../../../core/pause.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
@@ -68,6 +69,7 @@ export function FarStation({ api, onRoom }: { api: SubjectApi; onRoom?: () => vo
   const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [stage, setStage] = useState<Stage>({ kind: 'intro' });
+  useRound(stage.kind === 'qso' && stage.at > 0);
   const audio = useDeskAudio();
 
   useEffect(() => {

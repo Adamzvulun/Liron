@@ -1,3 +1,4 @@
+import { useRound } from '../../../core/ui/leaveRound.ts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { usePlayingAgain } from '../../../core/road/replay.ts';
 import { lessonNow, lessonTimeout } from '../../../core/pause.ts';
@@ -97,6 +98,7 @@ export function RadioRoom({ api, onFar }: { api: SubjectApi; onFar?: () => void 
   const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
   const [stage, setStage] = useState<Stage>({ kind: 'room' });
+  useRound(stage.kind === 'contact' && stage.at > 0);
   const audio = useDeskAudio();
 
   useEffect(() => {

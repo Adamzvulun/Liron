@@ -177,6 +177,7 @@ export function Trial({
       )}
       {stage.kind === 'run' && (
         <Run
+          asks
           unlocked={unlocked}
           weights={weightsFor(played, new Set())}
           speed={speed}

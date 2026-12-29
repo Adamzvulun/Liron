@@ -1,3 +1,4 @@
+import { useRound } from '../../../core/ui/leaveRound.ts';
 import { FitWord } from '../ArabicText.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { newRecording } from '../../../core/audio.ts';
@@ -207,6 +208,7 @@ export function InnChat({ api }: { api: SubjectApi }) {
   const held = useRef<(() => void) | null>(null);
   useEffect(() => () => held.current?.(), []);
   // The line box and Try again take each other's place: a focus lost with one goes to the other.
+  useRound(stage.kind === 'chat' && !stage.ended && linesOf(stage.turns) > 0);
   const offline = stage.kind === 'chat' && Boolean(stage.offline) && !stage.ended;
   const wasOffline = useRef(false);
   const retry = useRef<HTMLButtonElement>(null);
