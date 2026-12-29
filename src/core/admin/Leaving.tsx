@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useDialogFocus } from '../player/useDialogFocus.ts';
 import { holdBack } from '../router.ts';
 import { Button } from '../ui/Button.tsx';
-import { hasDraft, leaveAsked, maybeSent } from './draft.ts';
+import { hasDraft, leaveAsked, maybeSent, unsentToo } from './draft.ts';
 import { levelOf, RoomContext, type Room } from './room.ts';
 import '../ui/panel.css';
 
@@ -12,9 +12,36 @@ function LeaveQuestion({ onKeep, onDrop }: { onKeep: () => void; onDrop: () => v
   const title = useId();
   const words = useId();
   const keep = useDialogFocus();
-  // Only a lost gift can be both: typed here, and perhaps paid.
-  const [maybe] = useState(maybeSent);
-  const [unsaved] = useState(() => hasDraft('setting'));
+  // As it stood when asked.
+  const [{ head, body, stay, go }] = useState(() => {
+    const write = { stay: 'Keep writing', go: 'Discard it' };
+    if (hasDraft('delete'))
+      return {
+        head: 'Leave anyway?',
+        body: 'The delete is still on its way.',
+        stay: 'Stay',
+        go: 'Leave',
+      };
+    // A lost gift or post is both: typed here, and perhaps gone through.
+    if (maybeSent('gift'))
+      return {
+        ...write,
+        head: 'Leave this page?',
+        body: 'Your gift may or may not have gone through. Leaving now clears what you’ve typed.',
+      };
+    if (maybeSent('message'))
+      return {
+        ...write,
+        head: 'Leave anyway?',
+        body: `The message may be up already.${unsentToo() ? ' Leaving now throws away what you’ve typed.' : ''}`,
+      };
+    const unsaved = hasDraft('setting');
+    return {
+      ...write,
+      head: unsaved ? 'Leave it unsaved?' : 'Leave it unsent?',
+      body: `What you’ve typed hasn’t been ${unsaved ? 'saved' : 'sent'}. Leaving now throws it away.`,
+    };
+  });
   return (
     <div
       className="dialog"
@@ -32,19 +59,15 @@ function LeaveQuestion({ onKeep, onDrop }: { onKeep: () => void; onDrop: () => v
         aria-describedby={words}
       >
         <h2 id={title} className="dialog__title">
-          {maybe ? 'Leave this page?' : unsaved ? 'Leave it unsaved?' : 'Leave it unsent?'}
+          {head}
         </h2>
-        <p id={words}>
-          {maybe
-            ? 'Your gift may or may not have gone through. Leaving now clears what you’ve typed.'
-            : `What you’ve typed hasn’t been ${unsaved ? 'saved' : 'sent'}. Leaving now throws it away.`}
-        </p>
+        <p id={words}>{body}</p>
         <div className="dialog__foot dialog__foot--two">
           <Button ref={keep} className="dialog__go" onClick={onKeep}>
-            Keep writing
+            {stay}
           </Button>
           <Button kind="plain" onClick={onDrop}>
-            Discard it
+            {go}
           </Button>
         </div>
       </div>

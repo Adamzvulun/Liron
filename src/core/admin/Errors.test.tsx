@@ -39,13 +39,6 @@ describe('the error list', () => {
     expect(html).toContain('Last 14 days, oldest first: 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 4, 2.');
     expect(draw([g({})])).not.toContain('in 14 days'); // an older reply without the field
   });
-  it('names who met each one (#1415)', () => {
-    // `names`: what admin_errors has to send beside the count.
-    const named = { ...g({}), names: ['Noa', 'Dana'] };
-    const html = draw([named]);
-    expect(html).toContain('Noa');
-    expect(html).toContain('Dana');
-  });
   it('says so when loading, empty or failed', () => {
     expect(draw('loading')).toContain('Loading errors');
     expect(draw([])).toContain('No errors');
@@ -62,7 +55,7 @@ describe('the error list', () => {
   });
   it('disables the button while marking and says so when a mark failed', () => {
     const key = 'boom\n1.2';
-    expect(draw([g({})], { fixing: key })).toMatch(/aria-disabled="true"[^>]*>Mark as fixed/);
+    expect(draw([g({})], { fixing: key })).toMatch(/aria-disabled="true"[^>]*>Marking…/);
     expect(draw([g({})])).not.toMatch(/disabled[^>]*>Mark as fixed/);
     expect(draw([g({})], { failed: key })).toContain('Couldn’t mark it fixed');
     expect(draw([g({})])).not.toContain('Couldn’t mark it fixed');

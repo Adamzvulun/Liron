@@ -1,13 +1,16 @@
 import { useEffect } from 'react';
 
-type Draft = 'gift' | 'message' | 'setting';
+/** 'delete': one on its way, which leaving doesn’t stop. */
+type Draft = 'gift' | 'message' | 'setting' | 'delete';
 const drafts = new Set<{ kind: Draft; maybe: boolean }>();
 
 /** Something half-written that leaving would drop. */
 export const hasDraft = (kind?: Draft) => [...drafts].some((d) => !kind || d.kind === kind);
 
-/** One of those may already have gone through (a gift whose answer was lost). */
-export const maybeSent = () => [...drafts].some((d) => d.maybe);
+/** One of that kind may already have gone through (its answer was lost). */
+export const maybeSent = (kind: Draft) => [...drafts].some((d) => d.maybe && d.kind === kind);
+/** Whether something is held that surely hasn’t gone. */
+export const unsentToo = () => [...drafts].some((d) => !d.maybe);
 
 let leaves = 0;
 /** How often the keeper has asked to leave the room: what was on its way then sends nothing. */

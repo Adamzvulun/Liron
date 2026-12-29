@@ -21,6 +21,13 @@ const above = (el: Element | null): Element[] =>
 const UNKNOWN: Record<Unknown, string> = { access: 'Access unknown', delete: 'May be deleted' };
 type Marks = Partial<Record<string, Unknown>>;
 
+/** “Try again” goes once the read answers: the keyboard stays on that player. Not inline, or each
+ *  draw would run it. */
+const keepRow = (el: HTMLButtonElement | null) => () => {
+  if (el && el === document.activeElement)
+    el.closest('li, tr')?.querySelector<HTMLElement>('[data-player]')?.focus();
+};
+
 /** The searchable list; `state` null is loading. */
 export function PlayerList({
   state,
@@ -28,9 +35,12 @@ export function PlayerList({
   onQuery,
   onOpen,
   onRetry,
+  onCheck,
   unknown = {},
 }: {
   onRetry?: () => void;
+  /** Reads the list again, under what is shown, for those not known. */
+  onCheck?: () => void;
   /** Players whose access or account isn’t known, by id. */
   unknown?: Marks;
   state: Player[] | null | 'error';
@@ -51,6 +61,18 @@ export function PlayerList({
     const what = unknown[id];
     return what && UNKNOWN[what];
   };
+  const check = (p: Player) =>
+    unknown[p.id] && (
+      <button
+        ref={keepRow}
+        type="button"
+        className="admin__tab"
+        aria-label={`Try again for ${p.name || p.email}`}
+        onClick={onCheck}
+      >
+        Try again
+      </button>
+    );
   return (
     <div className="admin-players">
       <label className="admin-players__search">
@@ -88,6 +110,7 @@ export function PlayerList({
                     {p.last_day ? dayText(p.last_day) : 'never'}
                   </small>
                 </button>
+                {check(p)}
               </li>
             ))}
           </ul>
@@ -119,7 +142,9 @@ export function PlayerList({
                   </th>
                   <td>{p.email}</td>
                   <td>{p.level}</td>
-                  <td>{notKnown(p.id) ?? (p.banned ? 'Access off' : 'On')}</td>
+                  <td>
+                    {notKnown(p.id) ?? (p.banned ? 'Access off' : 'On')} {check(p)}
+                  </td>
                   <td>{p.last_day ? dayText(p.last_day) : 'never'}</td>
                 </tr>
               ))}
@@ -139,6 +164,7 @@ export function PlayerPage({
   onRetryRoads,
   onBack,
   unknown,
+  deleted,
   onLost,
   onManaged,
   onGifted,
@@ -155,6 +181,8 @@ export function PlayerPage({
   /** Whether People is the section shown: only then is the way back in the room's head. */
   active?: boolean;
   unknown?: Unknown;
+  /** They left the list: nothing more can be done for them. */
+  deleted?: boolean;
   onLost?: (what: Unknown) => void;
   onManaged?: (action: 'ban' | 'unban' | 'delete') => void;
   onGifted?: () => void;
@@ -178,7 +206,7 @@ export function PlayerPage({
   return (
     <div className="admin-players">
       {head && active ? createPortal(back, head) : back}
-      {!gone && (
+      {!gone && !deleted && (
         <>
           <section className="admin-card admin-head" aria-labelledby="player-name">
             <span className="admin-card__av" aria-hidden="true">
@@ -236,6 +264,7 @@ export function PlayerPage({
         name={player.name}
         banned={player.banned}
         unknown={unknown}
+        deleted={deleted}
         onLost={onLost}
         roads={subjects.map((s) => ({ subject: s.id }))}
         onManaged={(action) => {
@@ -354,6 +383,7 @@ export function Players({ active = true }: { active?: boolean }) {
           onChanged={() => setChanges((n) => n + 1)}
           onBack={() => (room ? room.ask(1) : window.history.back())}
           unknown={unknown[id]}
+          deleted={Array.isArray(list) && !list.some((p) => p.id === id)}
           onLost={(what) => {
             // Kept for the page too: a read without them must not close it and its answer.
             setOpen(shown);
@@ -376,6 +406,7 @@ export function Players({ active = true }: { active?: boolean }) {
       ) : (
         <PlayerList
           state={list}
+          onCheck={() => setListTries((n) => n + 1)}
           unknown={unknown}
           onRetry={
             supabase

@@ -156,7 +156,7 @@ export function ErrorList({
             aria-disabled={fixing === keyOf(g) || undefined}
             onClick={() => onFix(g)}
           >
-            Mark as fixed
+            {fixing === keyOf(g) ? 'Marking…' : 'Mark as fixed'}
           </button>
           {failed === keyOf(g) && <p role="alert">Couldn’t mark it fixed. Try again.</p>}
           {maybe === keyOf(g) && <p role="alert">No answer. It may have been marked fixed.</p>}

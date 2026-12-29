@@ -102,7 +102,7 @@ const marks = [
     row: asker,
     own: 'a@example.com',
     after: '0 waiting',
-    refused: 'Couldn’t do that one. Try again.',
+    refused: 'Couldn’t decline Asker. Try again.',
     failure: /Couldn’t (do|decline)/,
     press: async (page: Page, panel: Locator) => {
       await pastDoubleTap(page);
@@ -523,7 +523,7 @@ test('signed out, each action says nothing was done, and offers to sign in again
   await answer(page, 'Decline Asker');
   await answer(page, 'Yes, decline');
   await expect(
-    people.getByText('You’re no longer signed in, so nothing was declined.'),
+    people.getByText('You’re no longer signed in, so Asker wasn’t declined.'),
   ).toBeVisible();
   await expect(people.getByRole('button', signIn)).toHaveCount(2);
 

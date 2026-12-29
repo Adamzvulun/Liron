@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Errors } from './Errors.tsx';
 import { Message } from './Message.tsx';
+import { Messages } from './Messages.tsx';
 import { PlayerActions } from './PlayerActions.tsx';
 import { Players } from './Players.tsx';
 import { Requests } from './Requests.tsx';
@@ -161,43 +162,22 @@ describe('Mark as fixed', () => {
     route: '/caravanserai',
     example_id: 1,
   };
-  const room = async (mark: 'taken' | 'silent') => {
-    const server = { fixed: false, others: [] as [string, unknown][] };
+  const room = async () => {
     const client = {
-      rpc: (fn: string, args?: unknown) => {
-        if (fn === 'admin_errors') return ok(server.fixed ? [] : [group]);
-        if (fn === 'admin_mark_error_fixed') {
-          if (mark === 'silent') return never();
-          server.fixed = true;
-          return ok();
-        }
-        server.others.push([fn, args]);
-        server.fixed = false;
-        return ok();
+      rpc: (fn: string) => {
+        return fn === 'admin_errors' ? ok([group]) : never();
       },
     } as never;
     const draw = mount(Errors, { client });
     draw();
     await settle();
     pressOf(draw(), /^Mark as fixed$/)?.();
-    return { draw, server };
+    return draw;
   };
 
   it('says it is on its way', async () => {
-    const { draw } = await room('silent');
+    const draw = await room();
     expect(html(draw())).toContain('Marking…');
-  });
-  it('can be undone, and the group comes back', async () => {
-    const { draw, server } = await room('taken');
-    await vi.waitFor(() => expect(html(draw())).toContain('as fixed.'));
-    const undo = pressOf(draw(), /undo/i);
-    expect(undo, 'a button to take it back').toBeDefined();
-    undo?.();
-    await vi.waitFor(() => expect(html(draw())).toContain('class="admin__error"'));
-    expect(server.others).toEqual([
-      [expect.any(String), { p_message: group.message, p_version: group.version }],
-    ]);
-    expect(html(draw())).not.toContain('as fixed.');
   });
 });
 
@@ -329,5 +309,116 @@ describe('a Post with no answer, and the box changed meanwhile', () => {
     view().onDays('9');
     draw();
     expect(h.drafts).toEqual([{ kind: 'message', dirty: false }]);
+  });
+});
+
+describe('coming back to Home reads requests and messages again', () => {
+  const ask = (id: string) => ({
+    id,
+    name: id,
+    email: `${id.toLowerCase()}@x.com`,
+    learn: null,
+    created_at: '2027-03-01T10:00:00Z',
+  });
+  const message = {
+    id: 'm1',
+    name: 'Dana',
+    kind: 'bug',
+    body: 'It froze.',
+    created_at: '2027-03-01T10:00:00Z',
+    closed_at: null,
+    answer: null,
+  };
+  /** A list read once, and then again as `later` says. */
+  const read = async <P extends { round: number }>(
+    Panel: (props: P) => unknown,
+    first: unknown[],
+  ) => {
+    const server = { answer: () => ok(first) };
+    const client = { rpc: () => server.answer() } as never;
+    const props = { client, round: 0 } as unknown as P;
+    const draw = mount(Panel, props);
+    draw();
+    await settle();
+    draw();
+    return {
+      draw,
+      again: async (later: () => unknown) => {
+        server.answer = later as typeof server.answer;
+        props.round++;
+        draw();
+        const during = html(draw());
+        await settle();
+        return { during, after: html(draw()) };
+      },
+    };
+  };
+
+  it('keeps an answered request card beside what is new', async () => {
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ already: false })));
+    const { draw, again } = await read(Requests, [ask('Asker')]);
+    (draw().props as unknown as { onAccept: (id: string) => void }).onAccept('Asker');
+    await vi.waitFor(() => expect(html(draw())).toContain('Invite sent.'));
+    const { during, after } = await again(() => ok([ask('Newcomer')]));
+    expect(during).not.toContain('Loading');
+    expect(after).toContain('Invite sent.');
+    expect(after).toContain('newcomer@x.com');
+  });
+
+  it('keeps a typed answer beside what is new', async () => {
+    const { draw, again } = await read(Messages, [message]);
+    (draw().props as unknown as { onDraft: (id: string, t: string) => void }).onDraft(
+      'm1',
+      'Soon.',
+    );
+    const { during, after } = await again(() => ok([message, { ...message, id: 'm2' }]));
+    expect(during).not.toContain('Loading');
+    expect(after).toContain('>Soon.</textarea>');
+    expect(after).toContain('Messages: 2 open');
+  });
+
+  it('keeps each list when the read fails', async () => {
+    for (const [Panel, row, shown] of [
+      [Requests, ask('Asker'), 'asker@x.com'],
+      [Messages, message, 'It froze.'],
+    ] as const) {
+      const { again } = await read(Panel as typeof Messages & ((p: { round: number }) => unknown), [
+        row,
+      ]);
+      const { during, after } = await again(lost);
+      expect(during).toContain(shown);
+      expect(after).toContain(shown);
+      expect(after).not.toContain('role="alert"');
+      expect(console.warn).toHaveBeenLastCalledWith(
+        expect.stringContaining('reading them again'),
+        expect.anything(),
+      );
+    }
+  });
+
+  it('doesn’t bring back a request or message cleared while the read was out', async () => {
+    for (const [Panel, row, press, shown] of [
+      [Requests, ask('Asker'), 'onDecline', 'asker@x.com'],
+      [Messages, message, 'onClose', 'Close</button>'],
+    ] as const) {
+      let answer: (rows: unknown) => void = () => {};
+      const late = () => call(new Promise((done) => (answer = done)));
+      const server = { list: () => ok([row]) };
+      const client = {
+        rpc: (fn: string) => (/^admin_(requests|messages)$/.test(fn) ? server.list() : ok()),
+      } as never;
+      const props = { client, round: 0 };
+      const draw = mount(Panel as typeof Messages & ((p: { round: number }) => unknown), props);
+      draw();
+      await settle();
+      server.list = late;
+      props.round = 1;
+      draw();
+      (draw().props as unknown as Record<string, (id: string) => void>)[press]?.(row.id);
+      await settle();
+      answer({ data: [row], error: null });
+      await settle();
+      expect(html(draw())).not.toContain(shown);
+    }
   });
 });

@@ -60,6 +60,7 @@ export function PlayerActionsView({
   deleting,
   typed,
   gone,
+  deleted,
   busy,
   erasing,
   roads,
@@ -92,6 +93,8 @@ export function PlayerActionsView({
   deleting: boolean;
   typed: string;
   gone: boolean;
+  /** The list, read again, no longer has them (a delete whose answer was lost). */
+  deleted?: boolean;
   busy: boolean;
   /** The delete is on its way. */
   erasing?: boolean;
@@ -118,10 +121,10 @@ export function PlayerActionsView({
   const answer = (card: Card) => (
     <Answer id={`${card}-answer`} result={result?.card === card ? result : null} />
   );
-  if (gone)
+  if (gone || deleted)
     return (
       <p id="deleted-note" role="status" tabIndex={-1}>
-        {result?.text}
+        {gone ? result?.text : `${name || 'The account'} was deleted.`}
       </p>
     );
   // The switch that applies; both where the room doesn't know which.
@@ -240,20 +243,24 @@ export function PlayerActionsView({
               </button>
             </>
           ) : (
-            sides.map((on) => (
-              <button
-                // The one that applies keeps its element as it changes over, and so the focus.
-                key={on === !!banned ? 'now' : 'other'}
-                id={on === !!banned ? 'access-switch' : undefined}
-                type="button"
-                className="admin__tab"
-                // Not `disabled`, as with Give.
-                aria-disabled={busy || undefined}
-                onClick={() => (on ? onAccess(true) : busy || onSwitchOff?.(true))}
-              >
-                {on ? 'Switch on' : 'Switch off'}
-              </button>
-            ))
+            sides.map((on) => {
+              // A lone button keeps its element as it changes over, and so the focus. Of two, that
+              // is Switch off: a list read late must not put the focus on “Switch on” (#1415).
+              const first = sides.length === 1 || !on;
+              return (
+                <button
+                  key={first ? 'now' : 'other'}
+                  id={first ? 'access-switch' : undefined}
+                  type="button"
+                  className="admin__tab"
+                  // Not `disabled`, as with Give.
+                  aria-disabled={busy || undefined}
+                  onClick={() => (on ? onAccess(true) : busy || onSwitchOff?.(true))}
+                >
+                  {on ? 'Switch on' : 'Switch off'}
+                </button>
+              );
+            })
           )}
         </div>
         {answer('access')}
@@ -318,6 +325,7 @@ export function PlayerActions({
   name,
   banned,
   roads,
+  deleted,
   client = supabase,
   unknown,
   onLost,
@@ -329,6 +337,7 @@ export function PlayerActions({
   name: string;
   banned?: boolean;
   roads: readonly { subject: string }[];
+  deleted?: boolean;
   client?: Client | null;
   /** What an earlier call with no answer left unknown: the page keeps it while this is closed. */
   unknown?: Unknown;
@@ -383,9 +392,15 @@ export function PlayerActions({
   const args = giftArgs(player, form.gold, form.gems, form.note);
   useDraft(
     'gift',
-    !gone && !giving && !!(form.gold || form.gems || form.note),
+    !gone && !deleted && !giving && !!(form.gold || form.gems || form.note),
     !!args && maybePaid(args),
   );
+  // Leaving doesn’t stop it, and its answer would be lost.
+  useDraft('delete', erasing && !deleted);
+  // The buttons the keyboard was on are gone with them.
+  useEffect(() => {
+    if (deleted && !gone) document.getElementById('deleted-note')?.focus();
+  }, [deleted, gone]);
   const manage = (action: 'ban' | 'unban' | 'delete', ok: string, after?: () => void) => {
     if (!client || busy) return; // a double tap sends once
     setBusy(true);
@@ -537,6 +552,7 @@ export function PlayerActions({
       deleting={deleting}
       typed={typed}
       gone={gone}
+      deleted={deleted}
       busy={busy}
       erasing={erasing}
       roads={roads}
