@@ -182,12 +182,11 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
   useEffect(() => {
     if (!from) return;
     guardPage();
-    if (isLost(document.activeElement))
-      moveFocus(
-        document.querySelector(
-          from === 'journey' ? '.hall-next__chapter' : `[data-station="${from}"]`,
-        ) ?? screenSpot(),
-      );
+    const sign = document.querySelector(
+      from === 'journey' ? '.hall-next__chapter' : `[data-station="${from}"]`,
+    );
+    sign?.setAttribute('data-came-from', '');
+    if (isLost(document.activeElement)) moveFocus(sign ?? screenSpot());
   }, [from]);
   // A station redrawn as another element (tags ↔ shelf) would take the focus with it: it is noted
   // as it goes, and its new button gets it.

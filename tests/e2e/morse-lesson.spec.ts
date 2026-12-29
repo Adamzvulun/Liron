@@ -148,7 +148,7 @@ test('a new player hears the new letters and the first run at 6 wpm, and a poor 
   await lineEndsSoon(page, 1);
   await signedIn(page, [], calls);
   await page.goto('/signal-tower?open=koch&run=short');
-  const speed = page.getByText('20 wpm letters · 6 wpm overall');
+  const speed = page.getByText('20 words per minute · 6 overall');
   await expect(speed).toBeVisible();
   await fits(page, speed);
   await page.setViewportSize({ width: 1280, height: 720 });
@@ -178,7 +178,7 @@ test('a new player hears the new letters and the first run at 6 wpm, and a poor 
   await expect(page.locator('.lesson__pct')).toHaveText('0%', { timeout: 20_000 });
   await expect.poll(() => savedState(calls)?.effWpm).toBe(5);
   await page.reload();
-  await expect(page.getByText('20 wpm letters · 5 wpm overall')).toBeVisible();
+  await expect(page.getByText('20 words per minute · 5 overall')).toBeVisible();
 
   await test.step('a full run is about one minute of sound', async () => {
     await page.clock.resume();

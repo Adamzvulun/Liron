@@ -21,6 +21,7 @@ import {
   unlockedChars,
   weightsFor,
   type MorseProgress,
+  speedWords,
 } from './progress.ts';
 import { climb } from './ladder.ts';
 import { GATE_RUNS, replayResult, scoreCopy, SKIP, type RunScore } from './score.ts';
@@ -162,9 +163,7 @@ export function KochLesson({ api, onTest }: { api: SubjectApi; onTest?: () => vo
             </span>
           ))}
         </span>
-        <span className="lesson__speed">
-          {speed.charWpm} wpm letters · {speed.effWpm} wpm overall
-        </span>
+        <span className="lesson__speed">{speedWords(speed)}</span>
       </header>
       {saveFailed &&
         (replay ? (
@@ -590,13 +589,8 @@ export function Run({
         ))}
       </div>
       <div className="lesson__aux">
-        <button
-          type="button"
-          className="lesson__key lesson__key--aux"
-          onClick={() => add(SKIP)}
-          aria-label="Skip one"
-        >
-          {SKIP}
+        <button type="button" className="lesson__key lesson__key--aux" onClick={() => add(SKIP)}>
+          {SKIP} Skip
         </button>
         <button
           type="button"

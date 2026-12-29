@@ -53,4 +53,7 @@ export function question(shown: (asked: boolean) => void) {
 
 /** Whether a key plays on: not one that moves about, or is part of the browser's own Back. */
 export const playsOn = (e: { key: string; altKey: boolean; ctrlKey: boolean; metaKey: boolean }) =>
-  !e.altKey && !e.ctrlKey && !e.metaKey && (e.key.length === 1 || /^(Enter|Backspace)$/.test(e.key));
+  !e.altKey &&
+  !e.ctrlKey &&
+  !e.metaKey &&
+  (e.key.length === 1 || /^(Enter|Backspace)$/.test(e.key));
