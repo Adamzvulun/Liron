@@ -158,14 +158,35 @@
   margin: 0 0 4px;
 }
 
-/* A contract paid by keeping a line: on the Kept button’s own row, so no line below moves. */
-.lesson__card .song__line p.contract-paid[role='status'] {
-  display: inline-block;
-  vertical-align: middle;
-  max-width: calc(100% - 80px);
-  margin: 0 0 0 var(--space-2);
+/* A contract paid by keeping a line is said beside “Kept”, and nothing moves when it comes: the
+   row has room for two lines of it from the start. */
+.song__line {
+  container-type: inline-size;
+}
+
+.song__keep {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: calc(2.4 * var(--text-sm));
+}
+
+.lesson__card .song__keep p.contract-paid[role='status'] {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
   font-size: var(--text-sm);
   line-height: 1.2;
+}
+
+/* Too narrow for that (large text on a phone): it goes under the button, in three lines’ room. */
+@container (max-width: 11rem) {
+  .song__keep {
+    display: grid;
+    grid-template-rows: auto calc(3.6 * var(--text-sm));
+    justify-items: start;
+    row-gap: 0;
+  }
 }
 
 .song__ar {

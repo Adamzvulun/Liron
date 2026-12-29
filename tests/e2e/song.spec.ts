@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { onChromium } from './engine.ts';
 import { ground, ratio } from './contrast.ts';
 import { expect, test, fadesDone, pastDoubleTap, watchTimers } from './fixtures.ts';
+import type { Page } from '@playwright/test';
 import { lessonWord, signedIn, type Extras, type SaveSessionArgs } from './fake-supabase.ts';
 import { openStation } from './inn.ts';
 import { cantKeep } from './cant-keep.ts';
@@ -456,6 +457,63 @@ test('pasted lyrics that can’t be saved say why and are kept, and those that m
   expect(asked.filter((a) => a.op === 'paste')).toHaveLength(4);
 });
 
+/**
+ * The line a kept line’s save says, on phones with text up to twice the size: with it or without
+ * it everything you can press is in the same place, and it is read whole, on top of nothing.
+ */
+async function readsWholeAndMovesNothing(page: Page) {
+  const size = page.viewportSize() ?? { width: 1280, height: 720 };
+  const cdp = await page.context().newCDPSession(page);
+  const text = (percent: number) =>
+    cdp.send('Page.setFontSizes', { fontSizes: { standard: (16 * percent) / 100 } });
+  const said = page.locator('.song__line .contract-paid');
+  const words = (await said.textContent()) ?? '';
+  for (const width of [320, 375, 412]) {
+    await page.setViewportSize({ width, height: 667 });
+    for (const percent of [100, 125, 150, 175, 200]) {
+      await text(percent);
+      for (const line of [words, '2 daily contracts done: +25 gold.']) {
+        const got = await said.evaluate((p: HTMLElement, line) => {
+          p.textContent = line;
+          const controls = [...document.querySelectorAll('button, input, textarea, a, iframe')];
+          const places = () =>
+            controls.map((c) => {
+              const r = c.getBoundingClientRect();
+              return [r.x, r.y, r.width, r.height];
+            });
+          const shown = places();
+          const me = p.getBoundingClientRect();
+          const covered = controls.filter((c) => {
+            const r = c.getBoundingClientRect();
+            return r.left < me.right && r.right > me.left && r.top < me.bottom && r.bottom > me.top;
+          }).length;
+          const row = (p.closest('.song__line') as Element).getBoundingClientRect();
+          p.style.display = 'none';
+          const without = places();
+          p.style.display = '';
+          return {
+            shown,
+            without,
+            covered,
+            whole: p.scrollWidth <= p.clientWidth && me.bottom <= row.bottom,
+            lines: Math.round(me.height / parseFloat(getComputedStyle(p).lineHeight)),
+          };
+        }, line);
+        const at = `${width} wide, ${percent}%, “${line}” (${got.lines} lines)`;
+        expect(got.shown, at).toEqual(got.without);
+        expect(got.covered, at).toBe(0);
+        expect(got.whole, at).toBe(true);
+        // Never a word or two to a line.
+        expect(got.lines, at).toBeLessThanOrEqual(3);
+        console.log('AT', at);
+      }
+    }
+  }
+  await said.evaluate((p, words) => (p.textContent = words), words);
+  await text(100);
+  await page.setViewportSize(size);
+}
+
 test('a kept line comes back as a card, is sung back, and its save says the contract it paid (#1414, 99)', async ({
   page,
 }) => {
@@ -490,6 +548,7 @@ test('a kept line comes back as a card, is sung back, and its save says the cont
   await page.getByRole('button', { name: 'Keep this line' }).nth(1).click();
   await expect(page.getByRole('button', { name: 'Kept', exact: true })).toBeVisible();
   await expect(page.getByText('Daily contract done: +10 gold.')).toBeVisible();
+  await readsWholeAndMovesNothing(page);
   await page.unroute('**/rest/v1/rpc/save_session_on');
   expect(song.songbook_lines).toEqual([{ video_id: ID, line: 1 }]);
   // Opening a song alone is no session: `song-open` goes in the save of the first kept line.

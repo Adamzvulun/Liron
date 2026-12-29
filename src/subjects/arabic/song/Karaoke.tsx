@@ -643,16 +643,18 @@ export function Karaoke({
                   )}
                   {e && !hideEnglish && <p className="song__en">{e.en}</p>}
                   {song && (
-                    <button
-                      type="button"
-                      className="song__link"
-                      disabled={keeping || kept.has(i) || kept.size >= KEEP_MAX}
-                      onClick={() => void keep(i)}
-                    >
-                      {kept.has(i) ? 'Kept' : 'Keep this line'}
-                    </button>
+                    <div className="song__keep">
+                      <button
+                        type="button"
+                        className="song__link"
+                        disabled={keeping || kept.has(i) || kept.size >= KEEP_MAX}
+                        onClick={() => void keep(i)}
+                      >
+                        {kept.has(i) ? 'Kept' : 'Keep this line'}
+                      </button>
+                      {saidAt === i && <ContractPaid />}
+                    </div>
                   )}
-                  {saidAt === i && <ContractPaid />}
                   {here >= 0 && words[here] && (
                     <div
                       className="song__panel"
