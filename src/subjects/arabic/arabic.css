@@ -1323,6 +1323,11 @@
   margin-bottom: 8px;
 }
 
+/* Empty, it takes no room, and still listens. */
+.arabic__say-line [role='status']:empty {
+  margin: 0;
+}
+
 .arabic__say-line button {
   width: 100%;
 }
