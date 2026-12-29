@@ -253,6 +253,8 @@ test(
     };
     const at = await tryByKeyboard(kufi, () => bags.scrollIntoViewIfNeeded());
     await expect(panel.getByRole('radio', { name: 'Average' })).toBeFocused();
+    // The app scrolls a frame after the focus: that frame has its turn first.
+    await page.evaluate(() => new Promise(requestAnimationFrame));
     expect(await scrolled()).toBe(at);
     // With no scroll meanwhile, the choice it lands on is in sight, clear of the mirror: from
     // among the gear, and from the very bottom, where the shorter line moves the scroll itself.
