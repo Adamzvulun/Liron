@@ -19,7 +19,9 @@ export function useLookLine(look: Look, tried: boolean): 'slow' | 'lost' | undef
       setLate(false);
     };
   }, [waiting]);
-  if (waiting) return late ? 'slow' : undefined;
-  // Without a body or a head the room's own failure line speaks.
-  return !here && shapes.figure(look) ? 'lost' : undefined;
+  // A piece known to be missing is said, whatever else is still on its way. Without a body or a
+  // head the room's own failure line speaks.
+  const lost = !here && (tried || shapes.missing(shapesOf(look)));
+  if (lost && shapes.figure(look)) return 'lost';
+  return waiting && late ? 'slow' : undefined;
 }

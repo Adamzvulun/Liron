@@ -128,6 +128,28 @@ test('a room that can’t be read says so, with no starter room or coziness, its
   fail();
   await warned;
   await expect(page.getByRole('alert')).toContainText('Your room couldn’t be loaded');
+  // By keyboard the ring reaches 6px out from “Reload”, and no letter of the line is under it.
+  const ringed = await page.getByRole('alert').evaluate((line) => {
+    const button = (line.querySelector('button') as HTMLElement).getBoundingClientRect();
+    const size = parseFloat(getComputedStyle(line).fontSize);
+    const words = line.firstChild as Text;
+    return [...words.data].filter((letter, i) => {
+      const one = document.createRange();
+      one.setStart(words, i);
+      one.setEnd(words, i + 1);
+      const r = one.getBoundingClientRect();
+      // About where the ink is, inside the line’s box.
+      const middle = (r.top + r.bottom) / 2;
+      const apart = Math.max(
+        button.left - r.right,
+        r.left - button.right,
+        button.top - (middle + size * 0.45),
+        middle - size * 0.4 - button.bottom,
+      );
+      return letter.trim() !== '' && apart < 6;
+    });
+  });
+  expect(ringed).toEqual([]);
   await viewSet(page);
   const images = scene(page).locator('> image');
   await expect(images.nth(0)).toHaveAttribute('href', /floor-planks/);
