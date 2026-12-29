@@ -1,7 +1,7 @@
 // The keeper's room's finds (#1415) that guard a failed load, a message and an account.
 import type { Locator, Page, Route } from '@playwright/test';
 import { expect, pastDoubleTap, test } from './fixtures.ts';
-import { listed, thirtyDays } from './keeper.ts';
+import { keeperAnswers, listed, thirtyDays } from './keeper.ts';
 
 const SCREEN = { phone: { width: 390, height: 844 }, desktop: { width: 1280, height: 800 } };
 
@@ -177,7 +177,12 @@ test(`Post over a message that is up asks first, Keep sends nothing, and Yes sen
   await tools.getByLabel(/^Days to show/).fill('0');
   await pastDoubleTap(page);
   await yes.click({ force: true });
+  // Keep, while Post would be off: the keyboard goes to Days, not out of the room.
+  await pastDoubleTap(page);
+  await keep.press('Enter');
+  await expect(tools.getByLabel(/^Days to show/)).toBeFocused();
   await tools.getByLabel(/^Days to show/).fill('7');
+  await press(page, post);
   await press(page, yes);
   await expect(tools.getByText('Posted.')).toBeVisible();
   expect(sent).toBe(1);
@@ -268,7 +273,9 @@ test('after a lost Switch off the list is read again, and an older read can’t 
     await route.fulfill({ json: [{ ...noa, banned: then }] });
   });
   await rpc(page, 'admin_gift', (route) => route.fulfill({ json: null }));
+  const actions: string[] = [];
   await page.route('**/api/admin', (route) => {
+    actions.push((route.request().postDataJSON() as { action: string }).action);
     banned = true;
     return route.abort();
   });
@@ -289,4 +296,46 @@ test('after a lost Switch off the list is read again, and an older read can’t 
   // The page shows nothing of a read it drops: give it the time it would take to use it.
   await page.waitForTimeout(500);
   await expect(people.getByText(/· Access off/)).toBeVisible();
+  // Enter, where the keyboard was left: it doesn’t give the access back unasked.
+  await pastDoubleTap(page);
+  await page.keyboard.press('Enter');
+  await page.waitForTimeout(500);
+  expect(actions).toEqual(['ban']);
+});
+
+test('at 900 px, the narrowest with the side rail, Home and People don’t slide sideways', async ({
+  page,
+}) => {
+  test.skip(test.info().project.name !== 'desktop', 'one size');
+  await page.setViewportSize({ width: 900, height: 800 });
+  await listed(page, true);
+  // A request, a message, errors and a limit: four things under “Needs you”; and a long name.
+  const long = 'Bartholomew Worthingtonfeatherstonehaugh';
+  await answers(
+    page,
+    keeperAnswers(days, {
+      id: NOA,
+      name: long,
+      email: 'bartholomew.worthingtonfeatherstonehaugh@example.com',
+      created_at: '2027-03-01T10:00:00Z',
+    }),
+  );
+  await page.goto('/admin');
+  const home = room(page).getByRole('tabpanel', { name: 'Home' });
+  const needs = home.locator('.admin-need li');
+  await expect(needs).toHaveCount(4);
+  await expect(home.getByRole('img', { name: /Active players a day/ })).toBeVisible();
+  const slides = (of: Locator) => of.evaluate((el) => el.scrollWidth - el.clientWidth);
+  await expect.soft.poll(() => slides(home), { message: 'Home' }).toBeLessThanOrEqual(0);
+  // Not a word to a line: no line of the strip is taller than three lines of text.
+  const tall = await needs.evaluateAll((all) =>
+    all.filter((el) => el.getBoundingClientRect().height > 110).map((el) => el.textContent),
+  );
+  expect.soft(tall).toEqual([]);
+  await room(page)
+    .getByRole('tab', { name: /^People/ })
+    .click();
+  const people = room(page).getByRole('tabpanel', { name: /^People/ });
+  await expect(people.getByRole('table').getByRole('button', { name: long })).toBeVisible();
+  await expect.soft.poll(() => slides(people), { message: 'People' }).toBeLessThanOrEqual(0);
 });

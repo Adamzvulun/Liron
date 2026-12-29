@@ -19,11 +19,12 @@ const NOTES = {
   failed: 'Couldn’t do that. Check the text and days, then try again.',
   signedOut: `${SIGNED_OUT}, so nothing was changed.`,
   up: 'This message is on the board, so nothing more was sent.',
+  upEarlier: 'Your earlier message is on the board, so nothing more was sent.',
   notUp: 'No answer, and your message isn’t on the board. You can post it again.',
   maybeUp: 'No answer. The message may be up. Post checks the board before it sends again.',
   maybeCleared: 'No answer. The message may have been cleared.',
 };
-const GOOD: Note[] = ['posted', 'cleared', 'up'];
+const GOOD: Note[] = ['posted', 'cleared', 'up', 'upEarlier'];
 
 export function MessageView({
   text,
@@ -177,8 +178,13 @@ export function Message({ client = supabase }: { client?: Client | null }) {
   const [note, setNote] = useState<Note>(null);
   const [busy, setBusy] = useState(false);
   // What is on its way. Only that is not a draft: × asks before the send, and for what is typed since.
-  const [sent, setSent] = useState<{ text: string; days: string } | null>(null);
-  useDraft('message', text.trim() !== '' && !(sent?.text === text && sent.days === days));
+  const [sent, setSent] = useState<string | null>(null);
+  // Sent with no answer: it may be up, so “hasn’t been sent” can’t be said of it.
+  const [unsure, setUnsure] = useState('');
+  // Known to be up: not unsent either, though the box stays when only Days changed.
+  const [posted, setPosted] = useState('');
+  const said = text.trim();
+  useDraft('message', said !== '' && sent !== text && posted !== said, unsure === said);
   // The boxes as they are now, for an answer that arrives renders later.
   const latest = useRef({ text, days });
   // The room closed, by “Discard it”: what is still being read sends nothing.
@@ -226,7 +232,13 @@ export function Message({ client = supabase }: { client?: Client | null }) {
     setAsking(false);
     void call(client)
       .then((n) => {
-        setNote(n);
+        // “This message” is only said of what the box still holds.
+        setNote(n === 'up' && latest.current.text !== text ? 'upEarlier' : n);
+        // By the outcome: “may be up” only while the board couldn’t tell.
+        if (n === 'maybeUp') setUnsure(text.trim());
+        else if (n === 'notUp' || n === 'up' || n === 'posted' || n === 'cleared') setUnsure('');
+        if (n === 'up' || n === 'posted') setPosted(text.trim());
+        else if (n === 'cleared' || n === 'maybeCleared') setPosted('');
         if (n !== 'posted' && n !== 'up') return;
         // Changed since the press: not what was posted, so it stays.
         if (latest.current.text !== text || latest.current.days !== days) return;
@@ -250,7 +262,7 @@ export function Message({ client = supabase }: { client?: Client | null }) {
   const postIt = (c: Client, wanted = stillWanted()) =>
     post(c, text, Number(days), maybe, () => {
       if (!wanted()) return false;
-      setSent({ text, days });
+      setSent(text);
       return true;
     });
   // The board is read at the press: another device may have posted since the room opened.
@@ -313,11 +325,15 @@ export function Message({ client = supabase }: { client?: Client | null }) {
       }}
       onKeepUp={() => {
         setReplacing(null);
-        setFocus('msg-post');
+        // Post is off with Days out of range, and takes no focus: Days does.
+        const n = Number(days);
+        setFocus(Number.isInteger(n) && n >= 1 && n <= MAX_DAYS ? 'msg-post' : 'msg-days');
       }}
       onText={(t) => {
         latest.current.text = t;
         setText(t);
+        // Typed since: “This message” would now mean the new words.
+        setNote((n) => (n === 'up' ? null : n));
         setReplacing(null);
       }}
       onDays={(d) => {
