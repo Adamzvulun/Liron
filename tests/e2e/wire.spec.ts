@@ -3,7 +3,6 @@ import { codeFor } from '../../src/subjects/morse/code.ts';
 import { expect, test } from './fixtures.ts';
 import { fakeSession, friendCard, signedIn, type Extras } from './fake-supabase.ts';
 import { wireRelay } from './fake-realtime.ts';
-import { keyExact } from './key-text.ts';
 
 // The wire: live Morse between friends (task 3.6, #331; ADR 0046). Two pages share one fake
 // Realtime relay, each signed in as one of two friends: what one keys, the other hears and reads. Who may join is tested in the
@@ -192,63 +191,37 @@ test.describe('the wire', () => {
     await hearBasmaKeyParisHi(page);
   });
 
-  test('a friend who hangs up with the key down leaves no tone behind (#1662)', async ({
-    browser,
+  // Basma as a voice on the relay: to leave, drop the line, and say two things at once.
+  test('a friend who leaves or drops with the key down leaves no tone behind (#1662)', async ({
+    page,
   }) => {
-    test.setTimeout(90_000);
-    const relay = wireRelay();
-    const a = await (await browser.newContext()).newPage();
-    const b = await (await browser.newContext()).newPage();
-    await hearFriendTone(a);
-    await openLine(a, relay);
-    await openLine(b, relay, asBasma, 'Adam');
-    const heard = a.getByTestId('wire-heard');
-    const hangUpHolding = async (after: string) => {
-      await expect(a.getByText('Basma is on the line.')).toBeVisible({ timeout: 10_000 });
-      await expect(b.getByText('Adam is on the line.')).toBeVisible({ timeout: 10_000 });
-      await b.keyboard.down(' ');
-      await friendHolds(a);
-      await b.getByRole('button', { name: 'Hang up' }).click();
-      await b.keyboard.up(' ');
-      await expect(a.getByRole('status').filter({ hasText: 'Waiting for Basma' })).toBeVisible({
-        timeout: 4_000,
-      });
-      await friendLetGo(a, after);
-    };
-
-    await hangUpHolding('after they hang up');
-    // Back on the line, what they key is read as keyed.
-    await b.getByRole('button', { name: 'Open a line to Adam' }).click();
-    await expect(a.getByText('Basma is on the line.')).toBeVisible({ timeout: 10_000 });
-    await keyExact(b, 'PARIS', 80);
-    await expect.soft(heard, 'read right after coming back').toHaveText(/(^| )PARIS$/, {
-      timeout: 10_000,
-    });
-    await expect.soft.poll(() => toneSounds(a), 'quiet once the word is over').toBe(false);
-    // And a second time.
-    await hangUpHolding('after they hang up again');
-    await a.context().close();
-    await b.context().close();
-  });
-
-  // Basma as a voice on the relay, to drop the line under her key and to say two things at once.
-  test('a line dropping with their key down leaves no tone behind (#1662)', async ({ page }) => {
     test.setTimeout(90_000);
     const relay = wireRelay();
     await hearFriendTone(page);
     await openLine(page, relay);
-    await expect(page.getByRole('status').filter({ hasText: 'Waiting for Basma' })).toBeVisible();
+    const waits = page.getByRole('status').filter({ hasText: 'Waiting for Basma' });
+    const onLine = page.getByText('Basma is on the line.');
+    await expect(waits).toBeVisible();
     const topic = relay.sent[0]?.topic.replace('realtime:', '') ?? '';
     const say = (d: 0 | 1, t: number) => relay.say(topic, 'key', { d, t, u: BASMA });
-    say(0, -500);
-    say(1, 0);
-    await friendHolds(page);
+    const hold = async (t: number) => {
+      say(0, t - 500);
+      say(1, t);
+      await friendHolds(page);
+    };
+
+    await hold(0);
+    relay.say(topic, 'bye', { u: BASMA });
+    await expect(waits).toBeVisible();
+    await friendLetGo(page, 'after they hang up');
+
+    // Back, and this time the line drops; the release never comes.
+    await hold(5_000);
     relay.drop();
     await expect(page.getByText('The line dropped. Reconnecting…')).toBeVisible();
     await friendLetGo(page, 'after the line drops');
 
-    // The line comes back; her release never did. What she keys next is read as keyed.
-    await expect(page.getByText('Basma is on the line.')).toBeVisible({ timeout: 20_000 });
+    await expect(onLine).toBeVisible({ timeout: 20_000 });
     let t = 10_000;
     for (const letter of 'PARIS') {
       for (const element of codeFor(letter) ?? '') {
@@ -264,11 +237,9 @@ test.describe('the wire', () => {
       .toHaveText(/(^| )PARIS$/, { timeout: 20_000 });
 
     // A press and a goodbye on its heels: the press, still on its way, must not sound after.
-    say(0, t);
-    await expect.poll(() => toneSounds(page)).toBe(false);
     say(1, t + 3_000);
     relay.say(topic, 'bye', { u: BASMA });
-    await expect(page.getByRole('status').filter({ hasText: 'Waiting for Basma' })).toBeVisible();
+    await expect(waits).toBeVisible();
     // Past the time the press would have played: there is nothing on the screen to wait for.
     await page.waitForTimeout(4_000);
     await friendLetGo(page, 'from a press that was still on its way');

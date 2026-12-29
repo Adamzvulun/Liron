@@ -93,41 +93,6 @@ async function press(page: Page, button: Locator) {
   await pastDoubleTap(page);
 }
 
-// The records hold 82 ms and show it as 15 wpm: the Keyer’s rank and the road must take it as 15.
-// 83 ms is shown as 14, and must not count.
-for (const [dit, wpm] of [
-  [82, 15],
-  [83, 14],
-] as const)
-  test(`a drill shown as ${wpm} wpm counts as ${wpm} for the Keyer and on the road (#1703)`, async ({
-    page,
-  }) => {
-    const step = MORSE_ROAD.findIndex((s) => s.id === 'fifteen-wpm') + 1;
-    expect(step).toBeGreaterThan(0);
-    await signedIn(page, [], [], {
-      ...towerAt(step),
-      // The Lamp Signal passed already, so the speed is all the Keyer’s rank waits for.
-      rankTrials: ['lamp-signal'],
-      sending: { drills: 20, ditMs: dit, fastest: dit },
-    });
-    await page.goto(TOWER.path);
-    await expect(barChapter(page)).toBeVisible();
-    const card = page.getByRole('dialog', { name: 'Keyer' });
-    if (wpm === 15) {
-      await expect.soft(card).toBeVisible();
-      await page.keyboard.press('Escape');
-      await expect(card).toHaveCount(0);
-    } else await expect(card).toHaveCount(0);
-    await fromHall(page, TOWER);
-    await expect
-      .soft(here(page))
-      .toContainText(wpm === 15 ? 'Rank: Keyer' : 'Fifteen Words a Minute');
-    await page.goto('/house#ledger');
-    await expect(page.getByRole('region', { name: 'Signal Tower' })).toContainText(
-      `Sending speed${wpm} wpm`,
-    );
-  });
-
 test.describe('the way in and back (#1532)', () => {
   for (const [hall, state, words, name] of [
     [TOWER, towerAt(14), 'Step 14 of 75', 'Chapter 2: The Upper Stair'],

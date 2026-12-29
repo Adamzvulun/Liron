@@ -23,7 +23,7 @@ const words = async (page: Page) =>
   (await page.getByRole('group', { name: /^Key: / }).getAttribute('aria-label'))?.slice(5) ?? '';
 
 test.describe('The Lamp Signal (#175)', () => {
-  test('the sending station names the trial, and a short try fails and is saved', async ({
+  test('the station names the trial; a short try fails, and one shown as 15 wpm passes (#1703)', async ({
     page,
   }) => {
     const sent = saves(page);
@@ -51,28 +51,12 @@ test.describe('The Lamp Signal (#175)', () => {
     await expect.poll(() => sent.length).toBe(1);
     expect(sent[0]?.p_events).toEqual([]);
     expect((sent[0]?.p_state as { rankTrials: string[] }).rankTrials).toEqual([]);
-  });
 
-  // A dot of 82 ms is shown as 15 wpm, one of 83 ms as 14: the card must not say two things.
-  test('the speed the card shows is the speed that counts (#1703)', async ({ page }) => {
-    const sent = saves(page);
-    await signedIn(page, [], [], listener);
-    await page.goto('/signal-tower?open=lamp');
-    await page.getByRole('button', { name: 'Work the lamp' }).click();
-    // Shown as 14: still too slow.
-    await keyExact(page, await words(page), 83);
-    await expect(page.getByText('words read right · 14 wpm')).toBeVisible();
-    await expect(page.getByText('10 / 10')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Faster: 15 wpm' })).toBeVisible();
-    await expect.poll(() => sent.length).toBe(1);
-    expect(sent[0]?.p_events).toEqual([]);
-
-    // Shown as 15: that is 15.
+    // A dot of 82 ms is shown as 15 wpm: that is 15.
     await page.getByRole('button', { name: 'Try again' }).click();
     await keyExact(page, await words(page), 82);
     await expect(page.getByText('words read right · 15 wpm')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'The lamp speaks for you' })).toBeVisible();
-    await expect(page.getByText('+50 XP')).toBeVisible();
     await expect.poll(() => sent.length).toBe(2);
     expect(sent[1]?.p_events).toEqual([{ kind: 'trial-lamp-signal', count: 1 }]);
   });

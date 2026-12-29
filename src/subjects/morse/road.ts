@@ -36,6 +36,7 @@ import { stationOf } from './qso/onAir.ts';
 import { FAR_ID, farOpen, farPassed } from './qso/farStation.ts';
 import { FINALE_ID, finaleOpen, finalePassed } from './qso/fortyWinters.ts';
 import { CHAPTERS } from './questline.ts';
+import { fastEnough } from './send/decoder.ts';
 import { GHOST_DIT_MS, GHOST_WPM, KEYER_DIT_MS, MORSE_RANKS, morseStanding } from './ranks.ts';
 import { LAMP_ID, lampOpen, lampPassed } from './send/lampSignal.ts';
 import { PROSIGNS } from './words.ts';
@@ -164,7 +165,7 @@ export const MORSE_CHECKS: Record<string, Check> = {
   },
   'twenty-messages': { done: drills(20), open: always, complete: withDrills(20) },
   'fifteen-wpm': {
-    done: (p) => fastest(p) <= KEYER_DIT_MS,
+    done: (p) => fastEnough(fastest(p), KEYER_DIT_MS),
     open: always,
     complete: withDit(KEYER_DIT_MS),
   },

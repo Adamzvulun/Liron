@@ -56,7 +56,6 @@ export function wireRelay() {
       down.add(page);
       return () => void down.delete(page);
     },
-    // No caller here: the journeys on claude/1703-shown-speed call it (#1662).
     /** Cuts every connection, as a dropped network would; supabase-js reconnects by itself. */
     drop() {
       for (const ws of [...sockets]) {
