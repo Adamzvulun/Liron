@@ -1,7 +1,8 @@
 import { FitWord } from '../ArabicText.tsx';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { newRecording } from '../../../core/audio.ts';
 import { lessonNow } from '../../../core/pause.ts';
+import { guardTap } from '../../../core/player/useDialogFocus.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { usePlayingAgain } from '../../../core/road/replay.ts';
 import { PartnerError, type CoachTip, type InnTurn } from '../../../core/partner.ts';
@@ -89,14 +90,17 @@ function coachFailure(r: Regular, e: unknown): 'failed' | { over: string } {
 
 /**
  * A note under a line can land below the log’s edge: the log alone moves (`scrollIntoView` would
- * move the page too), by as little as shows the whole bubble.
+ * move the page too), by as little as shows the whole bubble. A line the player has scrolled
+ * away from stays away.
  */
 const showNote = (note: HTMLElement | null) => {
   const bubble = note?.closest('li');
   const log = bubble?.parentElement;
   if (!bubble || !log) return;
-  const under = bubble.getBoundingClientRect().bottom - log.getBoundingClientRect().bottom;
-  if (under > 0) log.scrollTop += Math.ceil(under);
+  const line = bubble.getBoundingClientRect();
+  const box = log.getBoundingClientRect();
+  const inView = line.top < box.bottom && line.bottom > box.top;
+  if (inView && line.bottom > box.bottom) log.scrollTop += Math.ceil(line.bottom - box.bottom);
 };
 
 /** "Hear it" (ADR 0064): fetched on press only; a played line's audio is kept in `urls`. */
@@ -111,7 +115,15 @@ function HearIt({
   text: string;
   urls: React.RefObject<Map<string, string>>;
 }) {
-  const [state, setState] = useState<'idle' | 'loading' | 'resting' | 'failed'>('idle');
+  // “retrying” is loading after a failure: the note keeps its room, so nothing moves.
+  const [state, setState] = useState<'idle' | 'loading' | 'retrying' | 'resting' | 'failed'>(
+    'idle',
+  );
+  const note = useRef<HTMLParagraphElement>(null);
+  useLayoutEffect(() => {
+    if (state === 'failed' || state === 'resting') showNote(note.current);
+  }, [state]);
+  const loading = state === 'loading' || state === 'retrying';
   const live = useRef(true);
   useEffect(() => {
     live.current = true;
@@ -121,10 +133,11 @@ function HearIt({
   }, []);
   const key = `${regular.number}:${text}`;
   const play = (url: string) => {
-    setState('idle');
     void unplayable(newRecording(url).play()).then((bad) => {
       // After the chat has closed, its URLs are already revoked, and there is no one to tell.
-      if (!bad || !live.current) return;
+      if (!live.current) return;
+      // Only now that it plays does the note go.
+      if (!bad) return setState('idle');
       // Not kept, so the next press asks for it anew.
       if (urls.current.get(key) === url) {
         urls.current.delete(key);
@@ -134,10 +147,13 @@ function HearIt({
     });
   };
   const press = () => {
-    if (state === 'loading') return;
+    // What comes or goes under this line moves the others: a double tap’s second presses nothing.
+    guardTap();
+    if (loading) return;
     const kept = urls.current.get(key);
+    if (state === 'failed') setState('retrying');
+    else if (!kept) setState('loading');
     if (kept) return play(kept);
-    setState('loading');
     api.voice(regular.number, text).then(
       (blob) => {
         // After the chat has closed, its URLs are already revoked: keep nothing.
@@ -156,7 +172,7 @@ function HearIt({
   };
   if (state === 'resting')
     return (
-      <p ref={showNote} className="arabic__note" role="status">
+      <p ref={note} className="arabic__note" role="status">
         {regular.who}’s voice is resting until tomorrow.
       </p>
     );
@@ -166,13 +182,19 @@ function HearIt({
       <Button
         kind="plain"
         aria-label={`Hear it, said by ${regular.who}`}
-        busy={state === 'loading'}
+        busy={loading}
         onClick={press}
       >
-        {state === 'loading' ? '…' : 'Hear it'}
+        {loading ? '…' : 'Hear it'}
       </Button>
-      {state === 'failed' && (
-        <p ref={showNote} className="arabic__note" role="status">
+      {(state === 'failed' || state === 'retrying') && (
+        // Hidden while retrying, so a screen reader hears it anew when it’s back.
+        <p
+          ref={note}
+          className="arabic__note"
+          role="status"
+          style={state === 'retrying' ? { visibility: 'hidden' } : undefined}
+        >
           {regular.who} can’t speak just now.
         </p>
       )}

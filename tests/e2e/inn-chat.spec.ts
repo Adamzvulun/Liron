@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test, pastDoubleTap } from './fixtures.ts';
+import { doublePress } from './second-tap.ts';
 import { FAKE_SUPABASE_URL, pathWord, signedIn, type SubjectCall } from './fake-supabase.ts';
 import { ECHO_POOL } from '../../src/subjects/arabic/words.ts';
 import { MAX_TYPED, tipId } from '../../src/subjects/arabic/chat/innChat.ts';
@@ -677,9 +678,12 @@ test.describe('Sit and talk at the inn (E17)', () => {
       const answer = { body: Buffer.from('<!doctype html>'), contentType: 'audio/wav' };
       const voices = await sit(page, answer);
       await expect(hear(page)).toHaveCount(1); // not on the greeting
-      await page.getByLabel('Your line, in Arabic').fill('منيح');
-      await page.getByRole('button', { name: 'Say it' }).click();
-      await expect(hear(page)).toHaveCount(2);
+      // Enough lines that the newest can be scrolled right out of the log.
+      for (const n of [2, 3]) {
+        await page.getByLabel('Your line, in Arabic').fill('منيح');
+        await page.getByRole('button', { name: 'Say it' }).click();
+        await expect(hear(page)).toHaveCount(n);
+      }
       const cant = page.getByText('Salim the carter can’t speak just now.');
       // Under the newest line, at the log’s end: the note is brought up into it, whole.
       await hear(page).last().click();
@@ -688,15 +692,49 @@ test.describe('Sit and talk at the inn (E17)', () => {
       await expect(hear(page).last()).toBeFocused();
       expect(voices[0]).toEqual({ regular: 2, text: 'منيح! وإنت شو بتشتغل؟' });
 
-      // It wasn’t kept: the next press asks anew, and the good sound is kept from then on.
+      // It wasn’t kept: the next press asks anew. While that loads nothing moves, so a double
+      // tap’s second lands on no line. The next failure brings the note back into the log, unless
+      // the line was scrolled away from.
+      const newest = hear(page).last();
+      const log = page.locator('.arabic__chat-lines');
+      const hebrew = page.locator('.arabic__bubble-he');
+      const touch = test.info().project.name === 'phone';
+      let release = () => {};
+      let held = new Promise<void>((done) => (release = done));
+      await page.route('**/api/voice', async (route) => {
+        await held;
+        await route.fallback();
+      });
+      const at = await newest.boundingBox();
+      await pastDoubleTap(page);
+      await doublePress(page, newest, touch);
+      await expect(newest).toHaveText('…');
+      expect(await newest.boundingBox()).toMatchObject({ y: at?.y });
+      await expect(hebrew).toHaveCount(0);
+      await log.evaluate((el) => (el.scrollTop -= 40));
+      release();
+      await expect(newest).toHaveText('Hear it');
+      await expect(cant).toBeInViewport({ ratio: 1 });
+
+      held = new Promise<void>((done) => (release = done));
+      await newest.click();
+      await expect(newest).toHaveText('…');
+      await log.evaluate((el) => (el.scrollTop = 0));
+      release();
+      await expect(newest).toHaveText('Hear it');
+      expect(await log.evaluate((el) => el.scrollTop)).toBe(0);
+
+      // A good answer takes the note away at once, under a double tap too.
       answer.body = wav;
-      await hear(page).last().click();
-      await expect.poll(() => voices.length).toBe(2);
+      await pastDoubleTap(page);
+      await doublePress(page, newest, touch);
       await expect(cant).toHaveCount(0);
+      await expect(hebrew).toHaveCount(0);
+      expect(voices).toHaveLength(4);
       await expect(hear(page).last()).toBeEnabled();
       await hear(page).last().click();
       await page.waitForTimeout(200);
-      expect(voices).toHaveLength(2);
+      expect(voices).toHaveLength(4);
 
       // Their next line holds your name: no button for it.
       await page.route('**/api/partner', (route) =>
@@ -705,7 +743,7 @@ test.describe('Sit and talk at the inn (E17)', () => {
       await page.getByLabel('Your line, in Arabic').fill('تمام');
       await page.getByRole('button', { name: 'Say it' }).click();
       await expect(page.getByText('شو أخبارك يا آدم؟')).toBeVisible();
-      await expect(hear(page)).toHaveCount(2);
+      await expect(hear(page)).toHaveCount(3);
     });
   });
 
