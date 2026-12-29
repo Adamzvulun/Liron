@@ -84,6 +84,12 @@ export function endKept(userId: string): void {
   else if (o?.leaving === userId) store({ ...o, leaving: '' });
 }
 
+/** A typed password signed this account in, so it has one: nothing to ask it for (#1797). */
+export function passwordTyped(userId: string): void {
+  passwordSet(userId);
+  endKept(userId);
+}
+
 /**
  * Sign out keeps the other account for the next switch, so a third person signing in on this
  * device must not inherit it: only the kept account and the one it was kept beside may be here.
@@ -264,16 +270,16 @@ export async function asOwner<T>(run: () => Promise<T>): Promise<T> {
 }
 
 /** Saves a new password, which stands even when the late answer's session is refused. */
-export async function savePassword(client: AccountClient, password: string) {
+export async function savePassword(client: AccountClient, password: string, asked = false) {
   const id = signedInId(); // now: a late answer can find someone else here
   try {
     const result = await asOwner(() => client.auth.updateUser({ password }));
-    if (!result.error) passwordSet(id);
+    if (!result.error) passwordSet(id, asked);
     return result;
   } catch (e) {
     if (!(e instanceof DeviceMoved)) throw e;
     console.error('Waymark: password saved for an account no longer signed in here', e);
-    passwordSet(id);
+    passwordSet(id, asked);
     return { error: null };
   }
 }

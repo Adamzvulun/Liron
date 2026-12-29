@@ -12,7 +12,8 @@ import { workElsewhere } from '../staleTab.ts';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { isAuthApiError, isAuthRetryableFetchError } from '@supabase/auth-js';
-import { endKept, savePassword, signedInId } from './accounts.ts';
+import { passwordTyped, savePassword, signOutHere, signedInId } from './accounts.ts';
+import { pageOwner } from './pageAccount.ts';
 import { EXPIRED, forgetGateLinkError, gateLinkError } from './linkError.ts';
 import { settings, supabase, waitingBehind } from './supabase.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
@@ -309,7 +310,7 @@ export function LoginScreen() {
       password,
     });
     setBusy(false);
-    if (!error) return endKept(data.user.id);
+    if (!error) return passwordTyped(data.user.id);
     // Only a refused login means a wrong password; offline or a busy server isn't the player's
     // fault, and shouldn't send them to reset it (review, 2026-11-15).
     setMessage({ kind: 'error', text: signInRefused(error) });
@@ -416,6 +417,14 @@ export function SetPasswordScreen({ email, onDone }: { email?: string; onDone: (
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // Rounds kept on this device wait for the account (#1698): leaving here gives no warning.
+  function signOut() {
+    if (supabase)
+      void signOutHere(supabase, pageOwner(), true).catch((e: unknown) =>
+        console.error('Waymark: signing out failed', e),
+      );
+  }
+
   async function save(e: FormEvent) {
     e.preventDefault();
     if (!supabase) return;
@@ -427,7 +436,7 @@ export function SetPasswordScreen({ email, onDone }: { email?: string; onDone: (
     }
     setBusy(true);
     setError(null);
-    const { error } = await savePassword(supabase, password).catch((e: unknown) => {
+    const { error } = await savePassword(supabase, password, true).catch((e: unknown) => {
       console.error('Waymark: saving the password failed', e);
       return { error: { code: undefined } };
     });
@@ -477,6 +486,10 @@ export function SetPasswordScreen({ email, onDone }: { email?: string; onDone: (
             {error}
           </p>
         )}
+        {/* The way out for whoever this screen isn’t for. */}
+        <Button kind="quiet" busy={busy} onClick={signOut}>
+          Sign out
+        </Button>
       </form>
     </Gate>
   );

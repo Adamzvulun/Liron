@@ -2,6 +2,8 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { savePassword, signOutHere, type AccountClient } from './accounts.ts';
 import { passwordWanted, wantPassword } from './passwordWish.ts';
 
+const WISH = 'waymark-wants-password:';
+
 // What keeps and ends the ask for a password after an emailed link (#1797).
 
 const SESSION = 'sb-x-auth-token';
@@ -70,4 +72,20 @@ it('an answer that comes after someone else is in ends it for the one who saved'
     'a long new password',
   );
   expect([passwordWanted('A'), passwordWanted('B')]).toEqual([false, true]);
+});
+
+// Every password change of every account would stay on the device otherwise.
+it('a password change keeps nothing for an account that was never asked', async () => {
+  device.delete(`${WISH}A`);
+  await savePassword(answers(null), 'a long new password');
+  expect(device.has(`${WISH}A`)).toBe(false);
+});
+
+it.each([
+  ['the ask was stored', true],
+  ['the ask couldn’t be stored', false],
+])('a password set on the screen is noted for the link in history when %s', async (_, stored) => {
+  if (!stored) device.delete(`${WISH}A`);
+  await savePassword(answers(null), 'a long new password', true);
+  expect(device.get(`${WISH}A`)).toBe('done');
 });

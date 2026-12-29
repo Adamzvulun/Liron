@@ -26,7 +26,13 @@ function write(id: string, value: 'wanted' | 'done' | null): void {
 export const passwordWanted = (id: string) => read(id) === 'wanted';
 export const wantPassword = (id: string) => write(id, 'wanted');
 export const passwordWasSet = (id: string) => read(id) === 'done';
-export const passwordSet = (id: string) => write(id, 'done');
+/**
+ * Ends the ask. `asked`: the screen asked, whether or not that could be stored. Nothing is kept for
+ * an account that was never asked.
+ */
+export function passwordSet(id: string, asked = false): void {
+  if (asked || passwordWanted(id)) write(id, 'done');
+}
 /** On signing out: a password that was set stays noted, for the link still in history. */
 export function forgetPasswordWish(id: string): void {
   if (passwordWanted(id)) write(id, null);

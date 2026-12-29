@@ -1,6 +1,6 @@
 import type { Session } from '@supabase/auth-js';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { endKept, isBehind, isSwitching, readOther, switched } from './accounts.ts';
+import { claimOf, endKept, isBehind, isSwitching, readOther, switched } from './accounts.ts';
 import { isPageAccount, leftBehind } from './pageAccount.ts';
 import { passwordWanted, switchedUnder, wantPassword } from './passwordWish.ts';
 import { openedByLink, supabase } from './supabase.ts';
@@ -14,6 +14,15 @@ export type AuthState =
 /** The looks for a login after hearing of a sign-out, and the ms between them: about a second. */
 const LOOKS = 20;
 const BETWEEN = 50;
+
+/**
+ * Whether the sign-in is the one the link made: its token, or a renewal of it, which keeps the
+ * `session_id` (getSession renews first where the device's clock runs ahead).
+ */
+function fromLink(token: string): boolean {
+  const session = openedByLink && claimOf(openedByLink, 'session_id');
+  return token === openedByLink || (!!session && claimOf(token, 'session_id') === session);
+}
 
 /** Tracks the login state. Links from invite or reset emails lead to the "Set your password" step. */
 export function useAuth(): [AuthState, () => void] {
@@ -81,8 +90,8 @@ export function useAuth(): [AuthState, () => void] {
       if (session) last = session.user.id;
       if (session) {
         const id = session.user.id;
-        // The link was taken only if its own token is the sign-in: a failed one asks nothing.
-        if (openedByLink && session.access_token === openedByLink) {
+        // The link was taken only if it made this sign-in: a failed one asks nothing.
+        if (openedByLink && fromLink(session.access_token)) {
           wantsPassword.current = id;
           wantPassword(id);
           // An emailed link is a fresh sign-in: it replaces a copy kept from before. Once, as it

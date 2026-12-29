@@ -82,4 +82,13 @@ test('“Set your password” stays through a reload and a new tab, and is gone 
   await expect(page).toHaveURL(/#access_token=/);
   await page.reload();
   await isNotAsked(page);
+
+  // A new link asks, and Sign out is the way out of it: no ask is left behind.
+  const next = await newTab(page);
+  await next.goto(`/${emailLinkFragment('recovery').replace('.c2ln', '.bmV4dA')}`);
+  await isAsked(next);
+  await next.getByRole('button', { name: 'Sign out' }).click();
+  await expect(next).toHaveURL(/\/welcome\//);
+  await next.goto('/');
+  await expect(next).toHaveURL(/\/welcome\//);
 });

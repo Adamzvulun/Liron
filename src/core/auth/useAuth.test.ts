@@ -212,6 +212,16 @@ it.each([
   expect([...device]).toEqual([]);
 });
 
+// A device clock an hour ahead: getSession renews the link’s token before it answers.
+it.each([
+  ['its renewal', 's1', 'setPassword'],
+  ['another sign-in of that account', 's2', 'signedIn'],
+])('after a link, %s shows %s (#1797)', async (_, sessionId, status) => {
+  page.linked = jwt('s1', 1);
+  opens({ access_token: jwt(sessionId, 2), user: { id: 'A' } });
+  await shows(status);
+});
+
 it('the tab reloaded because that account came in under it doesn’t ask (#1797)', async () => {
   page.switched = true;
   opens(later, new Map([[WISH, 'wanted']]));
@@ -241,6 +251,7 @@ it('storage that is blocked asks after a link, and never locks out (#1797)', asy
 });
 
 const KEPT = 'waymark-other-account';
+const jwt = (session_id: string, n: number) => `x.${btoa(JSON.stringify({ session_id, n }))}.y`;
 const entry = (userId: string, token = 'r', from = '') =>
   JSON.stringify({ userId, name: '', access_token: 'a', refresh_token: token, from });
 const signedOut = { status: 'signedOut' };
