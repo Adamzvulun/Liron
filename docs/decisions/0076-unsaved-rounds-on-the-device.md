@@ -17,7 +17,7 @@ The database, not the page, decides whether an older state may be written (migra
 
 ## Consequences
 - Newer progress wins, a reset included, against saves from the new page. A page of the older version that is still open saves as before, so it can still write over newer progress until it is reloaded. A round played on an old screen keeps its XP, minutes, events, reviews and ratings, but not its step on the road.
-- A page that is told its state was left out saves no state until a screen opens afresh (a door, or any button that starts another round, through `useAfresh`), and then says it is the newest progress. A load already waiting when the page is told so counts too, as it reads the newer progress. A read by `peek` doesn’t change what a save names: it is for readers that never save, and for Spell’s second read after its own round, when its screen may be gone.
+- A page that is told its state was left out saves no state until a screen opens afresh (a door, or any button that starts another round, through `useAfresh`), and then says it is the newest progress. A load already waiting when the page is told so counts too, as it reads the newer progress. Readers that never save (`peek`) don’t change what a save names.
 - Only the database saying no counts against a waiting round (refused three times beside good ones, it is let go). A lost connection, or a function that isn’t there yet in the minutes of a release, never does.
 - A late round counts for the day it arrives. “Older” goes by the devices’ clocks.
 - Every waiting round is held, with no cap. Blocked or full storage: it waits in the open page, and the screen says to keep it open.
