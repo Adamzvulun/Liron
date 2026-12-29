@@ -142,15 +142,48 @@ test.describe('invite links (ADR 0052)', () => {
     await fakeSupabase(page);
     let open = false;
     let joined: object = { error: 'email-taken' };
-    await page.route('**/api/join', (route) =>
-      route.request().postDataJSON().action === 'check'
-        ? route.fulfill({ json: { open, from: 'Adam' } })
-        : route.fulfill({ status: 'error' in joined ? 409 : 200, json: joined }),
-    );
+    let down = false;
+    let checks = 0;
+    let held = Promise.resolve();
+    await page.route('**/api/join', async (route) => {
+      if (route.request().postDataJSON().action !== 'check')
+        return route.fulfill({ status: 'error' in joined ? 409 : 200, json: joined });
+      checks++;
+      await held;
+      return down
+        ? route.abort('internetdisconnected')
+        : route.fulfill({ json: { open, from: 'Adam' } });
+    });
     await page.goto(`/join#${CODE}`);
     await expect(page.getByRole('heading', { name: 'Invite link expired' })).toBeVisible();
     open = true;
+    down = true;
     await page.reload();
+    const unchecked = page.getByRole('alert').filter({
+      hasText: 'Couldn’t check your invite. Check your connection and try again.',
+    });
+    await expect(unchecked).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Go to sign in' })).toBeVisible();
+    // “Try again” asks anew in the same page (#1414): a reload would get nothing while offline.
+    const again = page.getByRole('button', { name: 'Try again' });
+    // A press in the frame the opening drawing still covers a waiting line would lose the focus.
+    await expect(page.locator('.opening')).toHaveCount(0);
+    await page.context().setOffline(true);
+    const before = checks;
+    await again.click();
+    await expect.poll(() => checks).toBe(before + 1);
+    await expect(unchecked).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Create your account' })).toBeFocused();
+    await expect(page.getByRole('button', { name: 'Go to sign in' })).toBeVisible();
+    down = false;
+    await page.context().setOffline(false);
+    // The answer is held until the page has said it is asking.
+    let answer = () => {};
+    held = new Promise<void>((done) => (answer = done));
+    await again.click();
+    await expect(page.getByText('Checking your invite…')).toBeVisible();
+    await expect(again).toHaveCount(0);
+    answer();
     await expect(page.getByText('Adam invited you to Waymark.')).toBeVisible();
     const create = page.getByRole('button', { name: 'Create account' });
     await fill(page);
