@@ -785,6 +785,49 @@
   font-size: var(--arabic-line);
 }
 
+/* The phrase word by word (#1793), right to left: each a chip with its own sign and label. */
+.arabic__marks {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.arabic__marks li {
+  display: grid;
+  justify-items: center;
+  max-width: 100%;
+  padding: 4px 10px;
+  border: 2px solid var(--board-line);
+  border-radius: var(--radius-small);
+  font-size: var(--text-md);
+  font-weight: 800;
+  color: var(--cream-pale);
+  overflow-wrap: anywhere;
+}
+
+.arabic__marks li.is-right {
+  background: var(--green);
+}
+
+.arabic__marks li.is-wrong {
+  background: var(--red);
+  border-style: dashed;
+}
+
+.arabic__note--was {
+  visibility: hidden;
+}
+
+/* In shadowing the check is followed by “How did it go?”, which “Check again” touched (the play of
+   #1876, left for #1793). */
+.arabic__compare + .arabic__check {
+  margin-bottom: 14px;
+}
+
 @keyframes arabic-rec {
   50% {
     opacity: 0.6;

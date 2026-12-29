@@ -474,7 +474,7 @@ const FORM_NAMES = [
   ['final', 'End'],
 ] as const;
 
-function Meet({
+export function Meet({
   letter,
   index,
   count,
@@ -515,7 +515,7 @@ function Meet({
           <p className="arabic__name">
             <Ar>{letter.name}</Ar> · {letter.nameLatin}
           </p>
-          <p className="arabic__sound">Sound: /{letter.sound}/</p>
+          <p className="arabic__sound">Sound: {letter.plainSound ?? `/${letter.sound}/`}</p>
         </div>
       </div>
       <div className="arabic__forms" role="list" aria-label="Its shapes">

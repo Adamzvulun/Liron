@@ -172,7 +172,10 @@ function wholeWords(words: string[], heard: string[]): boolean[] {
       // As written, and with one word of the group at a time in its other spelling.
       const forms = [
         asOne(group),
-        ...group.flatMap((w, j) => otherSpellings(w).map((o) => asOne(group.with(j, o)))),
+        // Not `group.with`: Firefox 114, which the build targets, lacks it.
+        ...group.flatMap((w, j) =>
+          otherSpellings(w).map((o) => asOne(group.map((g, k) => (k === j ? o : g)))),
+        ),
       ];
       forms.forEach((form, f) => {
         const length = [...form].length;

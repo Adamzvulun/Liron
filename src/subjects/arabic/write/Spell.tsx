@@ -13,7 +13,7 @@ import { useAudio } from '../lesson/useAudio.ts';
 import { SoundNotice } from '../lesson/Sound.tsx';
 import { useSound } from '../lesson/useSound.ts';
 import { NoDeck } from '../NoDeck.tsx';
-import { enoughAnswered, metIds, parseProgress } from '../progress.ts';
+import { enoughAnswered, metIds, parseProgress, type ArabicProgress } from '../progress.ts';
 import { DECK, wordsFrom, type Word } from '../words.ts';
 import {
   isSpelledRight,
@@ -57,6 +57,7 @@ function Letters({ of, label }: { of: Cluster[]; label: string }) {
  */
 export function Spell({ api }: { api: SubjectApi }) {
   const [round, setRound] = useState<Word[] | null>(null);
+  const [progress, setProgress] = useState<ArabicProgress | null>(null);
   const [failed, setFailed] = useState(false);
   const [index, setIndex] = useState(0);
   const [typed, setTyped] = useState('');
@@ -72,7 +73,8 @@ export function Spell({ api }: { api: SubjectApi }) {
     let live = true;
     Promise.all([api.loadState(), api.privateContent(DECK), api.dueItems({ limit: 500 })]).then(
       async ([state, pack, due]) => {
-        const met = new Set(metIds(parseProgress(state)));
+        const p = parseProgress(state);
+        const met = new Set(metIds(p));
         const words = wordsFrom(pack.items);
         // Which words are new: of the rest, those with no card yet.
         const dueIds = new Set(due.map((d) => d.itemId));
@@ -86,6 +88,7 @@ export function Spell({ api }: { api: SubjectApi }) {
           (id) => !seen.has(id),
           seeded(Date.now()),
         );
+        setProgress(p);
         setEmpty(picked.length === 0);
         setRound(picked);
       },
@@ -116,8 +119,15 @@ export function Spell({ api }: { api: SubjectApi }) {
     const correct = graded.filter(spelled).length;
     const share = correct / graded.length;
     const counts = enoughAnswered(graded.length, round.length);
-    (async () => {
-      await api.saveSession({
+    // Three passed rounds open the inn on the Arabic keyboard (EARS 6). The count goes with the
+    // round, so it is kept on the device with it, and left out only if newer progress is there.
+    const state =
+      progress && share >= SPELL_PASS && counts
+        ? { ...progress, spelled: progress.spelled + 1 }
+        : undefined;
+    api
+      .saveSession({
+        ...(state && { state }),
         reviews: graded.map((a) => ({
           itemId: spellItemId(a.word),
           grade: spellGrade(a.tries),
@@ -131,17 +141,11 @@ export function Spell({ api }: { api: SubjectApi }) {
         minutes: (lessonNow() - started) / 60000,
         events: spellEvents(share, counts),
         at: new Date(),
-      });
-      // Three passed rounds open the inn on the Arabic keyboard (EARS 6). If only this write
-      // fails, the round is saved but not counted; the player sees the save message.
-      if (share >= SPELL_PASS && counts) {
-        const p = parseProgress(await api.loadState());
-        await api.saveState({ ...p, spelled: p.spelled + 1 });
-      }
-    })().then(
-      () => setSaved('yes'),
-      () => setSaved('failed'),
-    );
+      })
+      .then(
+        () => setSaved('yes'),
+        () => setSaved('failed'),
+      );
   };
 
   const check = () => {

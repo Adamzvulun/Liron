@@ -287,7 +287,7 @@ test('a new player takes the test: offered on lesson 1, three rounds, and “Sta
   await expect(button(page, /^Next: .*learn F\b/)).toBeVisible();
   await press(page, button(page, 'Close'));
   await press(page, lessonsSign(page, 'equals'));
-  await expect(page.getByLabel('Koch lesson 16')).toBeVisible();
+  await expect(page.getByLabel('Lesson 16', { exact: true })).toBeVisible();
   await expect(button(page, OFFER)).toHaveCount(0);
 });
 

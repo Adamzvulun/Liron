@@ -73,6 +73,7 @@ describe('the log’s words (#1415)', () => {
       'delete',
       'gift',
       'error_fixed',
+      'error_unfixed',
       'announcement_post',
       'announcement_clear',
     ];
