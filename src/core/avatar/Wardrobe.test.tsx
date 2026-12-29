@@ -17,7 +17,8 @@ vi.mock('react', async (real) => {
     ...(await real<object>()),
     useState: (first: unknown) => {
       const i = slot(() => (typeof first === 'function' ? first() : first));
-      return [kept.slots[i], (v: unknown) => (kept.slots[i] = v)];
+      const set = (v: unknown) => (kept.slots[i] = typeof v === 'function' ? v(kept.slots[i]) : v);
+      return [kept.slots[i], set];
     },
     useRef: (current: unknown) => kept.slots[slot(() => ({ current }))],
     useContext: () => null,
@@ -37,11 +38,14 @@ const all = (node: unknown): El[] => {
 };
 const draw = () => {
   kept.next = 0;
-  const tree = all(Wardrobe({ look: DEFAULT_LOOK, name: '', onSave: async () => true }));
+  const tree = all(
+    Wardrobe({ look: DEFAULT_LOOK, owned: ['sand-cat'], name: '', onSave: async () => true }),
+  );
   const line = tree.find((el) => el.props.className === 'wardrobe__status');
   return {
     line: JSON.stringify(line?.props.children),
     button: tree.find((el) => el.props.children === 'Try again') as El,
+    cat: tree.find((el) => el.props.label === 'Sand cat') as El,
   };
 };
 
@@ -63,4 +67,26 @@ it('asks again after a try that was already failing, and says that it is trying'
   // It failed again: said again.
   await vi.waitFor(() => expect(draw().line).toContain('couldn’t be loaded'));
   expect(draw().button.props.busy).toBe(false);
+});
+
+it('says it is trying only of the pieces that were pressed for', async () => {
+  kept.slots = [];
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  const down: (() => void)[] = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => new Promise((_, no) => void down.push(() => no(new Error('down'))))),
+  );
+  (draw().button.props.onClick as () => void)();
+  // Another piece, not in the press: its line can be pressed for itself.
+  (draw().cat.props.onChange as () => void)();
+  expect(draw().line).toContain('couldn’t be loaded');
+  expect(draw().button.props.busy).toBe(false);
+  // And its own press stays said when the first one ends.
+  const first = down.splice(0);
+  (draw().button.props.onClick as () => void)();
+  first.forEach((one) => one());
+  await new Promise((done) => setTimeout(done));
+  expect(draw().line).toContain('Trying again…');
+  down.splice(0).forEach((one) => one());
 });

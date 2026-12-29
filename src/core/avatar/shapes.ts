@@ -148,13 +148,18 @@ export function useShapes(needs: string[]): boolean {
   return shapes.ready(needs) || tried.key === key;
 }
 
-/** “Try again”: true while the press is being answered, so it can be said. */
+/**
+ * “Try again”: true while the press is being answered, so it can be said. Only of the pieces it
+ * was pressed for: another that fails meanwhile can be pressed for itself.
+ */
 export function useTryAgain(needs: string[]) {
-  const [trying, setTrying] = useState(false);
+  const [pressed, setPressed] = useState<string[]>();
+  const trying = !!pressed && needs.every((k) => pressed.includes(k) || shapes.ready([k]));
   const tryAgain = async () => {
-    setTrying(true);
+    setPressed(needs);
     await shapes.retry(needs);
-    setTrying(false);
+    // A later press says so itself.
+    setPressed((now) => (now === needs ? undefined : now));
   };
   return [trying, tryAgain] as const;
 }

@@ -135,3 +135,66 @@ test(
       });
   },
 );
+
+// The leftovers of a look that didn’t come (#1694), with its line up.
+test(
+  'a lost look’s “Try again” keeps its ring off the words, the keyboard’s place and the report button clear',
+  { tag: '@phone' },
+  async ({ page }) => {
+    let down = true;
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    await page.route('**/assets/kufi-*.json', async (route) => {
+      if (down) return route.abort();
+      await held;
+      await route.fallback();
+    });
+    await signedIn(page, [], [], undefined, [], {
+      avatar: { build: 'average', gear: { head: 'kufi' } },
+      owned: ['kufi'],
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/house');
+    const line = page.getByRole('alert').filter({ hasText: 'Part of your look' });
+    await expect(line).toBeVisible();
+
+    // How far the words end from the button: along their line, or above it. The ring reaches 6px.
+    const gap = await line.evaluate((p) => {
+      const words = p.firstChild as Text;
+      const end = document.createRange();
+      const at = words.data.trimEnd().length;
+      end.setStart(words, at - 1);
+      end.setEnd(words, at);
+      const dot = end.getBoundingClientRect();
+      const button = (p.querySelector('button') as HTMLElement).getBoundingClientRect();
+      return Math.max(button.left - dot.right, button.top - dot.bottom);
+    });
+    expect(gap).toBeGreaterThanOrEqual(6);
+
+    await page.setViewportSize({ width: 320, height: 568 });
+    await doubled(page);
+    const edges = async (role: 'link' | 'button', name: string) => {
+      const box = await page.getByRole(role, { name }).boundingBox();
+      return { left: box?.x ?? NaN, right: (box?.x ?? NaN) + (box?.width ?? NaN) };
+    };
+    const back = await edges('link', '← Back to the square');
+    const report = await edges('button', 'Report a problem or send an idea');
+    expect(back.right).toBeLessThanOrEqual(report.left);
+
+    // The address opens the Wardrobe on arrival only.
+    await page.goto('/house#wardrobe');
+    await page.reload();
+    const panel = page.getByRole('dialog', { name: 'Wardrobe' });
+    const again = panel.getByRole('button', { name: 'Try again' });
+    // Presses are not taken while the panel is opening.
+    await expect(again).toBeVisible();
+    await expect(page.locator('.room-panel--opening')).toHaveCount(0);
+    await again.focus();
+    down = false;
+    await page.keyboard.press('Enter');
+    await expect(panel).toContainText('Trying again…');
+    release();
+    await expect(again).toHaveCount(0);
+    await expect(panel.getByRole('radio', { name: 'Average' })).toBeFocused();
+  },
+);

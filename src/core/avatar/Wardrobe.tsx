@@ -158,13 +158,16 @@ export function Wardrobe({
     };
   }, []);
   const again = useRef<HTMLButtonElement>(null);
-  const actions = useRef<HTMLDivElement>(null);
+  const whole = useRef<HTMLDivElement>(null);
   const [trying, retry] = useTryAgain(needs);
   const tryAgain = async () => {
     await retry();
-    // The button goes with the line: the focus it had goes to Save.
+    // The button goes with the line: the focus it had goes to Save, or with nothing to save to the
+    // first choice under it.
     if (shapes.ready(needs) && document.activeElement === again.current)
-      actions.current?.querySelector('button')?.focus();
+      whole.current
+        ?.querySelector<HTMLElement>('.wardrobe__actions button:first-child:enabled, input:checked')
+        ?.focus();
   };
   const presses = useRef(0);
   const save = async () => {
@@ -185,7 +188,7 @@ export function Wardrobe({
   };
 
   return (
-    <div className="wardrobe">
+    <div className="wardrobe" ref={whole}>
       <div className="wardrobe__side">
         <div className="wardrobe__mirror">
           <div className="wardrobe__room" aria-hidden="true" />
@@ -193,7 +196,7 @@ export function Wardrobe({
           <p className="wardrobe__name">{name || 'Traveler'}</p>
         </div>
 
-        <div className="wardrobe__actions" ref={actions}>
+        <div className="wardrobe__actions">
           <Button
             busy={status === 'saving'}
             disabled={!changed && status !== 'late' && status !== 'failed'}
