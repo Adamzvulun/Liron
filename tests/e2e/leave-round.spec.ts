@@ -87,6 +87,27 @@ test('200% text on a small phone: the question stays in sight, and no key moves'
   await expect(asks).toBeInViewport({ ratio: 1 });
   expect(await top()).toBe(before);
 
+  // Tab onto a key under the box, already on screen so nothing scrolls: the box leaves it.
+  const m = page.getByRole('button', { name: 'M', exact: true });
+  const mAt = (y: number) =>
+    m.evaluate((el, to) => window.scrollBy(0, el.getBoundingClientRect().top - to), y);
+  const apart = async () => {
+    const [a, b] = [await asks.boundingBox(), await m.boundingBox()];
+    return a && b ? Math.max(a.y - (b.y + b.height), b.y - (a.y + a.height)) : -1;
+  };
+  await page.evaluate(() => (document.activeElement as HTMLElement).blur());
+  // Room to scroll the key up to where the box is.
+  await page.addStyleTag({ content: 'body { padding-bottom: 400px }' });
+  await mAt(130);
+  await expect.poll(apart).toBeLessThan(0);
+  await page.keyboard.press('Tab');
+  await expect(m).toBeFocused();
+  await expect(m).toBeInViewport({ ratio: 1 });
+  await expect.poll(apart).toBeGreaterThanOrEqual(0);
+  // Only clipped by the box at the top, and wholly under it at the bottom: it stays at the top.
+  await mAt(240);
+  await expect.poll(async () => (await asks.boundingBox())?.y).toBeLessThan(100);
+
   // Played on, then asked by the way back on the screen: it stays clear of that button.
   await page.keyboard.press('m');
   await expect(asks).toHaveCount(0);

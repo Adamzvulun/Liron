@@ -66,18 +66,24 @@ function Asking() {
       }
       const held = document.activeElement;
       const r = held !== document.body ? held?.getBoundingClientRect() : undefined;
-      if (r && r.top < top + height && r.bottom > top) {
+      const under = view ? window.innerHeight - view.height - view.offsetTop : 0;
+      const bottom = Math.max(0, under) + GAP;
+      // Down only if that covers less of the focused control: a tall box may clip it either way.
+      const covers = (y: number) =>
+        r ? Math.max(0, Math.min(r.bottom, y + height) - Math.max(r.top, y)) : 0;
+      if (covers(window.innerHeight - bottom - height) < covers(top)) {
         box.style.top = 'auto';
-        const under = view ? window.innerHeight - view.height - view.offsetTop : 0;
-        box.style.bottom = `${Math.max(0, under) + GAP}px`;
+        box.style.bottom = `${bottom}px`;
       } else box.style.top = `${top}px`;
     };
     place();
+    window.addEventListener('focusin', place);
     window.addEventListener('scroll', place, { passive: true });
     window.addEventListener('resize', place);
     view?.addEventListener('scroll', place);
     view?.addEventListener('resize', place);
     return () => {
+      window.removeEventListener('focusin', place);
       window.removeEventListener('scroll', place);
       window.removeEventListener('resize', place);
       view?.removeEventListener('scroll', place);
