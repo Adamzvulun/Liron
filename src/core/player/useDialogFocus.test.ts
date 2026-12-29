@@ -82,3 +82,9 @@ it('held back in one card only, what never moved is pressed', () => {
   holdTaps({ contains: () => false } as unknown as Element);
   expect(tap(10, 10, from + 100)).toBe(true);
 });
+
+it('held back in one card, what is in it is not pressed', () => {
+  const from = new Event('now').timeStamp;
+  holdTaps({ contains: () => true } as unknown as Element);
+  expect(tap(10, 10, from + 100)).toBe(false);
+});
