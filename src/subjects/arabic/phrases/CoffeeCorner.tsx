@@ -21,6 +21,7 @@ import {
   type UnderstandQuestion,
 } from './sets.ts';
 import { Compare, type Saving } from './Compare.tsx';
+import { countLine, notePhrase, type CheckedPhrases } from './takes.ts';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { REPLAY_NOT_SAVED, usePlayingAgain, useDoneBefore } from '../../../core/road/replay.ts';
@@ -91,6 +92,8 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
   );
   const play = useAudio(api, setAudio);
   const savingRef = useRef<Promise<unknown>>(Promise.resolve());
+  /** What this round’s Say it checks came to, for the line at its end only: nothing saved reads it. */
+  const [checked, setChecked] = useState<CheckedPhrases>(new Map());
 
   useEffect(() => {
     let live = true;
@@ -142,6 +145,7 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
   const begin = (seed: number) => {
     if (afresh()) return;
     setStarted(lessonNow());
+    setChecked(new Map());
     setStage({
       kind: 'understand',
       questions: understandQuestions([...phrases, ...reviews], pool, seeded(seed)),
@@ -213,6 +217,7 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
     else setStage({ kind: 'say', index: 0, right, marks, said: [], skipped });
   };
 
+  const count = countLine(checked);
   const current = stage.kind === 'understand' ? stage.questions[stage.index] : undefined;
   return (
     <section className="lesson arabic" aria-label="Coffee corner">
@@ -267,6 +272,8 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
           index={stage.index}
           count={phrases.length}
           play={play}
+          check={api}
+          savingRef={savingRef}
           onNext={(now) =>
             stage.index + 1 < phrases.length
               ? setStage({ kind: 'meet', index: stage.index + 1 })
@@ -307,6 +314,10 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
           play={play}
           check={api}
           savingRef={savingRef}
+          onChecked={(understood) => {
+            const id = phrases[stage.index]?.id ?? '';
+            setChecked((c) => notePhrase(c, id, understood));
+          }}
           onRated={(ok) => {
             const p = phrases[stage.index];
             const said = ok && p ? [...stage.said, p.id] : stage.said;
@@ -335,6 +346,7 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
                 ))}
               </ul>
             )}
+            {count && <p>{count}</p>}
           </ReplayEnd>
         </div>
       )}
@@ -342,6 +354,7 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">Session done</p>
           <p>Nothing was graded by ear: every question was skipped.</p>
+          {count && <p>{count}</p>}
           <NextStep />
         </div>
       )}
@@ -366,6 +379,7 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
                     ? 'More than half of this set’s phrases were skipped, so it doesn’t pass this time.'
                     : `Understood by ear. Reach ${Math.round(SET_PASS * 100)}% to pass the set.`}
           </p>
+          {count && <p>{count}</p>}
           <p className="arabic__xp">+{coffeeXp(stage.marks, stage.said.length, stage.passed)} XP</p>
           <NextStep onHere={() => setStage({ kind: 'start' })} />
           <Button onClick={() => afresh() || setStage({ kind: 'start' })}>Another round</Button>
@@ -404,12 +418,16 @@ function MeetPhrase({
   index,
   count,
   play: rawPlay,
+  check,
+  savingRef,
   onNext,
 }: {
   phrase: Phrase;
   index: number;
   count: number;
   play: Play;
+  check: SubjectApi;
+  savingRef: Saving;
   onNext: (now: number) => void;
 }) {
   const sound = useSound(rawPlay);
@@ -424,7 +442,13 @@ function MeetPhrase({
       </p>
       <PhraseCard phrase={phrase} play={play} />
       <SoundNotice sound={sound} />
-      <Compare audio={phrase.audio} target={phrase.arabic} play={play} />
+      <Compare
+        audio={phrase.audio}
+        target={phrase.arabic}
+        play={play}
+        check={check}
+        savingRef={savingRef}
+      />
       <Button onClick={() => onNext(Date.now())}>
         {index + 1 < count ? 'Next' : 'Start practice'}
       </Button>
@@ -515,6 +539,7 @@ function SayIt({
   play: rawPlay,
   check,
   savingRef,
+  onChecked,
   onRated,
 }: {
   phrase: Phrase;
@@ -523,6 +548,7 @@ function SayIt({
   play: Play;
   check: SubjectApi;
   savingRef: Saving;
+  onChecked: (understood: boolean) => void;
   onRated: (said: boolean) => void;
 }) {
   const sound = useSound(rawPlay);
@@ -541,6 +567,7 @@ function SayIt({
         play={play}
         check={check}
         savingRef={savingRef}
+        onChecked={onChecked}
       />
       <p className="arabic__note">Did yours sound like the speaker?</p>
       <div className="lesson__actions" data-answers>

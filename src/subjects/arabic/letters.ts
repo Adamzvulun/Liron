@@ -12,6 +12,8 @@ export interface Letter {
   hebrew: string;
   /** The sound in IPA. */
   sound: string;
+  /** Said in plain words, where the IPA would tell a newcomer nothing. */
+  plainSound?: string;
   family: string;
   /** The script lesson that teaches it, 1 to 8. */
   lesson: number;

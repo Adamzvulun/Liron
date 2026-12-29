@@ -6,6 +6,7 @@ import { hasDraft } from './draft.ts';
 import { Errors } from './Errors.tsx';
 import { Message } from './Message.tsx';
 import { Messages } from './Messages.tsx';
+import { WAIT_MS } from './noAnswer.ts';
 import { PlayerActions } from './PlayerActions.tsx';
 import { Players } from './Players.tsx';
 import { Requests } from './Requests.tsx';
@@ -220,22 +221,163 @@ describe('Mark as fixed', () => {
     route: '/caravanserai',
     example_id: 1,
   };
-  const room = async () => {
+  /** `undo`: what the database does with the Undo, the first time it is pressed. */
+  /** `lost done`: the mark is taken out, then the answer is lost. */
+  type Undo = 'taken' | 'refused' | 'lost' | 'lost done' | 'silent';
+  const room = async (mark: 'taken' | 'silent', undo: Undo = 'taken') => {
+    /** `read`: what reading the list does from now on. */
+    const server = {
+      fixed: false,
+      refuseMark: false,
+      undos: [] as unknown[],
+      read: 'ok' as 'ok' | 'held' | 'fails' | 'never' | 'too old',
+      release: () => {},
+    };
+    const other = { ...group, message: 'The bell cracked', example_id: 2 };
     const client = {
-      rpc: (fn: string) => {
-        return fn === 'admin_errors' ? ok([group]) : never();
+      rpc: (fn: string, args?: unknown) => {
+        if (fn === 'admin_errors') {
+          const rows = server.fixed || server.read === 'too old' ? [other] : [group, other];
+          if (server.read === 'never') return never();
+          if (server.read === 'fails') return call(Promise.resolve({ error: { message: 'no' } }));
+          if (server.read === 'held')
+            return call(new Promise((r) => (server.release = () => r({ data: rows }))));
+          return ok(rows);
+        }
+        if (fn === 'admin_mark_error_fixed') {
+          if (mark === 'silent') return never();
+          if (server.refuseMark) return call(Promise.resolve({ error: { message: 'no' } }));
+          server.fixed = true;
+          return ok();
+        }
+        server.undos.push([fn, args]);
+        if (undo === 'silent') return never();
+        if (undo === 'refused') return call(Promise.resolve({ error: { message: 'no' } }));
+        if (undo === 'lost') return lost();
+        server.fixed = false;
+        return undo === 'lost done' ? lost() : ok();
       },
     } as never;
     const draw = mount(Errors, { client });
     draw();
     await settle();
     pressOf(draw(), /^Mark as fixed$/)?.();
-    return draw;
+    return { draw, server };
+  };
+  const marked = async (undo?: Undo) => {
+    const r = await room('taken', undo);
+    await vi.waitFor(() => expect(html(r.draw())).toContain('as fixed.'));
+    return r;
   };
 
   it('says it is on its way', async () => {
-    const draw = await room();
+    const { draw } = await room('silent');
     expect(html(draw())).toContain('Marking…');
+  });
+  it('can be undone, once however often it is pressed, and the group comes back', async () => {
+    const { draw, server } = await marked();
+    const undo = pressOf(draw(), /^Undo$/);
+    expect(undo, 'a button to take it back').toBeDefined();
+    undo?.();
+    pressOf(draw(), /Undo/)?.(); // a double tap
+    await vi.waitFor(() => expect(html(draw())).toContain('>The lantern broke</strong>'));
+    expect(server.undos).toEqual([
+      ['admin_unmark_error_fixed', { p_message: group.message, p_version: group.version }],
+    ]);
+    expect(html(draw())).not.toContain('as fixed.');
+    expect(html(draw())).toContain('Brought “The lantern broke” back.');
+  });
+  it('keeps the Undo when it is refused', async () => {
+    const { draw } = await marked('refused');
+    pressOf(draw(), /^Undo$/)?.();
+    await vi.waitFor(() => expect(html(draw())).toContain('Couldn’t undo it. Try again.'));
+    expect(html(draw())).toContain('as fixed.');
+    expect(pressOf(draw(), /^Undo$/)).toBeDefined();
+  });
+  it('says an Undo with no answer may have gone through', async () => {
+    const { draw } = await marked('lost');
+    pressOf(draw(), /^Undo$/)?.();
+    await vi.waitFor(() => expect(html(draw())).toContain('No answer. It may have been undone.'));
+    expect(pressOf(draw(), /^Undo$/)).toBeDefined();
+  });
+  it('sees in the list that an Undo with no answer went through', async () => {
+    const { draw } = await marked('lost done');
+    pressOf(draw(), /^Undo$/)?.();
+    await vi.waitFor(() => expect(html(draw())).toContain('Brought “The lantern broke” back.'));
+    expect(pressOf(draw(), /^Undo$/)).toBeUndefined();
+  });
+  it('keeps the Undo through the next mark, and after it is refused', async () => {
+    const { draw, server } = await marked();
+    server.refuseMark = true;
+    pressOf(draw(), /^Mark as fixed$/)?.();
+    // On its way: the Undo waits.
+    expect(html(draw())).toMatch(/aria-disabled="true"[^>]*>Undo</);
+    await vi.waitFor(() => expect(html(draw())).toContain('Couldn’t mark it fixed'));
+    pressOf(draw(), /^Undo$/)?.();
+    await vi.waitFor(() => expect(html(draw())).toContain('Brought “The lantern broke” back.'));
+  });
+  const WAITS = /aria-disabled="true"[^>]*>Mark as fixed</;
+  it('has the other cards wait while a mark or an Undo is on its way', async () => {
+    const marking = await room('silent');
+    expect(html(marking.draw())).toMatch(WAITS);
+    const { draw, server } = await marked('silent');
+    expect(html(draw())).not.toMatch(WAITS);
+    pressOf(draw(), /^Undo$/)?.();
+    expect(html(draw())).toMatch(WAITS);
+    pressOf(draw(), /^Mark as fixed$/)?.(); // does nothing
+    expect(html(draw())).not.toContain('Marking…');
+    expect(server.undos).toHaveLength(1);
+  });
+  /** Undo pressed, and the list read after it does `read`. */
+  const undone = async (read: 'held' | 'fails' | 'too old') => {
+    const r = await marked();
+    r.server.read = read;
+    pressOf(r.draw(), /^Undo$/)?.();
+    return r;
+  };
+  it('says the group is back only once the list shows it', async () => {
+    const { draw, server } = await undone('held');
+    for (let i = 0; i < 3; i++) {
+      await settle();
+      draw();
+    }
+    expect(html(draw())).toContain('Undoing…');
+    expect(html(draw())).not.toContain('Brought');
+    server.release();
+    await vi.waitFor(() => expect(html(draw())).toContain('Brought “The lantern broke” back.'));
+    expect(html(draw())).toContain('>The lantern broke</strong>');
+    expect(html(draw())).not.toContain('Undo');
+  });
+  it('claims no more than that it’s undone when the list can’t be read', async () => {
+    const { draw } = await undone('fails');
+    await vi.waitFor(() => expect(html(draw())).toContain('It’s undone.'));
+    expect(html(draw())).toContain('Couldn’t load the errors.');
+    expect(html(draw())).not.toContain('Brought');
+  });
+  it('says an older group is unmarked though this time doesn’t show it', async () => {
+    const { draw } = await undone('too old');
+    await vi.waitFor(() =>
+      expect(html(draw())).toContain(
+        '“The lantern broke” is no longer marked as fixed. It wasn’t seen in the last 7 days.',
+      ),
+    );
+    expect(html(draw())).not.toContain('Brought');
+  });
+  it('gives up on a list that never comes', async () => {
+    const { draw, server } = await marked();
+    server.read = 'never';
+    vi.useFakeTimers();
+    try {
+      pressOf(draw(), /^Undo$/)?.();
+      for (let i = 0; i < 3; i++) {
+        await vi.advanceTimersByTimeAsync(WAIT_MS);
+        draw();
+      }
+      expect(html(draw())).toContain('It’s undone.');
+      expect(html(draw())).toContain('Couldn’t load the errors.');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

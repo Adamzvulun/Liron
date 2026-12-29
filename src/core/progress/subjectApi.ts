@@ -137,7 +137,7 @@ export function subjectApi<State extends object>(
       return source;
     });
   };
-  // Saves still on their way; a load waits for them (see loadState).
+  // Saves still on their way; a load waits for them, up to a limit (see `read`).
   let saving: Promise<unknown> = Promise.resolve();
   let onTheWay = false;
   const settle = <T>(p: Promise<T>): Promise<T> => {
@@ -193,6 +193,9 @@ export function subjectApi<State extends object>(
   // The database left a state out: newer progress is there. The screens open here hold the old, so
   // until one opens afresh (`catchUp`) their saves carry no state.
   let behind = false;
+  // A door is what the last `catchUp` opened, and `readDoor` the last one a reading came back to.
+  let door = 0;
+  let readDoor = -1;
   /** They have caught up, and nothing has been played since: the player is told. */
   let news = false;
   /** Whether the last to leave was taken by another tab, sent or signed out. */
@@ -400,7 +403,7 @@ export function subjectApi<State extends object>(
     }
   };
   // At the next visit, once the page has its account, what was kept for it goes out. A load
-  // waits for that, as it waits for any save.
+  // waits for that, as for any save (see `read`).
   onceOwned(() => {
     const kept = (readKept(pageOwner()) ?? []).filter((e) => e.subject === id);
     if (!kept.length) return;
@@ -571,21 +574,51 @@ export function subjectApi<State extends object>(
     return store.saveSession(id, write);
   };
 
+  // Under the 10 s a loading screen waits before it says so, with room for the hall's own reads.
+  const LOAD_WAIT_MS = 4_000;
   // A load waits for any save still on its way, so a door opened right after a run reads that
-  // run's state, not the one before it (review, 2026-11-15). `hold`: a screen will save on it.
-  const read = (hold: boolean): Promise<State | null> => {
+  // run's state, not the one before it (review, 2026-11-15). After LOAD_WAIT_MS it reads what
+  // is queued, as when a send fails, and the sending goes on. `hold`: a screen will save on it.
+  // A reading that outlives its door has no screen left: it touches neither `on` nor `behind`.
+  const read = async (hold: boolean): Promise<State | null> => {
     void loadScheduler().catch(() => {});
-    return saving.then(async () => {
-      sync();
-      const kept = queue.findLast((e) => e.state !== undefined);
-      if (kept) {
-        if (hold) on = grown(kept.on ?? [], kept.id);
-        return structuredClone(kept.state) as State;
+    const all = saving;
+    // A screen's effect asks before the hall's `catchUp`, in the same flush.
+    await null;
+    const mine = door;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      all,
+      new Promise<void>((done) => {
+        timer = setTimeout(done, LOAD_WAIT_MS);
+      }),
+    ]);
+    clearTimeout(timer);
+    // What the queue doesn't hold can only be read once it has arrived.
+    if (bare > 0) await all;
+    sync();
+    const kept = queue.findLast((e) => e.state !== undefined);
+    if (kept) {
+      if (hold && mine === door) {
+        on = grown(kept.on ?? [], kept.id);
+        readDoor = mine;
       }
-      const now = await store.loadState(id);
-      if (hold) on = [now.mark];
-      return now.state as State | null;
-    });
+      return structuredClone(kept.state) as State;
+    }
+    // Found while this load waited, so it reads that progress: the screen is current.
+    const late = behind;
+    const now = await store.loadState(id);
+    if (hold && mine === door) {
+      on = [now.mark];
+      // Only a door's first reading: after it, the screen may still show what that one gave.
+      if (late && readDoor !== mine) {
+        behind = false;
+        news = true;
+        changed();
+      }
+      readDoor = mine;
+    }
+    return now.state as State | null;
   };
 
   return {
@@ -663,6 +696,7 @@ export function subjectApi<State extends object>(
     },
     behind: () => behind,
     catchUp() {
+      door++;
       if (!behind) return;
       behind = false;
       news = true;

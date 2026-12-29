@@ -17,11 +17,12 @@ The database, not the page, decides whether an older state may be written (migra
 
 ## Consequences
 - Newer progress wins, a reset included, against saves from the new page. A page of the older version that is still open saves as before, so it can still write over newer progress until it is reloaded. A round played on an old screen keeps its XP, minutes, events, reviews and ratings, but not its step on the road.
-- A page that is told its state was left out saves no state until a screen opens afresh (a door, or any button that starts another round, through `useAfresh`), and then says it is the newest progress. Readers that never save (`peek`) don’t change what a save names.
+- A page that is told its state was left out saves no state until a screen opens afresh (a door, or any button that starts another round, through `useAfresh`), and then says it is the newest progress. A door’s first reading that was still waiting when the page was told so counts too, as it reads the newer progress; a second reading in the same screen doesn’t. Readers that never save (`peek`), and a reading that comes back after another door opened, don’t change what a save names.
 - Only the database saying no counts against a waiting round (refused three times beside good ones, it is let go). A lost connection, or a function that isn’t there yet in the minutes of a release, never does.
 - A late round counts for the day it arrives. “Older” goes by the devices’ clocks.
 - Every waiting round is held, with no cap. Blocked or full storage: it waits in the open page, and the screen says to keep it open.
 - A reload, a switch of account and an emailed link no longer warn about a kept round, which stays for its owner; signing out still does. “Forget this account” leaves it on the device too: forgetting is not signing out.
 - Sign-out also asks about what only a since-closed tab left. An open tab that hasn’t loaded it says to reload, which sends it.
 - While something waits, the open page tries again each minute.
+- A load (a hall or a door opening) waits 4 seconds at most for rounds being sent ([#1743](https://github.com/Adamzvulun/Liron/issues/1743)), then takes the newest kept state, or reads the database if none is kept. If the database then has newer progress, the player is told at the next door, or by this one if it reads after the answer. A change that isn’t queued is waited for in full.
 - What is still left, rarer or on today’s site too, is in [#1709](https://github.com/Adamzvulun/Liron/issues/1709).
