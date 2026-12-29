@@ -86,15 +86,17 @@ describe('the count at the end of a set', () => {
     );
 
   it.each([
-    [['U'], '1 of 1 phrase was understood.'],
-    [['M'], '0 of 1 phrase was understood.'],
-    [['MM'], '0 of 1 phrase was understood.'],
-    [['M', 'M', 'M'], '0 of 3 phrases were understood.'],
-    [['U', 'M'], '1 of 2 phrases were understood.'],
-    [['U', 'U'], '2 of 2 phrases were understood.'],
-    [['MU'], '1 of 1 phrase was understood.'],
-    [['UM'], '1 of 1 phrase was understood.'],
-    [['U', 'S', 'R', 'O', '', ''], '1 of 1 phrase was understood.'],
+    [['U'], 'Groq understood the phrase it checked.'],
+    [['M'], 'Groq didn’t understand the phrase it checked.'],
+    [['MM'], 'Groq didn’t understand the phrase it checked.'],
+    [['M', 'M'], 'Groq didn’t understand either phrase it checked.'],
+    [['M', 'M', 'M'], 'Groq didn’t understand any of the 3 phrases it checked.'],
+    [['U', 'M'], 'Groq understood 1 of the 2 phrases it checked.'],
+    [['U', 'U'], 'Groq understood both phrases it checked.'],
+    [['U', 'U', 'U'], 'Groq understood all 3 phrases it checked.'],
+    [['MU'], 'Groq understood the phrase it checked.'],
+    [['UM'], 'Groq understood the phrase it checked.'],
+    [['U', 'S', 'R', 'O', '', ''], 'Groq understood the phrase it checked.'],
   ])('%j reads %s', (phrases, line) => {
     expect(count(...phrases)).toBe(line);
   });
@@ -106,7 +108,7 @@ describe('the count at the end of a set', () => {
 
   it('counts the checked phrases of a whole set', () => {
     const set = ['U', 'MU', 'UM', '', 'R', 'S', 'MM', 'U', 'U', 'U', 'U', 'U', 'U', 'M', ''];
-    expect(count(...set)).toBe('9 of 11 phrases were understood.');
+    expect(count(...set)).toBe('Groq understood 9 of the 11 phrases it checked.');
   });
 });
 
@@ -165,7 +167,7 @@ describe('what a check shows', () => {
   it('marks each word of the phrase in its order, then what was written and what to do', () => {
     const html = view(heard('صباح'));
     expect(html).toContain('Not quite yet');
-    expect(html).toContain('aria-label="What Groq heard, word by word"');
+    expect(html).toContain('aria-label="Your phrase, word by word"');
     expect([...html.matchAll(/> (heard|not caught)</g)].map((m) => m[1])).toEqual([
       'heard',
       'not caught',
@@ -202,6 +204,15 @@ describe('what a check shows', () => {
     expect(html).not.toContain('Sends this recording');
   });
 
+  it('answers a second press offline with words, and claims no listening', () => {
+    const pressed = view({ kind: 'checking', was: 'offline', still: true });
+    expect(pressed).toContain('Check again</button>');
+    expect(pressed).toContain('arabic__note--was');
+    expect(view({ kind: 'problem', problem: 'offline', still: true })).toContain(
+      'Still offline, so nothing was checked. Compare by ear.',
+    );
+  });
+
   it('sends nothing while a new take is being made', () => {
     expect(view(refused('busy'), { held: true })).toContain('aria-disabled="true"');
     expect(view({ kind: 'ready' }, { held: true })).toContain('aria-disabled="true"');
@@ -209,7 +220,9 @@ describe('what a check shows', () => {
   });
 
   it('the song doesn’t tell a signed-in player to sign in', () => {
-    expect(renderToStaticMarkup(<SingNote note="not-allowed" />)).toContain('open to your account');
+    expect(renderToStaticMarkup(<SingNote note="not-allowed" />)).toContain(
+      '>Singing checks aren’t open to your account. You can go on without them.<',
+    );
   });
 });
 

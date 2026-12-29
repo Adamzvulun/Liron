@@ -22,7 +22,7 @@ describe('a refused check', () => {
       'others-first',
       'Others are practicing too, and the last checks go to them first. Compare by ear for now, and try again later.',
       'Others are practicing too, and the last checks go to them first. Type your line instead.',
-      'Others are practicing too, and the last checks go to them first. Go on without it, and try again later.',
+      'Others are practicing too, and the last checks go to them first. Go on without them, and try again later.',
     ],
   ] as const)('%s reads true in each place', (problem, corner, inn, song) => {
     expect(card(problem)).toContain(corner);

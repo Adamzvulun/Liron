@@ -149,6 +149,10 @@ const PROBLEMS: Record<SpeechProblem, string> = {
   failed: 'Couldn’t check that one. Try again, or judge it by ear.',
 };
 
+/** A press while still offline changes the words, after a moment without them: it was taken. */
+const STILL = 'Still offline, so nothing was checked. Compare by ear.';
+const STILL_MS = 300;
+
 /** After these a second press can help; after the others it can't (#1828). */
 const AGAIN: readonly SpeechProblem[] = ['busy', 'failed', 'site-limit', 'others-first', 'offline'];
 const offersAgain = (state: Checked) => state.kind === 'problem' && AGAIN.includes(state.problem);
@@ -304,15 +308,16 @@ function SayCheck({
         <CheckView
           state={
             rereading
-              ? { kind: 'checking', was: 'offline' }
-              : { kind: 'problem', problem: 'offline' }
+              ? { kind: 'checking', was: 'offline', still: navigator.onLine === false }
+              : { kind: 'problem', problem: 'offline', still: retried }
           }
           held={held}
           onRun={() => {
             guardTap();
             setRetried(true);
             setRereading(true);
-            void look(true);
+            if (navigator.onLine === false) setTimeout(() => void look(true), STILL_MS);
+            else void look(true);
           }}
         />
       </div>
@@ -448,7 +453,16 @@ export function UnderstoodCheck({
   const run = () => {
     // Nor may a double tap send twice, however fast the refusal: each send can use up a check.
     guardTap();
-    setState({ kind: 'checking', was: state.kind === 'problem' ? state.problem : undefined });
+    const was = state.kind === 'problem' ? state.problem : undefined;
+    // Pressed again with still no connection: nothing to send, and nothing to listen to.
+    if (was === 'offline' && navigator.onLine === false) {
+      setState({ kind: 'checking', was, still: true });
+      setTimeout(() => {
+        if (here.current) done({ kind: 'problem', problem: 'offline', still: true });
+      }, STILL_MS);
+      return;
+    }
+    setState({ kind: 'checking', was });
     void send();
   };
   return (
@@ -466,7 +480,7 @@ function Marks({ verdict, heard, tries }: { verdict: Verdict; heard: string; tri
       <p className={`arabic__heard ${verdict.understood ? 'is-right' : 'is-wrong'}`}>
         {verdict.understood ? 'Understood ✓' : 'Not quite yet'}
       </p>
-      <ul className="arabic__marks" dir="rtl" aria-label="What Groq heard, word by word">
+      <ul className="arabic__marks" dir="rtl" aria-label="Your phrase, word by word">
         {verdict.words.map((w, i) => (
           <li key={i} className={w.heard ? 'is-right' : 'is-wrong'}>
             <bdi lang="ar" dir="rtl" className="arabic__heard-ar">
@@ -529,13 +543,15 @@ export function CheckView({
       )}
       {/* While it is checked again the words keep their room, so the button doesn’t jump. */}
       {problem && (
-        <p className={`arabic__note${checking ? ' arabic__note--was' : ''}`}>{PROBLEMS[problem]}</p>
+        <p className={`arabic__note${checking ? ' arabic__note--was' : ''}`}>
+          {state.kind === 'problem' && state.still ? STILL : PROBLEMS[problem]}
+        </p>
       )}
       {(state.kind === 'ready' || checking || offersAgain(state)) && (
         <Button kind="plain" busy={held || checking} onClick={onRun}>
-          {checking
+          {checking && !state.still
             ? 'Listening…'
-            : state.kind === 'problem'
+            : state.kind === 'problem' || checking
               ? 'Check again'
               : hint
                 ? 'What would they hear?'

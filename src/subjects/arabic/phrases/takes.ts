@@ -8,9 +8,10 @@ import { judge, type Verdict } from './understood.ts';
 export type Checked =
   | { kind: 'ready' }
   /** `was`: the refusal a second press is checking again, whose room is kept. */
-  | { kind: 'checking'; was?: SpeechProblem }
+  | { kind: 'checking'; was?: SpeechProblem; still?: boolean }
   | { kind: 'heard'; heard: string; verdict: Verdict; left: number }
-  | { kind: 'problem'; problem: SpeechProblem };
+  /** `still`: pressed again, and still offline. */
+  | { kind: 'problem'; problem: SpeechProblem; still?: boolean };
 
 /** Sends one take. Its answer is dropped if the card it was for is gone. */
 export async function sendTake(
@@ -60,7 +61,14 @@ export function countLine(checked: CheckedPhrases): string | null {
   const all = checked.size;
   if (!all) return null;
   const understood = [...checked.values()].filter(Boolean).length;
-  return `${understood} of ${all} ${all === 1 ? 'phrase was' : 'phrases were'} understood.`;
+  if (all === 1)
+    return `Groq ${understood ? 'understood' : 'didn’t understand'} the phrase it checked.`;
+  if (!understood) {
+    const none = all === 2 ? 'either phrase' : `any of the ${all} phrases`;
+    return `Groq didn’t understand ${none} it checked.`;
+  }
+  const most = all === 2 ? 'both' : `all ${all}`;
+  return `Groq understood ${understood === all ? most : `${understood} of the ${all}`} phrases it checked.`;
 }
 
 /** What a card does once the choice is read. Whenever in doubt, nothing is sent. */

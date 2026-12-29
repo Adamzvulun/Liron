@@ -541,7 +541,7 @@ test('a kept line comes back as a card, is sung back, and its save says the cont
   await sungNote();
   await expect(
     page.getByText(
-      'Others are practicing too, and the last checks go to them first. Go on without it, and try again later.',
+      'Others are practicing too, and the last checks go to them first. Go on without them, and try again later.',
     ),
   ).toBeVisible();
   expect(await overlaps(page)).toEqual([]);

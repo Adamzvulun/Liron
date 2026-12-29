@@ -64,7 +64,7 @@ The rules:
   - understood but not said → hard;
   - missed → again.
   - An earlier phrase that's due for review is only asked by ear, so understanding it is good (before 2026-11-04 it could never be better than hard).
-- **Did it understand you?** ([ADR 0014](../decisions/0014-groq-whisper-for-speech.md), #1791, #1793): when you meet or say a phrase, Groq Whisper writes down what it heard, and each word of the phrase is marked heard or not caught. Waymark asks once whether recordings may go to it (Settings has a switch). After a yes each take is checked when recording stops; after a no, only on a press. A take with no sound in it says “I couldn’t hear you” and is never sent. After three takes not understood in a row on a phrase, the card suggests going on; a Say it set ends with how many of the checked phrases were understood. It only advises; the grade is still yours.
+- **Did it understand you?** ([ADR 0014](../decisions/0014-groq-whisper-for-speech.md), #1791, #1793): when you meet or say a phrase, Groq Whisper writes down what it heard, and each word of the phrase is marked heard or not caught. Waymark asks once whether recordings may go to it (Settings has a switch). After a yes each take is checked when recording stops; after a no, only on a press. A take with no sound in it says “I couldn’t hear you” and is never sent. After three takes not understood in a row on a phrase, the card suggests going on; a Say it set ends with how many of the phrases it checked Groq understood. It only advises; the grade is still yours.
 
 ## Saved
 - **State:** `phraseSet` (the set you're on) and `phrasesMet`.
