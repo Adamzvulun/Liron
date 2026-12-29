@@ -37,6 +37,7 @@ vi.mock('../../avatar/shapes.ts', async (real) => {
       head: file(() => import('../../avatar/parts/head.json')),
       'sand-cat': file(() => import('../../avatar/pieces/sand-cat.json')),
       lamp: file(() => import('../../avatar/pieces/lamp.json')),
+      turban: () => Promise.reject(new Error('down')),
     }),
     useShapes: () => hooks.tried,
     useTryAgain: () => [hooks.trying, vi.fn()],
@@ -90,6 +91,12 @@ describe('the line about your look', () => {
     await shapes.load(['sand-cat', 'lamp']);
     expect(ask(PET, true)).toBeUndefined();
     expect(ask(HAND, true)).toBeUndefined();
+  });
+
+  it('keeps saying a piece that failed while another is still loading', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    await shapes.load(['turban']);
+    expect(ask(look({ head: 'turban', hand: 'lamp' }), false)).toBe('lost');
   });
 });
 
