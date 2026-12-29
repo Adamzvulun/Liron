@@ -204,6 +204,7 @@ test.describe('the Market (#49)', () => {
     await page.keyboard.press('Escape');
     await closed();
     await expect(open).toBeInViewport({ ratio: 1 });
+    await expect(ware.getByText('Red tarboosh', { exact: true })).toBeInViewport({ ratio: 1 });
 
     await openByKey();
     await cancel.focus();
@@ -628,17 +629,19 @@ test.describe('the Market (#49)', () => {
     });
   }
 
-  test('at 320 px, Escape brings the opener back with its ware’s name (#1419)', async ({
+  test('at 320 px, after a gift, Escape brings the opener and its ware’s name (#1419)', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 320, height: 568 });
-    await signedIn(page, [], [], null, [], { gold: 500, ...withFriend() });
+    await signedIn(page, [], [], null, [], { gold: 100, ...withFriend() });
     await page.goto('/market');
     const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
     const open = ware.getByRole('button', { name: 'Give to a friend' });
     await open.focus();
     await page.keyboard.press('Enter');
-    await expect(ware.getByRole('group')).toBeVisible();
+    await ware.getByRole('button', { name: 'Basma' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(ware.getByText('Red tarboosh is on its way to Basma.')).toBeVisible();
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
     await page.keyboard.press('Escape');
     await expect(open).toBeFocused();

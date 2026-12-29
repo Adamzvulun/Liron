@@ -78,7 +78,13 @@ export function GiftOffer({
     // answer comes here again: only focus that was lost is moved.
     if (open === false && document.activeElement === document.body) {
       if (pressedAt.current !== null) opener.current?.focus({ preventScroll: true });
-      else moveFocus(opener.current);
+      else {
+        moveFocus(opener.current);
+        // Its whole ware, so the name comes too; a ware taller than the screen still ends with the
+        // button in view (#1419).
+        opener.current?.closest('li')?.scrollIntoView({ block: 'nearest' });
+        opener.current?.scrollIntoView({ block: 'nearest' });
+      }
     }
     const at = document.activeElement;
     if (open && (at === document.body || (list.current?.contains(at) && at?.matches(':disabled'))))

@@ -239,11 +239,6 @@
   .market__owned {
     min-width: 0;
   }
-
-  /* Scrolled back up to by keyboard, its ware’s name comes too (#1419). */
-  .market__more > .gift > .gift__open {
-    scroll-margin-top: 6rem;
-  }
 }
 
 /* The same with large text: a narrow board in its own letters' size. */
