@@ -1,6 +1,7 @@
 import { ownSession } from '../auth/pageAccount.ts';
 import type { Db } from '../auth/db.ts';
 import { asOwner, signOutHere } from '../auth/accounts.ts';
+import { forgetPasswordSet, passwordSet } from '../auth/passwordWish.ts';
 import { signInRefused } from '../auth/signIn.ts';
 import { GOODBYE_KEY } from './goodbye.ts';
 
@@ -131,6 +132,7 @@ export async function deleteAccount(client: Db, password: string): Promise<strin
       return again.error.code === 'invalid_credentials' || again.error.status === 400
         ? 'That password isn’t right.'
         : signInRefused(again.error);
+    passwordSet(user.id); // it was typed, so there is nothing to ask for
     const { error } = await client.rpc('delete_my_account');
     if (error) return 'Couldn’t delete your account. Nothing was removed. Try again.';
     // The account is gone: whatever fails now must not say otherwise.
@@ -142,6 +144,7 @@ export async function deleteAccount(client: Db, password: string): Promise<strin
       } catch (e) {
         console.error('Waymark: keeping the goodbye note failed', e);
       }
+      forgetPasswordSet(user.id); // nothing of a deleted account stays behind
       await signOutHere(client, user.id);
     } catch {
       // The login is already deleted; the next page load finds no session.

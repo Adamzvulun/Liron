@@ -24,9 +24,10 @@ test('say your line: Whisper writes it in the box, and you send it', async ({ pa
     await route.fulfill({ json: { text: 'أهلا! كيفك؟', left: 50 } });
   });
   let heard = 0;
+  let answer: { status: number; json: object } = { status: 429, json: { error: 'site-limit' } };
   await page.route('**/api/understood', (route) => {
     heard++;
-    return route.fulfill({ json: { text: 'منيح الحمد لله', left: 90 } });
+    return route.fulfill(answer);
   });
   await signedIn(page, [], [], {
     ...GUEST,
@@ -38,12 +39,36 @@ test('say your line: Whisper writes it in the box, and you send it', async ({ pa
   await expect(page.getByText('أهلا! كيفك؟')).toBeVisible();
   expect(heard).toBe(0);
 
+  // Why it didn’t work is told to a screen reader (#1799): by a region that was there before.
+  const note = page.locator('.arabic__say-line').getByRole('status');
+  await expect(note).toHaveText('');
+  await note.evaluate((el) => (el.dataset.first = 'yes'));
+  const refused = async () => {
+    await pastDoubleTap(page);
+    await page.getByRole('button', { name: '🎙 Say your line' }).click();
+    await expect(note).toHaveText(''); // emptied, so the same words are told again
+    await pastDoubleTap(page);
+    await page.getByRole('button', { name: '■ Stop' }).click();
+    await expect(note).toHaveText(
+      'The listening everyone shares is used up for now. It comes back little by little. Type your line instead.',
+    );
+  };
+  await refused();
+  await refused();
+  await expect(note).toHaveAttribute('data-first', 'yes');
+  await page.getByLabel('Your line, in Arabic').fill('مرحبا');
+  await page.getByRole('button', { name: 'Say it' }).click();
+  await expect(note).toHaveText('');
+  await expect.poll(() => asked.length).toBe(2);
+
+  answer = { status: 200, json: { text: 'منيح الحمد لله', left: 90 } };
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: '🎙 Say your line' }).click();
   await pastDoubleTap(page); // the line is said before it is stopped
   await page.getByRole('button', { name: '■ Stop' }).click();
   await expect(page.getByLabel('Your line, in Arabic')).toHaveValue('منيح الحمد لله');
-  expect(heard).toBe(1);
+  expect(heard).toBe(3);
   await page.getByRole('button', { name: 'Say it' }).click();
-  await expect.poll(() => asked.length).toBe(2);
-  expect(asked[1]?.turns.at(-1)).toEqual({ who: 'you', text: 'منيح الحمد لله' });
+  await expect.poll(() => asked.length).toBe(3);
+  expect(asked[2]?.turns.at(-1)).toEqual({ who: 'you', text: 'منيح الحمد لله' });
 });

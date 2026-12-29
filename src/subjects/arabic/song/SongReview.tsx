@@ -102,8 +102,9 @@ async function loadCards(db: Db, api: SubjectApi): Promise<{ cards: Card[]; wait
 
 const SING_PROBLEM: Record<string, string> = {
   'others-first':
-    'Others are practicing too, and today’s last checks go to them first. Go on without it, and try again later.',
-  'site-limit': 'The listening is used up for everyone today.',
+    'Others are practicing too, and the last checks go to them first. Go on without it, and try again later.',
+  'site-limit':
+    'The listening everyone shares is used up for now. It comes back little by little. Go on without it, and try again in a while.',
   busy: 'The listening is busy. Try again in a moment.',
   'too-big': 'That was too long. Sing just this line.',
   'not-set-up': 'The listening isn’t set up here yet.',
@@ -111,6 +112,15 @@ const SING_PROBLEM: Record<string, string> = {
   'not-allowed': 'Singing checks need a signed-in account.',
   resting: 'The singing check is resting for now. You can go on without it.',
 };
+
+/** A problem's own words, or the words given. */
+export function SingNote({ note }: { note: string }) {
+  return (
+    <p className="song__small" role="status">
+      {SING_PROBLEM[note] ?? note}
+    </p>
+  );
+}
 
 /** Sing the line back (#785): one recording goes to Groq like "Say it"; heard or not, no score. */
 function SingCheck({ api, line }: { api: SubjectApi; line: string }) {
@@ -140,7 +150,9 @@ function SingCheck({ api, line }: { api: SubjectApi; line: string }) {
         setBusy(false);
         reset();
         const problem = e instanceof SpeechError ? e.problem : 'failed';
-        setNote(SING_PROBLEM[problem] ?? 'The listening didn’t work just now. Try again later.');
+        setNote(
+          SING_PROBLEM[problem] ? problem : 'The listening didn’t work just now. Try again later.',
+        );
       },
     );
     return () => {
@@ -179,9 +191,7 @@ function SingCheck({ api, line }: { api: SubjectApi; line: string }) {
           {MIC_FAILED}
         </p>
       )}
-      <p className="song__small" role="status">
-        {note}
-      </p>
+      <SingNote note={note} />
     </div>
   );
 }
