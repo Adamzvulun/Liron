@@ -3,18 +3,25 @@ import { createPortal } from 'react-dom';
 import { useDialogFocus } from '../player/useDialogFocus.ts';
 import { holdBack } from '../router.ts';
 import { Button } from '../ui/Button.tsx';
-import { hasDraft, leaveAsked, maybeSent } from './draft.ts';
+import { hasDraft, leaveAsked, leaveWords } from './draft.ts';
 import { levelOf, RoomContext, type Room } from './room.ts';
 import '../ui/panel.css';
 
 /** Asked before something half-written is dropped. The safe answer has the focus; Escape keeps. */
-function LeaveQuestion({ onKeep, onDrop }: { onKeep: () => void; onDrop: () => void }) {
+function LeaveQuestion({
+  to,
+  onKeep,
+  onDrop,
+}: {
+  to: 0 | 1;
+  onKeep: () => void;
+  onDrop: () => void;
+}) {
   const title = useId();
   const words = useId();
   const keep = useDialogFocus();
-  // Only a lost gift can be both: typed here, and perhaps paid.
-  const [maybe] = useState(maybeSent);
-  const [unsaved] = useState(() => hasDraft('setting'));
+  // As it stood when asked.
+  const [{ head, body, stay, go }] = useState(() => leaveWords(to));
   return (
     <div
       className="dialog"
@@ -32,19 +39,15 @@ function LeaveQuestion({ onKeep, onDrop }: { onKeep: () => void; onDrop: () => v
         aria-describedby={words}
       >
         <h2 id={title} className="dialog__title">
-          {maybe ? 'Leave this page?' : unsaved ? 'Leave it unsaved?' : 'Leave it unsent?'}
+          {head}
         </h2>
-        <p id={words}>
-          {maybe
-            ? 'Your gift may or may not have gone through. Leaving now clears what you’ve typed.'
-            : `What you’ve typed hasn’t been ${unsaved ? 'saved' : 'sent'}. Leaving now throws it away.`}
-        </p>
+        <p id={words}>{body}</p>
         <div className="dialog__foot dialog__foot--two">
           <Button ref={keep} className="dialog__go" onClick={onKeep}>
-            Keep writing
+            {stay}
           </Button>
           <Button kind="plain" onClick={onDrop}>
-            Discard it
+            {go}
           </Button>
         </div>
       </div>
@@ -91,6 +94,7 @@ function Asking({ atRef, goingRef, asksRef, leave }: Room) {
   // Outside the sheet, so it is the dialog on top.
   return createPortal(
     <LeaveQuestion
+      to={asking}
       onKeep={() => setAsking(null)}
       onDrop={() => {
         setAsking(null);
