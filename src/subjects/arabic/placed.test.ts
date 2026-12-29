@@ -23,7 +23,7 @@ import {
   startOver,
   wordsOpen,
 } from './progress.ts';
-import { questStatus, REGULARS, regularStatus } from './questline.ts';
+import { milestonesPassed, questStatus, REGULARS, regularStatus } from './questline.ts';
 import { ARABIC_CHECKS } from './road.ts';
 import { spellOpen } from './write/spell.ts';
 
@@ -335,6 +335,35 @@ describe('the note under a pass whose chest waits', () => {
     );
     expect(said(startOver(at(false, [])), 3)).toBe(
       'This trial’s chest comes once you pass the earlier trials too. The road brings you to them.',
+    );
+  });
+});
+
+describe('the hall’s milestones (#1672)', () => {
+  const at = (p: Partial<ArabicProgress>) => milestonesPassed({ ...NEW_PROGRESS, ...p });
+
+  it('count and light only the lessons passed, not those placed past', () => {
+    expect(milestonesPassed(place(NEW_PROGRESS, 4))).toEqual([]);
+    expect(at({ lesson: 7, placed: 4 })).toEqual([5, 6]);
+    expect(at({ lesson: 8, done: true, placed: 4 })).toEqual([5, 6, 7, 8]);
+    expect(at({ lesson: 8, done: true, placed: 8 })).toEqual([]);
+    expect(milestonesPassed(place(NEW_PROGRESS, L + 30))).toEqual([]);
+  });
+
+  it('are all lit once the Painted Sign is read', () => {
+    expect(at({ lesson: 8, done: true, placed: 8, guest: true })).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  });
+
+  it('stay as they were for a player never placed, from before the test too', () => {
+    expect(at({})).toEqual([]);
+    expect(at({ lesson: 5 })).toEqual([1, 2, 3, 4]);
+    expect(milestonesPassed(parseProgress({ lesson: 5 }))).toEqual([1, 2, 3, 4]);
+    expect(at({ lesson: 8, done: true })).toHaveLength(8);
+  });
+
+  it('leave the road’s own count alone: the Painted Sign still opens', () => {
+    expect(questStatus({ ...NEW_PROGRESS, lesson: 8, done: true, placed: 4 }).trialReady).toBe(
+      true,
     );
   });
 });
