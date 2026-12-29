@@ -882,12 +882,16 @@ test.describe('a lost or missing answer', () => {
         await it.press(page, panel);
         await sent;
       };
+      // Looked for in the error list: the “Marked …” line names the error too.
+      const list =
+        it.what === 'Mark as fixed' ? panel.getByRole('list', { name: 'Error groups' }) : panel;
+      const own = list.getByText(it.own);
       const unknown = async (when: string) => {
         await expect.soft(said(panel, MAYBE), `${it.what} ${when}: may have worked`).toBeVisible();
         await expect
           .soft(panel.getByText(it.failure), `${it.what} ${when}: not a failure`)
           .toHaveCount(0);
-        await expect.soft(panel.getByText(it.own), `${it.what} ${when}: stays`).toBeVisible();
+        await expect.soft(own, `${it.what} ${when}: stays`).toBeVisible();
       };
 
       await press('refuse');
@@ -912,6 +916,25 @@ test.describe('a lost or missing answer', () => {
       await expect
         .soft(panel.getByText(it.after), `a lost ${it.what} that did work is read again`)
         .toBeVisible();
+      if (it.what === 'Mark as fixed') {
+        await page.route('**/rest/v1/rpc/admin_unmark_error_fixed', (route) => {
+          server.done = false;
+          return route.fulfill({ json: null });
+        });
+        // The list after it is slow: nothing is said to be back before it is read.
+        const slow: Route[] = [];
+        await page.route(`**/rest/v1/rpc/${it.list}`, (route) => void slow.push(route));
+        await pastDoubleTap(page);
+        await panel.getByRole('button', { name: 'Undo' }).click();
+        await expect.poll(() => slow.length).toBe(1);
+        await expect.soft(panel.getByRole('button', { name: 'Undoing…' })).toBeVisible();
+        await expect.soft(panel.getByText('Brought'), 'not back yet').toHaveCount(0);
+        await slow[0]?.fallback();
+        await expect.soft(own, 'Undo brings the group back').toBeVisible();
+        await expect
+          .soft(panel.getByRole('status').filter({ hasText: 'Brought' }), 'and takes the focus')
+          .toBeFocused();
+      }
       await expect.soft(panel.getByText(it.failure), `${it.what}: not a failure`).toHaveCount(0);
     }
   });

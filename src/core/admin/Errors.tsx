@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Db } from '../auth/db.ts';
 import { Spark } from './charts.tsx';
 import { supabase } from '../auth/supabase.ts';
-import { isHappening, markFixed } from './errorFixed.ts';
+import { isHappening, markFixed, unmarkFixed } from './errorFixed.ts';
 import { waiting, within } from './noAnswer.ts';
 
 export type ErrorGroup = {
@@ -67,17 +67,19 @@ function Stack({ client, id }: { client: Client; id: number }) {
   );
 }
 
-/** Says which group was marked fixed; focused after the mark because its card is gone. */
+/** Says which group was marked fixed, or brought back; focused then, as what had it is gone. */
 export function DoneNote({
   message,
+  back = null,
   noteRef,
 }: {
   message: string | null;
+  back?: string | null;
   noteRef?: React.Ref<HTMLParagraphElement>;
 }) {
   return (
     <p role="status" tabIndex={-1} ref={noteRef}>
-      {message ? `Marked “${message}” as fixed.` : ''}
+      {message ? `Marked “${message}” as fixed.` : (back ?? '')}
     </p>
   );
 }
@@ -88,6 +90,7 @@ export function ErrorList({
   client,
   now,
   fixing = null,
+  undoing = false,
   failed = null,
   maybe = null,
   onFix = () => {},
@@ -99,6 +102,7 @@ export function ErrorList({
   now: number;
   /** Key of the group being marked, and of one whose mark failed. */
   fixing?: string | null;
+  undoing?: boolean;
   failed?: string | null;
   /** Key of one whose mark got no answer, and may have gone through. */
   maybe?: string | null;
@@ -153,7 +157,7 @@ export function ErrorList({
             className="admin__tab"
             aria-describedby={`error-message-${g.example_id}`}
             // Not `disabled`: that drops keyboard focus while it is on its way.
-            aria-disabled={fixing === keyOf(g) || undefined}
+            aria-disabled={fixing !== null || undoing || undefined}
             onClick={() => onFix(g)}
           >
             {fixing === keyOf(g) ? 'Marking…' : 'Mark as fixed'}
@@ -173,47 +177,89 @@ export function Errors({ client = supabase }: { client?: Client | null }) {
   const [fixing, setFixing] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const [maybe, setMaybe] = useState<string | null>(null);
-  const [done, setDone] = useState<string | null>(null);
+  const [done, setDone] = useState<ErrorGroup | null>(null);
+  const [back, setBack] = useState<string | null>(null);
+  const [undoing, setUndoing] = useState(false);
+  const [unsaid, setUnsaid] = useState<'refused' | 'noAnswer' | null>(null);
+  // An Undo answered, or not (`sure`), waiting for the list to be read again.
+  const after = useRef<{ g: ErrorGroup; sure: boolean } | null>(null);
   const doneRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => {
-    if (done) doneRef.current?.focus(); // the card the focus was on is gone
-  }, [done]);
+    if (done || back) doneRef.current?.focus(); // the card or Undo the focus was on is gone
+  }, [done, back]);
   const fix = (g: ErrorGroup) => {
-    if (!client || fixing) return;
+    if (!client || fixing || undoing) return;
     setFixing(keyOf(g));
     setFailed(null);
     setMaybe(null);
-    setDone(null);
+    setBack(null);
+    setUnsaid(null);
     void markFixed(client, g, waiting()).then(async (said) => {
       // With no answer the list tells: a group that left it was marked.
-      const ok = said === 'noAnswer' ? await left(client, g) : said;
+      const ok = said === 'noAnswer' ? (await listed(client, g)) === false : said;
       setFixing(null);
-      if (ok) setDone(g.message);
+      if (ok) setDone(g);
       if (ok) setState((s) => (Array.isArray(s) ? s.filter((x) => keyOf(x) !== keyOf(g)) : s));
       else if (said === 'noAnswer') setMaybe(keyOf(g));
       else setFailed(keyOf(g));
     });
   };
-  /** True only when the list is read again and the group isn’t in it. */
-  const left = async (db: Client, g: ErrorGroup) => {
+  /** Whether a fresh read of the list holds the group; null when it can’t be read. */
+  const listed = async (db: Client, g: ErrorGroup) => {
     try {
       const signal = waiting();
       const call = db.rpc('admin_errors', { p_days: days }).abortSignal(signal);
       const { data, error } = await within(call, signal);
       if (error) throw new Error(error.message);
-      return !((data ?? []) as ErrorGroup[]).some((x) => keyOf(x) === keyOf(g));
+      return ((data ?? []) as ErrorGroup[]).some((x) => keyOf(x) === keyOf(g));
     } catch (e) {
       console.warn('errors: reading them again', e);
-      return false;
+      return null;
     }
+  };
+  const undo = () => {
+    if (!client || !done || fixing || undoing) return;
+    const g = done;
+    setUndoing(true);
+    setUnsaid(null);
+    void unmarkFixed(client, g, waiting()).then((said) => {
+      if (!said) {
+        setUndoing(false);
+        return setUnsaid('refused');
+      }
+      after.current = { g, sure: said === true };
+      setState('loading');
+      setTries((n) => n + 1); // the list is read again, the group in its place
+    });
   };
   const [tries, setTries] = useState(0);
   useEffect(() => {
     if (!client) return;
     let live = true;
-    void Promise.resolve(client.rpc('admin_errors', { p_days: days })).then(
-      ({ data, error }) => live && setState(error ? 'error' : ((data ?? []) as ErrorGroup[])),
-      () => live && setState('error'),
+    // Only the list just read says what may be claimed: the group may be older than the time shown.
+    const read = (list: ErrorGroup[] | 'error') => {
+      if (!live) return;
+      setState(list);
+      if (!after.current) return;
+      const { g, sure } = after.current;
+      after.current = null;
+      setUndoing(false);
+      const here = list !== 'error' && list.some((x) => keyOf(x) === keyOf(g));
+      if (!sure && !here) return setUnsaid('noAnswer');
+      setDone(null);
+      setBack(
+        list === 'error'
+          ? 'It’s undone.'
+          : here
+            ? `Brought “${g.message}” back.`
+            : `“${g.message}” is no longer marked as fixed. It wasn’t seen in the last ${days} days.`,
+      );
+    };
+    const signal = waiting(); // a list that never comes gives Try again, not “Loading” for good
+    const call = client.rpc('admin_errors', { p_days: days }).abortSignal(signal);
+    void within(call, signal).then(
+      ({ data, error }) => read(error ? 'error' : ((data ?? []) as ErrorGroup[])),
+      () => read('error'),
     );
     return () => {
       live = false;
@@ -240,12 +286,27 @@ export function Errors({ client = supabase }: { client?: Client | null }) {
           </button>
         ))}
       </div>
-      <DoneNote message={done} noteRef={doneRef} />
+      <div className="tool__actions admin__done">
+        <DoneNote message={done?.message ?? null} back={back} noteRef={doneRef} />
+        {done && (
+          <button
+            type="button"
+            className="admin__tab"
+            aria-disabled={undoing || !!fixing || undefined}
+            onClick={undo}
+          >
+            {undoing ? 'Undoing…' : 'Undo'}
+          </button>
+        )}
+      </div>
+      {done && unsaid === 'refused' && <p role="alert">Couldn’t undo it. Try again.</p>}
+      {done && unsaid === 'noAnswer' && <p role="alert">No answer. It may have been undone.</p>}
       <ErrorList
         state={state}
         client={client}
         now={now}
         fixing={fixing}
+        undoing={undoing}
         failed={failed}
         maybe={maybe}
         onFix={fix}
