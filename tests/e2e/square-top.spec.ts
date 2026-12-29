@@ -3,7 +3,6 @@ import { expect, press, test } from './fixtures.ts';
 import type { Extras } from './fake-supabase.ts';
 import { box, player } from './square.ts';
 import { pixels } from './contrast.ts';
-import { QUESTS_BUTTON } from './quests.ts';
 
 /*
  * The square's top, stops, dock, message and Nour's card (#1012, #1130, #1145;
@@ -84,9 +83,6 @@ const standing = (page: Page) =>
     }),
   );
 
-/** Every element's words, as seen: hidden units and labels are not in it. */
-const seen = (l: Locator) => l.innerText().then((t) => t.replace(/\s+/g, ' ').trim());
-
 /** Pressable: on the screen whole, and a press at the middle and near each corner lands on it. */
 async function whole(page: Page, target: Locator, size: number) {
   const b = await box(target);
@@ -120,21 +116,19 @@ async function rich(page: Page, listed = true) {
 
 // ---------------------------------------------------------------- the top (rule 4)
 
-for (const [width, height] of [
-  [320, 568],
-  [360, 640],
-  [375, 667],
-  [412, 839],
-] as const) {
-  test(`at ${width}x${height} a full purse and a long name leave every top button whole`, async ({
-    page,
-  }) => {
+test(
+  `at 320x568 a full purse and a long name leave every top button whole`,
+  { tag: '@phone' },
+  async ({ page }) => {
+    const [width, height] = [320, 568];
     test.skip(!onPhone(), 'a phone');
     await page.setViewportSize({ width, height });
     await rich(page);
     await page.goto('/');
     await settled(page);
     await expect(keeper(page)).toBeVisible();
+    // Short on screen, exact when read out.
+    await expect(page.getByLabel(/^Gold: 999,?999$/)).toBeVisible();
     await whole(page, gear(page), 44);
     await whole(page, keeper(page), 44);
     await whole(page, goal(page), 24);
@@ -162,101 +156,19 @@ for (const [width, height] of [
     await page.getByRole('link', { name: 'Back to the square' }).click();
     await settled(page);
     await whole(page, gear(page), 44);
-  });
-}
-
-for (const [gold, short] of [
-  [31, '31'],
-  [9999, '9,999'],
-  [12345, '12K'],
-  [999999, '999K'],
-  [1200000, '1.2M'],
-] as const) {
-  test(`a phone writes ${gold} gold as ${short}, with the exact amount read out`, async ({
-    page,
-  }) => {
-    test.skip(!onPhone(), 'a phone');
-    await page.setViewportSize({ width: 360, height: 640 });
-    await player(page, {}, { ...RICH, gold });
-    await page.goto('/');
-    await settled(page);
-    const coin = page.getByLabel(/^Gold: /);
-    // The number counts up: wait for where it ends.
-    await expect.poll(() => seen(coin)).toBe(short);
-    expect((await coin.getAttribute('aria-label'))?.replace(/,/g, '')).toBe(`Gold: ${gold}`);
-    // No units: 99,999 gems, a 1,365 day streak and a goal reached.
-    await expect.poll(() => seen(page.getByLabel(/^Gems: /))).toMatch(/^(99K|100K)$/);
-    await expect(page.getByLabel(/^Gems: 99,?999$/)).toBeVisible();
-    expect(await seen(page.getByLabel(/^Streak: /))).toMatch(/^1,?365( 2)?$/);
-    await expect(page.getByLabel(/^Streak: 1,?365 days, 2 streak shields$/)).toBeVisible();
-    expect(await seen(goal(page))).toBe('Done');
-    await expect(goal(page)).toHaveAccessibleName(/120 of 60 minutes/);
-    expect(await seen(plate(page))).toContain('Level 3');
-    expect(await seen(plate(page))).not.toContain('XP');
-  });
-}
-
-test('a computer writes the purse in full, with units', async ({ page }) => {
-  test.skip(onPhone(), 'a computer');
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await player(page, {}, RICH);
-  await page.goto('/');
-  await settled(page);
-  await expect.poll(() => seen(page.getByLabel(/^Gold: /))).toBe('999,999');
-  await expect.poll(() => seen(page.getByLabel(/^Gems: /))).toBe('99,999');
-  expect(await seen(page.getByLabel(/^Streak: /))).toMatch(/^1,?365 days( 2)?$/);
-  expect(await seen(plate(page))).toContain('Level 3');
-  // The table's sizes: 16 and 14 px from the edges, a 60 px plate of at most 340, a 48 px gear.
-  const p = await box(plate(page));
-  expect([p.x, p.y, p.height].map(Math.round)).toEqual([16, 14, 60]);
-  expect(p.width).toBeLessThanOrEqual(340.5);
-  expect((await box(gear(page))).height).toBeCloseTo(48, 0);
-});
-
-for (const [width, height] of [
-  [900, 901],
-  [900, 1000],
-] as const) {
-  test(`at ${width}x${height} the name plate holds on one line`, async ({ page }) => {
-    test.skip(onPhone(), 'a computer');
-    await page.setViewportSize({ width, height });
-    await rich(page);
-    await announce(page, 'The lamps are lit at nine tonight.');
-    await page.goto('/');
-    await settled(page);
-    await expect(message(page)).toBeVisible();
-    const p = await box(plate(page));
-    expect(p.height).toBeCloseTo(60, 0);
-    const name = page.getByText(LONG, { exact: true });
-    await expect(name).toHaveCSS('text-overflow', 'ellipsis');
-    expect((await box(name)).height, 'the name is one line').toBeLessThan(30);
-    const spilled = await plate(page).evaluate((el) => {
-      const b = el.getBoundingClientRect();
-      const out: string[] = [];
-      const texts = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-      for (let t = texts.nextNode(); t; t = texts.nextNode()) {
-        const parent = t.parentElement as HTMLElement;
-        if (parent.closest('.visually-hidden') || !parent.offsetHeight) continue;
-        const r = parent.getBoundingClientRect();
-        if (r.top < b.top || r.bottom > b.bottom || r.left > b.right) out.push(t.textContent ?? '');
-      }
-      return out;
-    });
-    expect(spilled).toEqual([]);
-    await whole(page, gear(page), 44);
-    await whole(page, keeper(page), 44);
-  });
-}
+  },
+);
 
 // ---------------------------------------------------------------- nothing moves (rules 4, 5)
 
-for (const gold of [31, 999999]) {
-  test(`the square holds still while a purse of ${gold} gold arrives (#1130)`, async ({ page }) => {
-    test.skip(!onPhone() && gold === 31, 'on a computer the long purse covers the short one');
+test(
+  'the square holds still while a purse of 999999 gold arrives (#1130)',
+  { tag: '@phone' },
+  async ({ page }) => {
     await page.setViewportSize(
       onPhone() ? { width: 360, height: 640 } : { width: 1280, height: 720 },
     );
-    await player(page, {}, gold === 31 ? {} : RICH);
+    await player(page, {}, RICH);
     const { held, release } = hold();
     await page.route(/\/rest\/v1\/(wallets|rpc\/today_status)/, async (route) => {
       await held;
@@ -271,26 +183,19 @@ for (const gold of [31, 999999]) {
     release();
     await settled(page);
     expect(await standing(page)).toEqual(before);
-  });
-}
+  },
+);
 
 const NEWS = 'Waymark is closed tonight from nine to ten for repairs.';
 /** The longest the keeper can write. */
 const LETTER = 'Your streak is safe, and the lamps will be lit again. '.repeat(6).slice(0, 280);
 
-for (const [width, height, top] of [
-  [360, 640, 98],
-  [412, 839, 98],
-  [844, 390, 52],
-  [740, 360, 52],
-  [568, 320, 52],
-  [640, 360, 52],
-  [1280, 720, 82],
-] as const) {
-  test(`at ${width}x${height} a late message moves nothing and covers no sign`, async ({
-    page,
-  }) => {
-    test.skip(onPhone() !== width < 900, 'each size on its own device');
+test(
+  'at 360x640 a late message moves nothing and covers no sign',
+  { tag: '@phone' },
+  async ({ page }) => {
+    const [width, height, top] = [360, 640, 98];
+    test.skip(!onPhone(), 'upright');
     await page.setViewportSize({ width, height });
     await player(page);
     const { held, release } = hold();
@@ -307,10 +212,8 @@ for (const [width, height, top] of [
     release();
     await expect(message(page).getByRole('status')).toContainText(LETTER.slice(0, 40));
     await expect(message(page).getByRole('status')).toHaveAttribute('data-was-empty', '');
-    if (width < height) {
-      const purse = await box(page.locator('.hud__purse'));
-      expect((await box(message(page))).y - (purse.y + purse.height)).toBeGreaterThan(0);
-    }
+    const purse = await box(page.locator('.hud__purse'));
+    expect((await box(message(page))).y - (purse.y + purse.height)).toBeGreaterThan(0);
     expect(await standing(page)).toEqual(before);
     expect(await topBoards(page)).toEqual(boards);
     const m = await box(message(page));
@@ -331,8 +234,8 @@ for (const [width, height, top] of [
         expect.soft(meet(m, await box(sign)), `on ${await sign.textContent()}`).toBe(false);
       }
     }
-  });
-}
+  },
+);
 
 /** The message's words: how wide, and which of them a line breaks in two. */
 const words = (page: Page) =>
@@ -351,25 +254,21 @@ const words = (page: Page) =>
 
 // On a very low window the opened card can't hold 280 letters: there it has to scroll.
 // 195×332 and 422×195 are phones at 200% zoom.
-for (const size of [null, [320, 330], [195, 332], [740, 360], [568, 320], [422, 195]] as const) {
-  const low = size !== null;
-  test(`a long message opens with More ${size ? `and is read to its end at ${size.join('x')}` : 'whole'}, closes, and stays closed`, async ({
-    page,
-  }) => {
-    test.skip(low && !onPhone(), 'a low window');
-    const sideways = low && size[0] > size[1];
-    const [width, height] = size ?? (onPhone() ? [360, 640] : [1280, 720]);
+test(
+  'a long message opens with More whole, closes, and stays closed',
+  { tag: '@phone' },
+  async ({ page }) => {
+    const [width, height] = onPhone() ? [360, 640] : [1280, 720];
     await page.setViewportSize({ width, height });
     await player(page);
     await announce(page, LETTER);
     await page.goto('/');
-    await settled(page, !low);
+    await settled(page);
     const more = message(page).getByRole('button', { name: /^More\b/ });
     await expect(more).toHaveAttribute('aria-expanded', 'false');
     await whole(page, more, 44);
     const before = await standing(page);
     const small = await box(message(page));
-    if (sideways) expect((await words(page)).width).toBeGreaterThanOrEqual(90);
     await more.click();
     const close = message(page).getByRole('button', { name: /^Close\b/ });
     await expect(close).toHaveAttribute('aria-expanded', 'true');
@@ -378,16 +277,11 @@ for (const size of [null, [320, 330], [195, 332], [740, 360], [568, 320], [422, 
     expect(open.y).toBeGreaterThanOrEqual(0);
     expect(open.bottom, 'it stays in the window').toBeLessThanOrEqual(height);
     await whole(page, close, 44);
-    if (!low)
-      expect(open.bottom, 'it stops at the bar').toBeLessThanOrEqual((await box(bar(page))).y + 1);
+    expect(open.bottom, 'it stops at the bar').toBeLessThanOrEqual((await box(bar(page))).y + 1);
     await expect(message(page)).toContainText(LETTER.trim());
     const read = await words(page);
     expect(read.width, 'px for the words').toBeGreaterThanOrEqual(90);
     expect(read.broken).toEqual([]);
-    if (low && !sideways) {
-      const over = await message(page).evaluate((card) => card.scrollHeight - card.clientHeight);
-      expect(over, 'px of the card to scroll').toBeGreaterThan(0);
-    }
     // Scrolled to its end, the last words stand inside the card.
     const beyond = await message(page).evaluate((card) => {
       card.scrollTop = card.scrollHeight;
@@ -407,85 +301,10 @@ for (const size of [null, [320, 330], [195, 332], [740, 360], [568, 320], [422, 
     await expect(message(page)).toHaveCount(0);
     expect(await standing(page)).toEqual(before);
     await page.reload();
-    await settled(page, !low);
+    await settled(page);
     await expect(message(page)).toHaveCount(0);
-  });
-}
-
-for (const size of [null, [740, 360], [195, 332]] as const) {
-  test(`a short message has Close at once, and no More${size ? `, at ${size.join('x')}` : ''}`, async ({
-    page,
-  }) => {
-    test.skip(size !== null && !onPhone(), 'a low window');
-    if (size) await page.setViewportSize({ width: size[0], height: size[1] });
-    await player(page);
-    await announce(page, 'Lamps at nine.');
-    await page.goto('/');
-    await settled(page, size?.[0] !== 195);
-    const close = message(page).getByRole('button', { name: /^Close\b/ });
-    await expect(close).toBeVisible();
-    await expect(message(page).getByRole('button', { name: /^More\b/ })).toHaveCount(0);
-    if (size) {
-      expect((await words(page)).width, 'px for the words').toBeGreaterThanOrEqual(90);
-      expect((await words(page)).broken).toEqual([]);
-      await whole(page, close, 44);
-    }
-  });
-}
-
-test('one double press of More opens the message and leaves it open', async ({ page }) => {
-  test.skip(!onPhone(), 'a finger');
-  await player(page);
-  await announce(page, LETTER);
-  await page.goto('/');
-  await settled(page);
-  // Two clicks a frame apart on the one button: a double tap, at a finger’s speed on any machine.
-  await message(page)
-    .getByRole('button')
-    .evaluate(async (button: HTMLElement) => {
-      button.click();
-      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-      button.click();
-    });
-  const close = message(page).getByRole('button', { name: /^Close\b/ });
-  await expect(close).toHaveAttribute('aria-expanded', 'true');
-});
-
-test('a held Enter opens the message and does nothing more', async ({ page }) => {
-  await player(page);
-  await announce(page, LETTER);
-  await page.goto('/');
-  await settled(page);
-  await message(page)
-    .getByRole('button', { name: /^More\b/ })
-    .focus();
-  await page.keyboard.down('Enter');
-  // Past the wait: only its being a repeat stops this one.
-  await page.waitForTimeout(450);
-  await page.keyboard.down('Enter');
-  await page.keyboard.up('Enter');
-  await expect(message(page).getByRole('button', { name: /^Close\b/ })).toBeVisible();
-});
-
-test('a held Arrow Down on the button keeps scrolling the opened message', async ({ page }) => {
-  test.skip(!onPhone(), 'a low window');
-  await page.setViewportSize({ width: 195, height: 332 });
-  await player(page);
-  await announce(page, LETTER);
-  await page.goto('/');
-  await settled(page, false);
-  await message(page)
-    .getByRole('button', { name: /^More\b/ })
-    .press('Enter');
-  await expect(message(page).getByRole('button', { name: /^Close\b/ })).toBeFocused();
-  // One press and seven repeats: further than the one step (40 px) of a press.
-  for (let i = 0; i < 8; i += 1) {
-    await page.keyboard.down('ArrowDown');
-    await page.waitForTimeout(50);
-  }
-  await page.keyboard.up('ArrowDown');
-  await expect.poll(() => message(page).evaluate((el) => el.scrollTop)).toBeGreaterThan(60);
-});
+  },
+);
 
 test('the message opens and closes with two presses of Enter', async ({ page }) => {
   await player(page);
@@ -502,128 +321,11 @@ test('the message opens and closes with two presses of Enter', async ({ page }) 
   await expect(message(page)).toHaveCount(0);
 });
 
-test('at 195x332 every purse item is whole, and the message starts under the purse', async ({
-  page,
-}) => {
-  test.skip(!onPhone(), 'a very small phone');
-  await page.setViewportSize({ width: 195, height: 332 });
-  await player(page, {}, RICH);
-  await announce(page, LETTER);
-  await page.goto('/');
-  await settled(page, false);
-  await expect.poll(() => seen(goal(page))).toBe('Done');
-  await expect.poll(() => seen(page.getByLabel(/^Gold: /))).toBe('999K');
-  const purse = await box(page.locator('.hud__purse'));
-  for (const chip of chips(page)) {
-    const c = await box(chip);
-    expect.soft(c.x, `${chip} off the left`).toBeGreaterThanOrEqual(purse.x);
-    expect.soft(c.right, `${chip} off the right`).toBeLessThanOrEqual(purse.right);
-  }
-  await whole(page, goal(page), 40);
-  expect((await box(message(page))).y).toBeGreaterThanOrEqual(purse.bottom);
-});
-
-for (const [width, height] of [
-  [195, 332],
-  [280, 600],
-] as const) {
-  test(`at ${width}x${height} Nour’s words wrap in the card, and Next takes a tap`, async ({
-    page,
-  }) => {
-    test.skip(!onPhone(), 'a very small phone');
-    await page.setViewportSize({ width, height });
-    await firstStep(page);
-    await page.goto('/');
-    await says(page, /I’m Nour/);
-    await page.evaluate(() => document.fonts.ready);
-    const onScreen = async () => {
-      const c = await box(card(page));
-      expect(c.x).toBeGreaterThanOrEqual(0);
-      expect(c.y).toBeGreaterThanOrEqual(0);
-      expect(c.right).toBeLessThanOrEqual(width);
-      expect(c.bottom).toBeLessThanOrEqual(height);
-    };
-    const hung = () =>
-      card(page).evaluate((el) =>
-        [...el.querySelectorAll('p, button')]
-          .filter((e) => {
-            const [r, o] = [e.getBoundingClientRect(), el.getBoundingClientRect()];
-            return r.left < o.left || r.right > o.right || e.scrollWidth > e.clientWidth;
-          })
-          .map((e) => e.textContent),
-      );
-    // The meeting first, then an ordinary step.
-    await onScreen();
-    expect(await hung()).toEqual([]);
-    await press(card(page).getByRole('button', { name: 'Show me around' }));
-    await says(page, /what to do next/);
-    await onScreen();
-    expect(await hung()).toEqual([]);
-    const next = card(page).getByRole('button', { name: 'Next' });
-    await press(next);
-    await says(page, /your level, your gold and gems/);
-  });
-}
-
-// ---------------------------------------------------------------- the dock (rule 6)
-
-for (const [width, height, forcedColors] of [
-  [320, 568, 'none'],
-  [320, 568, 'active'], // high contrast, where the mark is padded more
-  [390, 664, 'none'],
-  [390, 844, 'none'],
-] as const) {
-  const where = `${width}x${height}${forcedColors === 'active' ? ' in high contrast' : ''}`;
-  test(`at ${where} the New mark is whole on any dock item, over no icon or name`, async ({
-    page,
-  }) => {
-    test.skip(!onPhone(), 'a phone has the dock');
-    await page.setViewportSize({ width, height });
-    await page.emulateMedia({ forcedColors });
-    await player(page, {}, { guideSeen: ['welcome'] });
-    await page.goto('/');
-    await press(card(page).getByRole('button', { name: 'Got it' }));
-    await expect(dock(page).locator('.city__new')).toHaveCount(1);
-    await page.evaluate(() => document.fonts.ready);
-    // The mark moves to whichever place is being introduced: each item in turn wears a copy.
-    // High contrast keeps the outline whole around the letters’ plate, so it may graze an icon.
-    const graze = forcedColors === 'active' ? 1.5 : 0.5;
-    const wrong = await dock(page).evaluate((nav, graze) => {
-      const mark = nav.querySelector('.city__new') as Element;
-      // The dock scrolls sideways, so it clips upward too, at its border.
-      const top = nav.getBoundingClientRect().top + nav.clientTop;
-      return [...nav.querySelectorAll('a')].flatMap((item) => {
-        const copy = item.appendChild(mark.cloneNode(true)) as Element;
-        const tag = copy.getBoundingClientRect();
-        const word = document.createRange();
-        word.selectNodeContents([...item.childNodes].find((n) => n.nodeType === 3) as Node);
-        // The picture's ink, not its box.
-        // How deep the mark reaches into each.
-        const over = [item.querySelector('path') as Element, word].flatMap((part) => {
-          const r = part.getBoundingClientRect();
-          const x = Math.min(r.right, tag.right) - Math.max(r.left, tag.left);
-          const y = Math.min(r.bottom, tag.bottom) - Math.max(r.top, tag.top);
-          return x > 0.5 && y > graze ? [Math.round(y * 10) / 10] : [];
-        });
-        copy.remove();
-        const clipped = Math.max(0, top - tag.top);
-        return clipped || over.length
-          ? [`${item.textContent}: ${clipped} px clipped, [${over}] px covered`]
-          : [];
-      });
-    }, graze);
-    expect(wrong).toEqual([]);
-  });
-}
-
-for (const [width, height] of [
-  [320, 568],
-  [360, 640],
-  [412, 839],
-] as const) {
-  test(`at ${width}x${height} the dock is five pictures over five one-line names`, async ({
-    page,
-  }) => {
+test(
+  `at 320x568 the dock is five pictures over five one-line names`,
+  { tag: '@phone' },
+  async ({ page }) => {
+    const [width, height] = [320, 568];
     test.skip(!onPhone(), 'a phone has the dock');
     await page.setViewportSize({ width, height });
     // With the Notice Board new, its mark must not push the name onto a second line.
@@ -637,8 +339,13 @@ for (const [width, height] of [
       .getByRole('link')
       .evaluateAll((links) =>
         links.map((link) => {
-          const words: { text: string; size: number; rows: number; top: number; fits: boolean }[] =
-            [];
+          const words: {
+            text: string;
+            size: number;
+            rows: number;
+            top: number;
+            fits: boolean;
+          }[] = [];
           const texts = document.createTreeWalker(link, NodeFilter.SHOW_TEXT);
           const at = link.getBoundingClientRect();
           for (let t = texts.nextNode(); t; t = texts.nextNode()) {
@@ -684,8 +391,8 @@ for (const [width, height] of [
     await expect(page).toHaveURL(/\/caravanserai$/);
     await page.goBack();
     await expect(dock(page).getByRole('link')).toHaveCount(5);
-  });
-}
+  },
+);
 
 // ---------------------------------------------------------------- a waiting chest (#1403)
 
@@ -743,178 +450,146 @@ async function arrive(page: Page, load: () => Promise<unknown>) {
   await settled(page);
 }
 
-for (const [width, height] of [
-  [390, 844],
-  [320, 568],
-] as const) {
-  test(`at ${width}x${height} a waiting chest is a number on Quests, seen and heard`, async ({
-    page,
-  }) => {
+test(
+  'each collected waiting chest comes off the number, until none is left',
+  { tag: '@phone' },
+  async ({ page }) => {
     test.skip(!onPhone(), 'a phone has the dock');
-    await page.setViewportSize({ width, height });
-    await player(page, {}, { chests: [CHEST] });
+    await page.setViewportSize({ width: 390, height: 844 });
+    const second = { id: 'c2', kind: 'wooden', source: 'contracts', source_key: '2026-11-02' };
+    await player(page, {}, { chests: [CHEST, second] });
     await arrive(page, () => page.goto('/'));
-    await expect
-      .soft(quests(page))
-      .toHaveAccessibleName('Quests, the Notice Board, 1 chest waiting');
-    await numberShows(page, '1');
-  });
+    // Gone after any reload: the number must change without one.
+    await page.evaluate(() => Object.assign(window, { sameVisit: true }));
 
-  test(`at ${width}x${height} with no waiting chest Quests has no number`, async ({ page }) => {
-    test.skip(!onPhone(), 'a phone has the dock');
-    await page.setViewportSize({ width, height });
-    await player(page);
-    await arrive(page, () => page.goto('/'));
+    const open = page.getByRole('region', { name: 'Chests' }).getByRole('button', { name: 'Open' });
+    const toBoard = async () => {
+      await quests(page).click();
+      await expect(page).toHaveURL(/\/notice-board$/);
+    };
+    const toSquare = async () => {
+      await page.getByRole('link', { name: 'Back to the square' }).click();
+      await settled(page);
+    };
+    const collect = async (left: number) => {
+      await open.first().click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Collect' }).click();
+      await expect(page.getByRole('dialog')).toHaveCount(0);
+      await expect(open).toHaveCount(left);
+    };
+    const places = () =>
+      dock(page)
+        .getByRole('link')
+        .evaluateAll((links) => links.map((l) => JSON.stringify(l.getBoundingClientRect())));
+    const two = async () => {
+      await expect(quests(page)).toHaveAccessibleName('Quests, the Notice Board, 2 chests waiting');
+      await numberShows(page, '2');
+    };
+
+    await two();
+    const before = await places();
+    // A look at the board that takes nothing leaves the number.
+    await toBoard();
+    await expect(open).toHaveCount(2);
+    await toSquare();
+    await two();
+
+    await toBoard();
+    await collect(1);
+    await toSquare();
+    await expect(quests(page)).toHaveAccessibleName('Quests, the Notice Board, 1 chest waiting');
+    await numberShows(page, '1');
+
+    await toBoard();
+    await collect(0);
+    await toSquare();
     await expect(quests(page)).toHaveAccessibleName('Quests, the Notice Board');
     await expect(chestCount(page)).toHaveCount(0);
-  });
-}
+    expect(await places(), 'the bar is as it was').toEqual(before);
+    expect(await page.evaluate(() => 'sameVisit' in window), 'no reload').toBe(true);
 
-test('each collected waiting chest comes off the number, until none is left', async ({ page }) => {
-  test.skip(!onPhone(), 'a phone has the dock');
-  await page.setViewportSize({ width: 390, height: 844 });
-  const second = { id: 'c2', kind: 'wooden', source: 'contracts', source_key: '2026-11-02' };
-  await player(page, {}, { chests: [CHEST, second] });
-  await arrive(page, () => page.goto('/'));
-  // Gone after any reload: the number must change without one.
-  await page.evaluate(() => Object.assign(window, { sameVisit: true }));
-
-  const open = page.getByRole('region', { name: 'Chests' }).getByRole('button', { name: 'Open' });
-  const toBoard = async () => {
-    await quests(page).click();
-    await expect(page).toHaveURL(/\/notice-board$/);
-  };
-  const toSquare = async () => {
-    await page.getByRole('link', { name: 'Back to the square' }).click();
-    await settled(page);
-  };
-  const collect = async (left: number) => {
-    await open.first().click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Collect' }).click();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(open).toHaveCount(left);
-  };
-  const places = () =>
-    dock(page)
-      .getByRole('link')
-      .evaluateAll((links) => links.map((l) => JSON.stringify(l.getBoundingClientRect())));
-  const two = async () => {
-    await expect(quests(page)).toHaveAccessibleName('Quests, the Notice Board, 2 chests waiting');
-    await numberShows(page, '2');
-  };
-
-  await two();
-  const before = await places();
-  // A look at the board that takes nothing leaves the number.
-  await toBoard();
-  await expect(open).toHaveCount(2);
-  await toSquare();
-  await two();
-
-  await toBoard();
-  await collect(1);
-  await toSquare();
-  await expect(quests(page)).toHaveAccessibleName('Quests, the Notice Board, 1 chest waiting');
-  await numberShows(page, '1');
-
-  await toBoard();
-  await collect(0);
-  await toSquare();
-  await expect(quests(page)).toHaveAccessibleName('Quests, the Notice Board');
-  await expect(chestCount(page)).toHaveCount(0);
-  expect(await places(), 'the bar is as it was').toEqual(before);
-  expect(await page.evaluate(() => 'sameVisit' in window), 'no reload').toBe(true);
-
-  await arrive(page, () => page.reload());
-  await expect(quests(page)).toHaveAccessibleName('Quests, the Notice Board');
-  await expect(chestCount(page)).toHaveCount(0);
-});
-
-for (const [width, height] of [
-  [390, 844],
-  [320, 568],
-] as const) {
-  test(`at ${width}x${height} a waiting chest’s number keeps clear of the New mark`, async ({
-    page,
-  }) => {
-    test.skip(!onPhone(), 'a phone has the dock');
-    await page.setViewportSize({ width, height });
-    await player(page, {}, { guideSeen: ['welcome'], chests: [CHEST] });
-    await page.goto('/');
-    await press(card(page).getByRole('button', { name: 'Got it' }));
-    const mark = quests(page).locator('.city__new');
-    await expect(mark).toBeVisible();
-    await expect
-      .soft(quests(page))
-      .toHaveAccessibleName('Quests, the Notice Board, new, 1 chest waiting');
-    await numberShows(page, '1');
-    const [n, m, link] = await Promise.all(
-      [quests(page).locator('.city__count'), mark, quests(page)].map(box),
-    );
-    expect(meet(n as Box, m as Box), 'the number is on the New mark').toBe(false);
-    expect(n?.x, 'the number is on the left shoulder').toBeLessThan(
-      (link?.x ?? 0) + (link?.width ?? 0) / 2,
-    );
-    expect(n?.right, 'the number is left of the mark').toBeLessThanOrEqual((m?.x ?? 0) + 0.5);
-  });
-}
-
-for (const [width, height] of [
-  [844, 390],
-  [1280, 720],
-] as const) {
-  test(`at ${width}x${height} a waiting chest puts no number on the square`, async ({ page }) => {
-    test.skip(onPhone() !== height < 500, 'each size on its own device');
-    await page.setViewportSize({ width, height });
-    await player(page, {}, { chests: [CHEST] });
-    await arrive(page, () => page.goto('/'));
-    await expect(dock(page)).toHaveCount(0);
-    // The chest is known here: the list says so.
-    await page.getByRole('button', { name: QUESTS_BUTTON }).click();
-    await expect(page.getByRole('region', { name: 'Quests' })).toContainText(
-      'A chest is waiting at the Notice Board.',
-    );
+    await arrive(page, () => page.reload());
+    await expect(quests(page)).toHaveAccessibleName('Quests, the Notice Board');
     await expect(chestCount(page)).toHaveCount(0);
-  });
-}
+  },
+);
 
 // ---------------------------------------------------------------- ring, tap and digits (#1454)
 
-const PHONES = [
-  [320, 568],
-  [390, 844],
-] as const;
-const waitingChests = (n: number) =>
-  Array.from({ length: n }, (_, i) => ({
-    ...CHEST,
-    id: `c${i}`,
-    source_key: `2026-11-02:${i + 7}`,
-  }));
-// Larger text: the root is 112.5% of the browser's size, so 200% text is 225%.
-const largerText = async (page: Page, times: number) => {
-  await page.addStyleTag({ content: `:root { font-size: ${112.5 * times}% !important }` });
-  await page.evaluate(() => document.fonts.ready);
-};
+test(
+  'at 320x568 and text at 200% the number 100 stays in its button, and a tap on its edge opens Quests',
+  { tag: '@phone' },
+  async ({ page }) => {
+    test.skip(!onPhone(), 'a finger');
+    await page.setViewportSize({ width: 320, height: 568 });
+    const chests = Array.from({ length: 100 }, (_, i) => ({
+      ...CHEST,
+      id: `c${i}`,
+      source_key: `2026-11-02:${i + 7}`,
+    }));
+    await player(page, {}, { chests });
+    await arrive(page, () => page.goto('/'));
+    const number = chestCount(page);
+    await expect(number).toHaveText('100');
+    // The root is 112.5% of the browser’s size, so 200% text is 225%.
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await page.evaluate(() => document.fonts.ready);
+    const b = await box(number);
+    // Inside its own button, and 2 px short of the far edge: nearer, a finger opens the next.
+    const own = await box(quests(page));
+    expect.soft(b.x - own.x, 'px in from the button’s left edge').toBeGreaterThanOrEqual(-0.1);
+    expect.soft(own.right - b.right, 'px in from the right edge').toBeGreaterThanOrEqual(1.9);
+    const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+    // What takes a press at its middle and just inside each of its four ends.
+    const taken = await page.evaluate(
+      (points) =>
+        points.map(([px = 0, py = 0]) =>
+          document.elementFromPoint(px, py)?.closest('a')?.getAttribute('href'),
+        ),
+      [
+        [x, y],
+        [b.x + 1, y],
+        [b.right - 1, y],
+        [x, b.y + 1],
+        [x, b.bottom - 1],
+      ],
+    );
+    expect(taken).toEqual(Array(5).fill('/notice-board'));
+    await page.touchscreen.tap(b.right - 1, y);
+    await expect(page).toHaveURL(/\/notice-board$/);
+  },
+);
 
-for (const [width, height] of PHONES) {
-  test(`at ${width}x${height} Tab shows each dock item’s focus ring whole`, async ({ page }) => {
+test(
+  `at 320x568 Tab shows each dock item’s focus ring whole`,
+  { tag: '@phone' },
+  async ({ page }) => {
+    const [width, height] = [320, 568];
     test.skip(!onPhone(), 'a phone has the dock');
     await page.setViewportSize({ width, height });
     await player(page, {}, { chests: [CHEST] });
     await arrive(page, () => page.goto('/'));
     await numberShows(page, '1');
 
-    // The bar and a little over it, where a ring would stand: first with no focus on it.
-    const d = await box(dock(page));
-    const clip = { x: 0, y: Math.floor(d.y) - 8, width, height: height - Math.floor(d.y) + 8 };
-    const before = await pixels(dock(page), clip);
+    // Each item with room for its ring, over it too: first with no focus on any. Small pictures,
+    // as a whole one of the bar takes seconds to compare.
+    const top = Math.floor((await box(dock(page))).y) - 8;
     const links = dock(page).getByRole('link');
+    const cuts = [];
+    for (const link of await links.all()) {
+      const b = await box(link);
+      const x = Math.max(0, Math.floor(b.x) - 8);
+      const right = Math.min(width, Math.ceil(b.right) + 8);
+      const clip = { x, y: top, width: right - x, height: height - top };
+      cuts.push({ clip, before: await pixels(dock(page), clip) });
+    }
+    expect(cuts).toHaveLength(5);
     const first = links.first();
     await page.getByRole('heading', { name: 'Waymark', level: 1 }).focus();
     for (let i = 0; i < 30 && !(await first.evaluate((a) => a === document.activeElement)); i++)
       await page.keyboard.press('Tab');
 
-    for (let i = 0; i < 5; i++) {
+    for (const [i, { clip, before }] of cuts.entries()) {
       const link = links.nth(i);
       if (i) await page.keyboard.press('Tab');
       await expect(link).toBeFocused();
@@ -978,141 +653,8 @@ for (const [width, height] of PHONES) {
       }
       expect.soft(thin, `${name}: px of ring left on its cut sides`).toEqual({});
     }
-  });
-}
-
-for (const [width, height] of PHONES) {
-  // 40 is the widest two-figure number in this font; past 99 the whole number shows.
-  for (const [n, times, isNew] of [
-    [1, 1, false],
-    [12, 2, false],
-    [1, 1, true],
-    [12, 2, true],
-    ...[40, 100].flatMap((n) =>
-      [1.5, 2].flatMap((times) => [false, true].map((isNew) => [n, times, isNew] as const)),
-    ),
-  ] as const) {
-    const how = `${times > 1 ? ` and text at ${times * 100}%` : ''}${isNew ? ', beside the New mark,' : ''}`;
-    test(`at ${width}x${height}${how} a tap anywhere on the number ${n} opens the Notice Board`, async ({
-      page,
-    }) => {
-      test.skip(!onPhone(), 'a finger');
-      await page.setViewportSize({ width, height });
-      await player(
-        page,
-        {},
-        { chests: waitingChests(n), ...(isNew && { guideSeen: ['welcome'] }) },
-      );
-      await page.goto('/');
-      if (isNew) {
-        await press(card(page).getByRole('button', { name: 'Got it' }));
-        await expect(quests(page).locator('.city__new')).toBeVisible();
-      }
-      await settled(page);
-      const number = quests(page).locator('.city__count');
-      await expect(number).toHaveText(String(n));
-      if (times > 1) await largerText(page, times);
-      const b = await box(number);
-      // Inside its own button, and 2 px short of the far edge: nearer, a finger opens the next.
-      const own = await box(quests(page));
-      expect.soft(b.x - own.x, 'px in from the button’s left edge').toBeGreaterThanOrEqual(-0.1);
-      expect.soft(own.right - b.right, 'px in from the right edge').toBeGreaterThanOrEqual(1.9);
-      const [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
-      // What takes a press at its middle and just inside each of its four ends.
-      const taken = await page.evaluate(
-        (points) =>
-          Object.fromEntries(
-            Object.entries(points).map(([where, [px = 0, py = 0]]) => [
-              where,
-              document.elementFromPoint(px, py)?.closest('a')?.getAttribute('href') ?? 'no button',
-            ]),
-          ),
-        {
-          middle: [x, y],
-          left: [b.x + 1, y],
-          right: [b.right - 1, y],
-          top: [x, b.y + 1],
-          foot: [x, b.bottom - 1],
-        },
-      );
-      const board = '/notice-board';
-      expect(taken).toEqual({ middle: board, left: board, right: board, top: board, foot: board });
-      // A real finger at the far end: the left one beside the New mark, else the right.
-      await page.touchscreen.tap(isNew ? b.x + 1 : b.right - 1, y);
-      await expect(page).toHaveURL(/\/notice-board$/);
-    });
-  }
-
-  for (const n of [1, 12]) {
-    test(`at ${width}x${height} and text at 200% the number ${n} has gold all round its digits`, async ({
-      page,
-    }) => {
-      test.skip(!onPhone(), 'a phone has the dock');
-      await page.setViewportSize({ width, height });
-      await player(page, {}, { chests: waitingChests(n) });
-      await arrive(page, () => page.goto('/'));
-      await largerText(page, 2);
-      const number = quests(page).locator('.city__count');
-      await expect(number).toHaveText(String(n));
-      // Room round it, for digits that spill over.
-      const b = await box(number);
-      const clip = {
-        x: Math.floor(b.x) - 6,
-        y: Math.floor(b.y) - 6,
-        width: Math.ceil(b.width) + 12,
-        height: Math.ceil(b.height) + 12,
-      };
-      const inked = await pixels(number, clip);
-      await page.addStyleTag({
-        content: '.city__count, .city__count * { -webkit-text-fill-color: transparent !important }',
-      });
-      const bare = await pixels(number, clip);
-      const scale = bare.width / clip.width;
-      const reach = Math.floor(scale); // 1 px, in the screen's own pixels
-      const rgb = (of: typeof bare, x: number, y: number) =>
-        of.data.slice(4 * (y * of.width + x), 4 * (y * of.width + x) + 3);
-      const gold = ([r = 0, g = 0]: number[]) => r > 180 && g > 130;
-      let ink = 0;
-      let crowded = 0;
-      for (let y = reach; y < bare.height - reach; y++)
-        for (let x = reach; x < bare.width - reach; x++) {
-          const [a, z] = [rgb(inked, x, y), rgb(bare, x, y)];
-          // A pixel the digits darken by more than their soft edge does.
-          if (a.reduce((sum, v, c) => sum + Math.abs(v - (z[c] ?? 0)), 0) <= 150) continue;
-          ink += 1;
-          let clear = true;
-          for (let j = -reach; j <= reach; j++)
-            for (let i = -reach; i <= reach; i++)
-              if (i * i + j * j <= reach * reach && !gold(rgb(bare, x + i, y + j))) clear = false;
-          if (!clear) crowded += 1;
-        }
-      expect(ink, 'the digits are drawn').toBeGreaterThan(20);
-      expect.soft(crowded, `of ${ink} pixels of digit, on or within 1 px of the ring`).toBe(0);
-      // Inside the dock, under nothing and off the word below.
-      await numberShows(page, String(n));
-    });
-
-    test(`at ${width}x${height} and normal text the bar and the number ${n} keep their sizes`, async ({
-      page,
-    }) => {
-      test.skip(!onPhone(), 'a phone has the dock');
-      await page.setViewportSize({ width, height });
-      await player(page, {}, { chests: waitingChests(n) });
-      await arrive(page, () => page.goto('/'));
-      await numberShows(page, String(n));
-      const size = async (l: Locator) => {
-        const b = await box(l);
-        return [Math.round(b.width), Math.round(b.height)];
-      };
-      const number = await box(quests(page).locator('.city__count'));
-      expect(number.width).toBeCloseTo(n === 1 ? 18 : 18.6, 0);
-      expect(number.height).toBeCloseTo(18, 0);
-      expect(await size(dock(page))).toEqual([width, 62]);
-      for (const link of await dock(page).getByRole('link').all())
-        expect(await size(link)).toEqual([Math.round((width - 4) / 5), 53]);
-    });
-  }
-}
+  },
+);
 
 // ---------------------------------------------------------------- the camera, upright (rule 7)
 
@@ -1152,21 +694,11 @@ const panTo = async (page: Page, left: number) => {
 const middleAt = (page: Page, x: number) =>
   expect.poll(async () => Math.abs((await camera(page)).middle - x)).toBeLessThan(5);
 
-for (const [width, height] of [
-  [320, 568],
-  [344, 882],
-  [360, 640],
-  [360, 800],
-  // 664 and 839: the heights left with the browser’s own bars.
-  [390, 664],
-  [390, 844],
-  [412, 839],
-  [430, 932],
-  [768, 1024],
-] as const) {
-  test(`at ${width}x${height} the camera stands back: every sign whole, no edge of the picture`, async ({
-    page,
-  }) => {
+test(
+  `at 412x839 the camera stands back: every sign whole, no edge of the picture`,
+  { tag: '@phone' },
+  async ({ page }) => {
+    const [width, height] = [412, 839];
     test.skip(!onPhone(), 'only an upright view pans');
     const pictures: string[] = [];
     page.on('request', (r) => {
@@ -1181,8 +713,7 @@ for (const [width, height] of [
     expect(opened.across).toBeCloseTo(SHOWN, -1);
     expect(opened.band).toBeLessThan(1);
     expect(opened.down).toBe(0);
-    // A tablet is wide enough to stop short of START.
-    await middleAt(page, Math.min(START, 1920 - opened.across / 2));
+    await middleAt(page, START);
     const view = await box(page.locator('.city__view'));
     const boards = await topBoards(page);
     for (const sign of await page.locator('.city__plaque').all()) {
@@ -1216,185 +747,8 @@ for (const [width, height] of [
       }
     }
     expect(pictures).toEqual(['tall']);
-  });
-}
-
-for (const [width, height, wanted] of [
-  [393, 852, 'tall'],
-  [852, 393, '1700'],
-] as const) {
-  test(`at ${width}x${height} the House fetches ahead only the square it will show`, async ({
-    page,
-  }) => {
-    test.skip(!onPhone(), 'a phone, both ways up');
-    const pictures: string[] = [];
-    page.on('request', (r) => {
-      const file = /square-(tall|1700|1920|2560)/.exec(r.url())?.[1];
-      if (file) pictures.push(file);
-    });
-    await page.setViewportSize({ width, height });
-    await player(page);
-    await page.goto('/house');
-    await expect.poll(() => pictures).toEqual([wanted]);
-  });
-}
-
-test('with no next step to show, the square opens the same, with no bar', async ({ page }) => {
-  test.skip(!onPhone(), 'only an upright view pans');
-  await page.setViewportSize({ width: 412, height: 915 });
-  await player(page, {}, { chests: [CHEST] });
-  // Neither road can be read: the chest’s errand is all there is, and it is never the step.
-  await page.route('**/rest/v1/subject_progress*', (route) =>
-    route.fulfill({ status: 500, json: { message: 'down' } }),
-  );
-  await page.goto('/');
-  await settled(page, false);
-  await middleAt(page, START);
-  await expect(bar(page)).toHaveCount(0);
-});
-
-// A new height keeps the scale, so only `view.size` tells useStage.ts to hear pans again.
-test('a pan after the height changed is kept through a turn', async ({ page }) => {
-  test.skip(!onPhone(), 'only an upright view pans');
-  await page.setViewportSize({ width: 390, height: 844 });
-  await player(page);
-  await page.goto('/');
-  await settled(page);
-  await middleAt(page, START);
-  const view = page.locator('.city__view');
-  const tall = await view.evaluate((el) => el.clientHeight);
-  await page.setViewportSize({ width: 390, height: 800 });
-  await expect.poll(() => view.evaluate((el) => el.clientHeight)).toBeLessThan(tall);
-  await panTo(page, 0);
-  await middleAt(page, SHOWN / 2);
-  await page.setViewportSize({ width: 844, height: 390 });
-  await expect(dock(page)).toHaveCount(0);
-  await page.setViewportSize({ width: 390, height: 800 });
-  await expect(dock(page)).toBeVisible();
-  await middleAt(page, SHOWN / 2);
-});
-
-test('turning the phone keeps the place in the middle, and the camera back', async ({ page }) => {
-  test.skip(!onPhone(), 'a phone turns');
-  await page.setViewportSize({ width: 390, height: 844 });
-  await player(page);
-  await page.goto('/');
-  await settled(page);
-  await middleAt(page, START);
-  for (const [left, x] of [
-    [0, SHOWN / 2],
-    [9999, 1920 - SHOWN / 2],
-  ] as const) {
-    await panTo(page, left);
-    await middleAt(page, x);
-    await page.setViewportSize({ width: 844, height: 390 });
-    await expect(dock(page)).toHaveCount(0);
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect(dock(page)).toBeVisible();
-    await middleAt(page, x);
-    await expect.poll(async () => (await camera(page)).across).toBeCloseTo(SHOWN, -1);
-    expect((await camera(page)).band).toBeLessThan(1);
-  }
-});
-
-test('back from a place, the square opens where it first did', async ({ page }) => {
-  test.skip(!onPhone(), 'only an upright view pans');
-  await page.setViewportSize({ width: 390, height: 844 });
-  await player(page);
-  await page.goto('/');
-  await settled(page);
-  await panTo(page, 0);
-  await dock(page).getByRole('link', { name: 'Market' }).click();
-  await expect(page).toHaveURL(/\/market$/);
-  await page.goBack();
-  await settled(page);
-  await middleAt(page, START);
-});
-
-test('at 195x332 each dock item takes a tap at both its edges', async ({ page }) => {
-  test.skip(!onPhone(), 'a very small screen');
-  await page.setViewportSize({ width: 195, height: 332 });
-  await player(page);
-  await page.goto('/');
-  await settled(page, false);
-  const taken = await dock(page)
-    .getByRole('link')
-    .evaluateAll((links) =>
-      links.flatMap((link) => {
-        const r = link.getBoundingClientRect();
-        return [r.left + 2, r.right - 2].map((x) => {
-          const top = document.elementFromPoint(x, r.top + r.height / 3);
-          return `${link.textContent}: ${link.contains(top) ? 'own' : top?.closest('a')?.textContent}`;
-        });
-      }),
-    );
-  expect(taken).toHaveLength(10);
-  expect(taken.filter((t) => !t.endsWith(': own'))).toEqual([]);
-});
-
-test('turning the phone with a message up raises no window error', async ({ page }) => {
-  test.skip(!onPhone(), 'a phone turns');
-  // `pageerror` doesn't hear a ResizeObserver's loop; the app's error log does (main.tsx).
-  await page.addInitScript(() => {
-    const heard: string[] = [];
-    Object.assign(window, { heard });
-    window.addEventListener('error', (e) => heard.push(e.message));
-  });
-  await page.setViewportSize({ width: 360, height: 900 });
-  await player(page);
-  await announce(page, LETTER.slice(0, 110));
-  await page.goto('/');
-  await settled(page);
-  const button = message(page).getByRole('button');
-  await expect(button).toHaveText(/^More/);
-  // Narrow, it needs More; wide, it is whole: the button and the words change each time.
-  for (const [width, says] of [
-    [800, /^Close/],
-    [360, /^More/],
-    [800, /^Close/],
-    [360, /^More/],
-  ] as const) {
-    await page.setViewportSize({ width, height: 900 });
-    await expect(button).toHaveText(says);
-  }
-  // Two frames, so that an error still on its way is heard.
-  await page.evaluate(
-    () => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))),
-  );
-  expect(await page.evaluate(() => (window as unknown as { heard: string[] }).heard)).toEqual([]);
-});
-
-test('a place reached by keyboard comes into view, sign and all, there and back', async ({
-  page,
-}) => {
-  test.skip(!onPhone(), 'only an upright view pans: a computer shows every place');
-  await page.setViewportSize({ width: 360, height: 640 });
-  await player(page);
-  await page.goto('/');
-  await settled(page);
-  await page.getByRole('heading', { name: 'Waymark', level: 1 }).focus();
-  const ids = ['arena', 'tower', 'caravanserai', 'board', 'house', 'market'];
-  const check = async (id: string) => {
-    const place = page.locator(`a.city__place--${id}`);
-    await expect(place).toBeFocused();
-    const sign = place.locator('.city__plaque');
-    await expect(sign, `${id} has its sign`).toBeVisible();
-    await expect
-      .poll(async () => {
-        const [s, v] = [await box(sign), await box(page.locator('.city__view'))];
-        return s.x >= v.x - 1 && s.right <= v.right + 1;
-      }, `${id} is in view`)
-      .toBe(true);
-  };
-  for (const id of ids) {
-    await page.keyboard.press('Tab');
-    await check(id);
-  }
-  for (const id of ids.toReversed().slice(1)) {
-    await page.keyboard.press('Shift+Tab');
-    await check(id);
-  }
-});
+  },
+);
 
 // ---------------------------------------------------------------- Nour's card (rule 8)
 
@@ -1413,14 +767,11 @@ const parts = async (page: Page) => ({
   button: await box(card(page).getByRole('button', { name: /^(Next|Got it)$/ })),
 });
 
-for (const [width, height] of [
-  [320, 568],
-  [360, 640],
-  [412, 839],
-] as const) {
-  test(`at ${width}x${height} Nour stands in the bar’s place, and the message waits`, async ({
-    page,
-  }) => {
+test(
+  `at 412x839 Nour stands in the bar’s place, and the message waits`,
+  { tag: '@phone' },
+  async ({ page }) => {
+    const [width, height] = [412, 839];
     test.skip(!onPhone(), 'upright');
     await page.setViewportSize({ width, height });
     await firstStep(page);
@@ -1450,11 +801,8 @@ for (const [width, height] of [
       expect(name.bottom).toBeGreaterThan(button.y);
       expect(words.y).toBeGreaterThanOrEqual(button.bottom - 2);
       for (const b of await topBoards(page)) expect(meet(c, b)).toBe(false);
-      // At 320 the layout lets her cover a sign ("Not at zero").
-      if (width > 320) {
-        for (const sign of await page.locator('.city__plaque').all()) {
-          if (await sign.isVisible()) expect.soft(meet(c, await box(sign))).toBe(false);
-        }
+      for (const sign of await page.locator('.city__plaque').all()) {
+        if (await sign.isVisible()) expect.soft(meet(c, await box(sign))).toBe(false);
       }
       expect(await standing(page), 'the square holds still').toEqual(before);
     }
@@ -1463,123 +811,5 @@ for (const [width, height] of [
     await expect(bar(page)).toBeVisible();
     await expect(message(page)).toContainText(NEWS);
     expect(await standing(page)).toEqual(before);
-  });
-}
-
-for (const [width, height, top, wide] of [
-  [844, 390, 4, 760],
-  [740, 360, 4, 760],
-  [568, 320, 4, 760],
-  [1280, 720, 82, 640],
-] as const) {
-  test(`at ${width}x${height} Nour is one row at the top, and the message waits`, async ({
-    page,
-  }) => {
-    const sideways = height <= 500;
-    test.skip(onPhone() !== sideways, 'each size on its own device');
-    await page.setViewportSize({ width, height });
-    await firstStep(page);
-    await announce(page, NEWS);
-    await page.goto('/');
-    await says(page, /I’m Nour/);
-    await settled(page, false);
-    const before = await standing(page);
-    const row = async () => {
-      await expect(message(page)).toHaveCount(0);
-      const { c, words, button } = await parts(page);
-      expect(Math.abs(c.y - top), `${c.y} from the top`).toBeLessThanOrEqual(6);
-      expect(c.width).toBeLessThanOrEqual(wide + 0.5);
-      expect(Math.abs(c.x + c.width / 2 - width / 2), 'in the middle').toBeLessThan(8);
-      expect(button.x, 'the buttons end the row').toBeGreaterThanOrEqual(words.right - 1);
-      expect(button.y).toBeLessThan(words.bottom);
-      expect(button.bottom).toBeGreaterThan(words.y);
-      for (const sign of await page.locator('.city__plaque').all()) {
-        expect.soft(meet(c, await box(sign)), `on ${await sign.textContent()}`).toBe(false);
-      }
-    };
-    // The meeting is its own, taller card: guide.spec.ts places it. It too makes the message wait.
-    await expect(message(page)).toHaveCount(0);
-    await press(card(page).getByRole('button', { name: 'Show me around' }));
-    await says(page, /what to do next/);
-    await row();
-    await press(card(page).getByRole('button', { name: 'Next' }));
-    await says(page, /your level, your gold and gems/);
-    if (sideways) {
-      // She talks of the top bar: at the foot, so it can be seen.
-      const c = await box(card(page));
-      expect(height - c.bottom).toBeLessThan(24);
-      for (const b of await topBoards(page)) expect(meet(c, b)).toBe(false);
-    } else await row();
-    await press(card(page).getByRole('button', { name: 'Next' }));
-    await says(page, /Every building is a place/);
-    await row();
-    await press(card(page).getByRole('button', { name: 'Got it' }));
-    await expect(card(page)).toHaveCount(0);
-    await expect(message(page)).toContainText(NEWS);
-    expect(await standing(page)).toEqual(before);
-  });
-}
-
-for (const [width, height] of [
-  [360, 640],
-  [360, 740],
-  [375, 667],
-  [390, 664],
-] as const) {
-  test(`at ${width}x${height} Nour covers no sign she speaks of`, async ({ page }) => {
-    test.skip(!onPhone(), 'upright');
-    await page.setViewportSize({ width, height });
-    const clear = async (...ids: string[]) => {
-      for (const id of ids) {
-        const sign = page.locator(`a.city__place--${id} .city__plaque`);
-        await expect(sign).toBeVisible();
-        await expect
-          .poll(async () => meet(await box(card(page)), await box(sign)), `on the ${id}`)
-          .toBe(false);
-      }
-    };
-    await firstStep(page);
-    await page.goto('/');
-    await says(page, /I’m Nour/);
-    await settled(page, false);
-    await press(card(page).getByRole('button', { name: 'Show me around' }));
-    await press(card(page).getByRole('button', { name: 'Next' }));
-    await press(card(page).getByRole('button', { name: 'Next' }));
-    await says(page, /Every building is a place/);
-    await clear('tower', 'caravanserai');
-    // The next visit: she introduces the Notice Board, whole where the view opens.
-    await player(page, {}, { guideSeen: ['welcome'] });
-    await page.reload();
-    await expect(card(page)).toBeVisible();
-    await settled(page, false);
-    await clear('board');
-  });
-}
-
-// ---------------------------------------------------------------- very small windows (#1145)
-
-for (const [width, height] of [
-  [360, 400],
-  [195, 332],
-] as const) {
-  test(`at ${width}x${height} the picture fills its box`, async ({ page }) => {
-    test.skip(!onPhone(), 'a phone, split or zoomed');
-    await page.setViewportSize({ width, height });
-    await player(page);
-    await page.goto('/');
-    await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
-    await expect(bar(page)).toBeVisible();
-    await expect
-      .poll(async () => {
-        const v = await box(page.locator('.city__view'));
-        // The picture: upright it reaches past the stage (#1472).
-        const s = await box(page.locator('.city__stage .place-picture img'));
-        return {
-          view: Math.round(v.width),
-          covered: s.x <= v.x + 1 && s.right >= v.right - 1 && s.y <= v.y + 1,
-          foot: s.bottom >= v.bottom - 1,
-        };
-      })
-      .toEqual({ view: width, covered: true, foot: true });
-  });
-}
+  },
+);

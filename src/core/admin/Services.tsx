@@ -196,6 +196,10 @@ export function ServicesView({
           ))}
         </ul>
       )}
+      <p className="admin__hint">
+        Say it sends Groq a recording when a player presses for it, or at each Stop on a Say it card
+        once they have said yes.
+      </p>
       {children}
     </section>
   );

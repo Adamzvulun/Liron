@@ -3,6 +3,7 @@ import { expect, test } from './fixtures.ts';
 import { keyText } from './key-text.ts';
 import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
 import { grows } from './grows.ts';
+import { movesNoButton, payContract } from './contract-paid.ts';
 import { MORSE_ROAD } from '../../src/subjects/morse/road.ts';
 
 // Forty Winters (tasks 4.2 and 4.3, #334, #335; ADR 0047): the Silent Beacon's finale. With
@@ -57,32 +58,6 @@ test.describe('Forty Winters, the Silent Beacon’s finale', () => {
     });
   });
 
-  test('stays shut until you are a Ghost of the Ether', async ({ page }) => {
-    await signedIn(page, [], [], { ...ghost, ranks: ['listener'] });
-    await page.goto('/signal-tower?open=beacon');
-    await expect(page.getByRole('heading', { name: 'Forty Winters' })).toBeVisible();
-    await expect(page.getByText('Opens once you are a Ghost of the Ether.')).toBeVisible();
-    await expect(page.locator('.hall-backdrop[data-hall="radio"] picture img')).toHaveClass(
-      /place-picture--in/,
-    );
-    await expect(page.getByRole('button', { name: 'Listen' })).toHaveCount(0);
-  });
-
-  test('the compass leads a Ghost to the finale', async ({ page }) => {
-    await signedIn(page, [], [], ghost);
-    await page.goto('/signal-tower');
-    await page.getByRole('button', { name: /^Chapter \d+: / }).click();
-    await expect(
-      page.getByRole('button', {
-        name: `Step ${MORSE_ROAD.length} of ${MORSE_ROAD.length} · your journey`,
-      }),
-    ).toBeVisible();
-    await page
-      .getByRole('button', { name: /Next: At nine minutes past, answer the far voice/ })
-      .click();
-    await expect(page.getByRole('heading', { name: 'Forty Winters' })).toBeVisible();
-  });
-
   test('the questions’ choices grow with the text, and fit a small phone (#1217)', async ({
     page,
   }) => {
@@ -108,12 +83,24 @@ test.describe('Forty Winters, the Silent Beacon’s finale', () => {
   });
 
   test(
-    'heard once, understood and answered: the finale, saved with its event',
+    'led there by the compass, heard once, understood and answered: the finale, saved with its event',
     { tag: '@timing' },
     async ({ page }) => {
       test.setTimeout(90_000);
       const sent = saves(page);
       await signedIn(page, [], [], ghost);
+      await payContract(page);
+      await page.goto('/signal-tower');
+      await page.getByRole('button', { name: /^Chapter \d+: / }).click();
+      await expect(
+        page.getByRole('button', {
+          name: `Step ${MORSE_ROAD.length} of ${MORSE_ROAD.length} · your journey`,
+        }),
+      ).toBeVisible();
+      await page
+        .getByRole('button', { name: /Next: At nine minutes past, answer the far voice/ })
+        .click();
+      await expect(page.getByRole('heading', { name: 'Forty Winters' })).toBeVisible();
       await page.goto('/signal-tower?open=beacon&run=short');
       await hearAndAnswer(page, ANSWERS);
       await expect(page.getByText(REPLY, { exact: true })).toBeVisible();
@@ -125,6 +112,9 @@ test.describe('Forty Winters, the Silent Beacon’s finale', () => {
       // finale-picture.spec.ts's.
       await expect(page.locator('.finale__light')).toHaveClass(/finale__light--on/);
       await expect(page.getByText('You are Keeper of the Hour.', { exact: false })).toBeVisible();
+      const said = page.getByText('Daily contract done: +10 gold.');
+      await expect(said).toBeVisible();
+      await movesNoButton(said);
       await expect.poll(() => sent.length).toBe(1);
       expect(sent[0]?.p_events).toEqual([{ kind: 'trial-forty-winters', count: 1 }]);
       expect((sent[0]?.p_state as { rankTrials: string[] }).rankTrials).toContain('forty-winters');

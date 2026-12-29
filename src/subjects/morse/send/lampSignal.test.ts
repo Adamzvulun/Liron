@@ -6,6 +6,7 @@ import {
   applyLamp,
   LAMP_POOL,
   LAMP_WORDS,
+  lampOpen,
   lampResult,
   lampText,
   reportLamp,
@@ -26,6 +27,11 @@ describe('the Lamp Signal (#175)', () => {
     expect(words).toHaveLength(LAMP_WORDS);
     expect(new Set(words).size).toBe(LAMP_WORDS);
     expect(words.every((w) => LAMP_POOL.includes(w) && /^[A-Z]{2,5}$/.test(w))).toBe(true);
+  });
+
+  it('stays shut until every character is learned', () => {
+    expect(lampOpen({ ...NEW_PROGRESS, unlocked: 40 }, 41)).toBe(false);
+    expect(lampOpen({ ...NEW_PROGRESS, unlocked: 41 }, 41)).toBe(true);
   });
 
   it('counts words read right in order, so one split word costs only itself', () => {

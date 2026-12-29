@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { FitWord } from '../ArabicText.tsx';
 import { MAX_DUE_ONLY, type ReviewGrade, type SubjectApi } from '../../../core/subject.ts';
 import { parseProgress, type ArabicProgress } from '../progress.ts';
@@ -20,8 +20,7 @@ import {
   type Phrase,
   type UnderstandQuestion,
 } from './sets.ts';
-import { Compare } from './Compare.tsx';
-import type { Heard } from '../../../core/speech.ts';
+import { Compare, type Saving } from './Compare.tsx';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { REPLAY_NOT_SAVED, usePlayingAgain, useDoneBefore } from '../../../core/road/replay.ts';
@@ -91,6 +90,7 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
     (p) => p.audio,
   );
   const play = useAudio(api, setAudio);
+  const savingRef = useRef<Promise<unknown>>(Promise.resolve());
 
   useEffect(() => {
     let live = true;
@@ -305,7 +305,8 @@ export function CoffeeCorner({ api }: { api: SubjectApi }) {
           index={stage.index}
           count={phrases.length}
           play={play}
-          check={(audio) => api.transcribe(audio)}
+          check={api}
+          savingRef={savingRef}
           onRated={(ok) => {
             const p = phrases[stage.index];
             const said = ok && p ? [...stage.said, p.id] : stage.said;
@@ -513,13 +514,15 @@ function SayIt({
   count,
   play: rawPlay,
   check,
+  savingRef,
   onRated,
 }: {
   phrase: Phrase;
   index: number;
   count: number;
   play: Play;
-  check: (audio: Blob) => Promise<Heard>;
+  check: SubjectApi;
+  savingRef: Saving;
   onRated: (said: boolean) => void;
 }) {
   const sound = useSound(rawPlay);
@@ -532,7 +535,13 @@ function SayIt({
       <h2 className="lesson__subtitle">Say “{phrase.meaning}”</h2>
       <PhraseCard phrase={phrase} play={play} />
       <SoundNotice sound={sound} />
-      <Compare audio={phrase.audio} target={phrase.arabic} play={play} check={check} />
+      <Compare
+        audio={phrase.audio}
+        target={phrase.arabic}
+        play={play}
+        check={check}
+        savingRef={savingRef}
+      />
       <p className="arabic__note">Did yours sound like the speaker?</p>
       <div className="lesson__actions" data-answers>
         <Button kind="plain" onClick={() => onRated(false)}>

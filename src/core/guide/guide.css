@@ -60,7 +60,7 @@
 .guide__text {
   grid-area: 2 / 1;
   margin: 2px 0 0;
-  font-size: 17px;
+  font-size: calc(17rem / 18); /* 17 px, and it grows with the browser’s text (WCAG 1.4.4) */
   line-height: 1.4;
 }
 
@@ -160,7 +160,8 @@
 @media (max-width: 21.6875em), (max-height: 39.9375em) {
   .city--pan:not(:has(.square-next__again)) .guide.guide--meet {
     bottom: -62px;
-    max-height: calc(100% + 62px);
+    /* Large words stop under Nour and scroll; at ordinary sizes the card is far lower (#1700). */
+    max-height: min(100% + 62px, 68dvh);
   }
 
   .city--pan:has(.guide--meet):not(:has(.square-next__again)) .city__dock > * {
@@ -222,6 +223,40 @@
     flex-direction: column;
     gap: 4px;
     margin-top: 0;
+  }
+}
+
+/* Much larger text on a sideways phone, with a warning in the bar: the bar takes a row under
+   everything else, so the card ends above it however tall its words are, and scrolls (#1700).
+   In em, so never at ordinary sizes. */
+@media (max-height: 14em) {
+  .city:not(.city--pan):has(.square-next__again):has(.guide--meet) {
+    display: grid;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr);
+  }
+
+  .city:not(.city--pan):has(.square-next__again):has(.guide--meet) .city__overlay {
+    position: relative;
+    grid-area: 1 / 1;
+  }
+
+  .city:not(.city--pan):has(.square-next__again):has(.guide--meet) .square-next {
+    position: relative;
+    grid-area: 2 / 1;
+    justify-self: center;
+    inset: auto;
+    translate: none;
+    margin-bottom: 4px;
+  }
+
+  .city:not(.city--pan):has(.square-next__again) .guide.guide--meet {
+    position: absolute;
+    max-height: calc(100% - 8px);
+  }
+
+  /* Her buttons are whole beside the words as the card opens. */
+  .city:not(.city--pan):has(.square-next__again) .guide.guide--meet .guide__buttons {
+    align-self: start;
   }
 }
 
@@ -303,6 +338,21 @@
   bottom: 16px;
 }
 
+/* Her next lines on a computer and a sideways phone: no taller than the screen under the card’s
+   top, and they scroll (#1700). */
+.city:not(.city--pan) .guide:not(.guide--meet) {
+  max-height: calc(100dvh - 90px);
+  overflow-y: auto;
+  /* 6 px of room for the focus ring, taken from the border: the frame is drawn 14 px still. */
+  border-width: 12px;
+  padding: 6px;
+}
+
+/* Centered while they fit, from the top once they don't (Safari has `safe` from 17.6 only). */
+.city:not(.city--pan) .guide:not(.guide--meet) > * {
+  margin-block: auto;
+}
+
 /* A phone keeps the card short, so the square shows above it. */
 .city--pan .guide__face {
   width: 44px;
@@ -314,8 +364,37 @@
 }
 
 .city--pan .guide__text {
-  font-size: 15px;
+  font-size: calc(15rem / 18); /* 15 px, and it grows with the browser’s text (WCAG 1.4.4) */
   line-height: 1.35;
+}
+
+/* Much larger text leaves her less room than her words take, warning or not: the card stops at
+   the top of the screen and scrolls (#1700). In em, the browser’s text size, so never at 16 px
+   from 320 px up. */
+@media (max-width: 19em), (max-height: 19em) {
+  .city--pan .guide {
+    align-items: flex-start; /* centered words would start above where a scroll reaches */
+    max-height: 100%;
+    overflow-y: auto;
+  }
+
+  .city--pan .guide:not(.guide--meet) {
+    padding: 5px; /* room for the focus ring: a scrolling card clips at its edge */
+  }
+}
+
+/* With a warning in the bar she has less room still, so it does the same sooner: in a square
+   under 25em of its own text (450 px at the ordinary size). */
+@container (max-height: 25em) {
+  .city--pan:has(.square-next__again) .guide {
+    align-items: flex-start; /* centered words would start above where a scroll reaches */
+    max-height: 100%;
+    overflow-y: auto;
+  }
+
+  .city--pan:has(.square-next__again) .guide:not(.guide--meet) {
+    padding: 5px; /* room for the focus ring: a scrolling card clips at its edge */
+  }
 }
 
 /* A very narrow upright phone (a small one zoomed in): her face and name, then the words and the
@@ -463,11 +542,19 @@
     display: flex;
     justify-content: flex-end;
     position: sticky;
-    /* Down over the card’s padding and a px more (rounding), so no cut letters show under it. */
+    /* Down over the card’s padding (7 px here) and no further, or the card scrolls. The shadow
+       adds no scroll and covers the screen’s rounding, so no cut letters show under it. */
     bottom: -7px;
     margin-bottom: -7px;
     padding-bottom: 7px;
     background: var(--board);
+    box-shadow: 0 3px 0 var(--board);
+  }
+
+  .first-visit:not(.place-screen:has(> .hall-frame) > *, .corner__foot > *):has(
+      > .first-visit__foot
+    ) {
+    padding-bottom: 7px;
   }
 
   /* Brought into view, the words stop above what is held there. */

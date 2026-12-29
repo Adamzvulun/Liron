@@ -52,58 +52,63 @@ async function take(page: Page, name: string) {
   );
 }
 
-for (const [name, path] of PICTURES) {
-  test(`the front page’s picture: ${name}`, async ({ page, hasTouch }) => {
-    // Desktop only: its window is 1280 × 720, the 16:9 of the page's frame.
-    test.skip(process.env.FRONT_PICTURES !== 'write' || hasTouch);
+// Not checks but the pictures’ maker: no test run unless asked for.
+if (process.env.FRONT_PICTURES === 'write') {
+  for (const [name, path] of PICTURES) {
+    test(`the front page’s picture: ${name}`, async ({ page, hasTouch }) => {
+      // Desktop only: its window is 1280 × 720, the 16:9 of the page's frame.
+      test.skip(hasTouch);
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await signedIn(page, [], [], { unlocked: 8, runs: 6 }, [], {
+        // Every card read, so none lies over the picture.
+        guideSeen: [...GUIDE_SAID, ...Object.values(GUIDE_IDS)],
+        fellowship: {
+          friends: FRIENDS.map(([friend, look], i) =>
+            friendCard(`00000000-0000-0000-0000-00000000001${i}`, friend, { look }),
+          ),
+        },
+      });
+      // Four lessons in, so half the road's milestones in the courtyard are lit.
+      await page.route(
+        `${FAKE_SUPABASE_URL}/rest/v1/subject_progress?*subject_id=eq.arabic*`,
+        (r) => r.fulfill({ json: { xp: 0, minutes: 0, state: { ...NEW_PROGRESS, lesson: 5 } } }),
+      );
+      await page.goto(path);
+      await expect(page.locator('.place-picture--in').first()).toBeAttached();
+      if (path === '/') {
+        await expect(page.locator('.city__friend [data-part="head"]')).toHaveCount(FRIENDS.length);
+        await expect(page.locator('.city__nour [data-part="head"]')).toBeAttached();
+      }
+      await page.waitForLoadState('networkidle');
+      await page.addStyleTag({ content: BARE });
+      // The gold sign points at the next bar's step, and the bar is gone.
+      await page.evaluate(() => {
+        for (const sign of document.querySelectorAll('.city__plaque--next, .hall-sign.is-next'))
+          sign.classList.remove('city__plaque--next', 'is-next');
+      });
+      await take(page, name);
+    });
+  }
+
+  test('the front page’s picture: house', async ({ page, hasTouch }) => {
+    test.skip(hasTouch);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await signedIn(page, [], [], { unlocked: 8, runs: 6 }, [], {
-      // Every card read, so none lies over the picture.
+    await signedIn(page, [], [], null, [], {
       guideSeen: [...GUIDE_SAID, ...Object.values(GUIDE_IDS)],
-      fellowship: {
-        friends: FRIENDS.map(([friend, look], i) =>
-          friendCard(`00000000-0000-0000-0000-00000000001${i}`, friend, { look }),
-        ),
-      },
     });
-    // Four lessons in, so half the road's milestones in the courtyard are lit.
-    await page.route(`${FAKE_SUPABASE_URL}/rest/v1/subject_progress?*subject_id=eq.arabic*`, (r) =>
-      r.fulfill({ json: { xp: 0, minutes: 0, state: { ...NEW_PROGRESS, lesson: 5 } } }),
-    );
-    await page.goto(path);
-    await expect(page.locator('.place-picture--in').first()).toBeAttached();
-    if (path === '/') {
-      await expect(page.locator('.city__friend [data-part="head"]')).toHaveCount(FRIENDS.length);
-      await expect(page.locator('.city__nour [data-part="head"]')).toBeAttached();
-    }
+    await page.goto('/house?view=corner');
+    await expect(page.locator('.corner__scene [data-part="head"]').first()).toBeAttached();
+    await expect(page.locator('.corner__loading')).toHaveCount(0);
     await page.waitForLoadState('networkidle');
-    await page.addStyleTag({ content: BARE });
-    // The gold sign points at the next bar's step, and the bar is gone.
-    await page.evaluate(() => {
-      for (const sign of document.querySelectorAll('.city__plaque--next, .hall-sign.is-next'))
-        sign.classList.remove('city__plaque--next', 'is-next');
+    await page.addStyleTag({
+      content:
+        '.corner__ways, .corner__title, .corner__things, .corner__bar { visibility: hidden }',
     });
-    await take(page, name);
+    // The screen's view follows the figure; the picture is the whole room, in the middle.
+    await page.locator('.corner__scene').evaluate((svg, [x = 0, y = 0, w = 0, h = 0]) => {
+      const width = (h * 16) / 9;
+      svg.setAttribute('viewBox', `${x - (width - w) / 2} ${y} ${width} ${h}`);
+    }, corner.box);
+    await take(page, 'house');
   });
 }
-
-test('the front page’s picture: house', async ({ page, hasTouch }) => {
-  test.skip(process.env.FRONT_PICTURES !== 'write' || hasTouch);
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await signedIn(page, [], [], null, [], {
-    guideSeen: [...GUIDE_SAID, ...Object.values(GUIDE_IDS)],
-  });
-  await page.goto('/house?view=corner');
-  await expect(page.locator('.corner__scene [data-part="head"]').first()).toBeAttached();
-  await expect(page.locator('.corner__loading')).toHaveCount(0);
-  await page.waitForLoadState('networkidle');
-  await page.addStyleTag({
-    content: '.corner__ways, .corner__title, .corner__things, .corner__bar { visibility: hidden }',
-  });
-  // The screen's view follows the figure; the picture is the whole room, in the middle.
-  await page.locator('.corner__scene').evaluate((svg, [x = 0, y = 0, w = 0, h = 0]) => {
-    const width = (h * 16) / 9;
-    svg.setAttribute('viewBox', `${x - (width - w) / 2} ${y} ${width} ${h}`);
-  }, corner.box);
-  await take(page, 'house');
-});

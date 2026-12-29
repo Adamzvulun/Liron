@@ -36,7 +36,7 @@ export function clearArea(width: number) {
 /**
  * Where the hall stops being one fixed screen and becomes a page that scrolls (WCAG 1.4.4, 1.4.10,
  * 2.4.11). In `em`, so it follows zoom and the browser's text size. Measured on three rooms
- * (hall-frame.spec.ts):
+ * (hall-frame.spec.ts keeps only the smallest phone and an iPhone with the browser's bars):
  * - below 40em of height (640 px) the lower signs reach the next step's bar;
  * - under 20em of width (320 px) two signs don't fit side by side;
  * - a tablet or small window with larger text (30 to 65em wide, under 46em high) has taller bars;

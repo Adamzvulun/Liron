@@ -17,7 +17,10 @@
 #           says it `Rests until` a time (asks.sh's REST), its lead's quiet is explained: neither is said.
 #   watch   for the dispatcher, in the background: ends with the report when something is newly wrong
 #           with a chat on two sends in a row, when dev's checkpoint is red, or when it can't look
-#           (three times in a row). STUCK, SILENT, FORGOT, OVER and a red dev again each hour they last.
+#           (three times in a row). An ask or part worked on with no chat (NOCHAT): on two looks,
+#           unless it is parked or Adam's. STUCK, SILENT, FORGOT, OVER, NOCHAT and a red dev again
+#           each hour they last. A chat that stopped while its pieces wait is SILENT within about
+#           2 h 30: its report loop ends after two hours at most, and only a living lead restarts it.
 # Agents are read from Claude Code's own files, which may change shape: what can't be read is
 # unknown, never fine. Text from GitHub and from the pulse branch is printed or dropped, never run.
 #
@@ -363,6 +366,9 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
 
   . as $w | ($w.open | map({key: "\(.number)", value: .}) | from_entries) as $open
   | def isopen: $open["\(.)"] != null;
+  # Of one piece: by the label, or by the sentences of Next that name it.
+  def adams($u; $says): any($u.ids[]; $open["\(.)"].labels // [] | any(.name == $w.waiting))
+    or any($says[]; test("waits? for Adam"; "i"));
   [$w.owners[].name | split("#")[-1] | tonumber] as $never
   | [$w.owners[] | . as $o | $w.pulse["\($o.name)"] as $p
     | { name, session: (.session | if test("^session_[A-Za-z0-9]+$") then . else null end), at: ($p.at // 0),
@@ -373,7 +379,11 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
           elif now - $p.at > 1500 then {state: "silent", why: "old report"}
           else ([trouble($p.at)][0].step) as $t | {why: $t, state: (if $t == null then "working"
             elif $t | startswith("silent") then "silent" else "stuck" end)} end] end) } +
-    if .session == "" or .session == "none" then {reason: "NOCHAT", facts: [], items: []}
+    # Nobody’s to open a chat for: parked, or every piece left is Adam’s (an ask in line is no owner).
+    # None left is told: someone must close it.
+    if .session == "" or .session == "none" then [$o.units[] | select(.pr or any(.ids[]; isopen))] as $left
+      | {reason: "NOCHAT", facts: [], items: (if (.state | IN("waiting", "parked")) or ($left != []
+          and all($left[]; adams(.; .ids as $ids | $o.body | says($ids)))) then [] else [item("NOCHAT"; "")] end)}
     elif $p == null then silent("no report"; "no report that can be read")
     elif now - $p.at > 1500 then silent("old report"; "its last report is \(now - $p.at | mins) min old")
     elif $p.agents == null then silent("no agents"; "its agents can’t be read")
@@ -412,8 +422,7 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
           | (if .place then ["PAUSED", "\(.place.n | nth) in line, since \(.place.since | clock)"]
              elif $c.state == "unread" then ["UNKNOWN", "can’t be read, nobody on it"]
              elif $deps != [] then ["WAITING", "waits for \($deps | map("#\(.)") | join(", "))"]
-             elif any($u.ids[]; $open["\(.)"].labels // [] | any(.name == $w.waiting))
-               or any($says[]; test("waits? for Adam"; "i")) then ["WAITING", "waits for Adam"]
+             elif adams($u; $says) then ["WAITING", "waits for Adam"]
              elif $c.dirty then ["FORGOT", "conflicts with \($w.devBranch), nobody on it"]
              elif $need == "fix" then ["FORGOT", "sent back, no builder"]
              elif $c.state == "red" then ["FORGOT", "checks red, nobody on it"]
@@ -502,34 +511,60 @@ WHY='def clean: gsub("[[:cntrl:]]"; " ");
         .used = (if $p.usage == null then ["  used: unknown"] else [$p.usage[] | used] end)
       else . end]'
 
-# The newest checkpoint on the development branch with a result, by the rules of checkpoint_red() in merge-when-green.sh:
-# "green", "red <id>", or "unknown" when none has one. Change the two together.
-checkpoint() {
-  local runs list run id conclusion attempt jobs job failed
-  runs=$(get "actions/runs?branch=$dev_branch&event=push&per_page=100" '.workflow_runs | type == "array"') || return 1
-  list=$(jq -r --arg file "$checkpoint_file" '.workflow_runs[] | select(.path | startswith(".github/workflows/\($file)"))
-    | "\(.id):\(.conclusion):\(.run_attempt)"' <<<"$runs") || return 1
+# What one checkpoint run says, by the rules of checkpoint_red() in merge-when-green.sh: "green",
+# "red", or nothing when it is no result. Change the two together. $1 id, $2 conclusion, $3 try.
+result_of() {
+  local jobs job failed
+  if [ "$2" = null ]; then
+    # Still going: a first try says nothing yet, a re-run counts as red.
+    [ "$3" = 1 ] || echo red
+    return 0
+  fi
+  # The run's own conclusion can be `cancelled` over a failed job.
+  jobs=$(get "actions/runs/$1/jobs?filter=all&per_page=100" '.jobs | type == "array"') || return 1
+  jobs=$(jq -r --arg job "$checkpoint_job" '([.jobs[] | select(.name == $job)] | max_by(.run_attempt) | .conclusion // "none")
+    + ":" + (any(.jobs[]; .conclusion == "failure" or .conclusion == "timed_out") | tostring)' <<<"$jobs") ||
+    return 1
+  IFS=: read -r job failed <<<"$jobs"
+  case $job/$2/$failed in
+    success/*) echo green ;;
+    failure/*) echo red ;;
+    # Cancelled with nothing failed, or a run that wasn't due (checkpoint-due.sh).
+    */cancelled/false | */skipped/false | skipped/success/false) ;;
+    *) echo red ;;
+  esac
+}
+# The newest checkpoint with a result, but run $1: "green|red <id> <commit> <when it began>", or
+# "unknown" when none on the page has one.
+checkpoint_last() {
+  local url runs list err run id conclusion attempt commit began result
+  url="actions/workflows/$checkpoint_file/runs?branch=$dev_branch&per_page=100"
+  if ! runs=$(get "$url" '.workflow_runs | type == "array"'); then
+    # A project without the workflow has no such address.
+    err=$(api "repos/$repo/$url" 2>&1 >/dev/null)
+    [[ $err == *'HTTP 404'* ]] || return 1
+    echo unknown
+    return
+  fi
+  list=$(jq -r '.workflow_runs[] | "\(.id):\(.conclusion):\(.run_attempt):\(.head_sha):\(
+    (.run_started_at // .created_at) as $t | try ($t | fromdateiso8601) catch 0)"' <<<"$runs") || return 1
   for run in $list; do
-    IFS=: read -r id conclusion attempt <<<"$run"
-    if [ "$conclusion" = null ]; then
-      # Still going: a first try says nothing yet, a re-run counts as red.
-      [ "$attempt" != 1 ] || continue
-    else
-      # The run's own conclusion can be `cancelled` over a failed job.
-      jobs=$(get "actions/runs/$id/jobs?filter=all&per_page=100" '.jobs | type == "array"') || return 1
-      jobs=$(jq -r --arg job "$checkpoint_job" '([.jobs[] | select(.name == $job)] | max_by(.run_attempt) | .conclusion // "none")
-        + ":" + (any(.jobs[]; .conclusion == "failure" or .conclusion == "timed_out") | tostring)' <<<"$jobs") ||
-        return 1
-      IFS=: read -r job failed <<<"$jobs"
-      case $job/$conclusion/$failed in
-        success/*) echo green && return ;;
-        failure/*) ;;
-        */cancelled/false | */skipped/false) continue ;;
-      esac
-    fi
-    echo "red $id" && return
+    IFS=: read -r id conclusion attempt commit began <<<"$run"
+    [ "$id" != "${1-}" ] || continue
+    result=$(result_of "$id" "$conclusion" "$attempt") || return 1
+    [ -z "$result" ] || { echo "$result $id $commit $began" && return; }
   done
   echo unknown
+}
+# The development branch: "green", "red <id>", or "unknown".
+checkpoint() {
+  local last state id
+  last=$(checkpoint_last) || return 1
+  read -r state id _ <<<"$last"
+  case $state in
+    red) echo "red $id" ;;
+    *) echo "$state" ;;
+  esac
 }
 
 # {dev, chats: [{name, session, reason, facts, items}]}
@@ -578,7 +613,7 @@ look() {
         elif any(.check_runs[]; if .name == "all checks" then .conclusion != "success"
           else .conclusion | IN("success", "skipped", "neutral") | not end) then "red"
         elif any(.check_runs[]; .name == "all checks") then "green"
-        elif any(.check_runs[]; .name == "draft checks") then "draft" else "unknown" end' <<<"$json")
+        elif any(.check_runs[]; .name | startswith("draft checks")) then "draft" else "unknown" end' <<<"$json")
     else
       dirty=false state=unread
     fi
@@ -621,15 +656,15 @@ watch() {
       # What has gone is forgotten, and new if it comes back. A send-back happened: it isn't retold.
       told=$(jq -c --argjson now "$now" 'with_entries(select($now[.key] != null or (.key | test(": sent back "))))
         | reduce ($now | keys[]) as $k (.; .[$k] //= {since: (now | floor), n: 0})' <<<"$told")
-      # On two looks, the second from a newer report (dev and SILENT: any). Free places and waiting: after an hour.
-      # STUCK, SILENT, FORGOT, OVER and a red dev are told again each hour they last.
+      # On two looks, the second from a newer report (dev, SILENT and NOCHAT: any). Free places and waiting: after an hour.
+      # STUCK, SILENT, FORGOT, OVER, NOCHAT and a red dev are told again each hour they last.
       news=$(jq -nc --arg red "$dev_branch red" --argjson now "$now" --argjson before "$before" --argjson told "$told" '
         [$now | to_entries[] | .key as $k | .value as $at | $told[$k] as $t
           | select(($k | startswith($red)) or ($before[$k] != null
-              and (($k | test(" SILENT\\b")) or $at > $before[$k])))
+              and (($k | test(" (SILENT|NOCHAT)\\b")) or $at > $before[$k])))
           | if $t.n == 0 then
               select(($k | test(" (WORKING|WAITING)\\b") | not) or now - $t.since >= 3600) | {$k, word: "NEW", n: 1}
-            elif $t.n >= 1 and now - $t.at >= 3600 and (($k | test(" (STUCK|SILENT|FORGOT|OVER)\\b")) or ($k | startswith($red)))
+            elif $t.n >= 1 and now - $t.at >= 3600 and (($k | test(" (STUCK|SILENT|FORGOT|OVER|NOCHAT)\\b")) or ($k | startswith($red)))
               and ($k | test(": sent back ") | not) then {$k, word: "STILL", n: 2}
             else empty end]')
       next=$(jq -c --argjson news "$news" 'reduce $news[] as $x (.; .[$x.k] += {at: (now | floor), n: $x.n})' <<<"$told") &&
