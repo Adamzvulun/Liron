@@ -549,3 +549,36 @@ test.describe('on the smallest phone, the largest text', () => {
     expect(missed).toEqual([]);
   });
 });
+
+// Twice the text, both ways a player gets it (#1416, 60 and 95; #1697, 2). The browser’s own
+// setting moves the `em` queries, so the shelf takes over; text alone doubled keeps the tags’
+// layout, with the rooms’ switch on the top row.
+test('390 × 844 at 200% text: Go is on the first screen, and the top row’s words keep apart', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  // Text alone, on the layout of the usual size.
+  await enter(page, 'Courtyard', AT_DOOR);
+  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+  await expect(page.locator('html')).toHaveCSS('font-size', '36px');
+  await settled(page);
+  for (const word of [
+    page.getByRole('link', { name: '← Square' }),
+    tab(page, 'Courtyard'),
+    tab(page, 'Common room'),
+  ]) {
+    await expect(word).toBeInViewport({ ratio: 1 });
+    // Words that reach past their own button print over the one beside it.
+    expect
+      .soft(await word.evaluate((e) => e.scrollWidth - e.clientWidth), await word.innerText())
+      .toBeLessThanOrEqual(1);
+  }
+
+  // The browser’s setting, from a fresh visit.
+  const size = await textSizer(page);
+  await size(32);
+  await enter(page, 'Courtyard', AT_DOOR);
+  const go = page.getByRole('button', { name: 'Go', exact: true });
+  await expect(go).toBeVisible();
+  await expect(go, 'Go, without a scroll').toBeInViewport({ ratio: 1 });
+});
