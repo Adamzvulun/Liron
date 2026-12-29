@@ -656,6 +656,13 @@ test(
     await page.setViewportSize({ width: 844, height: 390 });
     await expect(last).toBeInViewport({ ratio: 1 });
     await expect(last).toBeFocused();
+    // Fitted again at the same size, as when a friend takes a step: your own scrolling stays.
+    const top = await list(page).evaluate((nav) => {
+      nav.scrollTop = 0;
+      window.dispatchEvent(new Event('resize'));
+      return nav.scrollTop;
+    });
+    expect(top).toBe(0);
   },
 );
 

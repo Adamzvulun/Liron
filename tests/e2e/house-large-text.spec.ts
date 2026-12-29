@@ -141,14 +141,20 @@ test(
   'a lost look’s “Try again” keeps its ring off the words, the keyboard’s place and the report button clear',
   { tag: '@phone' },
   async ({ page }) => {
-    let down = true;
-    let release = () => {};
-    const held = new Promise<void>((done) => (release = done));
-    await page.route('**/assets/kufi-*.json', async (route) => {
-      if (down) return route.abort();
-      await held;
-      await route.fallback();
-    });
+    // A piece’s file fails until `mend`, then waits to be let through.
+    const broken = async (piece: string) => {
+      let down = true;
+      let release = () => {};
+      const held = new Promise<void>((done) => (release = done));
+      await page.route(`**/assets/${piece}-*.json`, async (route) => {
+        if (down) return route.abort();
+        await held;
+        await route.fallback();
+      });
+      return { mend: () => (down = false), release: () => release() };
+    };
+    const kufi = await broken('kufi');
+    const staff = await broken('staff');
     await signedIn(page, [], [], undefined, [], {
       avatar: { build: 'average', gear: { head: 'kufi' } },
       owned: ['kufi'],
@@ -189,12 +195,19 @@ test(
     // Presses are not taken while the panel is opening.
     await expect(again).toBeVisible();
     await expect(page.locator('.room-panel--opening')).toHaveCount(0);
-    await again.focus();
-    down = false;
-    await page.keyboard.press('Enter');
-    await expect(panel).toContainText('Trying again…');
-    release();
-    await expect(again).toHaveCount(0);
+    const tryByKeyboard = async (file: typeof kufi) => {
+      await again.focus();
+      file.mend();
+      await page.keyboard.press('Enter');
+      await expect(panel).toContainText('Trying again…');
+      file.release();
+      await expect(again).toHaveCount(0);
+    };
+    await tryByKeyboard(kufi);
     await expect(panel.getByRole('radio', { name: 'Average' })).toBeFocused();
+    // With a change to save, the keyboard lands on Save.
+    await panel.locator('label', { hasText: 'Walking staff' }).click();
+    await tryByKeyboard(staff);
+    await expect(panel.getByRole('button', { name: 'Save my look' })).toBeFocused();
   },
 );
