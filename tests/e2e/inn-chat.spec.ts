@@ -521,6 +521,10 @@ test.describe('Sit and talk at the inn (E17)', () => {
     await expect(page.locator('.arabic__chat-lines')).toBeFocused();
     await expect(page.getByLabel('Your line, in Arabic')).toBeVisible();
     await expect(page.getByText('1 of 8', { exact: false })).toBeVisible();
+    // Online again, a chat left halfway is lost: the way back asks first (#1416).
+    await pastDoubleTap(page);
+    await page.getByRole('button', { name: '← Caravanserai' }).click();
+    await expect(page.getByText(/go back again to leave/i)).toBeVisible();
   });
 
   test('a late reply to a chat you left keeps the new one’s pending save (#1412)', async ({
