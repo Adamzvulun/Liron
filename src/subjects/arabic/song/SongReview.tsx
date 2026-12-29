@@ -102,7 +102,7 @@ async function loadCards(db: Db, api: SubjectApi): Promise<{ cards: Card[]; wait
 
 const SING_PROBLEM: Record<string, string> = {
   'others-first':
-    'Others are practicing too, and the last checks go to them first. Go on without them, and try again later.',
+    'Others are practicing too, and the last checks go to them first. Go on without a check, and try again later.',
   'site-limit':
     'The listening everyone shares is used up for now. It comes back little by little. Go on without it, and try again in a while.',
   busy: 'The listening is busy. Try again in a moment.',
