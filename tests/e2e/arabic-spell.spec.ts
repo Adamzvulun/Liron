@@ -1,12 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import {
-  GREETINGS,
-  lessonWord,
-  signedIn,
-  type SaveSessionArgs,
-  type SubjectCall,
-} from './fake-supabase.ts';
+import { GREETINGS, lessonWord, signedIn, type SaveSessionArgs } from './fake-supabase.ts';
 import { doubleOntoResult, secondTap } from './second-tap.ts';
 import { SLATE_IDS } from '../../src/subjects/arabic/ranks.ts';
 import { REVIEWS } from '../../src/subjects/arabic/words.ts';
@@ -37,13 +31,14 @@ test.describe('Spell it (#519)', () => {
     page,
   }, testInfo) => {
     const sent: SaveSessionArgs[] = [];
+    const stateWrites: string[] = [];
     page.on('request', (r) => {
       if (r.url().endsWith('/rpc/save_session_on')) sent.push(r.postDataJSON() as SaveSessionArgs);
+      if (r.url().endsWith('/rpc/save_state_on')) stateWrites.push(r.url());
     });
     // The tightest phone.
     await page.setViewportSize({ width: 320, height: 640 });
-    const calls: SubjectCall[] = [];
-    await signedIn(page, [], calls, ALL_MET, ROWS);
+    await signedIn(page, [], [], ALL_MET, ROWS);
     await page.goto('/caravanserai?open=write');
     await page.getByRole('button', { name: 'Spell it' }).click();
     const box = page.getByRole('textbox', { name: 'Your spelling, in Arabic' });
@@ -113,16 +108,28 @@ test.describe('Spell it (#519)', () => {
 
     await expect.poll(() => sent.length).toBe(1);
     expect(sent[0]?.p_events).toEqual([{ kind: 'spell-round', count: 1 }]);
-    // 7 of 8 passes at 80%: it counts toward the inn's Arabic keyboard.
-    await expect
-      .poll(() => calls.find((c) => c.rpc === 'save_subject_state')?.args)
-      .toMatchObject({ p_state: { spelled: 1 } });
+    // 7 of 8 passes at 80%: it counts toward the inn's Arabic keyboard, in the round's own save.
+    expect(sent[0]?.p_state).toMatchObject({ spelled: 1 });
     const reviews = sent[0]?.p_reviews ?? [];
     expect(reviews.map((r) => r.rating).sort()).toEqual([1, 2, 3, 3, 3, 3, 3, 3]);
     expect(reviews.every((r) => /^spell:pcav:/.test(String(r.item)))).toBe(true);
     const results = sent[0]?.p_results ?? [];
     expect(results.every((r) => r.skill === 'write')).toBe(true);
     expect(results.map((r) => r.score).sort()).toEqual([0, 0.5, 1, 1, 1, 1, 1, 1]);
+
+    // A second round counts on the first.
+    await page.goto('/caravanserai?open=write');
+    await page.getByRole('button', { name: 'Spell it' }).click();
+    const over = page.getByText('Spell it · done');
+    while (!(await over.isVisible())) {
+      await box.fill(arabicOf(await meaning()));
+      await page.getByRole('button', { name: 'Check' }).click();
+      await page.getByRole('button', { name: 'Next' }).click();
+      await expect(box.or(over)).toBeVisible();
+    }
+    await expect.poll(() => sent.length).toBe(2);
+    expect(sent[1]?.p_state).toMatchObject({ spelled: 2 });
+    expect(stateWrites).toEqual([]);
   });
 });
 

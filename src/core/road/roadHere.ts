@@ -15,7 +15,7 @@ export interface RoadHere {
   view: string;
   /** The ids of the steps that were done when the door was opened; null until read. */
   before: ReadonlySet<string> | null;
-  /** The subject's saved state now (it waits for a save still on its way). */
+  /** The subject's saved state now, a save still on its way included. */
   loadState(): Promise<unknown>;
   read(state: unknown): RoadReading;
   /** Opens a door of the hall, afresh even if it is this one; 'hall' goes back to the hall. */
