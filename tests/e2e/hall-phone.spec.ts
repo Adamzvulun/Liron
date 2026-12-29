@@ -574,6 +574,18 @@ test('390 × 844 at 200% text: Go is on the first screen, and the top row’s wo
       .toBeLessThanOrEqual(1);
   }
 
+  // What is seen and what Tab reaches come in one order (WCAG 2.4.3).
+  const seen = await page.locator('.hall-frame__top').evaluate((top) => {
+    const all = [...top.querySelectorAll('a, button')].map((e, i) => {
+      const r = e.getBoundingClientRect();
+      return { i, x: r.left, y: r.top + r.height / 2, h: r.height };
+    });
+    return all
+      .sort((a, b) => (Math.abs(a.y - b.y) < Math.min(a.h, b.h) / 2 ? a.x - b.x : a.y - b.y))
+      .map((e) => e.i);
+  });
+  expect(seen, 'the top row, as drawn').toEqual(seen.map((_, i) => i));
+
   // The browser’s setting, from a fresh visit.
   const size = await textSizer(page);
   await size(32);

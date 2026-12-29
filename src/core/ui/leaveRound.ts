@@ -26,12 +26,19 @@ const watch = (told: () => void) => {
 export const useAnyRound = () => useSyncExternalStore(watch, () => rounds > 0);
 
 type Ask = (at?: number) => boolean;
-let asking: Ask | null = null;
+let asking: { ask: Ask; drop: () => void } | null = null;
 /** For the way back on the screen: true when the player has just been asked, so stay. */
-export const staysInRound: Ask = (at) => asking?.(at) ?? false;
+export const staysInRound: Ask = (at) => {
+  if (!asking) return false;
+  if (asking.ask(at)) return true;
+  // The caller leaves by its own step: the round must not ask that one too, and step again.
+  asking.drop();
+  return false;
+};
 
-/** One round's question, until `playOn` takes it back. `shown` draws or clears the line. */
-export function question(shown: (asked: boolean) => void) {
+/** One round's question, until `playOn` takes it back. `shown` draws or clears the line, `drop`
+ *  lets go of the round as the way back on the screen leaves it. */
+export function question(shown: (asked: boolean) => void, drop: () => void = () => {}) {
   let since: number | null = null;
   const ask = (at = performance.now()) => {
     // A double tap is one press.
@@ -44,9 +51,10 @@ export function question(shown: (asked: boolean) => void) {
     since = null;
     shown(false);
   };
-  asking = ask;
+  const mine = { ask, drop };
+  asking = mine;
   const done = () => {
-    if (asking === ask) asking = null;
+    if (asking === mine) asking = null;
   };
   return { ask, playOn, done };
 }

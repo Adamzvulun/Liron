@@ -11,20 +11,26 @@ function Asking() {
   const [asked, setAsked] = useState(false);
   const line = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
-    const { ask, playOn: takeBack, done } = question(setAsked);
-    const close = openStep((at) => {
+    let close: (() => void) | undefined;
+    const drop = () => {
+      close?.();
+      close = undefined;
+    };
+    const { ask, playOn: takeBack, done } = question(setAsked, drop);
+    close = openStep((at) => {
       if (ask(at)) return true;
-      close();
-      closed = true;
+      drop();
       // The press took out this round's own entry: one more leaves the station.
       setTimeout(() => window.history.back());
       return false;
     });
-    let closed = false;
-    // Playing on takes the question back, so a later Back asks again.
+    // Playing on takes the question back, so a later Back asks again. A click on the way back is
+    // not playing on, nor is the key that presses it; typing with the focus left there is.
     const playOn = (e: Event) => {
-      if (e.target instanceof Element && e.target.closest('.back')) return;
-      if (e instanceof KeyboardEvent && !playsOn(e)) return;
+      const key = e instanceof KeyboardEvent ? e : null;
+      if (key && !playsOn(key)) return;
+      const onBack = e.target instanceof Element && e.target.closest('.back');
+      if (onBack && (!key || key.key === 'Enter' || key.key === ' ')) return;
       takeBack();
     };
     window.addEventListener('click', playOn, true);
@@ -33,7 +39,7 @@ function Asking() {
       done();
       window.removeEventListener('click', playOn, true);
       window.removeEventListener('keydown', playOn, true);
-      if (!closed) close();
+      drop();
     };
   }, []);
   useEffect(() => {

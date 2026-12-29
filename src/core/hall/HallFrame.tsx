@@ -165,6 +165,22 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
   const phone = useMedia(PHONE);
   const small = useMedia(SHELF);
   const shelf = phone && small;
+  // Large text, or the narrowest phones: the switch takes a row of its own under the way back and
+  // the rank. Measured in `rem`, so text made larger on the page counts too.
+  const top = useRef<HTMLDivElement>(null);
+  const [narrow, setNarrow] = useState(false);
+  useLayoutEffect(() => {
+    const row = top.current;
+    if (!phone || !row) return;
+    const watch = new ResizeObserver(() => {
+      const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+      setNarrow(row.clientWidth <= 18 * rem);
+    });
+    watch.observe(row);
+    // The way back’s words grow with the text where the row’s own height may not.
+    if (row.firstElementChild) watch.observe(row.firstElementChild);
+    return () => watch.disconnect();
+  }, [phone]);
   const flow = useMedia(FLOW) && !phone;
   // The shelf has the way back and the rank on one row too, whatever its text size.
   const stacked = (useMedia(STACK) && !phone) || flow || shelf;
@@ -457,12 +473,12 @@ export function HallFrame({ color, rooms, room, onRoom, from, rank, next }: Hall
 
   return (
     <div
-      className={`place-scene hall-frame${stacked ? ' hall-frame--stack' : ''}${flow ? ' hall-frame--flow' : ''}${phone ? ' hall-frame--phone' : ''}${shelf ? ' hall-frame--shelf' : ''}`}
+      className={`place-scene hall-frame${stacked ? ' hall-frame--stack' : ''}${flow ? ' hall-frame--flow' : ''}${phone ? ' hall-frame--phone' : ''}${shelf ? ' hall-frame--shelf' : ''}${phone && narrow ? ' hall-frame--narrow' : ''}`}
       style={{ ...SIGN_VARS, '--hall-color': color } as CSSProperties}
     >
-      <div className="hall-frame__top">
+      <div ref={top} className="hall-frame__top">
         <BackLink href="/">← Square</BackLink>
-        {stacked ? [slot, switcher] : [switcher, slot]}
+        {stacked || (phone && narrow) ? [slot, switcher] : [switcher, slot]}
       </div>
 
       {flow ? [bar, picture] : [picture, bar]}

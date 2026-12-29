@@ -24,6 +24,16 @@ describe('leaving a round (#1416)', () => {
     expect(staysInRound(1700)).toBe(false);
   });
 
+  it('lets go of the round as the way back leaves it, so it can’t ask a second step', () => {
+    const drop = vi.fn();
+    const q = question(() => {}, drop);
+    expect(staysInRound(1000)).toBe(true);
+    expect(drop).not.toHaveBeenCalled();
+    expect(staysInRound(1600)).toBe(false);
+    expect(drop).toHaveBeenCalledOnce();
+    q.done();
+  });
+
   it('asks again after the player plays on', () => {
     const shown = vi.fn();
     const q = question(shown);

@@ -557,12 +557,8 @@ button.hall-sign:active {
   font-size: var(--text-sm);
 }
 
-/* Large text: the switch takes a row of its own, and its names too, sooner than print over each
-   other (WCAG 1.4.4). A container query in `rem`, so text made larger on the page counts too; at
-   the usual size no phone's row is this narrow. */
 .hall-frame--phone .hall-frame__top {
   flex-wrap: wrap;
-  container-type: inline-size;
 }
 
 .hall-frame--phone .hall-switch {
@@ -752,16 +748,16 @@ button.hall-sign:active {
   white-space: normal;
 }
 
-@container (max-width: 18rem) {
-  .hall-frame--phone .hall-switch {
-    order: 1;
-    flex: 1 0 100%;
-    flex-wrap: wrap;
-  }
+/* Large text, and the narrowest phones (320 px at the usual size): the switch takes a row of its
+   own, and its names wrap, sooner than print over each other (WCAG 1.4.4). HallFrame measures it,
+   and puts the switch after the rank in the page too, so Tab follows what is seen. */
+.hall-frame--narrow .hall-switch {
+  flex: 1 0 100%;
+  flex-wrap: wrap;
+}
 
-  .hall-frame--phone .btn.hall-switch__tab {
-    white-space: normal;
-  }
+.hall-frame--narrow .btn.hall-switch__tab {
+  white-space: normal;
 }
 
 /* The way back and the rank on one row, the two rooms across the width under them. */

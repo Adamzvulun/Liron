@@ -184,7 +184,7 @@ test.describe('trials, lamps and the end of the road (#1005)', () => {
     ];
     expect(point(lit[0])).toEqual(stations.lamp2);
     expect(point(lit.at(-1))).toEqual(stations.lamp9);
-    const gate = sign(page, 'Face The Gatekeeper');
+    const gate = sign(page, 'Face the Gatekeeper');
     await expect(gate).toHaveAccessibleName(/Trial\s· Chapter\s1/);
     // The gate stands open: its picture was fetched.
     await expect
@@ -195,7 +195,7 @@ test.describe('trials, lamps and the end of the road (#1005)', () => {
       )
       .toBe(true);
     await tab(page, 'Lamp room').click();
-    await expect(sign(page, 'Face The Gatekeeper')).toHaveCount(0);
+    await expect(sign(page, 'Face the Gatekeeper')).toHaveCount(0);
     await tab(page, 'Ground floor').click();
     await gate.click();
     await expect(page.getByRole('heading', { name: 'The Gatekeeper' })).toBeVisible();

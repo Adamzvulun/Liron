@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, pastDoubleTap, test } from './fixtures.ts';
 import { lessonWord, signedIn } from './fake-supabase.ts';
+import { morseSeed } from '../../src/subjects/morse/road.ts';
 
 /*
  * A station with a round under way asks before the round is dropped (#1416, 59 and 98), in the
@@ -31,8 +32,10 @@ test('a Morse copy run under way: Back asks first, the run goes on, Back again l
   await wayBack(page, 'Tower hall').click();
   await expect(page.getByText(ASKS)).toBeVisible();
   await expect(listening).toBeVisible();
-  await key('M').click();
+  // Typed with the focus still on the way back, where a click leaves it: that is playing on too.
+  await page.keyboard.press('m');
   await expect(copied).toHaveText('KM');
+  await expect(page.getByText(ASKS)).toHaveCount(0);
 
   // Meant this time: once to be asked, again to leave.
   await pastDoubleTap(page);
@@ -44,6 +47,52 @@ test('a Morse copy run under way: Back asks first, the run goes on, Back again l
   await expect(rooms(page)).toBeVisible();
   await expect(listening).toHaveCount(0);
   await expect(page).toHaveURL(/\/signal-tower$/);
+
+  // A reload in mid-round shows the hall, as in a station with nothing under way.
+  await page.getByRole('button', { name: /^Lessons\b/ }).click();
+  await page.getByRole('button', { name: 'Begin' }).click();
+  await key('K').click();
+  await expect(copied).toHaveText('K');
+  await page.reload();
+  await expect(rooms(page)).toBeVisible();
+  await expect(wayBack(page, 'Tower hall')).toHaveCount(0);
+});
+
+test('a room visited from the journey: left or reloaded mid-round, the journey shows', async ({
+  page,
+}) => {
+  await signedIn(page, [], [], morseSeed(7) as object);
+  await page.goto('/signal-tower');
+  await page.locator('.hall-next__chapter').click();
+  await pastDoubleTap(page);
+  await page.getByRole('button', { name: /your journey/ }).click();
+  const journey = page.getByRole('heading', { level: 2, name: 'Your journey' });
+  const visit = page.locator('[data-step="lamp-fades"] button');
+  const play = async () => {
+    await pastDoubleTap(page);
+    await visit.click();
+    await page.getByRole('button', { name: 'Start round' }).click();
+    await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
+    const k = page.getByRole('button', { name: 'K', exact: true });
+    await k.click();
+    await pastDoubleTap(page);
+    await k.click();
+  };
+
+  await play();
+  await wayBack(page, 'Your journey').click();
+  await expect(page.getByText(ASKS)).toBeVisible();
+  await pastDoubleTap(page);
+  await wayBack(page, 'Your journey').click();
+  await expect(journey).toBeVisible();
+  // It stays there: one press, one step.
+  await page.waitForTimeout(500);
+  await expect(journey).toBeVisible();
+
+  await play();
+  await page.reload();
+  await expect(journey).toBeVisible();
+  await expect(page.getByText('Which letter?')).toHaveCount(0);
 });
 
 test('a round at the scribe’s table: the way back asks first, and a second press leaves', async ({

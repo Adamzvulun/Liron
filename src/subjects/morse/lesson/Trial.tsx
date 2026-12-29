@@ -1,3 +1,4 @@
+import { guardTap } from '../../../core/player/useDialogFocus.ts';
 import { Xp } from '../../../core/player/Xp.tsx';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
@@ -168,6 +169,8 @@ export function Trial({
           <Button
             onClick={() => {
               void player.unlock();
+              // The keys come under the finger: a double tap’s second types none.
+              guardTap();
               face();
             }}
           >
