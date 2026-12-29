@@ -4,19 +4,30 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { NextStep } from './NextStep.tsx';
 
-const page = vi.hoisted(() => ({ states: [] as unknown[], below: null as object | null }));
+const page = vi.hoisted(() => ({
+  states: [] as unknown[],
+  below: null as object | null,
+  holdTaps: vi.fn(),
+}));
+vi.mock('../player/useDialogFocus.ts', () => ({
+  DOUBLE_PRESS_MS: 400,
+  guardPage() {},
+  guardTap() {},
+  holdTaps: page.holdTaps,
+}));
 vi.mock('react', async (original) => ({
   ...(await original<typeof import('react')>()),
   useState: (first: unknown) => [page.states.length ? page.states.shift() : first, () => {}],
   useContext: () => ({ view: 'lesson', go() {}, again() {}, before: null }),
   useEffect: () => {},
+  useLayoutEffect: (run: () => void) => run(),
   useMemo: (make: () => unknown) => make(),
   useRef: (current: unknown) => ({ current }),
 }));
 vi.mock('react-dom', () => ({
   createPortal: (node: ReactNode) => <div data-below>{node}</div>,
 }));
-vi.mock('./useBelow.ts', () => ({ useBelow: () => page.below }));
+vi.mock('./useBelow.ts', () => ({ useBelow: () => page.below, endOf: () => null }));
 vi.mock('./replay.ts', () => ({ usePlayingAgain: () => null }));
 vi.mock('./roadHere.ts', () => ({ useAfresh: () => () => false, RoadHereContext: {} }));
 vi.mock('../player/ContractPaid.tsx', () => ({ ContractPaid: () => <p>paid</p> }));
@@ -30,7 +41,19 @@ const result = (below: boolean) => {
 const order = (html: string) =>
   ['First steps', 'Next: Drink', 'Next run'].sort((a, b) => html.indexOf(a) - html.indexOf(b));
 
-beforeEach(() => (page.states = []));
+beforeEach(() => {
+  page.states = [];
+  vi.restoreAllMocks();
+  page.holdTaps.mockClear();
+});
+
+/** The answer comes this long after the result, in its place or below. */
+const after = (ms: number, below = false) => {
+  vi.spyOn(performance, 'now')
+    .mockReturnValueOnce(1000)
+    .mockReturnValue(1000 + ms);
+  result(below);
+};
 
 it('in time: the finished step and “Next:” stand above the screen’s own button', () => {
   expect(order(result(false))).toEqual(['First steps', 'Next: Drink', 'Next run']);
@@ -40,4 +63,17 @@ it('late: they come below it, and “Next:” is wood beside a gold button', () 
   const html = result(true);
   expect(order(html)).toEqual(['Next run', 'First steps', 'Next: Drink']);
   expect(html).toContain('btn--plain road-next__go');
+});
+
+it('in its place after 400 ms, it moves the buttons: taps are held back', () => {
+  after(600);
+  expect(page.holdTaps).toHaveBeenCalled();
+});
+
+it.each([
+  ['with the result', 100, false],
+  ['below the buttons', 1500, true],
+])('%s, nothing is held back', (_, ms, below) => {
+  after(ms, below);
+  expect(page.holdTaps).not.toHaveBeenCalled();
 });

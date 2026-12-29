@@ -31,7 +31,7 @@ vi.mock('./questions.ts', async (original) => ({
   readQuestions: () => [],
 }));
 
-type Props = { children?: ReactNode; onNext?: () => void; autoFocus?: boolean };
+type Props = { children?: ReactNode; onNext?: () => void; autoFocus?: boolean; role?: string };
 function find(node: unknown, is: (p: Props) => boolean): Props[] {
   if (Array.isArray(node)) return node.flatMap((n) => find(n, is));
   const e = node as ReactElement<Props> | null;
@@ -54,6 +54,25 @@ describe('the last Meet card', () => {
     card?.onNext?.();
     expect(page.guardTap).toHaveBeenCalled();
     expect(page.guardPage).toHaveBeenCalledWith();
+  });
+});
+
+describe('the card “Next” turns to (the focus stays on “Next”)', () => {
+  const told = (index: number) => {
+    page.states = [parseProgress({ lesson: 1 }), [word], false, false, { kind: 'meet', index }];
+    const [status] = find(ScriptLesson({ api }), (p) => p.role === 'status');
+    return status;
+  };
+
+  it('is told to a screen reader', () => {
+    const status = told(1);
+    expect(renderToStaticMarkup(<>{status?.children}</>)).toContain('New card, 2 of 8');
+  });
+
+  it('has its place there, empty, from the first card', () => {
+    const status = told(0);
+    expect(status).toBeDefined();
+    expect(status?.children).toBeFalsy();
   });
 });
 

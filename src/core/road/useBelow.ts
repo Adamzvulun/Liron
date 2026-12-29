@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
 
-/** A result has stood this long: a finger may be on its way to a button. */
-export const STOOD_MS = 400;
+/**
+ * A result has stood this long: what comes now is late. About a second, so that an ordinary save’s
+ * answer on a phone still takes its place above the screen’s own button.
+ */
+export const STOOD_MS = 1000;
 
 /** The end of the result `mark` is in: below everything there is to press. */
 export function endOf(mark: Element) {

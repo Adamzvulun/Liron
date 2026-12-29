@@ -272,7 +272,7 @@ button.road__next:focus-visible {
 
 /* The Koch run's review stands under its score, with letters to tap: the contract's line has its
    place from the start, so it pushes none of them when it comes. */
-.lesson__card.lesson__score > p[role='status']:empty {
+.lesson__score.is-koch > p[role='status']:empty {
   position: static;
   width: auto;
   height: auto;

@@ -10,7 +10,7 @@ const MODAL = '[aria-modal="true"]';
  * A second Enter or Space this soon after a dialog opened or closed was meant for what opened or
  * closed it. A press swallowed for it starts the time again, so a mashed key takes a pause.
  */
-const DOUBLE_PRESS_MS = 400;
+export const DOUBLE_PRESS_MS = 400;
 let changedAt = -Infinity;
 /** The clock an event’s `timeStamp` is on. */
 const now = () => new Event('now').timeStamp;
@@ -47,6 +47,9 @@ if (typeof document !== 'undefined') {
 }
 /** The last click of a finger or mouse, and the one a dialog closed by. */
 type Tap = { at: number; x: number; y: number; again?: true };
+/** Until then no tap or click in `heldIn` presses anything (`holdTaps`). */
+let heldUntil = -Infinity;
+let heldIn: Element | null = null;
 let lastTap: Tap | null = null;
 let closedBy: Tap | null = null;
 /**
@@ -61,7 +64,10 @@ function tapped(e: MouseEvent) {
     if (e.type === 'click') lastTap = null;
     return;
   }
-  if (
+  if (e.timeStamp < heldUntil && (!heldIn || heldIn.contains(e.target as Node))) {
+    e.preventDefault();
+    e.stopPropagation();
+  } else if (
     closedBy &&
     e.timeStamp - closedBy.at < 500 &&
     Math.hypot(e.clientX - closedBy.x, e.clientY - closedBy.y) < 40
@@ -113,6 +119,15 @@ function pageUp(e: KeyboardEvent) {
   e.preventDefault();
   spaceHeldBack = false;
 }
+
+/**
+ * For what arrives by itself and moves the buttons in `within`: a tap or click there just after
+ * presses nothing.
+ */
+export const holdTaps = (within: Element | null = null) => {
+  heldIn = within;
+  heldUntil = now() + DOUBLE_PRESS_MS;
+};
 
 /** For what a tap closes or leaves that is no dialog, a card or a screen: the same, under it. */
 export const guardTap = () => {

@@ -2,7 +2,7 @@ import { afterAll, describe, expect, it, vi } from 'vitest';
 
 // The guard listens on the window from the moment it is loaded: a bare one will do.
 vi.stubGlobal('window', new EventTarget());
-const { guardTap } = await import('./useDialogFocus.ts');
+const { guardTap, holdTaps } = await import('./useDialogFocus.ts');
 afterAll(() => vi.unstubAllGlobals());
 
 /** A finger's click on a spot, and whether it may press anything; `at` is when, if it matters. */
@@ -55,4 +55,20 @@ describe('taps that go on after a dialog closed', () => {
     expect(press(30_300)).toBe(false);
     expect(press(30_850)).toBe(true);
   });
+});
+
+// A button that arrived by itself and moved the others (#1412).
+describe('taps held back', () => {
+  it('press nothing, anywhere, for 400 ms', () => {
+    const from = new Event('now').timeStamp;
+    holdTaps();
+    expect(tap(10, 10, from + 100)).toBe(false);
+    expect(tap(10, 10, from + 900)).toBe(true);
+  });
+});
+
+it('held back in one card only, what never moved is pressed', () => {
+  const from = new Event('now').timeStamp;
+  holdTaps({ contains: () => false } as unknown as Element);
+  expect(tap(10, 10, from + 100)).toBe(true);
 });

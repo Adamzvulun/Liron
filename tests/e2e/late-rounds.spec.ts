@@ -672,6 +672,8 @@ test('Morse trial: “Try again” behind another device opens the newest, and t
   await expect.poll(() => server.applied.length).toBe(1);
   expect(server.state(ADAM, 'morse')).toMatchObject({ runs: 9 });
 
+  // “Next:” may only now have pushed “Try again” along: a press at once is held back (#1412).
+  await page.waitForTimeout(500);
   await page.getByRole('button', { name: 'Try again', exact: true }).click();
   await openedAfresh(page);
   await miss();
@@ -709,8 +711,8 @@ test.describe('a result whose save is answered late, on a small phone', () => {
       await playLesson(page, () => page.goto('/caravanserai?open=lesson'));
       await expect(page.getByText('Session done')).toBeVisible();
       const before = await pressable(page);
-      // Late: the result has stood a moment, and a finger is on its way.
-      await pastDoubleTap(page);
+      // Late: more than a second after the result came up.
+      await page.waitForTimeout(1200);
       answer();
       await expect(page.locator('.road-next__go')).toBeVisible();
       await expect(paid).toBeVisible();
@@ -730,8 +732,8 @@ test.describe('a result whose save is answered late, on a small phone', () => {
       await page.keyboard.type('mmmmmmmmmmmmmmmm', { delay: 60 });
       await expect(page.locator('.lesson__cell.is-miss').first()).toBeVisible(SLOW);
       const before = await pressable(page);
-      // Late: the result has stood a moment, and a finger is on its way.
-      await pastDoubleTap(page);
+      // Late: more than a second after the result came up.
+      await page.waitForTimeout(1200);
       answer();
       await expect(paid).toBeVisible();
       expect(await pressable(page)).toEqual(expect.arrayContaining(before));
