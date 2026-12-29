@@ -1,6 +1,6 @@
 import { asOwner } from '../auth/accounts.ts';
 import type { Db } from '../auth/db.ts';
-import { trouble, waiting } from './noAnswer.ts';
+import { trouble, waiting, within } from './noAnswer.ts';
 
 /** What the /admin page shows: the tabs, the lost page, the code box, or the first-time setup. */
 export type Step =
@@ -104,10 +104,15 @@ export async function verifyCode(
 ): Promise<boolean | 'noAnswer'> {
   if (!/^\d{6}$/.test(code)) return false;
   try {
-    const { error } = await asOwner(() => client.auth.mfa.challengeAndVerify({ factorId, code }));
+    const { error } = await within(
+      asOwner(() => client.auth.mfa.challengeAndVerify({ factorId, code })),
+      waiting(),
+    );
     if (error) return unheard(error);
     // The code was right. If the refresh fails, adminStep re-checks and decides; it isn't a wrong code.
-    await client.auth.refreshSession();
+    await within(client.auth.refreshSession(), waiting()).catch((e: unknown) =>
+      console.warn('mfa: refresh', e),
+    );
     return true;
   } catch (e) {
     console.warn('mfa: verify', e);

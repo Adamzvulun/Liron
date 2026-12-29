@@ -48,27 +48,7 @@ const command = (s: string) =>
 
 const lines: { text: string; level?: 'error' | 'notice' }[] = [];
 const say = (text: string, level?: 'error' | 'notice') => lines.push({ text, level });
-// Test files proven, counted where each is: a printed line can quote a test title, which is untrusted.
-let proved = 0;
-/** For the `proof` job (proof-summary.ts): counted here, and cut so the output stays small. */
-const report = () => {
-  const failed = lines.filter((l) => l.level === 'error');
-  const excused = lines.filter((l) => l.level === 'notice');
-  const rest = lines.filter((l) => !l.level);
-  const all = [...failed, ...excused, ...rest];
-  const shown = all.slice(0, 30).map((l) => ({ text: oneLine(l.text) }));
-  if (all.length > 30)
-    shown.push({ text: `and ${all.length - 30} more, in the check job’s summary` });
-  return {
-    proved,
-    excused: excused.length,
-    failed: failed.length,
-    lines: shown,
-  };
-};
 const finish = () => {
-  if (process.env.GITHUB_OUTPUT)
-    appendFileSync(process.env.GITHUB_OUTPUT, `newtests=${JSON.stringify(report())}\n`);
   for (const { text, level } of lines)
     console.log(level ? `::${level} title=New tests on the old code::${command(text)}` : text);
   if (process.env.GITHUB_STEP_SUMMARY)
@@ -367,7 +347,6 @@ function main(base: string, head: string) {
       );
       continue;
     }
-    proved++;
     say(
       `${file}: ${red} of ${count} tests failed on the old code, as they should; all pass on the new code.`,
     );

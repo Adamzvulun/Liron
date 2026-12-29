@@ -54,6 +54,14 @@ describe('a placed player’s road', () => {
     expect(data.face?.(step('trial:2'))).toBeUndefined();
   });
 
+  it('a rank behind a skipped trial waits, names it, and says where it is', () => {
+    const at = arabicSeed(ARABIC_ROAD.findIndex((s) => s.id === 'rank-traveler')) as object;
+    const p = parseProgress({ ...at, placed: LESSON_COUNT + 1, guest: false, ranks: [] });
+    expect(arabicRoad(p, CTX).waiting?.line).toBe(
+      'Guest waits: Pass the Painted Sign. It’s in Your journey.',
+    );
+  });
+
   it('a passed skipped trial is no longer skipped, and the next has the button', () => {
     const p = { ...place(NEW_PROGRESS, LESSON_COUNT + 1), guest: true };
     const data = journey(p);

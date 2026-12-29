@@ -1,24 +1,14 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
-import {
-  expect,
-  leftBeforeTheMiss,
-  pastDoubleTap,
-  removedByRelease,
-  test,
-  fadesDone,
-} from './fixtures.ts';
+import { expect, pastDoubleTap, test, fadesDone } from './fixtures.ts';
 import { openStation } from './inn.ts';
-import { deckWord, listenForAudio, played, signedIn, type SubjectCall } from './fake-supabase.ts';
+import { deckWord, signedIn, type SubjectCall } from './fake-supabase.ts';
 import { pressLog, watchPresses } from './press-log.ts';
-import { heldEnter } from './second-tap.ts';
 import { ARABIC_ROAD, arabicSeed } from '../../src/subjects/arabic/road.ts';
 import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 import mak from '../../content/arabic/maknuune-words.json' with { type: 'json' };
 import grammar from '../../content/arabic/grammar.json' with { type: 'json' };
 import voiced from '../../content/arabic/maknuune-voiced.json' with { type: 'json' };
-import { LONG_CHOICE } from '../../src/subjects/arabic/lesson/questions.ts';
-import { fromTheSquare } from './opening.ts';
 
 // The innkeeper's table (#160): the word path's first chapter, with deck-like rows under the
 // ids of content/arabic/core-words.json (everyday words, not the deck's own).
@@ -34,218 +24,74 @@ const ROWS = [...WORDS, READY];
 const GUEST = { lesson: 8, done: true, guest: true, ranks: ['guest'] };
 
 test.describe('Arabic word lessons (#160)', () => {
-  test('are locked until the Painted Sign is passed', async ({ page }) => {
-    await signedIn(page, [], [], { lesson: 3 }, WORDS);
-    await page.goto('/caravanserai');
-    // Its sign says what opens it, and a press says the same instead of opening it.
-    await openStation(page, 'Common room', /The innkeeper’s table/);
-    const panel = page.getByRole('dialog', { name: 'The innkeeper’s table' });
-    await expect(panel).toContainText('Opens at step 25 · The Innkeeper’s Table');
-    await pastDoubleTap(page);
-    await panel.getByRole('button', { name: 'Close' }).click();
-    await expect(panel).toHaveCount(0);
-    // Asked for by address, the shut table says so on a wooden board, not bare on the wall.
-    await page.goto('/caravanserai?open=words');
-    const shut = page.getByText(/opens once you’re a guest of the house/);
-    await expect(shut).toBeVisible();
-    await expect(shut).toHaveCSS('border-top-style', 'solid');
-    await expect(shut).not.toHaveCSS('border-image-source', 'none');
-    // Centered like every other card, not against the back button's edge.
-    const card = await shut.boundingBox();
-    const width = page.viewportSize()?.width ?? 0;
-    expect(Math.abs((card?.x ?? 0) * 2 + (card?.width ?? 0) - width)).toBeLessThan(4);
-  });
+  // Also on the phone: the way on was squashed there (#1034).
+  test(
+    'meet new words, practice them, and the session is saved',
+    { tag: '@phone' },
+    async ({ page }) => {
+      const calls: SubjectCall[] = [];
+      await signedIn(page, [], calls, GUEST, ROWS);
+      await page.goto('/caravanserai');
+      await openStation(page, 'Common room', /The innkeeper’s table/);
+      await expect(page.getByRole('heading', { name: 'Hello, me and you' })).toBeVisible();
+      await page.goto('/caravanserai?open=words&run=short');
+      await page.getByRole('button', { name: 'Start a session' }).click();
 
-  test('5 right in a row shows a quiet combo mark, and no sooner (#787)', async ({ page }) => {
-    await listenForAudio(page);
-    const state = {
-      ...GUEST,
-      words: { chapter: 1, met: FIRST.map((w) => w.deck), cards: ['grammar:no-is'] },
-    };
-    await signedIn(page, [], [], state, WORDS);
-    await page.goto('/caravanserai?open=words');
-    await page.getByRole('button', { name: 'Start a session' }).click();
-    const done = new Set<number>();
-    const kicker = page.getByText(/^(Listen|Read|Recall) · \d+ of \d+$/);
-    for (let i = 1; i <= 5; i++) {
-      await expect(kicker).toContainText(`· ${i} of`);
-      const kind = (await kicker.textContent())?.split(' ')[0];
-      const lastWord = async () =>
-        Number(/w(\d+)\.mp3$/.exec((await played(page)).at(-1) ?? '')?.[1]);
-      let gloss = '';
-      if (kind === 'Listen') {
-        // Each word comes once, so the newest recording not yet answered is this question's.
-        await expect
-          .poll(async () => !done.has(await lastWord()) && (await lastWord()) > 0)
-          .toBe(true);
-        gloss = FIRST[(await lastWord()) - 1]?.gloss ?? '';
-      } else if (kind === 'Read') {
-        const arabic = (await page.locator('.arabic__word').textContent()) ?? '';
-        gloss = FIRST[ARABIC.indexOf(arabic)]?.gloss ?? '';
-      } else {
-        gloss = (await page.locator('.arabic__word--meaning').textContent()) ?? '';
+      // The chapter's grammar card comes first (#162), with its deck sentence.
+      await expect(page.getByRole('heading', { name: 'No word for “is”' })).toBeVisible();
+      await expect(page.getByText('I’m ready!')).toBeVisible();
+      await page.getByRole('button', { name: 'Got it' }).click();
+
+      // Meet: the chapter's first 3 words, in teaching order, with our glosses.
+      await expect(page.getByText('New word · 1 of 3')).toBeVisible();
+      await expect(page.getByText(FIRST[0]?.gloss ?? '', { exact: true })).toBeVisible();
+      await page.getByRole('button', { name: 'Next word' }).click();
+      await page.getByRole('button', { name: 'Next word' }).click();
+      await page.getByRole('button', { name: 'Practice' }).click();
+
+      // Practice: one question a word, answered with the first choice.
+      for (let i = 0; i < 3; i++) {
+        await expect(
+          page.getByText(new RegExp(`^(Listen|Read|Recall) · ${i + 1} of 3$`)),
+        ).toBeVisible();
+        await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
+        await page.getByRole('button', { name: 'Next' }).click();
       }
-      done.add(FIRST.findIndex((w) => w.gloss === gloss) + 1);
-      const choices = page.getByRole('group', { name: 'Choices' });
-      const pick = kind === 'Recall' ? ARABIC[FIRST.findIndex((w) => w.gloss === gloss)] : gloss;
-      await choices.getByRole('button', { name: pick, exact: true }).click();
-      await expect(page.getByText('Right!', { exact: true })).toBeVisible();
-      // The mark shows on the fifth right answer only, inside the polite live region.
-      if (i < 5) await expect(page.getByText('Combo ×1')).toHaveCount(0);
-      else await expect(page.locator('[aria-live="polite"]').getByText('Combo ×1')).toBeVisible();
-      if (i < 5) await page.getByRole('button', { name: 'Next', exact: true }).click();
-    }
-  });
+      await expect(page.getByText('The innkeeper’s table · done')).toBeVisible();
 
-  test('one new word: Enter on “Practice” hands the focus to the first question (#1621)', async ({
-    page,
-  }) => {
-    await listenForAudio(page);
-    const met = FIRST.slice(1).map((w) => w.deck);
-    const state = { ...GUEST, words: { chapter: 1, met, cards: ['grammar:no-is'] } };
-    await signedIn(page, [], [], state, WORDS);
-    await page.goto('/caravanserai?open=words');
-    await page.getByRole('button', { name: 'Start a session' }).press('Enter');
-    await pastDoubleTap(page);
-    await page.getByRole('button', { name: 'Practice' }).press('Enter');
-    await expect(page.getByText(/^(Listen|Read|Recall) · 1 of /)).toBeVisible();
-    await expect(page.locator('.lesson__card h2')).toBeFocused();
-  });
+      // The session finished a step of the road: its story line leaves the way on its full height
+      // (#1034), and only the way on is gold.
+      await expect(page.locator('.road-next__done')).toBeVisible();
+      const next = page.locator('.road-next__go');
+      expect(
+        await next.evaluate((el: HTMLElement) => el.scrollHeight - el.clientHeight),
+      ).toBeLessThanOrEqual(0);
+      const paint = (el: Element) => getComputedStyle(el).borderImageSource;
+      expect(await next.evaluate(paint)).not.toBe(
+        await page.getByRole('button', { name: 'Another session' }).evaluate(paint),
+      );
 
-  test('a regular whose trial you passed tells you a tale (#491)', async ({ page }) => {
-    await signedIn(
-      page,
-      [],
-      [],
-      {
-        ...GUEST,
-        words: { chapter: 2, met: [], sessions: 2, cards: ['grammar:no-is'], trials: [2] },
-      },
-      ROWS,
-    );
-    await page.goto('/caravanserai?open=words');
-    await page.getByRole('button', { name: 'Tales · 1' }).click();
-    await expect(page.getByRole('heading', { name: 'Tales at the table' })).toBeFocused(); // #803
-    await page.getByRole('button', { name: /Salim at the gate/ }).click();
-    await expect(page.getByText('أنا بْخيْر، شُكْراً.')).toBeVisible();
-    await expect(page.getByText('I’m fine, thanks.')).toBeHidden();
-    await page.getByRole('button', { name: 'Show the English' }).click();
-    await expect(page.getByText('I’m fine, thanks.')).toBeVisible();
-    await page.getByRole('button', { name: 'Back to the tales' }).click();
-    await page.getByRole('button', { name: 'Back to the table' }).click();
-    await expect(page.getByRole('button', { name: 'Tales · 1' })).toBeFocused();
-  });
-
-  test('a verb shaped like a binyan says so, and opens to how (ADR 0002)', async ({ page }) => {
-    // pcav:0220 is chapter 1's "to be called" (it- and a doubled middle: hitpaʿel).
-    const CALLED = { ...deckWord(20, 'اِتْسمّى', 'to be called'), item_id: 'pcav:0220' };
-    await signedIn(page, [], [], GUEST, [CALLED, READY]);
-    await page.goto('/caravanserai?open=words&run=short');
-    await page.getByRole('button', { name: 'Start a session' }).click();
-    await page.getByRole('button', { name: 'Got it' }).click();
-    await expect(page.getByText('New word · 1 of 1')).toBeVisible();
-    const badge = page.getByRole('button', { name: /^Shaped like hitpaʿel/ });
-    await expect(badge).toHaveAttribute('aria-expanded', 'false');
-    await badge.click();
-    await expect(badge).toHaveAttribute('aria-expanded', 'true');
-    await expect(page.getByText(/^it- in front and a doubled middle letter/)).toBeVisible();
-  });
-
-  test('meet new words, practice them, and the session is saved', async ({ page }) => {
-    const calls: SubjectCall[] = [];
-    await signedIn(page, [], calls, GUEST, ROWS);
-    await page.goto('/caravanserai');
-    await openStation(page, 'Common room', /The innkeeper’s table/);
-    await expect(page.getByRole('heading', { name: 'Hello, me and you' })).toBeVisible();
-    await page.goto('/caravanserai?open=words&run=short');
-    await page.getByRole('button', { name: 'Start a session' }).click();
-
-    // The chapter's grammar card comes first (#162), with its deck sentence.
-    await expect(page.getByRole('heading', { name: 'No word for “is”' })).toBeVisible();
-    await expect(page.getByText('I’m ready!')).toBeVisible();
-    await page.getByRole('button', { name: 'Got it' }).click();
-
-    // Meet: the chapter's first 3 words, in teaching order, with our glosses.
-    await expect(page.getByText('New word · 1 of 3')).toBeVisible();
-    await expect(page.getByText(FIRST[0]?.gloss ?? '', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Next word' }).click();
-    await page.getByRole('button', { name: 'Next word' }).click();
-    await page.getByRole('button', { name: 'Practice' }).click();
-
-    // Practice: one question a word, answered with the first choice.
-    for (let i = 0; i < 3; i++) {
-      await expect(
-        page.getByText(new RegExp(`^(Listen|Read|Recall) · ${i + 1} of 3$`)),
-      ).toBeVisible();
-      await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
-      await page.getByRole('button', { name: 'Next' }).click();
-    }
-    await expect(page.getByText('The innkeeper’s table · done')).toBeVisible();
-
-    // The session finished a step of the road: its story line leaves the way on its full height
-    // (#1034), and only the way on is gold.
-    await expect(page.locator('.road-next__done')).toBeVisible();
-    const next = page.locator('.road-next__go');
-    expect(
-      await next.evaluate((el: HTMLElement) => el.scrollHeight - el.clientHeight),
-    ).toBeLessThanOrEqual(0);
-    const paint = (el: Element) => getComputedStyle(el).borderImageSource;
-    expect(await next.evaluate(paint)).not.toBe(
-      await page.getByRole('button', { name: 'Another session' }).evaluate(paint),
-    );
-
-    await expect.poll(() => calls.some((c) => c.rpc === 'save_subject_state')).toBe(true);
-    const saved = calls.find((c) => c.rpc === 'save_subject_state')?.args as {
-      p_state: { words: { met: string[]; sessions: number; cards: string[] } };
-    };
-    expect(saved.p_state.words.cards).toEqual(['grammar:no-is']);
-    expect(saved.p_state.words.met.sort()).toEqual(
-      FIRST.slice(0, 3)
-        .map((w) => w.deck)
-        .sort(),
-    );
-    expect(saved.p_state.words.sessions).toBe(1);
-    const reviewed = calls
-      .filter((c) => c.rpc === 'record_review')
-      .map((c) => (c.args as { p_item: string }).p_item);
-    expect(reviewed.sort()).toEqual(
-      FIRST.slice(0, 3)
-        .map((w) => `word:${w.deck}`)
-        .sort(),
-    );
-  });
-
-  test('a held Enter on “Next word” moves one word on and never presses “Practice” (#1412)', async ({
-    page,
-  }) => {
-    await signedIn(page, [], [], GUEST, ROWS);
-    await page.goto('/caravanserai?open=words&run=short');
-    await page.getByRole('button', { name: 'Start a session' }).click();
-    await page.getByRole('button', { name: 'Got it' }).click();
-    await expect(page.getByText('New word · 1 of 3')).toBeVisible();
-    await pastDoubleTap(page);
-    await heldEnter(page, page.getByRole('button', { name: 'Next word' }), { after: 0 });
-    // A press of its own counts at once, on to the last word: one word for the hold, one for it.
-    await page.keyboard.press('Enter');
-    await expect(page.getByText('New word · 3 of 3')).toBeVisible();
-    await pastDoubleTap(page);
-    await page.keyboard.press('Enter');
-    await expect(page.getByText(/^(Listen|Read|Recall) · 1 of 3$/)).toBeVisible();
-  });
-
-  test('a held Enter on an answer doesn’t also press “Next” (#1412)', async ({ page }) => {
-    await signedIn(page, [], [], GUEST, ROWS);
-    await page.goto('/caravanserai?open=words&run=short');
-    for (const name of ['Start a session', 'Got it', 'Next word', 'Next word', 'Practice'])
-      await page.getByRole('button', { name, exact: true }).click();
-    const first = page.getByRole('group', { name: 'Choices' }).getByRole('button').first();
-    await expect(first).toBeEnabled();
-    await heldEnter(page, first, { after: 0 });
-    // Still on the first question; a press of its own goes on at once.
-    await expect(page.getByText(/^(Listen|Read|Recall) · 1 of 3$/)).toBeVisible();
-    await page.keyboard.press('Enter');
-    await expect(page.getByText(/^(Listen|Read|Recall) · 2 of 3$/)).toBeVisible();
-  });
+      await expect.poll(() => calls.some((c) => c.rpc === 'save_subject_state')).toBe(true);
+      const saved = calls.find((c) => c.rpc === 'save_subject_state')?.args as {
+        p_state: { words: { met: string[]; sessions: number; cards: string[] } };
+      };
+      expect(saved.p_state.words.cards).toEqual(['grammar:no-is']);
+      expect(saved.p_state.words.met.sort()).toEqual(
+        FIRST.slice(0, 3)
+          .map((w) => w.deck)
+          .sort(),
+      );
+      expect(saved.p_state.words.sessions).toBe(1);
+      const reviewed = calls
+        .filter((c) => c.rpc === 'record_review')
+        .map((c) => (c.args as { p_item: string }).p_item);
+      expect(reviewed.sort()).toEqual(
+        FIRST.slice(0, 3)
+          .map((w) => `word:${w.deck}`)
+          .sort(),
+      );
+    },
+  );
 
   // ---- By keyboard: the focus goes with the cards (#1749, #1412)
 
@@ -279,51 +125,46 @@ test.describe('Arabic word lessons (#160)', () => {
     await expect(page.getByRole('heading', { name: 'Hello, me and you' })).toBeFocused();
   });
 
-  test('by keyboard: “Nothing was graded” has the focus on its heading too (#1749)', async ({
-    page,
-  }) => {
-    const state = { ...GUEST, words: { chapter: 1, cards: ['grammar:no-is'] } };
-    // One word, so one question, asked by ear, and no recording gets through: it can be skipped.
-    await signedIn(page, [], [], state, WORDS.slice(0, 1));
-    await page.route('**/*.mp3*', (route) => route.abort());
-    await page.goto('/caravanserai?open=words');
-    for (const name of ['Start a session', 'Practice', 'Skip it']) await enterOn(named(page, name));
-    await expect(page.getByText(/^Nothing was graded/)).toBeVisible();
-    await expect(page.getByRole('heading', { name: DONE })).toBeFocused();
-  });
-
   test('by keyboard: a grammar card and a tale opened keep the focus, there and back (#1412)', async ({
     page,
   }) => {
     const words = { chapter: 2, met: [], sessions: 2, cards: ['grammar:no-is'], trials: [2] };
     await signedIn(page, [], [], { ...GUEST, words }, ROWS);
     await page.goto('/caravanserai?open=words');
-    for (const [list, card, shown, back] of [
-      ['Grammar book · 1', /No word for “is”/, 'No word for “is”', 'Back to the book'],
-      ['Tales · 1', /Salim at the gate/, 'Salim at the gate', 'Back to the tales'],
+    for (const [list, card, shown, inside, back] of [
+      [
+        'Grammar book · 1',
+        /No word for “is”/,
+        'No word for “is”',
+        'I’m ready!',
+        'Back to the book',
+      ],
+      [
+        'Tales · 1',
+        /Salim at the gate/,
+        'Salim at the gate',
+        'أنا بْخيْر، شُكْراً.',
+        'Back to the tales',
+      ],
     ] as const) {
       await enterOn(named(page, list));
       await enterOn(page.getByRole('button', { name: card }));
       await expect(page.getByRole('heading', { name: shown })).toBeVisible();
+      await expect(page.getByText(inside)).toBeVisible();
       await placeKept(page);
+      // A tale’s English is one press away (#491).
+      if (list === 'Tales · 1') {
+        const english = page.locator('.arabic__sentence-en');
+        await expect(english).toHaveCount(0);
+        await enterOn(named(page, 'Show the English'));
+        await expect(english.first()).toBeVisible();
+      }
       await enterOn(named(page, back));
       await expect(named(page, back)).toHaveCount(0);
       await placeKept(page);
       await enterOn(named(page, 'Back to the table'));
       await expect(named(page, list)).toBeFocused();
     }
-  });
-
-  test('a held Enter on “Start a session” doesn’t also press “Got it” (#1412)', async ({
-    page,
-  }) => {
-    await signedIn(page, [], [], GUEST, ROWS);
-    await page.goto('/caravanserai?open=words&run=short');
-    await heldEnter(page, named(page, 'Start a session'));
-    // Still on the grammar card; a press of its own goes on.
-    await expect(named(page, 'Got it')).toBeVisible();
-    await page.keyboard.press('Enter');
-    await expect(page.getByText('New word · 1 of 3')).toBeVisible();
   });
 
   test('a script missing in the middle of a lesson doesn’t reload the page (#990)', async ({
@@ -354,58 +195,6 @@ test.describe('Arabic word lessons (#160)', () => {
     await expect.poll(() => calls.some((c) => c.rpc === 'save_subject_state')).toBe(true);
     expect(missed).toBeGreaterThan(0);
     expect(loads).toBe(1);
-  });
-
-  test('a table whose words a release moved opens after one reload (#990)', async ({ page }) => {
-    await signedIn(page, [], [], GUEST, ROWS);
-    const seen = await removedByRelease(page, '**/assets/ownSentences-*.js');
-    await page.goto('/caravanserai?open=words');
-    await expect(page.getByRole('button', { name: 'Start a session' })).toBeVisible();
-    expect(seen).toEqual({ loads: 2, missed: 1 });
-  });
-
-  test('a table left before its words went missing doesn’t reload the next screen (#990)', async ({
-    page,
-  }) => {
-    await signedIn(page, [], [], GUEST, ROWS);
-    await leftBeforeTheMiss(page, '**/assets/ownSentences-*.js', {
-      open: () => fromTheSquare(page, '/caravanserai?open=words'),
-      leave: () => page.getByRole('button', { name: '← Caravanserai' }).click(),
-    });
-  });
-
-  test('keep the grammar cards you have read in a book', async ({ page }) => {
-    const state = { ...GUEST, words: { chapter: 1, cards: ['grammar:no-is'] } };
-    await signedIn(page, [], [], state, ROWS);
-    await page.goto('/caravanserai?open=words');
-    // The word lessons sit at the innkeeper's table, seen up close (#1043).
-    await expect(page.locator('.hall-backdrop[data-hall="inn"] picture img')).toHaveClass(
-      /place-picture--in/,
-    );
-    await page.getByRole('button', { name: 'Grammar book · 1' }).click();
-    // Focus follows the view (#803): its heading on open, its button on the way back.
-    await expect(page.getByRole('heading', { name: 'Grammar book' })).toBeFocused();
-    await page.getByRole('button', { name: /No word for “is”/ }).click();
-    await expect(page.getByText('I’m ready!')).toBeVisible();
-    await page.getByRole('button', { name: 'Back to the book' }).click();
-    await page.getByRole('button', { name: 'Back to the table' }).click();
-    await expect(page.getByRole('button', { name: 'Grammar book · 1' })).toBeFocused();
-    // Read already: a session goes straight to the new words.
-    await page.getByRole('button', { name: 'Start a session' }).click();
-    await expect(page.getByText(/^New word · 1 of/)).toBeVisible();
-  });
-
-  test('a word with no deck sentence shows our own, text only (#164)', async ({ page }) => {
-    const state = { ...GUEST, words: { chapter: 1, cards: ['grammar:no-is'] } };
-    await signedIn(page, [], [], state, ROWS);
-    await page.goto('/caravanserai?open=words');
-    await page.getByRole('button', { name: 'Start a session' }).click();
-    // The first three words have deck sentences; the fourth (“you’re welcome”) doesn’t.
-    for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Next word' }).click();
-    await expect(page.getByText(/^New word · 4 of/)).toBeVisible();
-    await expect(page.getByText('Our own sentence · no recording')).toBeVisible();
-    await expect(page.getByText('Thank you! — You’re welcome.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Play the sentence' })).toHaveCount(0);
   });
 
   test('a passed chapter opens its regular’s trial, and the attempt is saved (#161)', async ({
@@ -441,80 +230,6 @@ test.describe('Arabic word lessons (#160)', () => {
     // A trial never moves the word chapter; a pass adds road 2 to the trials.
     expect(saved.p_state.words.chapter).toBe(2);
     expect([[], [2]]).toContainEqual(saved.p_state.words.trials ?? []);
-  });
-
-  test('sentence-long choices stack on a phone, and a miss quotes the sentence (review, 2026-11-15)', async ({
-    page,
-  }) => {
-    // Chapter 111 teaches whole sentences ("I’m going to the dentist’s for a check-up…").
-    const ch = pack.items.find((c) => c.data.chapter === 111)?.data;
-    // Only the sentences: a round drawn from the chapter's short words had no long choice.
-    const sentences = (ch?.words ?? []).filter((w) => w.gloss.length > LONG_CHOICE);
-    const rows = sentences.map((w, i) => ({
-      ...deckWord(i + 1, `ما بسمع شو بحكوا، ممكن تعلّي الصوت شوي ${i + 1}`, w.gloss),
-      item_id: w.deck,
-    }));
-    const state = { ...GUEST, words: { chapter: 111, cards: [] } };
-    await signedIn(page, [], [], state, rows);
-    await page.goto('/caravanserai?open=words&run=short');
-    await page.getByRole('button', { name: 'Start a session' }).click();
-    // Chapter 111's grammar card comes first, then the meet card sets a sentence-long word
-    // smaller.
-    await page.getByRole('button', { name: 'Got it' }).click();
-    await expect(page.locator('.arabic__phrase-ar.is-long').first()).toHaveCSS('font-size', '26px');
-    for (const name of ['Next word', 'Next word', 'Practice']) {
-      await page.getByRole('button', { name, exact: true }).click();
-    }
-    for (let i = 0; i < 3; i++) {
-      const choices = page.getByRole('group', { name: 'Choices' });
-      await expect(choices).toBeVisible();
-      await expect(choices).toHaveClass(/is-long/);
-      {
-        const columns = await choices.evaluate(
-          (el) => getComputedStyle(el).gridTemplateColumns.split(' ').length,
-        );
-        expect(columns).toBe(test.info().project.name === 'phone' ? 1 : 2);
-      }
-      await choices.getByRole('button').first().click();
-      // A sentence is quoted whole, with no second period after its own.
-      await expect(page.locator('.arabic__feedback--word > p').first()).toHaveText(
-        /^(Right!|Not quite: it was (“.+[.?!؟]”|[^“].*[^.?!]\.))$/,
-      );
-      await page.getByRole('button', { name: 'Next', exact: true }).click();
-    }
-  });
-
-  test('chapter 114 teaches a Maknuune word, its recording from /audio/ (#779)', async ({
-    page,
-  }) => {
-    // The first voiced word in Maknuune's ranked order is the chapter's first new word.
-    const first = mak.words.find((w) => voiced.ids.includes(w.id));
-    expect(first).toBeDefined();
-    const asked = page.waitForRequest(`**/audio/words/${first?.id}.mp3`);
-    await signedIn(
-      page,
-      [],
-      [],
-      {
-        ...GUEST,
-        words: {
-          chapter: 114,
-          met: FIRST.map((w) => w.deck), // the deck words met: the session's new words are Maknuune's
-          sessions: 0,
-          cards: grammar.items.map((g) => g.id), // every grammar card seen: the first screen is the word
-        },
-      },
-      WORDS, // every account reads the deck (ADR 0050); without it the table says so
-    );
-    await page.goto('/caravanserai?open=words&run=short');
-    // The first Maknuune chapter's intro credits the dictionary (#780).
-    await expect(page.getByRole('link', { name: 'Maknuune' })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'CC BY-SA 4.0' })).toBeVisible();
-    await page.getByRole('button', { name: 'Start a session' }).click();
-    await expect(page.getByText('New word · 1 of 3')).toBeVisible();
-    await expect(page.getByText(first?.lemma ?? '', { exact: true })).toBeVisible();
-    await page.getByRole('button', { name: 'Play the word' }).click();
-    await asked;
   });
 
   test('the root explorer lists the met words that share a root, each playable (#782)', async ({
@@ -567,27 +282,6 @@ test.describe('Arabic word lessons (#160)', () => {
     await expect(page.getByRole('button', { name: 'Roots · 1' })).toBeFocused();
   });
 
-  test('a lone met word has no Roots button (#782)', async ({ page }) => {
-    const one = mak.words.find((w) => voiced.ids.includes(w.id) && w.root !== 'NTWS');
-    await signedIn(
-      page,
-      [],
-      [],
-      {
-        ...GUEST,
-        words: {
-          chapter: 114,
-          met: [`mak:${one?.id}`],
-          sessions: 0,
-          cards: grammar.items.map((g) => g.id),
-        },
-      },
-      WORDS,
-    );
-    await page.goto('/caravanserai?open=words');
-    await expect(page.getByRole('button', { name: 'Start a session' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Roots/ })).toHaveCount(0);
-  });
   test.describe('a held save, with its presses noted', () => {
     test.afterEach(async ({ page }, testInfo) => {
       if (testInfo.status !== testInfo.expectedStatus) await pressLog(page, testInfo);

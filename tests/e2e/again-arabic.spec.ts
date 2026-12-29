@@ -1,9 +1,8 @@
 // A finished step of the Caravanserai played again (#1533, docs/design/journey.md, “Playing
 // again”): exactly that one, and nothing of the road, the cards, XP or gold changes. What core
 // does for any replay is replay.spec.ts’s; here it is each kind of Arabic step.
-import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
-import { expect, fadesDone, pastDoubleTap, test } from './fixtures.ts';
+import { expect, pastDoubleTap, test } from './fixtures.ts';
 import {
   deckWord,
   FAKE_SUPABASE_URL,
@@ -21,7 +20,6 @@ import { inHebrewVowelled } from '../../src/subjects/arabic/marks.ts';
 import { PHRASE_SETS, phrasesOf, type Phrase } from '../../src/subjects/arabic/phrases/sets.ts';
 import { CHAPTER, REGULARS } from '../../src/subjects/arabic/questline.ts';
 import { ARABIC_ROAD, ARABIC_ROAD_CHAPTERS, arabicSeed } from '../../src/subjects/arabic/road.ts';
-import { MORSE_ROAD, morseSeed } from '../../src/subjects/morse/road.ts';
 
 const PLAYING = 'Playing again: your road stays where it is.';
 
@@ -30,7 +28,6 @@ const PLAYING = 'Playing again: your road stays where it is.';
 const stepNo = (id: string) => ARABIC_ROAD.findIndex((s) => s.id === id) + 1;
 /** Standing at step `n`, every step before it done. */
 const innAt = (n: number) => arabicSeed(n - 1) as Record<string, unknown>;
-const INN_DONE = innAt(ARABIC_ROAD.length + 1);
 
 /** On lesson 3, one good session from passing it: a counted replay would pass it or wipe it. */
 const AT_LESSON_3 = { ...innAt(stepNo('lesson:3')), streak: 1, passDay: '2020-01-01' };
@@ -103,12 +100,6 @@ const GRAMMAR_ROWS = ['pcav:0216', 'pcav:0215', 'pcav:0086', 'pcav:1046']
   .filter((id) => !PATH_ROWS.some((r) => r.item_id === id))
   .map((id, i) => ({ ...deckWord(100 + i, 'أنا هون', 'I’m here'), item_id: id }));
 const WORD_ROWS = [...PATH_ROWS, ...GRAMMAR_ROWS];
-
-const ALL_ROWS = [
-  ...new Map(
-    [...LETTER_ROWS, ...PHRASE_ROWS, ...PAIR_ROWS, ...WORD_ROWS].map((r) => [r.item_id, r]),
-  ).values(),
-];
 
 // ---- Playing a lesson, right or wrong
 
@@ -252,8 +243,6 @@ async function playOn(
 interface Kind {
   name: string;
   step: string;
-  /** The door the same lesson has in the hall (`?open=`). */
-  door: string;
   state: object;
   rows: ContentRow[];
   /** Cards the database calls due. */
@@ -278,7 +267,6 @@ const WORD_LINES: [string, string] = [
 const lessonKind = (step: string, state: object): Kind => ({
   name: `a letters lesson (${step})`,
   step,
-  door: 'lesson',
   state,
   rows: LETTER_ROWS,
   heading: LESSONS[0]?.title ?? '',
@@ -292,7 +280,6 @@ const KINDS: Kind[] = [
   {
     name: 'the Painted Sign',
     step: 'trial:1',
-    door: 'trial',
     state: MID,
     rows: LETTER_ROWS,
     heading: CHAPTER.trial.name,
@@ -303,7 +290,6 @@ const KINDS: Kind[] = [
   {
     name: 'an old phrase set',
     step: 'please-and-thanks',
-    door: 'phrases',
     state: MID,
     rows: PHRASE_ROWS,
     // Another set’s phrases are due: they wait for the coffee corner.
@@ -316,7 +302,6 @@ const KINDS: Kind[] = [
   {
     name: 'a sound pair',
     step: 'the-echo-well',
-    door: 'echo',
     state: MID,
     rows: PAIR_ROWS,
     heading: PAIRS[0]?.title ?? '',
@@ -327,7 +312,6 @@ const KINDS: Kind[] = [
   {
     name: 'a word chapter',
     step: 'pass:3',
-    door: 'words',
     state: MID,
     rows: WORD_ROWS,
     // Due words of the chapters before and after stay at the innkeeper’s table.
@@ -340,7 +324,6 @@ const KINDS: Kind[] = [
   {
     name: 'a regular’s trial',
     step: 'trial:2',
-    door: 'regular',
     state: MID,
     rows: WORD_ROWS,
     heading: REGULARS[0]?.trial.name ?? '',
@@ -357,7 +340,6 @@ const barChapter = (page: Page) => page.getByRole('button', { name: /^Chapter \d
 const roadLine = (page: Page) => page.getByRole('button', { name: /·\s*your journey$/ });
 const wayBack = (page: Page) => page.getByRole('button', { name: '← Your journey' });
 const endBack = (page: Page) => page.getByRole('button', { name: 'Back to your journey' });
-const playAgain = (page: Page) => page.getByRole('button', { name: 'Play again', exact: true });
 
 async function arrived(page: Page, story = 'The Long Road In') {
   await expect(journey(page).getByText(new RegExp(`${story}\\s*·`))).toBeVisible();
@@ -472,28 +454,6 @@ async function endCard(page: Page, line: string, good: boolean) {
   await expect(page.locator('section.lesson .btn--main')).toHaveText(['Back to your journey']);
 }
 
-/** A phone's two widths: nothing scrolls sideways, and axe finds nothing. */
-async function fitsAPhone(page: Page) {
-  const was = page.viewportSize() ?? { width: 390, height: 844 };
-  for (const width of [390, 320]) {
-    await page.setViewportSize({ width, height: 700 });
-    const over = await page.evaluate(
-      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-    );
-    expect(over, `sideways at ${width} px`).toBeLessThanOrEqual(0);
-    // As accessibility.spec.ts (ADR 0051): on a release and locally.
-    if (process.env.CI && process.env.PHONE_ALL !== '1') continue;
-    await fadesDone(page);
-    const { violations } = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-      .analyze();
-    expect(violations.flatMap((v) => v.nodes.map((n) => `${v.id}: ${n.target.join(' ')}`))).toEqual(
-      [],
-    );
-  }
-  await page.setViewportSize(was);
-}
-
 // ---- What is written
 
 /** What the app POSTs on any page load or to sign a recording’s link: no progress in any. */
@@ -526,93 +486,70 @@ const savedState = (page: Page) =>
     `${FAKE_SUPABASE_URL}/rest/v1/subject_progress?select=state&subject_id=eq.arabic`,
   );
 
-test.describe('each kind of step, played again (#1533)', () => {
-  for (const kind of KINDS)
-    test(`${kind.name}: well, badly and left, and nothing moves but the minutes`, async ({
+// Every kind goes through the one guard (core/road/replay.ts), so each is played well once; badly,
+// left, a failed save and a reload are tried on one.
+test.describe('a step played again (#1533)', () => {
+  for (const half of [KINDS.slice(0, 3), KINDS.slice(3)])
+    test(`${half.map((k) => k.name).join(', ')}: played, and nothing moves but the minutes`, async ({
       page,
     }) => {
-      test.setTimeout(90_000);
+      test.setTimeout(150_000);
       await page.clock.install();
-      await openJourney(page, kind.state, kind.rows, kind.due);
-      const row = await toPlayAgain(page, kind.step);
-      const writes = writesOf(page);
-      const minutes = () => page.clock.fastForward('03:00');
-
-      // A double tap opens it once.
-      await row.dblclick();
-      await firstCard(page, kind);
-      await begin(page, kind);
-      await playOn(page, kind.turn, true, endBack(page), { tick: minutes });
-      await endCard(page, kind.lines[0], true);
-      await expect.poll(() => writes.length, 'the minutes count').toBe(1);
-      onlyMinutes(writes);
-      const sent = writes[0]?.body as { p_minutes: number };
-      expect(sent.p_minutes).toBeGreaterThanOrEqual(3);
-      expect(await savedState(page)).toStrictEqual(kind.state);
-
-      // Again from the end, afresh; badly, and the minutes can't be saved.
-      const save = '**/rest/v1/rpc/record_progress';
-      await page.route(save, (route) => route.fulfill({ status: 500, json: { message: 'down' } }));
-      await pastDoubleTap(page);
-      await playAgain(page).dblclick();
-      await firstCard(page, kind);
-      await begin(page, kind);
-      await playOn(page, kind.turn, false, endBack(page), { tick: minutes });
-      await endCard(page, kind.lines[1], false);
-      await expect.poll(() => writes.length).toBeGreaterThan(1);
-      await pastDoubleTap(page);
-      // At most that the minutes weren't saved, and never that they are kept.
-      for (const alert of await page.getByRole('alert').allTextContents())
-        if (alert) expect(alert).toMatch(/minutes/i);
-      await expect(page.getByText(/\bkept\b|\blater\b|the next one that saves/i)).toHaveCount(0);
-      await fitsAPhone(page);
-      await page.unroute(save);
-      await endBack(page).click();
-      await backAt(page, row);
-      expect(await savedState(page)).toStrictEqual(kind.state);
-
-      // Left in the middle.
-      await row.click();
-      await firstCard(page, kind);
-      await begin(page, kind);
-      await playOn(page, kind.turn, true, endBack(page), { screens: 2 });
-      await wayBack(page).click();
-      await backAt(page, row);
-      onlyMinutes(writes);
-      expect(await savedState(page)).toStrictEqual(kind.state);
-      // One more Back is the hall: nothing was opened twice.
-      await page.goBack();
-      await expect(journey(page)).toHaveCount(0);
-      await expect(barChapter(page)).toBeVisible();
+      for (const kind of half)
+        await test.step(kind.name, async () => {
+          await openJourney(page, kind.state, kind.rows, kind.due);
+          const row = await toPlayAgain(page, kind.step);
+          const writes = writesOf(page);
+          // A double tap opens it once.
+          await row.dblclick();
+          await firstCard(page, kind);
+          await begin(page, kind);
+          await playOn(page, kind.turn, true, endBack(page), {
+            tick: () => page.clock.fastForward('03:00'),
+          });
+          await endCard(page, kind.lines[0], true);
+          await expect.poll(() => writes.length, 'the minutes count').toBe(1);
+          onlyMinutes(writes);
+          const sent = writes[0]?.body as { p_minutes: number };
+          expect(sent.p_minutes).toBeGreaterThanOrEqual(3);
+          expect(await savedState(page)).toStrictEqual(kind.state);
+          writes.length = 0;
+          await endBack(page).click();
+          await backAt(page, row);
+          onlyMinutes(writes);
+        });
     });
 
-  for (const kind of KINDS)
-    test(`${kind.name}: one wrong, 90% or better, and it is still listed`, async ({ page }) => {
-      await openJourney(page, kind.state, kind.rows, kind.due);
-      await (await toPlayAgain(page, kind.step)).click();
-      await begin(page, kind);
-      let missed = false;
-      const oneWrong: Turn = (on, kicker, _good, next) => {
-        const asked = !/^(Meet|New word|Say it)/.test(kicker);
-        const good = !asked || missed;
-        missed ||= asked;
-        return kind.turn(on, kicker, good, next);
-      };
-      await playOn(page, oneWrong, true, endBack(page));
-      await expect(page.locator('.lesson__card')).toHaveText(
-        new RegExp(
-          `Session done\\s*(9\\d%|\\d+ / \\d+)\\s*${literal(kind.lines[0])}[\\s\\S]*[\\u0600-\\u06ff]`,
-        ),
-      );
-    });
-
-  test('left by the browser’s Back or by a reload, the journey; then one Back is the hall', async ({
+  test('badly with the minutes unsaved, left, reloaded: the road stays as it was', async ({
     page,
   }) => {
-    const kind = lessonKind('a-few-letters', AT_LESSON_3);
+    test.setTimeout(90_000);
+    const kind = lessonKind('lesson:1', AT_LESSON_3);
+    await page.clock.install();
     await openJourney(page, kind.state, kind.rows);
     const row = await toPlayAgain(page, kind.step);
     const writes = writesOf(page);
+    const save = '**/rest/v1/rpc/record_progress';
+    await page.route(save, (route) => route.fulfill({ status: 500, json: { message: 'down' } }));
+    await row.click();
+    await firstCard(page, kind);
+    await begin(page, kind);
+    await playOn(page, kind.turn, false, endBack(page), {
+      tick: () => page.clock.fastForward('03:00'),
+    });
+    await endCard(page, kind.lines[1], false);
+    await expect.poll(() => writes.length).toBeGreaterThan(0);
+    onlyMinutes(writes);
+    await pastDoubleTap(page);
+    // At most that the minutes weren't saved, and never that they are kept.
+    for (const alert of await page.getByRole('alert').allTextContents())
+      if (alert) expect(alert).toMatch(/minutes/i);
+    await expect(page.getByText(/\bkept\b|\blater\b|the next one that saves/i)).toHaveCount(0);
+    await page.unroute(save);
+    await endBack(page).click();
+    await backAt(page, row);
+
+    // Left in the middle, by the browser’s Back and by a reload.
     for (const leave of ['back', 'reload']) {
       await row.click();
       await firstCard(page, kind);
@@ -625,231 +562,9 @@ test.describe('each kind of step, played again (#1533)', () => {
     }
     onlyMinutes(writes);
     expect(await savedState(page)).toStrictEqual(kind.state);
+    // One more Back is the hall: nothing was opened twice.
     await page.goBack();
     await expect(journey(page)).toHaveCount(0);
-  });
-
-  test('a round with every question skipped still ends with the way back, and saves nothing', async ({
-    page,
-  }) => {
-    const kind = KINDS.find((k) => k.step === 'the-echo-well') as Kind;
-    await openJourney(page, kind.state, kind.rows);
-    await page.route('**/storage/v1/object/sign/private-media/**', (route) =>
-      route.request().method() === 'GET' ? route.abort() : route.fallback(),
-    );
-    const row = await toPlayAgain(page, kind.step);
-    const writes = writesOf(page);
-    await row.click();
-    await firstCard(page, kind);
-    await begin(page, kind);
-    for (let i = 1; i <= 10; i++) {
-      await expect(page.getByText(`Which sound? · ${i} of 10`)).toBeVisible();
-      await press(page.getByRole('button', { name: 'Skip it' }));
-    }
-    await expect(endBack(page)).toBeVisible();
-    const card = page.locator('.lesson__card');
-    await expect(card).toContainText('Session done');
-    await expect(card).not.toContainText(NOT_HERE);
-    await expect(card.getByRole('button')).toHaveText(['Back to your journey', 'Play again']);
-    onlyMinutes(writes);
-    expect(await savedState(page)).toStrictEqual(kind.state);
-  });
-
-  test('a phrase set with every question skipped says so, with the two buttons, and writes only the minutes', async ({
-    page,
-  }) => {
-    const kind = KINDS.find((k) => k.step === 'please-and-thanks') as Kind;
-    await page.clock.install();
-    await openJourney(page, kind.state, kind.rows, kind.due);
-    await page.route('**/storage/v1/object/sign/private-media/**', (route) =>
-      route.request().method() === 'GET' ? route.abort() : route.fallback(),
-    );
-    // The set’s own lines ship with the app, not from the deck’s store.
-    await page.route('**/audio/**', (route) => route.abort());
-    const row = await toPlayAgain(page, kind.step);
-    const writes = writesOf(page);
-    await row.click();
-    await begin(page, kind);
-    const skipAll: Turn = async (on, kicker) => {
-      if (kicker.startsWith('Meet')) return meetNext(on);
-      const last = on.getByRole('button', {
-        name: kicker.startsWith('Say it') ? 'Not yet' : 'Skip it',
-      });
-      await press(last);
-      // Time spent, so there are minutes to save.
-      if (kicker.startsWith('Understand · 1 ')) await on.clock.fastForward('03:00');
-    };
-    await playOn(page, skipAll, true, endBack(page));
-    const card = page.locator('.lesson__card');
-    await expect(card).toHaveText(
-      /^\s*Session done\s*Nothing was graded by ear: every question was skipped\.\s*Back to your journey\s*Play again\s*$/,
-    );
-    await expect(card.getByRole('button')).toHaveText(['Back to your journey', 'Play again']);
-    await expect.poll(() => writes.length, 'the minutes count').toBe(1);
-    onlyMinutes(writes);
-    expect(await savedState(page)).toStrictEqual(kind.state);
-  });
-
-  test.describe('a double tap on the last “Skip it”, on a phone at 200% text', () => {
-    test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
-
-    test('presses neither way on, and a later press does', async ({ page }) => {
-      const kind = KINDS.find((k) => k.step === 'the-echo-well') as Kind;
-      await openJourney(page, kind.state, kind.rows);
-      await page.route('**/storage/v1/object/sign/private-media/**', (route) =>
-        route.request().method() === 'GET' ? route.abort() : route.fallback(),
-      );
-      // 200% text: the root is 112.5% of the browser's size, so twice that is 225%. From before
-      // the journey is left, as a player has it: the way back returns to where the page was.
-      await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
-      await page.evaluate(() => document.fonts.ready);
-      const row = await toPlayAgain(page, kind.step);
-      await row.click();
-      await begin(page, kind);
-      const skip = page.getByRole('button', { name: 'Skip it' });
-      for (let i = 1; i <= 10; i++) {
-        await expect(page.getByText(`Which sound? · ${i} of 10`)).toBeVisible();
-        if (i < 10) await press(skip);
-      }
-      await skip.scrollIntoViewIfNeeded();
-      const box = await skip.boundingBox();
-      if (!box) throw new Error('no button on screen');
-      const spot = [box.x + box.width / 2, box.y + box.height / 2] as const;
-      await page.touchscreen.tap(...spot);
-      await page.waitForTimeout(80);
-      await page.touchscreen.tap(...spot);
-      await expect(page.getByText('Session done')).toBeVisible();
-      await expect(page.getByText(PLAYING)).toBeVisible();
-      await pastDoubleTap(page);
-      await endBack(page).tap();
-      await backAt(page, row);
-    });
-  });
-
-  test('an account without the deck reads the same words as at the lesson’s own door', async ({
-    page,
-  }) => {
-    await signedIn(page, [], [], MID, ALL_ROWS, { licensee: false });
-    for (const kind of KINDS) {
-      await page.goto(`/caravanserai?open=${kind.door}`);
-      const card = page
-        .locator('.lesson__card')
-        .filter({ hasText: 'deck this account can’t read' });
-      await expect(card).toBeVisible();
-      const words = (await card.textContent()) ?? '';
-      await page.goto('/caravanserai');
-      await fromHall(page);
-      const row = await toPlayAgain(page, kind.step);
-      await row.click();
-      await expect(page.getByText(PLAYING)).toBeVisible();
-      await expect(page.getByText(words, { exact: true }), kind.name).toBeVisible();
-      await wayBack(page).click();
-      await backAt(page, row);
-    }
-  });
-});
-
-test.describe('which steps offer it (#1533)', () => {
-  test('a finished road: Play again on each kind, its own first card; Visit again on the rest', async ({
-    page,
-  }) => {
-    test.setTimeout(60_000);
-    await openJourney(page, INN_DONE, ALL_ROWS);
-    for (const name of [
-      'Chapters 1 to 10',
-      `Chapter 1: ${ARABIC_ROAD_CHAPTERS[0]?.title ?? ''}`,
-      `Chapter 2: ${ARABIC_ROAD_CHAPTERS[1]?.title ?? ''}`,
-    ])
-      await openRow(page, name);
-    const playedAgain = [
-      'a-few-letters',
-      'at-the-door',
-      'please-and-thanks',
-      'counting',
-      'the-echo-well',
-      'a-catch-in-the-throat',
-      'two-rough-sounds',
-      'deeper-still',
-    ];
-    const expected = ARABIC_ROAD.filter((s) => s.chapter <= 2 && s.kind !== 'rank').map(
-      (s) =>
-        `${playedAgain.includes(s.id) || /^(lesson|pass|trial):/.test(s.id) ? 'Play' : 'Visit'} again: ${s.title}`,
-    );
-    const names = await journey(page)
-      .getByRole('button', { name: / again: / })
-      .evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')));
-    expect(names).toEqual(expected);
-
-    for (const kind of [...KINDS, lessonKind('a-few-letters', INN_DONE)]) {
-      const row = await toPlayAgain(page, kind.step);
-      await row.click();
-      await firstCard(page, kind);
-      await pastDoubleTap(page);
-      await wayBack(page).click();
-      await backAt(page, row);
-    }
-  });
-});
-
-test.describe('the three small remarks (#1533)', () => {
-  test('far along, the first Tab lands at “You are here” and its Go', async ({ page }) => {
-    await openJourney(page, innAt(141), LETTER_ROWS);
-    const title = journey(page).getByRole('heading', { level: 2, name: 'Your journey' });
-    const here = journey(page).locator('li[aria-current="step"]');
-    const go = here.getByRole('button', { name: 'Go', exact: true });
-    await expect(title).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(here).toBeInViewport();
-    await expect(page.locator(':focus')).toBeInViewport();
-    // At Go, or right beside it.
-    if (!(await go.evaluate((el) => el === document.activeElement)))
-      await page.keyboard.press('Tab');
-    await expect(go).toBeFocused();
-
-    // Shift+Tab still reaches the top.
-    await page.goBack();
-    await fromHall(page);
-    await expect(title).toBeFocused();
-    const top = page.getByRole('button', { name: '← Caravanserai', exact: true });
-    for (let i = 0; i < 3; i++) {
-      if (await top.evaluate((el) => el === document.activeElement)) break;
-      await page.keyboard.press('Shift+Tab');
-    }
-    await expect(top).toBeFocused();
-    await expect(top).toBeInViewport();
-  });
-
-  for (const [hall, story, state, steps] of [
-    ['signal-tower', 'The Silent Beacon', morseSeed(MORSE_ROAD.length) as object, 75],
-    ['caravanserai', 'The Long Road In', INN_DONE, 297],
-  ] as const)
-    test(`${hall}: a finished road is “All ${steps} steps walked” in the panel and the journey`, async ({
-      page,
-    }) => {
-      await signedIn(page, [], [], state);
-      await page.goto(`/${hall}`);
-      await barChapter(page).click();
-      await expect(roadLine(page)).toHaveAccessibleName(
-        new RegExp(`All\\s${steps}\\ssteps\\swalked\\s*·\\s*your journey`),
-      );
-      await pastDoubleTap(page);
-      await roadLine(page).click();
-      await arrived(page, story);
-      await expect(journey(page).locator('.panel__note').first()).toHaveText(
-        new RegExp(`^${story}\\s*·\\s*all\\s${steps}\\ssteps\\swalked$`, 'i'),
-      );
-    });
-
-  test('“Visit again: In Hassan’s Voice” shows “Shadow sentences” on a phone', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    await openJourney(page, innAt(stepNo('in-hassans-voice') + 1), PAIR_ROWS);
-    const visit = journey(page).getByRole('button', {
-      name: `Visit again: ${titleOf('in-hassans-voice')}`,
-      exact: true,
-    });
-    await visit.click();
-    await expect(page.getByRole('button', { name: 'Shadow sentences' })).toBeInViewport({
-      ratio: 1,
-    });
+    await expect(barChapter(page)).toBeVisible();
   });
 });

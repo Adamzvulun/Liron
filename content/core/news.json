@@ -1,6 +1,38 @@
 {
   "releases": [
     {
+      "version": "2.10.0",
+      "groups": [
+        {
+          "title": "Feedback on what you say",
+          "lines": [
+            "On a “Say it” card, Waymark now asks once if your recordings may go to Groq, a company in the US, which writes down what it hears. After “Yes, send them” you get feedback each time you stop, with nothing to press. After “No, keep them here” one is sent only when you press “Would they understand me?”.",
+            "You can change your answer in Settings, under “Feedback on what you say”."
+          ]
+        },
+        {
+          "title": "Daily contracts",
+          "lines": [
+            "When a round finishes a daily contract, its result now says so, and how much gold it paid."
+          ]
+        },
+        {
+          "title": "Larger text",
+          "lines": [
+            "With larger text in your browser, Nour’s words grow too, and her cards scroll when they don’t fit.",
+            "In your house on a small phone, at twice the text size, the line at the bottom no longer slides under the buttons."
+          ]
+        },
+        {
+          "title": "When the connection fails",
+          "lines": [
+            "Settings, the Guidebook and What’s new, opened offline, now say that they didn’t load, with “Try again”.",
+            "When no answer comes to saving your room, Waymark now says it may not be saved, not that it couldn’t be."
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.9.2",
       "groups": [
         {

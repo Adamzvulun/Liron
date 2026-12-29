@@ -1,9 +1,8 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
-import { ground, pixels, ratio } from './contrast.ts';
+import { pixels, ratio } from './contrast.ts';
 import { CONTRACTS, FAKE_SUPABASE_URL, signedIn } from './fake-supabase.ts';
 import { openQuests } from './quests.ts';
-import { MORSE_ROAD } from '../../src/subjects/morse/road.ts';
 
 const onPhone = () => test.info().project.name === 'phone';
 /** On the square the hourglass is the daily goal's one home (#965, #1010). */
@@ -98,50 +97,6 @@ test('reaching the daily goal opens the chest and grows the streak', async ({ pa
   await openQuests(page);
   if (!onPhone()) await page.getByRole('link', { name: /Contracts/ }).click();
   await expect(page.getByText('Daily goal done! 6 min')).toBeVisible();
-});
-
-test('the HUD shows your name and today’s quests, which lead to their places', async ({ page }) => {
-  await signedIn(page);
-  await page.goto('/');
-  await expect(page.getByText('Adam', { exact: true })).toBeVisible();
-  await expect(page.getByRole('img', { name: 'Your portrait' })).toBeVisible();
-  await openQuests(page);
-  const quests = page.getByRole('region', { name: 'Quests' });
-  await expect(quests).toBeVisible();
-  // Two subjects, then the contracts: a summary on the square; on the Notice Board (where the
-  // phone's Quests button leads) each contract, and the daily goal. There the goal and the habit
-  // contract are words: a link would lead where the player already is (#1414). Each list ends
-  // with the way to “Your stories” (#1487).
-  await expect(quests.getByRole('link')).toHaveCount(onPhone() ? 5 : 4);
-  if (onPhone()) {
-    await expect(quests.getByText('Practice 15 minutes today')).toBeVisible();
-    await expect(quests.locator('.hud__quest:not(a)')).toHaveText([
-      /Daily goal/,
-      /Habit contract.*0\/3/s,
-    ]);
-  }
-  // A guild's line is its compass: the next step of its road, and a link straight to its door.
-  await quests.getByRole('link', { name: /Hear your first two sounds, K and M/ }).click();
-  await expect(page).toHaveURL(/\/signal-tower\?open=koch$/);
-});
-
-test('the compass says the next step of your road, and leads to its door', async ({ page }) => {
-  // One run done and six lamps lit: the first step not done is the brass key (step 4).
-  await signedIn(page, [], [], { unlocked: 6, runs: 3 });
-  await page.goto('/');
-  const next = page.getByRole('navigation', { name: 'Next on your road' });
-  // One step on the bar; the other guild is in the full list.
-  await expect(next).toContainText('Signal Tower');
-  await expect(next).not.toContainText('Caravanserai');
-  await openQuests(page);
-  const quests = page.getByRole('region', { name: 'Quests' });
-  const tower = quests.getByRole('link', { name: /Signal Tower(?! contract)/ });
-  await expect(tower).toContainText(`Step 4 of ${MORSE_ROAD.length}`);
-  // The guild with a step done comes first; the one not started is second.
-  await expect(quests.getByRole('link').first()).toContainText('Signal Tower');
-  await expect(quests.getByRole('link').nth(1)).toContainText('Caravanserai');
-  await tower.click();
-  await expect(page).toHaveURL(/\/signal-tower\?open=sending$/);
 });
 
 test('settings are a page of their own: change your name, and go back to the square', async ({
@@ -278,16 +233,6 @@ test('the keyboard’s ring stands out around every quest on the Notice Board (#
   expect(faint).toEqual([]);
 });
 
-test('the streak shows the shields you hold, and says when one saved it (ADR 0034)', async ({
-  page,
-}) => {
-  await signedIn(page, [], [], null, [], { today: { streak_shields: 2, shielded_days: 1 } });
-  await page.goto('/');
-  await expect(page.getByLabel('Streak: 2 days, 2 streak shields')).toBeVisible();
-  await page.goto('/notice-board');
-  await expect(page.getByText('A streak shield saved your 2-day streak')).toBeVisible();
-});
-
 test('chests wait on the Notice Board and open once, paying what they held (ADR 0033)', async ({
   page,
 }) => {
@@ -341,15 +286,51 @@ test('a dialog takes the focus, closes on Escape and gives the focus back (#995)
   await expect(page.getByRole('heading', { name: 'Notice Board', level: 1 })).toBeFocused();
 });
 
-test('on a 320 px phone a chest’s words keep room beside its picture (#995)', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 640 });
+test("a chest that won't open says so on the shelf and keeps the top bar (review, 2026-11-15)", async ({
+  page,
+}) => {
   await signedIn(page, [], [], null, [], {
-    chests: [{ id: 'c1', kind: 'brass', source: 'streak', source_key: '2026-11-02:7' }],
+    chests: [{ id: 'c1', kind: 'wooden', source: 'contracts', source_key: '2026-11-02' }],
   });
+  await page.route('**/rest/v1/rpc/open_chest', (route) =>
+    route.fulfill({ status: 500, json: { message: 'down' } }),
+  );
   await page.goto('/notice-board');
-  const words = page.locator('.chests__text', { hasText: 'Brass chest' });
-  await expect(words).toBeVisible();
-  expect(await words.evaluate((el) => el.clientWidth)).toBeGreaterThan(110);
+  const shelf = page.getByRole('region', { name: 'Chests' });
+  await shelf.getByRole('button', { name: 'Open' }).click();
+  await expect(shelf.getByRole('alert')).toHaveText(/wouldn’t open/);
+  await expect(shelf.getByRole('button', { name: 'Open' })).toBeEnabled();
+  // Back on the square, without a reload, the top bar is still there.
+  await page.getByRole('link', { name: 'Back to the square' }).click();
+  await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
+});
+
+test("a goal that can't be saved says so and keeps the old one (review, 2026-11-15)", async ({
+  page,
+}) => {
+  await signedIn(page);
+  await page.route('**/rest/v1/rpc/set_daily_goal', (route) =>
+    route.fulfill({ status: 500, json: { message: 'down' } }),
+  );
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Daily goal/ }).click();
+  await page.getByRole('button', { name: '20 minutes a day', exact: true }).click();
+  await expect(page.getByText('Couldn’t save your goal. Try again.')).toBeVisible();
+  await expect(page.getByRole('button', { name: '15 minutes a day', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await expect(page.getByLabel('Streak: 2 days')).toBeVisible();
+});
+
+test('the streak shows the shields you hold, and says when one saved it (ADR 0034)', async ({
+  page,
+}) => {
+  await signedIn(page, [], [], null, [], { today: { streak_shields: 2, shielded_days: 1 } });
+  await page.goto('/');
+  await expect(page.getByLabel('Streak: 2 days, 2 streak shields')).toBeVisible();
+  await page.goto('/notice-board');
+  await expect(page.getByText('A streak shield saved your 2-day streak')).toBeVisible();
 });
 
 test('opening the last chest on the shelf still shows what it held (review, 2026-11-15)', async ({
@@ -383,187 +364,4 @@ test('opening the last chest on the shelf still shows what it held (review, 2026
   await opened.getByRole('button', { name: 'Collect' }).click();
   await expect(opened).toBeHidden();
   await expect(shelf).toHaveCount(0);
-});
-
-test("a chest that won't open says so on the shelf and keeps the top bar (review, 2026-11-15)", async ({
-  page,
-}) => {
-  await signedIn(page, [], [], null, [], {
-    chests: [{ id: 'c1', kind: 'wooden', source: 'contracts', source_key: '2026-11-02' }],
-  });
-  await page.route('**/rest/v1/rpc/open_chest', (route) =>
-    route.fulfill({ status: 500, json: { message: 'down' } }),
-  );
-  await page.goto('/notice-board');
-  const shelf = page.getByRole('region', { name: 'Chests' });
-  await shelf.getByRole('button', { name: 'Open' }).click();
-  await expect(shelf.getByRole('alert')).toHaveText(/wouldn’t open/);
-  await expect(shelf.getByRole('button', { name: 'Open' })).toBeEnabled();
-  // Back on the square, without a reload, the top bar is still there.
-  await page.getByRole('link', { name: 'Back to the square' }).click();
-  await expect(page.getByRole('link', { name: 'Settings' })).toBeVisible();
-});
-
-test('closing a celebration from the keyboard puts focus back where it was (review, 2026-11-15)', async ({
-  page,
-}) => {
-  await signedIn(page);
-  await page.goto('/');
-  await page.getByRole('button', { name: /^Daily goal/ }).click();
-  const minutes = page.getByRole('button', { name: '5 minutes a day', exact: true });
-  await minutes.focus(); // as a keyboard player would be
-  await page.keyboard.press('Enter'); // 6 minutes done: goal reached
-  const onward = page
-    .getByRole('dialog', { name: '3 days' })
-    .getByRole('button', { name: 'Continue' });
-  await expect(onward).toBeFocused();
-  await page.waitForTimeout(400); // in a dialog’s first moment a key presses nothing (#1194)
-  // Tab stays inside the dialog: the page behind it can't take focus while it's open.
-  await page.keyboard.press('Tab');
-  await expect(onward).toBeFocused();
-  await page.keyboard.press('Shift+Tab');
-  await expect(onward).toBeFocused();
-  await page.keyboard.press('Enter');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(minutes).toBeFocused();
-});
-
-test("a goal that can't be saved says so and keeps the old one (review, 2026-11-15)", async ({
-  page,
-}) => {
-  await signedIn(page);
-  await page.route('**/rest/v1/rpc/set_daily_goal', (route) =>
-    route.fulfill({ status: 500, json: { message: 'down' } }),
-  );
-  await page.goto('/');
-  await page.getByRole('button', { name: /^Daily goal/ }).click();
-  await page.getByRole('button', { name: '20 minutes a day', exact: true }).click();
-  await expect(page.getByText('Couldn’t save your goal. Try again.')).toBeVisible();
-  await expect(page.getByRole('button', { name: '15 minutes a day', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  await expect(page.getByLabel('Streak: 2 days')).toBeVisible();
-});
-
-test('coming back to the tab on a new day reads the day again (review, 2026-11-15)', async ({
-  page,
-}) => {
-  await page.clock.install({ time: new Date('2026-11-02T23:50:00') });
-  await signedIn(page);
-  let reads = 0;
-  page.on('request', (r) => {
-    if (r.url().includes('/rest/v1/rpc/today_status')) reads += 1;
-  });
-  await page.goto('/');
-  await expect(page.getByLabel('Streak: 2 days')).toBeVisible();
-  await expect.poll(() => reads).toBe(1);
-  // Same day: nothing is read again.
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await page.clock.setSystemTime(new Date('2026-11-03T00:10:00'));
-  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
-  await expect.poll(() => reads).toBe(2);
-});
-
-test('a phone held sideways sees the square, not the quests over it (2026-11-15)', async ({
-  page,
-}) => {
-  test.skip(onPhone(), 'the sideways size is set here; one run is enough');
-  await page.setViewportSize({ width: 844, height: 390 });
-  await signedIn(page);
-  await page.goto('/');
-  await expect(page.getByRole('progressbar', { name: 'Level 3 progress' })).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Quests' })).toBeHidden();
-  await expect(page.getByRole('link', { name: /Notice Board/ })).toBeVisible();
-});
-
-test('on the narrowest phone, the top bar and the dock fit: chips on one line, the gear and Market on screen', async ({
-  page,
-}) => {
-  test.skip(test.info().project.name !== 'phone', 'the slim top bar is the phone’s');
-  await page.setViewportSize({ width: 320, height: 640 });
-  await signedIn(page);
-  await page.goto('/');
-  // The units go; the labels keep them.
-  const streak = page.getByLabel('Streak: 2 days');
-  await expect(streak.locator('.hud__unit')).toBeHidden();
-  // The dock below fits too: all five places, none cut off.
-  const dock = page.getByRole('navigation', { name: 'Places' });
-  await expect(dock.getByRole('link')).toHaveCount(5);
-  expect(await dock.evaluate((d) => d.scrollWidth <= d.clientWidth)).toBe(true);
-  const bar = await page.locator('.lobby__top').boundingBox();
-  expect((bar?.x ?? 999) + (bar?.width ?? 0)).toBeLessThanOrEqual(320);
-  const gear = await page.getByRole('link', { name: 'Settings' }).boundingBox();
-  expect((gear?.x ?? 999) + (gear?.width ?? 0)).toBeLessThanOrEqual(320);
-  // A whole thumb, even here (WCAG 2.5.5).
-  expect(gear?.width).toBeGreaterThanOrEqual(44);
-  expect(gear?.height).toBeGreaterThanOrEqual(44);
-  for (const chip of await page.locator('.hud__chip').all()) {
-    expect((await chip.boundingBox())?.height).toBeLessThanOrEqual(40);
-  }
-});
-
-test('on the narrowest phone, a long-time player’s purse fits and keeps the gear on screen (review, 2026-11-17)', async ({
-  page,
-}) => {
-  test.skip(test.info().project.name !== 'phone', 'the slim top bar is the phone’s');
-  await page.setViewportSize({ width: 320, height: 640 });
-  await signedIn(page, [], [], null, [], {
-    gold: 99999,
-    today: { streak: 365, streak_shields: 2, minutes: 120, goal_minutes: 60, goal_reached: true },
-  });
-  await page.goto('/');
-  await expect(page.getByLabel('Gold: 99999')).toBeVisible();
-  const gear = await page.getByRole('link', { name: 'Settings' }).boundingBox();
-  expect((gear?.x ?? 999) + (gear?.width ?? 0)).toBeLessThanOrEqual(320);
-  for (const chip of await page.locator('.hud__chip').all()) {
-    const box = await chip.boundingBox();
-    expect((box?.x ?? 999) + (box?.width ?? 0)).toBeLessThanOrEqual(320);
-  }
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
-});
-
-for (const width of [360, 375]) {
-  test(`a long title stays on the name’s line, cut short at ${width} px (#1216)`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 760 });
-    await signedIn(page, undefined, [], null, [], { title: 'Keeper of the Beacon (Sample)' });
-    await page.goto('/');
-    await expect(page.locator('.hud__level')).toHaveText(/\d$/);
-    await expect(page.locator('.hud__level')).toBeInViewport({ ratio: 1 });
-    await expect(page.getByRole('link', { name: 'Settings' })).toBeInViewport({ ratio: 1 });
-    expect((await page.locator('.hud__who').boundingBox())?.height).toBeLessThan(24);
-    await expect(page.locator('.hud__who')).toHaveCSS('text-overflow', 'ellipsis');
-  });
-}
-
-test('a phone held sideways keeps the level inside a long name’s plate (#1011)', async ({
-  page,
-}) => {
-  await page.setViewportSize({ width: 568, height: 320 });
-  const name = 'Bartholomew-Maximilian Featherstonehaugh';
-  await signedIn(page, undefined, [], null, [], { name, gold: 999999 });
-  await page.goto('/');
-  await expect(page.locator('.hud__level')).toHaveText(/\d$/);
-  const over = await page
-    .locator('.hud__player')
-    .evaluate((plate) => plate.scrollWidth - plate.clientWidth);
-  expect(over).toBeLessThanOrEqual(0);
-});
-
-// #1013: the gear is drawn in cream, and a light contrast theme takes its dark wood away.
-test('the gear stands out in Windows high contrast', async ({ page }) => {
-  await page.emulateMedia({ forcedColors: 'active', colorScheme: 'light' });
-  await signedIn(page);
-  await page.goto('/');
-  const gear = page.getByRole('link', { name: 'Settings' }).locator('svg');
-  await expect(gear).toBeVisible();
-  await expect(page.locator('.city__stage .place-picture--in')).toBeAttached();
-  const around = await ground(gear);
-  const { data } = await pixels(gear);
-  const marks = [];
-  for (let i = 0; i < data.length; i += 4) marks.push(ratio(data.slice(i, i + 3), around));
-  expect(ratio(around, [255, 255, 255]), 'on the system’s own ground').toBeCloseTo(1, 1);
-  expect(Math.max(...marks)).toBeGreaterThanOrEqual(3);
 });

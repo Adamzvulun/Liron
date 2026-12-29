@@ -112,6 +112,7 @@ describe('which changes can reach the app', () => {
     'tests/support/helper.ts',
     'scripts/changed-specs.sh',
     'scripts/browser-scope.sh',
+    'scripts/draft-was-green.sh',
     'scripts/red-then-green.ts',
     '.github/workflows/ci.yml',
     'scripts/first-load.ts',
@@ -225,11 +226,13 @@ describe('the scope steps of ci.yml', () => {
   });
 
   it.each([
-    ['supabase/x.sql', 'run=true\n'],
-    ['docs/a.md', 'run=false\n'],
-  ])('runs the races of a pull request that changes %s: %j', (file, out) => {
+    ['supabase/x.sql', 'dev', 'run=true\n'],
+    ['docs/a.md', 'dev', 'run=false\n'],
+    // A release's full run is the run of everything (#1824).
+    ['docs/a.md', 'main', 'run=true\n'],
+  ])('runs the races of a pull request that changes %s into %s: %j', (file, base, out) => {
     pull(() => write(file));
-    expect(step('races', 'pull_request', 'dev')).toBe(out);
+    expect(step('races', 'pull_request', base)).toBe(out);
   });
 
   it('fails on a pull request whose merge commit isn’t there', () => {
@@ -261,8 +264,37 @@ describe('the checkpoint', () => {
     expect(yml).toContain('uses: ./.github/workflows/ci.yml');
     expect(ci).toContain("cancel-in-progress: ${{ github.event_name == 'pull_request' }}");
     // Every spec on the phone too, the accessibility checks among them.
-    expect(ci).toContain("github.event_name == 'push') && '1' || ''");
+    expect(ci).toContain("github.event_name != 'pull_request') && '1' || ''");
     expect(ci).toContain('TZ: Pacific/Kiritimati');
+  });
+
+  it('asks on a push and on a clock, and skips only on a “false” in so many words (#1824)', () => {
+    expect(yml).toMatch(/^ {2}schedule:\n {4}- cron: '(?!0 |30 )\d+ \*\/3 \* \* \*'$/m);
+    // Neither step of `due` can fail its job, so nothing of ci.yml is skipped over a failed one.
+    const due = yml.slice(yml.indexOf('\n  due:\n'), yml.indexOf('\n  full:\n'));
+    expect(due.match(/^ {8}continue-on-error: true\n {8}timeout-minutes: 2$/gm)).toHaveLength(2);
+    // A script that fails after it printed “false” skips nothing: no line is written.
+    const run = /run: (due=.*)$/m.exec(due)?.[1] ?? '';
+    const written = (script: string) => {
+      const work = mkdtempSync(join(tmpdir(), 'due-step-'));
+      mkdirSync(join(work, 'scripts'));
+      writeFileSync(join(work, 'scripts', 'checkpoint-due.sh'), script);
+      const out = join(work, 'out');
+      writeFileSync(out, '');
+      spawnSync('bash', ['-e', '-c', run], {
+        cwd: work,
+        env: { ...process.env, GITHUB_OUTPUT: out },
+      });
+      const text = readFileSync(out, 'utf8');
+      rmSync(work, { recursive: true, force: true });
+      return text;
+    };
+    expect(written('echo false')).toBe('due=false\n');
+    expect(written('echo false; exit 1')).toBe('');
+    expect(yml).toContain('actions: read');
+    const skip = "if: ${{ !cancelled() && needs.due.outputs.due != 'false' }}\n";
+    expect(yml.split(skip)).toHaveLength(3);
+    expect(yml).toContain('needs: [due, full]');
   });
 
   it.each([
@@ -294,7 +326,9 @@ describe('the test of a merge, before it happens (#1236)', () => {
       .slice(1);
     const kept = jobs.filter((job) => !/^ {4}if: .*!inputs\.unit-only/m.test(job));
     expect(kept.map((job) => job.split(':')[0])).toEqual(['check', 'races']);
-    // Nor the second run in a far time zone: the checkpoint's.
-    expect(ci).toContain("if: github.event_name == 'push' && !inputs.unit-only\n");
+    // Nor the second run in a far time zone: the checkpoint's and a release's.
+    expect(ci).toContain(
+      "if: (github.event_name != 'pull_request' || github.base_ref == 'main') && !inputs.unit-only\n",
+    );
   });
 });

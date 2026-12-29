@@ -136,8 +136,8 @@ const release = (stream: MediaStream) => stream.getTracks().forEach((t) => t.sto
 
 /**
  * Record yourself to compare with the native speaker (#45, ADR 0013): the recording stays in
- * this browser tab as a blob URL. Nothing is uploaded here (only the "understood" check sends it,
- * when the learner presses it), and the microphone is released as soon as you stop or leave.
+ * this browser tab as a blob URL. Nothing is uploaded here (the "understood" check sends it, on a
+ * press or after the learner’s yes, #1791), and the microphone is released as soon as you stop or leave.
  */
 export function useRecorder() {
   const supported =

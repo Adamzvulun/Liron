@@ -121,9 +121,7 @@ beforeAll(() => {
   tmp = mkdtempSync(join(tmpdir(), 'why-'));
   repo = join(tmp, 'work');
   mkdirSync(join(repo, 'scripts'), { recursive: true });
-  // The last two hold the rules why-lost.ts reads from them.
-  for (const script of ['why-lost.ts', 'merge-when-green.sh', 'verdict-ok.sh'])
-    copyFileSync(resolve('scripts', script), join(repo, 'scripts', script));
+  copyFileSync(resolve('scripts/why-lost.ts'), join(repo, 'scripts', 'why-lost.ts'));
   spawnSync('git', ['init', '-q', '--bare', join(tmp, 'bare')], { env });
   git(['init', '-qb', 'dev']);
   git(['remote', 'add', 'origin', join(tmp, 'bare')]);
@@ -195,6 +193,17 @@ beforeAll(() => {
         ].map((r) => (r.id === 0 ? { ...r, created_at: '2026-12-18T00:00:00Z' } : r)),
       },
     ],
+    ...(
+      [
+        [0, '00:00'],
+        [1, '01:00'],
+        [3, '03:00'],
+        [8, '09:00'],
+      ] as const
+    ).map(([id, hm]): [string, unknown] => [
+      `actions/runs/${id}/jobs`,
+      { jobs: [job(id * 10 + 9, 'checkpoint', 'success', hm)] },
+    ]),
     failedRun(2, '02:00', [job(21, 'full / check', 'failure', '01:59')]),
     failedRun(4, '04:00', [job(41, 'full / browser (1 of 8)', 'failure', '03:59')]),
     ['actions/runs/5/jobs', { jobs: [] }],
@@ -332,6 +341,20 @@ describe('why-lost.ts', () => {
     expect(out).toContain('eleven is red');
     expect(out).toContain('draft cancelled');
     expect(out).toContain('Runs a merged piece: 0.5 (3 runs, 6 pieces)');
+  });
+  it('reads the last job of a draft into another base under its longer name (#1816)', () => {
+    const r = also([
+      'actions/runs/101/jobs',
+      {
+        jobs: [
+          job(111, 'check', 'failure', '01:05'),
+          job(112, 'draft checks (not into dev)', 'failure', '01:06'),
+        ],
+      },
+    ]);
+    // A draft, and its last job is no cause of its own.
+    expect(r.out).toContain('#11 merged 12-20 01:30: 3 run(s), 2 draft, 1 full, 1 red');
+    expect(r.out).not.toContain('draft checks (not into dev)');
   });
   it('says how long merged pieces were open: the middle one, and the slowest tenth', () => {
     // Open from 00:30 to 01:30, 03:30, 03:40, 05:00, 07:00 and 08:50.
@@ -568,6 +591,24 @@ describe('why-lost.ts', () => {
     expect(r.out).toContain('#40 not merged in this time: 1 run(s)');
   });
 
+  it('takes a run that wasn’t due as no result, so it ends no red time (#1824)', () => {
+    const notDue = checkpoint(9, mergeOf[15] ?? '', 'success', '08:50');
+    const r = report([
+      ['actions/runs/9/jobs', { jobs: [job(99, 'checkpoint', 'skipped', '08:50')] }],
+      ...routes.map(([path, answer]): [string, unknown] =>
+        path === 'workflows/checkpoint.yml/runs'
+          ? [
+              path,
+              { workflow_runs: [notDue, ...(answer as { workflow_runs: object[] }).workflow_runs] },
+            ]
+          : [path, answer],
+      ),
+    ]);
+    // Read as green, it would end the last red time ten minutes early.
+    expect(r.out).toContain('Red dev: 4.5 h of 24.0 h');
+    expect(r.status, r.out).toBe(0);
+  }, 60_000);
+
   it('says what it couldn’t read and prints no 0 for it', () => {
     const r = report(routes.filter(([path]) => !path.includes('checkpoint.yml')));
     expect(r.status).toBe(2);
@@ -576,248 +617,5 @@ describe('why-lost.ts', () => {
     expect(r.out).not.toContain('Red dev: 0');
     // The rest is still said.
     expect(r.out).toContain('#31 full waited 10 min');
-  });
-});
-
-describe('why-lost.ts, what stood still beside a release’s notes (#1750)', () => {
-  const put = (path: string, text: string) => {
-    mkdirSync(join(repo, path, '..'), { recursive: true });
-    writeFileSync(join(repo, path), text);
-  };
-  const commit = (path: string, text: string, hm: string) => {
-    put(path, text);
-    git(['add', path]);
-    git(['commit', '-qm', path], undefined, epoch(hm));
-    return git(['rev-parse', 'HEAD']);
-  };
-  const version = (v: string) => JSON.stringify({ type: 'module', version: v });
-  /** A branch of one commit a file, squash-merged into dev; `then` adds to it first. */
-  const branch = (n: number, commits: [string, string, string][], then?: () => void) => {
-    git(['checkout', '-qb', `claude/${n}`, 'dev']);
-    const own = commits.map(([path, text, hm]) => commit(path, text, hm));
-    then?.();
-    const head = git(['rev-parse', 'HEAD']);
-    git(['checkout', '-q', 'dev']);
-    git(['merge', '-q', '--squash', `claude/${n}`]);
-    git(['commit', '-qm', `#${n}`]);
-    return { n, own: own.at(-1) ?? '', head, merge: git(['rev-parse', 'HEAD']) };
-  };
-  /** A commit on another branch, then back. */
-  const beside = (name: string, from: string, path: string, text: string, hm: string) => {
-    const back = git(['branch', '--show-current']);
-    git(['checkout', '-q', ...(from ? ['-b', name, from] : [name])]);
-    commit(path, text, hm);
-    git(['checkout', '-q', back]);
-  };
-  const take = (other: string, hm: string, ...how: string[]) =>
-    git(['merge', '-q', '--no-ff', ...how, '-m', 'Merge', other], undefined, epoch(hm));
-  type Branch = ReturnType<typeof branch>;
-  let made: Branch[] = [];
-  let merged: [string, unknown] = ['', null];
-  let runs: [string, unknown][] = [];
-  const of = (n: number) => made.find((b) => b.n === n) as Branch;
-
-  beforeAll(() => {
-    git(['checkout', '-q', 'dev']);
-    commit('package.json', version('1.0.0'), '00:10');
-    made = [
-      // The notes join a fix that was open: written beside it at 08:30, joined at 10:00.
-      branch(60, [['src/fix.ts', 'x', '08:00']], () => {
-        beside('notes', 'dev', 'package.json', version('1.1.0'), '08:30');
-        take('notes', '10:00');
-      }),
-      branch(61, [['src/a.tsx', 'x', '07:00']]),
-      branch(62, [['docs/b.md', 'x', '07:00']], () => {
-        beside('dev', '', 'docs/moved.md', 'x', '09:00');
-        take('dev', '11:45');
-      }),
-      branch(63, [['src/c.ts', 'x', '07:00']]),
-      branch(64, [['tests/d.test.ts', 'x', '07:00']]),
-      // Files of both kinds: a piece for players.
-      branch(65, [
-        ['docs/e.md', 'x', '07:00'],
-        ['src/e.ts', 'x', '07:00'],
-      ]),
-      branch(66, [['tests/f.test.ts', 'x', '07:00']]),
-      branch(67, [['src/g.tsx', 'x', '07:00']]),
-      // Three merges that are commits of its own: of a branch that isn’t on dev,
-      branch(68, [['docs/68.md', 'x', '07:00']], () => {
-        beside('other', 'dev', 'docs/other.md', 'x', '08:00');
-        take('other', '09:30');
-      }),
-      // of dev with a conflict,
-      branch(69, [['docs/69.md', 'x', '07:00']], () => {
-        beside('dev', '', 'docs/69.md', 'y', '08:00');
-        take('dev', '09:30', '-X', 'ours');
-      }),
-      // and of dev with a change nobody but the piece made.
-      branch(70, [['docs/70.md', 'x', '07:00']], () => {
-        beside('dev', '', 'docs/moved-70.md', 'x', '08:00');
-        take('dev', '09:30', '--no-commit');
-        put('docs/extra.md', 'x');
-        git(['add', 'docs/extra.md']);
-        git(['commit', '-qm', 'Merge'], undefined, epoch('09:30'));
-      }),
-      branch(71, [['docs/71.md', 'x', '07:00']]),
-      branch(76, [['docs/76.md', 'x', '07:00']]),
-      // A dependency, and no new version: no release’s notes.
-      branch(73, [['package.json', `${version('1.1.0')}\n`, '07:00']]),
-    ];
-    git(['push', '-q', 'origin', 'dev']);
-    // #76’s head is only on GitHub, as a squashed piece’s is on a fresh machine.
-    const bare = (...args: string[]) =>
-      spawnSync('git', ['-C', join(tmp, 'bare'), ...args], { env, encoding: 'utf8' }).stdout.trim();
-    const away = bare('commit-tree', 'dev^{tree}', '-p', 'dev', '-m', 'away');
-    bare('update-ref', 'refs/pull/76/head', away);
-    Object.assign(of(76), { own: away, head: away });
-    const at = (n: number, hm: string) =>
-      pull(n, of(n).merge, hm, {
-        head: { ref: `claude/${n}`, sha: of(n).head, repo: { full_name: 'Adamzvulun/Liron' } },
-      });
-    merged = [
-      'pulls?state=all',
-      [
-        at(60, '12:00'),
-        at(61, '11:00'),
-        at(62, '14:00'),
-        at(63, '09:30'),
-        at(64, '11:00'),
-        at(65, '13:30'),
-        ...[66, 67, 68, 69, 70, 76].map((n) => at(n, '11:00')),
-        // Merged the next day.
-        {
-          ...at(71, '00:00'),
-          merged_at: '2026-12-21T10:00:00Z',
-          updated_at: '2026-12-21T10:00:00Z',
-        },
-        at(73, '09:00'),
-        // Begun after the notes were merged.
-        pull(72, of(63).merge, '13:00', { created_at: time('12:30') }),
-      ],
-    ];
-    const run = (
-      id: number,
-      n: number,
-      hm: string,
-      { check = 'all checks', end = 'success', sha = of(n).own } = {},
-    ) => {
-      runs.push([`actions/runs/${id}/jobs`, { jobs: [job(id * 10, check, end, hm)] }]);
-      return { ...ci(id, sha, end, hm), head_branch: `claude/${n}` };
-    };
-    runs = [];
-    const all = [
-      // Newest first, as GitHub lists them.
-      run(612, 61, '10:55'),
-      run(611, 61, '09:00'),
-      // Run on its own commit, before dev was taken in.
-      run(621, 62, '11:30'),
-      run(641, 64, '10:00'),
-      // Held as a draft: its full run comes after the notes are merged.
-      run(651, 65, '09:00', { check: 'draft checks' }),
-      run(652, 65, '13:00'),
-      run(661, 66, '10:00'),
-      run(671, 67, '10:00'),
-      // Green before the merge that is its own, and again on it.
-      ...[68, 69, 70].flatMap((n) => [
-        run(n * 10 + 1, n, '09:00'),
-        run(n * 10 + 2, n, '10:40', { sha: of(n).head }),
-      ]),
-      // Neither a red run nor a fork’s green one finishes a piece.
-      run(683, 68, '10:10', { end: 'failure', sha: of(68).head }),
-      {
-        ...run(684, 68, '10:05', { sha: of(68).head }),
-        head_repository: { full_name: 'x/Liron' },
-      },
-      run(711, 71, '09:00', { end: 'failure' }),
-      run(761, 76, '10:00'),
-    ];
-    runs.push(['runs?event=pull_request&created=', { workflow_runs: all }]);
-    const later = run(712, 71, '09:00');
-    later.created_at = later.updated_at = '2026-12-21T09:00:00Z';
-    runs.push(['runs?event=pull_request&branch=claude%2F71', { workflow_runs: [later] }]);
-    const said = (n: number, hm: string, agent = 'reviewer', pass = true) =>
-      JSON.stringify({
-        ...{ v: 1, agent, sha: of(n).own, pass, start: null },
-        ...{ end: time(hm), kinds: [] },
-      });
-    put(
-      '.git/waymark-verdicts/log',
-      [
-        // #61 changes what players see, so it needs a play too: its review alone says nothing.
-        said(61, '10:45'),
-        said(64, '10:30'),
-        // A PASS taken back.
-        said(66, '10:20'),
-        said(66, '10:40', 'reviewer', false),
-        // Both are needed: the later of the two first PASSes.
-        said(67, '10:10'),
-        said(67, '10:30', 'tester'),
-        said(67, '10:50'),
-      ].join('\n'),
-    );
-  });
-  afterAll(() => rmSync(join(repo, '.git', 'waymark-verdicts'), { recursive: true, force: true }));
-  // The first describe’s verdicts are on a commit no piece here has.
-  const told = (...more: [string, unknown][]) =>
-    report([...more, merged, ...runs, [`commits/${draftSha}/pulls`, []], ...routes]);
-  const line = (out: string) => /^#60 \(.*$/m.exec(out)?.[0];
-
-  it('counts each piece’s minutes inside the time the notes were open', () => {
-    const r = told();
-    // #61: 10:00 (the version) to 11:00. #62: 11:30 to 12:00. #63: merged before. #64: from its
-    // review, 10:30, to 11:00. #65: a green draft run, so from the opening to the notes’ merge.
-    // #66: the whole hour, its PASS taken back. #67: from the play, 10:30. #68 to #70: from the
-    // run on their own merge, 10:40. #76: the whole hour. #71 was finished the next day.
-    expect(line(r.out), r.out).toBe(
-      '#60 (1.1.0), merged 12-20 12:00: open 120 min, 10 finished piece(s) stood still: 210 min of pieces for players, 240 min of pieces players don’t see; 8 of them an upper limit',
-    );
-    expect(r.out).not.toContain('## Not read');
-  });
-  it('names a piece with no green run as unknown, and still gives the rest', () => {
-    const r = told(['actions/runs/621/jobs', { jobs: [job(6210, 'races', 'success', '11:30')] }]);
-    expect(line(r.out), r.out).toContain(
-      '9 finished piece(s) stood still: 210 min of pieces for players, 210 min of pieces players don’t see; 7 of them an upper limit; unknown for #62',
-    );
-  });
-  it('says unknown when the notes’ own commits can’t be read', () => {
-    const [path, pulls] = merged as [string, ReturnType<typeof pull>[]];
-    const gone = pulls.map((p) =>
-      p.number === 60 ? { ...p, head: { ...p.head, sha: '9'.repeat(40) } } : p,
-    );
-    const r = told([path, gone]);
-    expect(line(r.out), r.out).toBe('#60 (1.1.0), merged 12-20 12:00: unknown');
-    expect(r.out).toContain('the release notes #60:');
-    expect(r.status).toBe(2);
-  });
-  it('counts from the pull request’s start when the version was committed before it', () => {
-    const [path, pulls] = merged as [string, ReturnType<typeof pull>[]];
-    const opened = pulls.map((p) => (p.number === 60 ? { ...p, created_at: time('10:30') } : p));
-    expect(line(told([path, opened]).out)).toContain(
-      'open 90 min, 10 finished piece(s) stood still: 150 min of pieces for players,',
-    );
-  });
-  it('lists only the notes merged into dev in that time', () => {
-    const [path, pulls] = merged as [string, ReturnType<typeof pull>[]];
-    const notes = pulls[0] as ReturnType<typeof pull>;
-    const r = told([
-      path,
-      [
-        ...pulls,
-        { ...notes, number: 74, base: { ref: 'main' } },
-        { ...notes, number: 75, merged_at: '2026-12-19T12:00:00Z' },
-      ],
-    ]);
-    expect(r.out.match(/^#\d+ \(.*, merged /gm)).toEqual(['#60 (1.1.0), merged ']);
-  });
-  it('says unknown when a rule it reads from another script has moved', () => {
-    const script = join(repo, 'scripts', 'merge-when-green.sh');
-    writeFileSync(script, '# no rule here\n');
-    const r = told();
-    copyFileSync(resolve('scripts/merge-when-green.sh'), script);
-    expect(line(r.out), r.out).toBe('#60 (1.1.0), merged 12-20 12:00: unknown');
-    expect(r.out).toContain('the rule in scripts/merge-when-green.sh isn’t where it was');
-  });
-  it('says so when no notes were merged', () => {
-    expect(report(routes).out).toContain('no release’s notes were merged in this time');
   });
 });

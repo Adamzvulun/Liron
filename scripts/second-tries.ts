@@ -4,6 +4,8 @@
 //   node scripts/second-tries.ts record SHA... from scripts/merge-when-green.sh: into one open issue
 //   node scripts/second-tries.ts red BRANCH SINCE  from scripts/ready.sh: the spec files that went
 //                                              red on the pull request's runs, one to a line
+//   node scripts/second-tries.ts time RUN_ID    by hand: the test seconds of each spec file and
+//                                              device, added up over a full run's parts (#1805)
 // Test titles and error lines are untrusted.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -31,7 +33,7 @@ type Suite = {
     tests: {
       projectName: string;
       status: string;
-      results: { error?: { message?: string } }[];
+      results: { error?: { message?: string }; status?: string; duration?: number }[];
     }[];
   }[];
 };
@@ -53,6 +55,29 @@ function flakyIn(suite: Suite, names: string[]): Flaky[] {
   return [...own, ...(suite.suites ?? []).flatMap((s) => flakyIn(s, [...names, s.title]))];
 }
 
+const specsIn = (suite: Suite): NonNullable<Suite['specs']> => [
+  ...(suite.specs ?? []),
+  ...(suite.suites ?? []).flatMap(specsIn),
+];
+
+// Into the job's log, for `time`: a line for each spec file and device, then one that says the list
+// is whole. JSON after a fixed word, so no file name can start a line or a command of its own.
+function printTimes(suites: Suite[], broke: boolean) {
+  const rows = new Map<string, { tests: number; ms: number }>();
+  for (const spec of suites.flatMap(specsIn))
+    for (const test of spec.tests) {
+      if (test.status === 'skipped') continue;
+      const key = JSON.stringify([bounded(spec.file), bounded(test.projectName)]);
+      const row = rows.get(key) ?? { tests: 0, ms: 0 };
+      row.tests++;
+      for (const result of test.results) row.ms += result.duration ?? 0;
+      rows.set(key, row);
+    }
+  for (const [key, { tests, ms }] of rows)
+    console.log(`spec-time ${JSON.stringify([...JSON.parse(key), tests, Math.round(ms) / 1000])}`);
+  console.log(`spec-time-end ${broke ? 'broke' : rows.size}`);
+}
+
 function report(file: string) {
   const json = JSON.parse(readFileSync(file, 'utf8')) as {
     suites: Suite[];
@@ -66,6 +91,7 @@ function report(file: string) {
   // A run that broke down (errors outside any test) gives no count: it can't say “none”.
   if (!json.errors.length && process.env.GITHUB_OUTPUT)
     appendFileSync(process.env.GITHUB_OUTPUT, `count=${found.length}\n`);
+  printTimes(json.suites, json.errors.length > 0);
   if (!found.length)
     return console.log(
       json.errors.length ? 'The run broke down: no count.' : 'No test passed only on a second try.',
@@ -187,7 +213,7 @@ function record(shas: string[]) {
   // can pass between two sessions that record, and cancelled ones are among them.
   // (premerge.yml runs no browser tests.)
   const { workflow_runs: checkpoints } = read<{ workflow_runs: { head_sha: string }[] }>(
-    'actions/workflows/checkpoint.yml/runs?branch=dev&event=push&status=completed&per_page=20',
+    'actions/workflows/checkpoint.yml/runs?branch=dev&status=completed&per_page=20',
   );
   type Run = {
     id: number;
@@ -334,17 +360,97 @@ function red(branch: string, since: string) {
   for (const spec of [...specs].sort()) console.log(spec);
 }
 
+// --- time: the parts' `spec-time` lines, added up ---
+
+// A total with a part missing would pass for a saving, so any gap gives no numbers at all.
+function time(run: string) {
+  // The latest try of each job.
+  const parts = pages<Job>(
+    `actions/runs/${run}/jobs?filter=latest`,
+    (answer) => (answer as { jobs: Job[] }).jobs,
+  ).flatMap((job) => {
+    const part = /browser \((\d+) of (\d+)\)$/.exec(job.name);
+    return part ? [{ id: job.id, n: Number(part[1]), of: Number(part[2]) }] : [];
+  });
+  const of = parts[0]?.of;
+  if (!of) throw new Error(`no sum: run ${run} has no full browser parts`);
+  const rows = new Map<string, { file: string; device: string; tests: number; s: number }>();
+  const gaps: string[] = [];
+  for (let n = 1; n <= of; n++) {
+    const gap = (what: string) => gaps.push(`part ${n} of ${of} ${what}`);
+    const job = parts.find((p) => p.n === n);
+    if (!job) {
+      gap('is not in the run');
+      continue;
+    }
+    let log: string;
+    try {
+      log = api(`${REPO}/actions/jobs/${job.id}/logs`);
+    } catch (error) {
+      gap(`has no log (${why(error)})`);
+      continue;
+    }
+    // GitHub puts the time in front of each line.
+    const lines = [...log.matchAll(/^\S+Z spec-time (\[.*\])\r?$/gm)];
+    const end = /^\S+Z spec-time-end (\w+)\r?$/m.exec(log)?.[1];
+    if (end === 'broke') gap('broke down outside a test');
+    else if (!lines.length || end !== String(lines.length)) gap('has no whole list of times');
+    for (const line of lines) {
+      const [file, device, tests, s] = JSON.parse(String(line[1])) as [
+        string,
+        string,
+        number,
+        number,
+      ];
+      const key = JSON.stringify([file, device]);
+      const row = rows.get(key) ?? { file, device, tests: 0, s: 0 };
+      row.tests += tests;
+      row.s += s;
+      rows.set(key, row);
+    }
+  }
+  // Not thrown: an error line is cut at 200 characters, and every part that is missing is named.
+  if (gaps.length) {
+    console.log(`no sum for run ${run}: ${gaps.join('; ')}`);
+    process.exitCode = 1;
+    return;
+  }
+
+  const name = (device: string) => (device === 'desktop' ? 'computer' : device);
+  const line = (s: number, tests: number, device: string, what: string) =>
+    console.log([s.toFixed(1), tests, name(device), what].join('\t'));
+  console.log(
+    `Test seconds of run ${run}, all tries, ${of} parts (not machine time: tests run side by side; no @timing)`,
+  );
+  console.log('seconds\ttests\tdevice\tfile');
+  const all = [...rows.values()].sort((a, b) => b.s - a.s);
+  for (const row of all) line(row.s, row.tests, row.device, row.file);
+  for (const device of new Set(all.map((r) => r.device).sort())) {
+    const own = all.filter((r) => r.device === device);
+    line(
+      own.reduce((sum, r) => sum + r.s, 0),
+      own.reduce((sum, r) => sum + r.tests, 0),
+      device,
+      `TOTAL of ${own.length} files`,
+    );
+  }
+}
+
 const [mode, ...args] = process.argv.slice(2);
 try {
   if (mode === 'report') report(String(args[0]));
   else if (mode === 'record') record(args);
   else if (mode === 'red') red(String(args[0]), String(args[1]));
-  else throw new Error('usage: second-tries.ts report JSON | record SHA... | red BRANCH SINCE');
+  else if (mode === 'time') time(String(args[0]));
+  else
+    throw new Error(
+      'usage: second-tries.ts report JSON | record SHA... | red BRANCH SINCE | time RUN_ID',
+    );
 } catch (error) {
   console.log(
     mode === 'report'
       ? `::error title=Second tries not reported::${why(error).replaceAll('%', '%25')}`
-      : mode === 'red'
+      : mode === 'red' || mode === 'time'
         ? why(error)
         : `SECOND TRIES NOT RECORDED: ${why(error)}`,
   );

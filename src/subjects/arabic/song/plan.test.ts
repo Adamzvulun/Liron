@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { knownShare, lessonKnown, stepNudge } from './plan.ts';
+import { knownShare, lessonKnown, RETRY_SECONDS, stepNudge } from './plan.ts';
 
 // Made-up lines only: no real lyrics live in git.
 const LINES = [
   { start: 0, end: 2, ar: 'بيت كبير' },
   { start: 2, end: 4, ar: 'بيت جديد' },
 ];
+
+describe('RETRY_SECONDS', () => {
+  it('asks a paid call again after 30 s, then 1, 2, 4 and 8 minutes', () => {
+    expect(RETRY_SECONDS).toEqual([30, 60, 120, 240, 480]);
+  });
+});
 
 describe('knownShare', () => {
   it('counts distinct words, as a rounded percent', () => {

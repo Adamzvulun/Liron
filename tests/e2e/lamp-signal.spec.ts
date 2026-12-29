@@ -4,8 +4,9 @@ import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
 import { keyText } from './key-text.ts';
 
 // The Lamp Signal (#175): the Keyer's trial. Ten words with the straight key, nine read right,
-// at 15 wpm or faster. Keying all ten in a test is too slow, so this checks the door, the gate
-// and a short failed try (saved with no trial event).
+// at 15 wpm or faster. A short failed try is saved with no trial event. Then (@timing: keyed in
+// real time) a pass whose save fails, a wrong try, and a second pass with all ten words again.
+// The gate is in lampSignal.test.ts.
 const KOCH = 'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X';
 const listener = { unlocked: 41, met: [...KOCH], trials: [1, 2, 3, 4, 5], ranks: ['listener'] };
 
@@ -17,15 +18,11 @@ const saves = (page: Page) => {
   return sent;
 };
 
-test.describe('The Lamp Signal (#175)', () => {
-  test('stays shut until every character is learned', async ({ page }) => {
-    await signedIn(page, [], [], { unlocked: 20 });
-    await page.goto('/signal-tower?open=lamp');
-    await expect(page.getByRole('heading', { name: 'The Lamp Signal' })).toBeVisible();
-    await expect(page.getByText('Opens once you’ve learned all 41 characters.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Work the lamp' })).toHaveCount(0);
-  });
+/** The ten words on the desk. */
+const words = async (page: Page) =>
+  (await page.getByRole('group', { name: /^Key: / }).getAttribute('aria-label'))?.slice(5) ?? '';
 
+test.describe('The Lamp Signal (#175)', () => {
   test('the sending station names the trial, and a short try fails and is saved', async ({
     page,
   }) => {
@@ -56,44 +53,45 @@ test.describe('The Lamp Signal (#175)', () => {
     expect((sent[0]?.p_state as { rankTrials: string[] }).rankTrials).toEqual([]);
   });
 
-  for (const again of ['right', 'wrong'] as const)
-    test(
-      `rows 15 and 30: a pass whose save failed stays, pays once, and a ${again} try after it keeps it`,
-      { tag: '@timing' },
-      async ({ page }) => {
-        test.setTimeout(180_000);
-        const sent = saves(page);
-        await signedIn(page, [], [], listener);
-        let failOnce = true;
-        await page.route('**/rest/v1/rpc/save_session_on', async (route) => {
-          if (failOnce) {
-            failOnce = false;
-            await route.fulfill({ status: 500, json: { message: 'offline' } });
-          } else await route.fallback();
-        });
-        await page.goto('/signal-tower?open=lamp');
-        await page.getByRole('button', { name: 'Work the lamp' }).click();
-        const words = async () =>
-          (await page.getByRole('group', { name: /^Key: / }).getAttribute('aria-label'))?.slice(
-            5,
-          ) ?? '';
-        await keyText(page, await words());
-        await expect(page.getByRole('heading', { name: 'The lamp speaks for you' })).toBeVisible();
-        await expect(page.getByText('Not saved yet.', { exact: false })).toBeVisible();
+  test(
+    'rows 15 and 30: a pass whose save failed stays and pays once, through a wrong try and a right one',
+    { tag: '@timing' },
+    async ({ page }) => {
+      test.setTimeout(180_000);
+      const sent = saves(page);
+      await signedIn(page, [], [], listener);
+      let failOnce = true;
+      await page.route('**/rest/v1/rpc/save_session_on', async (route) => {
+        if (failOnce) {
+          failOnce = false;
+          await route.fulfill({ status: 500, json: { message: 'offline' } });
+        } else await route.fallback();
+      });
+      await page.goto('/signal-tower?open=lamp');
+      await page.getByRole('button', { name: 'Work the lamp' }).click();
+      await keyText(page, await words(page));
+      await expect(page.getByRole('heading', { name: 'The lamp speaks for you' })).toBeVisible();
+      await expect(page.getByText('Not saved yet.', { exact: false })).toBeVisible();
 
-        await page.getByRole('button', { name: 'Send it again' }).click();
-        if (again === 'right') await keyText(page, await words());
-        else {
-          await keyText(page, 'E');
-          await page.getByRole('button', { name: 'Done' }).click();
-        }
-        await expect(page.getByText('+10 XP')).toBeVisible();
-        // The one that failed, sent again before the next save, and the new try's.
-        await expect.poll(() => sent.length).toBe(3);
-        expect(sent[1]?.p_session).toBe(sent[0]?.p_session);
-        expect(sent[2]?.p_events).toEqual([]);
-        expect(sent[2]?.p_xp).toBe(10);
-        expect((sent[2]?.p_state as { rankTrials: string[] }).rankTrials).toContain('lamp-signal');
-      },
-    );
+      await page.getByRole('button', { name: 'Send it again' }).click();
+      await keyText(page, 'E');
+      await page.getByRole('button', { name: 'Done' }).click();
+      await expect(page.getByText('+10 XP')).toBeVisible();
+      // The one that failed, sent again before the next save, and the new try's.
+      await expect.poll(() => sent.length).toBe(3);
+      expect(sent[1]?.p_session).toBe(sent[0]?.p_session);
+      expect(sent[2]?.p_events).toEqual([]);
+      expect(sent[2]?.p_xp).toBe(10);
+      expect((sent[2]?.p_state as { rankTrials: string[] }).rankTrials).toContain('lamp-signal');
+
+      // Passed once already: a second pass pays, and says it pays, a try's 10.
+      await page.getByRole('button', { name: 'Try again' }).click();
+      await keyText(page, await words(page));
+      await expect(page.getByRole('heading', { name: 'The lamp speaks for you' })).toBeVisible();
+      await expect(page.getByText('+10 XP')).toBeVisible();
+      await expect.poll(() => sent.length).toBe(4);
+      expect(sent[3]?.p_events).toEqual([]);
+      expect(sent[3]?.p_xp).toBe(10);
+    },
+  );
 });
