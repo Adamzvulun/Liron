@@ -337,6 +337,11 @@ test.describe('by tap', () => {
     async ({ page, isMobile }) => {
       await decorate(page, CHAIR);
       const xy = await pointOn(page, isMobile, CHAIR, 'home-chair');
+      // As WebKit sends a touch double tap (#981): two clicks that each count as one.
+      await page.mouse.click(...xy);
+      await page.mouse.click(...xy);
+      await expect(said(page, 'chair')).toBeVisible();
+      await button(page, 'Put it back').click({ timeout: 3000 });
       if (isMobile) {
         await page.touchscreen.tap(...xy);
         await page.touchscreen.tap(...xy);

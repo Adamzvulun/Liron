@@ -27,7 +27,7 @@ import {
   tapCell,
   aMoment,
 } from './decorating.ts';
-import { expect, test } from './fixtures.ts';
+import { doubleTapOnto, expect, test } from './fixtures.ts';
 import { overFigure } from './over-figure.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
 
@@ -133,10 +133,16 @@ test.describe('up there and back', () => {
       await expect(button(page, 'Down to your room')).toHaveCount(0);
       await expect(button(page, 'Decorate')).toBeVisible();
     }
-    // A hurried second tap doesn't take you straight down again.
-    await button(page, 'Up to the roof').dblclick();
+    // A hurried second tap doesn't take you straight back, up or down, also as WebKit sends
+    // it (#981): two clicks that each count as one, the second on the button that just came.
+    await doubleTapOnto(page, button(page, 'Up to the roof'), 'Down to your room');
     await arrivedIn(page, 'roof');
-    await expect(scene(page)).toHaveAttribute('data-room', 'roof');
+    await button(page, 'Down to your room').click();
+    await arrivedIn(page, 'home');
+    await button(page, 'Up to the roof').click();
+    await arrivedIn(page, 'roof');
+    await doubleTapOnto(page, button(page, 'Down to your room'), 'Up to the roof');
+    await arrivedIn(page, 'home');
     expect(noise).toEqual([]);
   });
 });

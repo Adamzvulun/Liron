@@ -4,7 +4,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Browser, Page } from '@playwright/test';
 import { floorPoint } from '../../src/core/home/corner/grid.ts';
 import { ROOF_STARTER, STARTER, STARTER_PIECES, type Layout } from '../../src/core/home/layout.ts';
-import { expect, test } from './fixtures.ts';
+import { doubleTapOnto, expect, test } from './fixtures.ts';
 import { linesSaid } from './decorating.ts';
 import { wireRelay } from './fake-realtime.ts';
 import { friendCard, signedIn } from './fake-supabase.ts';
@@ -372,7 +372,13 @@ test.describe('in the front half of the corner room (#1026)', () => {
       await visit(guest);
       await expect(theirRoom(guest)).toBeVisible();
       await expect(guest.getByRole('button', { name: 'Decorate' })).toHaveCount(0);
-      await guest.getByRole('button', { name: 'Up to their roof' }).click();
+      // A touch double tap as WebKit sends it (#981) doesn't take a visitor straight back.
+      await doubleTapOnto(
+        guest,
+        guest.getByRole('button', { name: 'Up to their roof' }),
+        'Down to their room',
+      );
+      await expect(scene(guest)).toHaveAttribute('data-room', 'roof');
       await guest.getByRole('button', { name: 'Down to their room' }).click();
       await inRoom(guest);
       await expect(guest.getByRole('button', { name: 'Up to their roof' })).toBeVisible();

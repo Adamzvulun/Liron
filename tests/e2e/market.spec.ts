@@ -162,6 +162,8 @@ test.describe('the Market (#49)', () => {
   test('the friends list takes the keyboard, and Cancel or Escape closes it (#1288)', async ({
     page,
   }) => {
+    // Short, so the ware can be scrolled out of sight.
+    await page.setViewportSize({ width: 390, height: 500 });
     await signedIn(page, [], [], null, [], { gold: 500, ...withFriend() });
     await page.goto('/market');
     const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
@@ -187,6 +189,21 @@ test.describe('the Market (#49)', () => {
     await openByKey();
     await page.keyboard.press('Escape');
     await closed();
+
+    // Scrolled away from the list, Escape brings its opener back into sight. Safari’s `focus()`
+    // didn’t (#981), so for this go it scrolls nothing here either.
+    await openByKey();
+    await page.evaluate(() => {
+      const native = HTMLElement.prototype.focus;
+      HTMLElement.prototype.focus = function () {
+        native.call(this, { preventScroll: true });
+      };
+      scrollTo(0, document.documentElement.scrollHeight);
+    });
+    await expect(open).not.toBeInViewport();
+    await page.keyboard.press('Escape');
+    await closed();
+    await expect(open).toBeInViewport({ ratio: 1 });
 
     await openByKey();
     await cancel.focus();
