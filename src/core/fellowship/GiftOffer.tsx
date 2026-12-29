@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { NO_ANSWER } from '../progress/store.ts';
 import { Button } from '../ui/Button.tsx';
 import { LATE_AFTER_MS } from '../ui/PlaceWait.tsx';
+import { moveFocus } from '../ui/screenFocus.ts';
 import { giftProblem } from './together.ts';
 import './together.css';
 
@@ -73,8 +74,12 @@ export function GiftOffer({
   // Never onto a friend: one more Enter there would spend the gold.
   useEffect(() => {
     // After a press it never scrolls: that would slide another button under the pointer. After a
-    // key the page follows the focus.
-    if (open === false) opener.current?.focus({ preventScroll: pressedAt.current !== null });
+    // key the page follows the focus, and Safari's focus() alone does not (#981). A late gift
+    // answer comes here again: an opener that still has the focus moves nothing.
+    if (open === false) {
+      if (pressedAt.current !== null) opener.current?.focus({ preventScroll: true });
+      else if (opener.current !== document.activeElement) moveFocus(opener.current);
+    }
     const at = document.activeElement;
     if (open && (at === document.body || (list.current?.contains(at) && at?.matches(':disabled'))))
       list.current?.focus({ preventScroll: true });
