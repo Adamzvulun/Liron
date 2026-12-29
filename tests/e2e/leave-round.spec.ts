@@ -67,6 +67,38 @@ test('a Morse copy run under way: Back asks first, the run goes on, Back again l
   await expect(wayBack(page, 'Tower hall')).toHaveCount(0);
 });
 
+test('200% text on a small phone: the question stays in sight, and no key moves', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 500 });
+  await signedIn(page, [], [], { unlocked: 3, met: ['K', 'M', 'U'] });
+  await page.goto('/signal-tower?open=koch');
+  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+  await page.getByRole('button', { name: 'Begin' }).click();
+  const k = page.getByRole('button', { name: 'K', exact: true });
+  await k.click();
+  await page.evaluate(() => window.scrollTo(0, 178));
+  const top = async () => (await k.boundingBox())?.y;
+  const before = await top();
+  const asks = page.getByText(ASKS);
+  await pastDoubleTap(page);
+  await page.goBack();
+  await page.waitForTimeout(600);
+  await expect(asks).toBeInViewport({ ratio: 1 });
+  expect(await top()).toBe(before);
+
+  // Played on, then asked by the way back on the screen: it stays clear of that button.
+  await page.keyboard.press('m');
+  await expect(asks).toHaveCount(0);
+  await page.evaluate(() => window.scrollTo(0, 0));
+  const back = wayBack(page, 'Tower hall');
+  await pastDoubleTap(page);
+  await back.click();
+  await expect(asks).toBeVisible();
+  const under = await back.evaluate((b) => b.getBoundingClientRect().bottom);
+  expect((await asks.boundingBox())?.y).toBeGreaterThanOrEqual(under);
+});
+
 test('a room visited from the journey: left or reloaded mid-round, the journey shows', async ({
   page,
 }) => {

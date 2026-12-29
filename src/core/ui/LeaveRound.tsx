@@ -1,8 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { openStep } from './backStep.ts';
 import { spaceIsForButton } from './spaceKey.ts';
 import { playsOn, question, useAnyRound } from './leaveRound.ts';
 import './leaveRound.css';
+
+const GAP = 8;
 
 export function LeaveRound() {
   return useAnyRound() ? <Asking /> : null;
@@ -47,8 +49,41 @@ function Asking() {
       drop();
     };
   }, []);
-  useEffect(() => {
-    if (asked) line.current?.scrollIntoView?.({ block: 'nearest' });
+  // Fixed over the page (leaveRound.css): nothing moves, and no scroll the browser puts back after
+  // its Back can hide it. It only has to keep clear of the way back and of the focused control.
+  useLayoutEffect(() => {
+    const box = line.current;
+    if (!asked || !box) return;
+    // A phone's keyboard shows only part of the page's window.
+    const view = window.visualViewport;
+    const place = () => {
+      box.style.top = box.style.bottom = '';
+      const { top: edge, height } = box.getBoundingClientRect();
+      let top = edge + (view?.offsetTop ?? 0);
+      for (const back of document.querySelectorAll('.back')) {
+        const r = back.getBoundingClientRect();
+        if (r.height && r.bottom > 0 && r.top < top + height) top = Math.max(top, r.bottom + GAP);
+      }
+      const held = document.activeElement;
+      const r = held !== document.body ? held?.getBoundingClientRect() : undefined;
+      if (r && r.top < top + height && r.bottom > top) {
+        box.style.top = 'auto';
+        const under = view ? window.innerHeight - view.height - view.offsetTop : 0;
+        box.style.bottom = `${Math.max(0, under) + GAP}px`;
+      } else box.style.top = `${top}px`;
+    };
+    place();
+    window.addEventListener('scroll', place, { passive: true });
+    window.addEventListener('resize', place);
+    view?.addEventListener('scroll', place);
+    view?.addEventListener('resize', place);
+    return () => {
+      window.removeEventListener('scroll', place);
+      window.removeEventListener('resize', place);
+      view?.removeEventListener('scroll', place);
+      view?.removeEventListener('resize', place);
+      box.style.top = box.style.bottom = '';
+    };
   }, [asked]);
   return (
     <p ref={line} className={asked ? 'leave-round' : 'visually-hidden'} role="status">
