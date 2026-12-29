@@ -1,4 +1,5 @@
 import type { Db } from '../auth/db.ts';
+import { send } from './messageApi.ts';
 
 export interface SignUp {
   id: string;
@@ -14,9 +15,8 @@ export async function loadRequests(client: Pick<Db, 'rpc'>): Promise<SignUp[]> {
   return (data ?? []) as SignUp[];
 }
 
-export async function declineRequest(client: Pick<Db, 'rpc'>, id: string) {
-  const { error } = await client.rpc('admin_decline_request', { p_id: id });
-  if (error) throw new Error(error.message);
+export async function declineRequest(client: Pick<Db, 'rpc'>, id: string, signal?: AbortSignal) {
+  await send(client, 'admin_decline_request', { p_id: id }, signal);
 }
 
 /** Accept: our function emails the invite and clears the row; it reads the address itself. */
@@ -41,11 +41,13 @@ export async function manageUser(
   user: string,
   access: string,
   fetchFn: typeof fetch = (...a) => fetch(...a),
+  signal?: AbortSignal,
 ): Promise<void> {
   const res = await fetchFn('/api/admin', {
     method: 'POST',
     headers: { Authorization: `Bearer ${access}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({ action, user }),
+    signal,
   });
   if (!res.ok) throw new Error(`${action}: ${res.status}`);
 }

@@ -41,8 +41,9 @@ import { PartnerError, type PartnerSource } from '../partner.ts';
 import { NO_ROUNDS, type RoundsApi } from '../fellowship/challenges.ts';
 import type { WireApi } from '../fellowship/wire.ts';
 import { NO_WIRE } from '../fellowship/liveLinks.ts';
-import { SpeechError, type SpeechSource } from '../speech.ts';
+import { SpeechError, type SendChoice, type SpeechSource } from '../speech.ts';
 import { holdReloadWhile, holdRound } from '../staleTab.ts';
+import { resultsLeft } from '../player/paidContracts.ts';
 import { MEDIA_PATH, MEDIA_PATH_MAX, PACK_SOURCE } from '../content/patterns.ts';
 
 const MAX_XP = 10_000; // per call; the same limits are enforced again in the database
@@ -89,6 +90,7 @@ export function subjectApi<State extends object>(
   partner: PartnerSource | null = null,
   rounds: RoundsApi = NO_ROUNDS,
   wire: WireApi = NO_WIRE,
+  choice: SendChoice | null = null,
 ): SubjectApi<State> {
   const packs = new Map<string, Promise<{ items: Item[]; lessons: Lesson[] }>>();
   // The private media each loaded pack names: a subject may only link files its own content names
@@ -457,6 +459,7 @@ export function subjectApi<State extends object>(
     }
 
     news = false;
+    const since = resultsLeft();
     if (behind) state = undefined;
     const round = {
       reviews: [...reviews],
@@ -498,7 +501,9 @@ export function subjectApi<State extends object>(
       trim(e);
     }
     changed();
-    pay(sent.award);
+    // A contract is said on this round’s own result only, so not once that was left.
+    const { award, contractsPaid } = sent;
+    pay(award && since === resultsLeft() ? { ...award, contractsPaid } : award);
   };
   /** Builds a checked report's write from what the database holds now, and sends it. */
   const deliver = async (
@@ -800,6 +805,14 @@ export function subjectApi<State extends object>(
     transcribe(audio, use) {
       if (!speech) return Promise.reject(new SpeechError('not-set-up'));
       return speech.transcribe(audio, use);
+    },
+    recordingsChoice() {
+      if (!choice) return Promise.reject(new SpeechError('not-set-up'));
+      return choice.read();
+    },
+    setRecordingsChoice(on) {
+      if (!choice) return Promise.reject(new SpeechError('not-set-up'));
+      return choice.save(on);
     },
     partner(ask) {
       if (!partner) return Promise.reject(new PartnerError('not-set-up'));

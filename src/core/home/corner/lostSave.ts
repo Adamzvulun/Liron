@@ -54,7 +54,11 @@ export function useLanded(where: RoomId, take: (room: Layout) => void) {
 const waiting = new Set<RoomId>();
 const showing = new Set<() => void>();
 
-export function saveLost(where: RoomId) {
+/** Those of them whose answer was lost on the way: they may have landed (#1700). */
+const unsure = new Set<RoomId>();
+
+export function saveLost(where: RoomId, unanswered = false) {
+  unsure[unanswered ? 'add' : 'delete'](where);
   waiting.add(where);
   showing.forEach((look) => look());
 }
@@ -64,7 +68,7 @@ export const saveLanded = (where: RoomId) => void waiting.delete(where);
 export const takeLost = (where: RoomId) => waiting.delete(where);
 
 /** Calls `tell` once for a lost save of this room, while it is shown. */
-export function useLostSave(where: RoomId, shown: boolean, tell: () => void) {
+export function useLostSave(where: RoomId, shown: boolean, tell: (unanswered: boolean) => void) {
   const latest = useRef(tell);
   useEffect(() => {
     latest.current = tell;
@@ -72,7 +76,7 @@ export function useLostSave(where: RoomId, shown: boolean, tell: () => void) {
   useEffect(() => {
     if (!shown) return;
     const look = () => {
-      if (takeLost(where)) latest.current();
+      if (takeLost(where)) latest.current(unsure.has(where));
     };
     look();
     showing.add(look);

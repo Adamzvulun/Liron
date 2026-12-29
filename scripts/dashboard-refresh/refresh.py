@@ -90,11 +90,18 @@ d['costByHour']=[[h,round(v,2)] for h,v in sorted(hours.items())]
 # the test site green or red, from its finished full checks since
 dv=[list(x) for x in old['devStates']]; dv[-1][1]=now
 seen=old.get('devAt',old['at'])   # how far devStates was last right
-try: checks=gh(f"{R}/actions/runs?branch={facts['project']['devBranch']}&per_page=60")['workflow_runs']
-except (subprocess.CalledProcessError,ValueError,KeyError) as e: checks=None; print('SOFT checks the checkpoint runs could not be read:',type(e).__name__)
+# A run that wasn't due (checkpoint-due.sh) ends in success with its checkpoint skipped: no result.
+skipped=lambda c:any(j['name']=='checkpoint' and j['conclusion']=='skipped' for j in gh(f"{R}/actions/runs/{c['id']}/jobs?filter=all&per_page=100")['jobs'])
+try:
+    checks=gh(f"{R}/actions/workflows/checkpoint.yml/runs?branch={facts['project']['devBranch']}&per_page=60")['workflow_runs']
+    checks=[c for c in checks if c['status']=='completed' and ts(c['updated_at'])>seen and c['conclusion'] in('success','failure','timed_out')
+            and not(c['conclusion']=='success' and skipped(c))]
+except (subprocess.CalledProcessError,ValueError,KeyError) as e:
+    # A project without the workflow has no such address: nothing to add.
+    checks=[] if 'HTTP 404' in (getattr(e,'stderr','') or '') else None
+    if checks is None: print('SOFT checks the checkpoint runs could not be read:',type(e).__name__)
 for c in sorted(checks or [],key=lambda c:c['updated_at']):
     t=ts(c['updated_at'])
-    if c['name']!='Checkpoint' or c['status']!='completed' or t<=seen or c['conclusion'] not in('success','failure','timed_out'): continue
     x='green' if c['conclusion']=='success' else 'red'
     if x!=dv[-1][2]: dv[-1][1]=t; dv.append([t,now,x])
 d['devStates']=dv; red=collections.Counter()

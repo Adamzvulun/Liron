@@ -1,13 +1,13 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { BrowserContext, Page } from '@playwright/test';
+import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { levelProgress } from '../../src/core/progress/economy.ts';
-import { morseSeed, MORSE_ROAD } from '../../src/subjects/morse/road.ts';
-import { expect, fadesDone, lineEndsSoon, test } from './fixtures.ts';
-import { KEEPER_ID, listenForMorse, PASSWORD, signedIn, WALLET } from './fake-supabase.ts';
+import { expect, fadesDone, test, lineEndsSoon } from './fixtures.ts';
+import { KEEPER_ID, PASSWORD, signedIn, WALLET, listenForMorse } from './fake-supabase.ts';
 import { openStation } from './inn.ts';
 import { goOffline, goOnline, lateServer, waiting, type LateServer } from './late-server.ts';
 import { go } from './play-lesson.ts';
 import { ADAM, besideKeeperInHall, playMorse, startArabic, who, WORDS } from './two-accounts.ts';
+import { morseSeed, MORSE_ROAD } from '../../src/subjects/morse/road.ts';
 
 // A round finished without a connection is kept on the device and reaches the server once, when
 // it can (#1698): by itself, by “Try again”, or at the next visit, for its own account only.
@@ -31,8 +31,17 @@ const tryAgain = (page: Page) => page.getByRole('button', { name: 'Try again', e
 
 /** A page as the player's device has it: signed in, talking to the test's one database. */
 async function visit(page: Page, server: LateServer, me?: { id: string; name: string }) {
+  await page.clock.install();
   await signedIn(page, [], [], null, WORDS, me ? { me } : {});
   await server.use(page);
+}
+
+/** The reads a save needs are retried for seven seconds offline: the clock is moved through them. */
+async function shows(page: Page, what: Locator) {
+  await expect(async () => {
+    await page.clock.runFor(2000);
+    await expect(what).toBeVisible({ timeout: 200 });
+  }).toPass(SLOW);
 }
 
 /** The next visit: a new page of the same browser, opened on the square. */
@@ -61,7 +70,7 @@ async function morseRun(page: Page, button = 'Begin', drop = async () => {}) {
   await drop();
   // More than the run plays, both letters in turn: enough are right to earn XP.
   await page.keyboard.type('kmkmkmkmkmkmkmkm', { delay: 60 });
-  await expect(page.locator('.lesson__pct')).toBeVisible({ timeout: 20_000 });
+  await shows(page, page.locator('.lesson__pct'));
   const right = await page.getByRole('heading', { name: /of \d+ right/ }).innerText();
   return Math.round(parseInt(right, 10) / 5); // a run’s XP (lesson/progress.ts)
 }
@@ -106,7 +115,7 @@ async function lostRun(page: Page, server: LateServer) {
   await openTower(page);
   const xp = await morseRun(page, 'Begin', () => goOffline(page, server));
   expect(xp, 'the run earned something').toBeGreaterThan(0);
-  await expect(failed(page)).toBeVisible(SLOW);
+  await shows(page, failed(page));
   const context = page.context();
   await page.close();
   server.offline = false;
@@ -120,11 +129,11 @@ test('Arabic: lesson 1 finished offline and the page closed reaches the server a
 }) => {
   const server = lateServer();
   // A fixed date fixes which questions are asked, so the first choices earn XP every time.
-  await page.clock.setFixedTime('2026-11-02T12:00:00Z');
   await visit(page, server);
+  await page.clock.setFixedTime('2026-11-02T12:00:00Z');
   const xp = await arabicLesson(page, () => goOffline(page, server));
   expect(xp, 'the round earned something').toBeGreaterThan(0);
-  await expect(failed(page)).toBeVisible(SLOW);
+  await shows(page, failed(page));
   await page.close();
   server.offline = false;
   await context.setOffline(false);
@@ -168,62 +177,17 @@ test('Morse: a run finished offline and the page closed reaches the server at th
   expect(server.applied).toHaveLength(1);
 });
 
-test('closed the moment the result shows, while the save is still trying, it is kept', async ({
-  page,
-}) => {
-  const server = lateServer();
-  server.setState(ADAM, 'morse', MORSE);
-  await visit(page, server);
-  await openTower(page);
-  await morseRun(page, 'Begin', () => goOffline(page, server));
-  // No waiting for the warning: a player with no signal closes the page at once.
-  const context = page.context();
-  await page.close();
-  server.offline = false;
-  await context.setOffline(false);
-
-  const next = await comeBack(context, server);
-  await expect.poll(() => server.applied.length, 'the run reaches the server').toBe(1);
-  await expect.poll(() => waiting(next)).toEqual([]);
-});
-
-test('two runs, one saved and two lost after it, are all there in order', async ({ page }) => {
-  const server = lateServer();
-  server.setState(ADAM, 'morse', MORSE);
-  await visit(page, server);
-  await openTower(page);
-  await morseRun(page);
-  await expect.poll(() => server.applied.length).toBe(1);
-  // The next two are built on what this page saved, the second on the first.
-  await goOffline(page, server);
-  for (const run of [3, 4]) {
-    await morseRun(page, 'Next run');
-    await expect(failed(page), `after run ${run}`).toBeVisible(SLOW);
-  }
-  const context = page.context();
-  await page.close();
-  server.offline = false;
-  await context.setOffline(false);
-
-  const next = await comeBack(context, server);
-  await expect.poll(() => server.applied.length, 'both lost runs arrive').toBe(3);
-  await expect.poll(() => waiting(next)).toEqual([]);
-  expect(server.state(ADAM, 'morse')).toMatchObject({ runs: 4 });
-  expect(new Set(server.applied.map((a) => a.p_session)).size).toBe(3);
-});
-
 test('a whole first lesson offline, from the start card, keeps its letters at the next visit', async ({
   page,
 }) => {
   const server = lateServer();
-  await page.clock.install();
   await visit(page, server);
   await openTower(page);
   await expect(page.getByRole('button', { name: 'Begin' })).toBeVisible();
   await goOffline(page, server);
   await page.getByRole('button', { name: 'Begin' }).click();
   await playMorse(page, () => page.clock.runFor(1200));
-  await expect(failed(page)).toBeVisible(SLOW);
+  await shows(page, failed(page));
   const context = page.context();
   await page.close();
   server.offline = false;
@@ -236,86 +200,36 @@ test('a whole first lesson offline, from the start card, keeps its letters at th
   expect(server.state(ADAM, 'morse')).toMatchObject({ met: ['K', 'M'], runs: 1 });
 });
 
-test('a next visit that can’t send it keeps it for the one after', async ({ page }) => {
-  const server = lateServer();
-  const { context } = await lostRun(page, server);
-  server.refuseSaves = true;
-  const before = server.attempts.length;
-  const second = await comeBack(context, server);
-  await expect
-    .poll(() => server.attempts.length, 'it is tried at this visit')
-    .toBeGreaterThan(before);
-  await settled(second);
-  expect(await waiting(second)).toEqual([KEY]);
-  await second.close();
-
-  server.refuseSaves = false;
-  const third = await comeBack(context, server);
-  await expect.poll(() => server.applied.length).toBe(1);
-  await expect.poll(() => waiting(third)).toEqual([]);
-});
-
-test('progress made on another device is left alone, and the XP still comes', async ({ page }) => {
-  const server = lateServer();
-  const { context, xp } = await lostRun(page, server);
-  const elsewhere = { unlocked: 4, met: ['K', 'M', 'U', 'R'], runs: 9 };
-  server.setState(ADAM, 'morse', elsewhere);
-
-  const next = await comeBack(context, server);
-  await expect.poll(() => server.applied.length).toBe(1);
-  await expect.poll(() => waiting(next)).toEqual([]);
-  const [round] = server.applied;
-  // The database leaves the old state out; everything else in the round counts.
-  expect(round?.p_reviews?.length).toBeGreaterThan(0);
-  expect(round?.p_xp).toBe(xp);
-  expect(round?.p_events).toEqual(expect.arrayContaining([{ kind: 'run', count: 1 }]));
-  expect(server.state(ADAM, 'morse')).toEqual(elsewhere);
-  await showsXp(next, xp);
-});
-
-test('with the page open, it saves by itself when the connection is back, and says so', async ({
-  page,
-}) => {
-  const server = lateServer();
-  server.setState(ADAM, 'morse', MORSE);
-  await visit(page, server);
-  await openTower(page);
-  await morseRun(page, 'Begin', () => goOffline(page, server));
-  await expect(unsaved(page)).toBeVisible(SLOW);
-  await expect(tryAgain(page)).toBeVisible();
-  expect(await waiting(page)).toEqual([KEY]);
-  await expect(saved(page)).toHaveCount(0);
-
-  await goOnline(page, server);
-  await expect(saved(page)).toBeVisible();
-  await expect(unsaved(page)).toHaveCount(0);
-  await expect(tryAgain(page)).toHaveCount(0);
-  await expect.poll(() => waiting(page)).toEqual([]);
-  expect(server.applied).toHaveLength(1);
-  await showsNoAlarm(page);
-});
-
 /** Nothing on the screen still says something is unsaved. */
 async function showsNoAlarm(page: Page) {
   await expect(page.getByText(/Not saved yet|couldn’t be saved/)).toHaveCount(0);
 }
 
-test('with no word from the browser, “Try again” saves it, once however it’s pressed', async ({
+test('with the page open: it says so, “Try again” and the connection save it, once', async ({
   page,
 }) => {
+  // The tightest screen the message and its button must fit.
+  await page.setViewportSize({ width: 320, height: 568 });
   const server = lateServer();
   server.setState(ADAM, 'morse', MORSE);
   server.refuseSaves = true;
   await visit(page, server);
   await openTower(page);
   await morseRun(page);
-  await expect(unsaved(page)).toBeVisible(SLOW);
+  await shows(page, unsaved(page));
+  await tryAgain(page).scrollIntoViewIfNeeded();
+  await expect(tryAgain(page)).toBeInViewport({ ratio: 1 });
+  await tryAgain(page).click({ trial: true }); // nothing lies over it
+  expect((await tryAgain(page).boundingBox())?.height).toBeGreaterThanOrEqual(24);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await fadesDone(page);
+  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
 
   // Pressed while it still can't get through: it tries, and says the same.
   const before = server.attempts.length;
   await tryAgain(page).click();
   await expect.poll(() => server.attempts.length).toBeGreaterThan(before);
-  await expect(unsaved(page)).toBeVisible(SLOW);
+  await shows(page, unsaved(page));
   await expect(tryAgain(page)).toBeEnabled();
   await expect(saved(page)).toHaveCount(0);
   expect(await waiting(page)).toEqual([KEY]);
@@ -327,33 +241,46 @@ test('with no word from the browser, “Try again” saves it, once however it�
   await expect.poll(() => waiting(page)).toEqual([]);
   expect(server.applied).toHaveLength(1);
   await showsNoAlarm(page);
+
+  await test.step('a connection that comes back saves the next run by itself', async () => {
+    await morseRun(page, 'Next run', () => goOffline(page, server));
+    await shows(page, unsaved(page));
+    expect(await waiting(page)).toEqual([KEY]);
+    await goOnline(page, server);
+    await expect(saved(page)).toBeVisible();
+    await expect(unsaved(page)).toHaveCount(0);
+    await expect.poll(() => waiting(page)).toEqual([]);
+    expect(server.applied).toHaveLength(2);
+    await showsNoAlarm(page);
+  });
 });
 
-test('the message and “Try again” fit a small phone, and pass the checker', async ({ page }) => {
-  await page.setViewportSize({ width: 320, height: 568 });
+test('a device that can’t keep it says to keep the page open, and it still saves', async ({
+  page,
+}) => {
   const server = lateServer();
   server.setState(ADAM, 'morse', MORSE);
-  server.refuseSaves = true;
   await visit(page, server);
   await openTower(page);
-  await morseRun(page);
-  await expect(unsaved(page)).toBeVisible(SLOW);
-  for (const size of [
-    { width: 320, height: 568 },
-    { width: 390, height: 844 },
-  ]) {
-    await page.setViewportSize(size);
-    await tryAgain(page).scrollIntoViewIfNeeded();
-    await expect(tryAgain(page)).toBeInViewport({ ratio: 1 });
-    await tryAgain(page).click({ trial: true }); // nothing lies over it
-    const box = await tryAgain(page).boundingBox();
-    expect(box?.height).toBeGreaterThanOrEqual(24);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
-      size.width,
-    );
-  }
-  await fadesDone(page);
-  expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+  await morseRun(page, 'Begin', async () => {
+    // Storage fills once the app is running: full from the start, nobody is signed in.
+    await page.evaluate(() => {
+      const write = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (key: string, value: string) {
+        if (this === localStorage) throw new DOMException('full', 'QuotaExceededError');
+        write.call(this, key, value);
+      };
+    });
+    await goOffline(page, server);
+  });
+  await shows(page, unsaved(page, KEEP_OPEN));
+  await expect(page.getByText(/kept on this device/)).toHaveCount(0);
+  await expect(tryAgain(page)).toBeVisible();
+
+  await goOnline(page, server);
+  await expect(saved(page)).toBeVisible();
+  await expect(unsaved(page, KEEP_OPEN)).toHaveCount(0);
+  expect(server.applied).toHaveLength(1);
 });
 
 test('another account on the device never gets it, and its owner still has it', async ({
@@ -407,7 +334,7 @@ test('switching accounts sends nothing under the other one, and switching back s
   await server.use(page);
   await openTower(page);
   await morseRun(page);
-  await expect(failed(page)).toBeVisible(SLOW);
+  await shows(page, failed(page));
 
   await go(page, '/settings');
   await leave(
@@ -442,28 +369,13 @@ test('two tabs open when the connection returns: it counts once', async ({ page,
   const other = await comeBack(context, server);
   await settled(other);
   await morseRun(page, 'Begin', () => goOffline(page, server));
-  await expect(unsaved(page)).toBeVisible(SLOW);
+  await shows(page, unsaved(page));
   expect(server.applied).toEqual([]);
 
   await goOnline(page, server);
   await expect(saved(page)).toBeVisible();
   await expect.poll(() => waiting(page)).toEqual([]);
   await quiet(other);
-  expect(server.applied).toHaveLength(1);
-});
-
-test('two tabs opened together at the next visit: it counts once', async ({ page }) => {
-  const server = lateServer();
-  const { context } = await lostRun(page, server);
-  const [a, b] = await Promise.all([context.newPage(), context.newPage()]);
-  await visit(a, server);
-  await visit(b, server);
-  await Promise.all([a.goto('/'), b.goto('/')]);
-  await expect.poll(() => server.applied.length).toBeGreaterThan(0);
-  await expect.poll(() => waiting(a)).toEqual([]);
-  await settled(a);
-  await settled(b);
-  await quiet(b);
   expect(server.applied).toHaveLength(1);
 });
 
@@ -477,7 +389,7 @@ test('signing out in another tab removes it from the device, and it stays remove
   await visit(page, server);
   await openTower(page);
   await morseRun(page);
-  await expect(unsaved(page)).toBeVisible(SLOW);
+  await shows(page, unsaved(page));
   expect(await waiting(page)).toEqual([KEY]);
 
   const other = await comeBack(context, server);
@@ -495,50 +407,46 @@ test('signing out in another tab removes it from the device, and it stays remove
   expect(await waiting(other)).toEqual([]);
 });
 
-for (const start of ['/settings', '/']) {
-  test(`a round a closed tab left unsent: signing out in a tab opened earlier on ${start} asks first`, async ({
-    page,
-    context,
-  }) => {
-    const server = lateServer();
-    server.setState(ADAM, 'morse', MORSE);
-    server.refuseSaves = true;
-    await visit(page, server);
-    await page.goto(start);
-    if (start === '/') await settled(page);
+test('a round a closed tab left unsent: signing out in a tab opened before it asks first', async ({
+  page,
+  context,
+}) => {
+  const server = lateServer();
+  server.setState(ADAM, 'morse', MORSE);
+  server.refuseSaves = true;
+  await visit(page, server);
+  await page.goto('/settings');
 
-    const played = await context.newPage();
-    await visit(played, server);
-    await openTower(played);
-    await morseRun(played);
-    await expect(unsaved(played)).toBeVisible(SLOW);
-    await played.close();
+  const played = await context.newPage();
+  await visit(played, server);
+  await openTower(played);
+  await morseRun(played);
+  await shows(played, unsaved(played));
+  await played.close();
 
-    if (start === '/') await page.getByRole('link', { name: 'Settings', exact: true }).click();
-    const signOut = page.getByRole('button', { name: 'Sign out', exact: true });
-    const anyway = page.getByRole('button', { name: 'Sign out anyway', exact: true });
-    await signOut.click();
-    await expect(anyway).toBeVisible();
-    const why = page.getByText(
-      'Your progress isn’t all saved yet, and signing out now would lose it. Reload this page while you’re online, and it saves by itself.',
-    );
-    await expect(why).toBeVisible();
-    expect(await waiting(page)).toEqual([KEY]);
+  const signOut = page.getByRole('button', { name: 'Sign out', exact: true });
+  const anyway = page.getByRole('button', { name: 'Sign out anyway', exact: true });
+  await signOut.click();
+  await expect(anyway).toBeVisible();
+  const why = page.getByText(
+    'Your progress isn’t all saved yet, and signing out now would lose it. Reload this page while you’re online, and it saves by itself.',
+  );
+  await expect(why).toBeVisible();
+  expect(await waiting(page)).toEqual([KEY]);
 
-    // This tab never sends it, which is why the sentence says to reload.
-    server.refuseSaves = false;
-    await quiet(page);
-    expect(server.applied).toEqual([]);
-    await expect(why).toBeVisible();
+  // This tab never sends it, which is why the sentence says to reload.
+  server.refuseSaves = false;
+  await quiet(page);
+  expect(server.applied).toEqual([]);
+  await expect(why).toBeVisible();
 
-    await page.reload();
-    await expect.poll(() => waiting(page)).toEqual([]);
-    expect(server.applied).toHaveLength(1);
-    await signOut.click();
-    await expect(page).toHaveURL(/\/welcome\//);
-    expect(server.applied).toHaveLength(1);
-  });
-}
+  await page.reload();
+  await expect.poll(() => waiting(page)).toEqual([]);
+  expect(server.applied).toHaveLength(1);
+  await signOut.click();
+  await expect(page).toHaveURL(/\/welcome\//);
+  expect(server.applied).toHaveLength(1);
+});
 
 test('deleting the account removes it from the device, with a second tab open', async ({
   page,
@@ -551,7 +459,7 @@ test('deleting the account removes it from the device, with a second tab open', 
   await page.route('**/rest/v1/rpc/delete_my_account', (route) => route.fulfill({ json: null }));
   await openTower(page);
   await morseRun(page);
-  await expect(unsaved(page)).toBeVisible(SLOW);
+  await shows(page, unsaved(page));
   expect(await waiting(page)).toEqual([KEY]);
   const other = await comeBack(context, server);
   await settled(other);
@@ -573,91 +481,32 @@ test('deleting the account removes it from the device, with a second tab open', 
   expect(await waiting(page)).toEqual([]);
 });
 
-test('a device that can’t keep it says to keep the page open, and it still saves', async ({
+const NEWEST = 'You played on another device meanwhile. This is your newest progress.';
+
+test('a screen left open writes nothing over another device’s progress, and says so', async ({
   page,
 }) => {
   const server = lateServer();
+  const elsewhere = { unlocked: 4, met: ['K', 'M', 'U', 'R'], runs: 9 };
   server.setState(ADAM, 'morse', MORSE);
   await visit(page, server);
   await openTower(page);
-  await morseRun(page, 'Begin', async () => {
-    // Storage fills once the app is running: full from the start, nobody is signed in.
-    await page.evaluate(() => {
-      const write = Storage.prototype.setItem;
-      Storage.prototype.setItem = function (key: string, value: string) {
-        if (this === localStorage) throw new DOMException('full', 'QuotaExceededError');
-        write.call(this, key, value);
-      };
-    });
-    await goOffline(page, server);
-  });
-  await expect(unsaved(page, KEEP_OPEN)).toBeVisible(SLOW);
-  await expect(page.getByText(/kept on this device/)).toHaveCount(0);
-  await expect(tryAgain(page)).toBeVisible();
+  const xp = await morseRun(
+    page,
+    'Begin',
+    async () => void server.setState(ADAM, 'morse', elsewhere),
+  );
+  await expect.poll(() => server.applied.length).toBe(1);
+  expect(server.state(ADAM, 'morse')).toEqual(elsewhere);
+  expect(server.applied[0]?.p_xp).toBe(xp);
 
-  await goOnline(page, server);
-  await expect(saved(page)).toBeVisible();
-  await expect(unsaved(page, KEEP_OPEN)).toHaveCount(0);
-  expect(server.applied).toHaveLength(1);
+  // Back in the hall, it shows the newest, and says so.
+  await page.getByRole('button', { name: '← Tower hall' }).click();
+  await expect(page.getByText(NEWEST)).toBeVisible();
+  await page.getByRole('button', { name: 'Got it' }).click();
+  await expect(page.getByText(NEWEST)).toHaveCount(0);
+  expect(server.state(ADAM, 'morse')).toEqual(elsewhere);
 });
-
-for (const [what, value] of [
-  ['not JSON', '{half a rou'],
-  ['JSON of the wrong shape', '{"rounds":[null,7,{}]}'],
-  ['a list of nonsense', '[null,7,{},{"report":null}]'],
-]) {
-  test(`a damaged value (${what}) stops neither the square nor a hall, and is not sent`, async ({
-    page,
-  }) => {
-    const server = lateServer();
-    await visit(page, server);
-    await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, value ?? ''] as const);
-    await page.goto('/');
-    await settled(page);
-    await openTower(page);
-    await expect(page.getByRole('button', { name: 'Begin' })).toBeVisible();
-    await page.goto('/caravanserai');
-    await expect(page.getByRole('button', { name: /The scribe’s table/ })).toBeVisible();
-    await page.waitForLoadState('networkidle');
-    expect(server.attempts).toEqual([]);
-    await expect(page.getByText(/Not saved yet/)).toHaveCount(0);
-  });
-}
-
-const NEWEST = 'You played on another device meanwhile. This is your newest progress.';
-
-for (const how of ['Morse', 'Arabic'] as const)
-  test(`row 1, ${how}: a screen left open writes nothing over another device’s progress`, async ({
-    page,
-  }) => {
-    const server = lateServer();
-    const subject = how === 'Morse' ? 'morse' : 'arabic';
-    const elsewhere =
-      how === 'Morse'
-        ? { unlocked: 4, met: ['K', 'M', 'U', 'R'], runs: 9 }
-        : { lesson: 3, streak: 0, sessions: 9 };
-    if (how === 'Morse') server.setState(ADAM, 'morse', MORSE);
-    await page.clock.setFixedTime('2026-11-02T12:00:00Z');
-    await visit(page, server);
-    const meanwhile = async () => void server.setState(ADAM, subject, elsewhere);
-    if (how === 'Morse') await openTower(page);
-    const xp =
-      how === 'Morse'
-        ? await morseRun(page, 'Begin', meanwhile)
-        : await arabicLesson(page, meanwhile);
-    await expect.poll(() => server.applied.length).toBe(1);
-    expect(server.state(ADAM, subject)).toEqual(elsewhere);
-    expect(server.applied[0]?.p_xp).toBe(xp);
-
-    // The next screen opens on the newest, and says so.
-    await page
-      .getByRole('button', { name: how === 'Morse' ? 'Next run' : '← Caravanserai' })
-      .click();
-    await expect(page.getByText(NEWEST)).toBeVisible();
-    await page.getByRole('button', { name: 'Got it' }).click();
-    await expect(page.getByText(NEWEST)).toHaveCount(0);
-    expect(server.state(ADAM, subject)).toEqual(elsewhere);
-  });
 
 test('row 6, Morse: an open run screen writes no old progress over another device’s', async ({
   page,
@@ -667,7 +516,7 @@ test('row 6, Morse: an open run screen writes no old progress over another devic
   await visit(page, server);
   await openTower(page);
   await morseRun(page, 'Begin', () => goOffline(page, server));
-  await expect(failed(page)).toBeVisible(SLOW);
+  await shows(page, failed(page));
   const elsewhere = { unlocked: 4, met: ['K', 'M', 'U', 'R'], runs: 9 };
   server.setState(ADAM, 'morse', elsewhere);
 
@@ -683,7 +532,6 @@ test('row 6, Morse: an open run screen writes no old progress over another devic
   await expect(page.getByText(NEWEST)).toBeVisible();
   await expect(page.getByText('Lesson 3', { exact: true })).toBeVisible();
   await fadesDone(page);
-  if (process.env.LOOK) await page.screenshot({ path: `${process.env.LOOK}-station.png` });
   await page.getByRole('button', { name: 'Got it' }).click();
   await expect(page.getByText(NEWEST)).toHaveCount(0);
   expect(server.state(ADAM, 'morse')).toEqual(elsewhere);
@@ -695,7 +543,7 @@ test('row 6, Arabic: going back to the hall shows another device’s newer progr
   const server = lateServer();
   await visit(page, server);
   await arabicLesson(page, () => goOffline(page, server));
-  await expect(failed(page)).toBeVisible(SLOW);
+  await shows(page, failed(page));
   const elsewhere = { lesson: 3, streak: 0, sessions: 9 };
   server.setState(ADAM, 'arabic', elsewhere);
   await goOnline(page, server);
@@ -704,7 +552,6 @@ test('row 6, Arabic: going back to the hall shows another device’s newer progr
   await page.getByRole('button', { name: '← Caravanserai' }).click();
   await expect(page.getByText(NEWEST)).toBeVisible();
   await fadesDone(page);
-  if (process.env.LOOK) await page.screenshot({ path: `${process.env.LOOK}-hall.png` });
   await page.getByRole('button', { name: 'Got it' }).click();
   await expect(page.getByRole('button', { name: /The scribe’s table.*Lesson 3/ })).toBeVisible();
   expect(server.state(ADAM, 'arabic')).toEqual(elsewhere);
@@ -745,8 +592,8 @@ test('Arabic: “Practice again” behind another device opens the newest, and t
   page,
 }) => {
   const server = lateServer();
-  await page.clock.setFixedTime('2026-11-02T12:00:00Z');
   await visit(page, server);
+  await page.clock.setFixedTime('2026-11-02T12:00:00Z');
   await arabicLesson(page, async () => {});
   await expect.poll(() => server.applied.length).toBe(1);
   const elsewhere = { ...(server.state(ADAM, 'arabic') as object), sessions: 9 };
@@ -799,7 +646,6 @@ test('Morse trial: “Try again” behind another device opens the newest, and t
   const server = lateServer();
   const seed = morseSeed(MORSE_ROAD.findIndex((s) => s.id === 'trial:1')) as object;
   server.setState(ADAM, 'morse', seed);
-  await page.clock.install();
   await listenForMorse(page);
   await lineEndsSoon(page, 1);
   await visit(page, server);

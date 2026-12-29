@@ -2,7 +2,7 @@
 # SessionStart hook: rebuilds the tools a fresh cloud container lacks (graphify, its git hooks,
 # the code graph) and prints one status line. Idempotent and fast when all is in place. A failed
 # step logs and the rest go on: this hook never fails the session.
-# Registered in .claude/settings.json. Remove both to uninstall (see docs/process/RUNNING.md).
+# Registered in .claude/settings.json. To remove graphify: docs/process/TOOLS.md.
 
 GRAPHIFY_SPEC='graphifyy[sql]==0.9.108' # pinned: two weeks old or more (ADR 0030)
 GRAPHIFY_VERSION='0.9.108'
@@ -40,7 +40,7 @@ if [ "$source" = compact ]; then
     # Removed as it is read: it speaks for one compaction.
     mark="$common/waymark-session/cleared-$id"
     ! rm "${mark:?}" 2>/dev/null ||
-      echo 'This chat was cleared on purpose: go on from *In flight* in `now.md` (the memory, printed here; read that file in full if it is cut here) and from the summary’s second line. Each of the first three clearings is tested before anything that can’t be undone (skill `run-asks`, *The front desk’s memory*); `now.md` notes `Clearing <n> of 3 tested` for each one done. Don’t replace yourself.'
+      echo 'This chat was cleared on purpose: go on from *In flight* in `now.md` (the memory, printed here; read that file in full if it is cut here) and from the summary’s second line. Each clearing is tested before anything that can’t be undone (skill `run-asks`, *The front desk’s memory*); `now.md` notes `Clearing <n> tested` for each one done. Don’t replace yourself.'
   fi
 fi
 

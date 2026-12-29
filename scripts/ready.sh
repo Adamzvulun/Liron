@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # The only way a draft pull request is marked ready (#1488, docs/process/CI.md): its head commit has
-# the verdicts the merge needs (#1723; CI.md names the one exception), its draft run is green on that
-# exact commit, and every browser spec that went red on an earlier run of it passes here. Run right
-# after the push, it waits for the draft's run and ends NOT READY while a PASS is missing.
+# the verdicts the merge needs (#1723), its draft run is green on that exact commit, and every browser
+# spec that went red on an earlier run of it passes here. CI.md names the two exceptions: the repair
+# of a red dev needs no PASS, and the short way (#1783) neither a PASS nor the draft's run. Run right
+# after the push: on any other, it waits for the draft's run and ends NOT READY while a PASS is missing.
 # Then it takes a place among GitHub's jobs (places.sh), marks it ready, and waits for
 # the full run: the last line is its result, and the exit is non-zero unless green (#1538). Run it in
 # the PR's worktree, in the background: it waits.
@@ -68,6 +69,28 @@ repair() {
     no "couldn't read the text of #$pr"
   grep -q '^Fixes dev:' <<<"${body#read}"
 }
+# The short way (#1783, CI.md): decided by the files alone, the old path of a rename among them.
+# Whatever can't be read, or an empty list, is today's way.
+short() {
+  local from files file scope
+  # browser-scope.sh reads HEAD.
+  [ "$(git rev-parse HEAD)" = "$sha" ] || return 1
+  from=$(git merge-base "origin/$base" "$sha") || return 1
+  files=$(git diff --name-only --no-renames "$from" "$sha") && [ -n "$files" ] || return 1
+  # Never the gate's own files, a hook, the database or a workflow that acts on live data.
+  local never='scripts/(browser-scope|ready|merge-when-green|verdict-ok)\.sh$|\.claude/hooks/|supabase/'
+  never+='|\.github/workflows/(db-migrate|backup|tarab|keep-alive)\.yml$'
+  ! grep -qE "^($never)" <<<"$files" || return 1
+  scope=$(scripts/browser-scope.sh "$from") || return 1
+  [ "$scope" != false ] || return 0
+  while IFS= read -r file; do
+    case $file in
+      src/* | public/* | welcome/* | tests/e2e/* | docs/design/landing/copy.md) return 1 ;;
+      .github/workflows/* | tests/*.test.ts | docs/* | .claude/* | *.md) ;;
+      *) return 1 ;;
+    esac
+  done <<<"$files"
+}
 # The merge's own question (verdict-ok.sh, asked as merge-when-green.sh asks), so the two can't differ.
 # A PASS that is only missing is left in `lacks`; anything else it refuses ends here.
 verdicts() {
@@ -78,7 +101,7 @@ verdicts() {
   said=$(scripts/verdict-ok.sh "$sha" "origin/$base") && return
   said=${said#NOT MERGED: }
   [[ $said == 'no '*' PASS covers '* ]] || no "$said"
-  repair || lacks=$said
+  repair || short || lacks=$said
 }
 red_specs() { node scripts/second-tries.ts red "$branch" "$since"; }
 here() {
@@ -94,7 +117,7 @@ draft_run() {
     if verdict=$(gh api "repos/$repo/commits/$sha/check-runs?per_page=100" --jq '
       if .total_count > (.check_runs | length) then "unseen"
       elif any(.check_runs[]; .status != "completed") then "wait"
-      else ([.check_runs[] | select(.name == "draft checks")] | max_by(.id)) as $gate
+      else ([.check_runs[] | select(.name | startswith("draft checks"))] | max_by(.id)) as $gate
         | if $gate == null then "none" else $gate.conclusion end
       end'); then
       failed=0
@@ -168,7 +191,7 @@ open_draft
 sha=$now
 verdicts
 if [ -n "$lacks" ]; then
-  # The end of this wait is what tells the lead to start the review; a PASS may come during it.
+  # The review runs beside this wait (#1816): a PASS may come during it.
   draft_run
   verdicts
   [ -z "$lacks" ] || no "draft checks green; $lacks"
@@ -180,9 +203,14 @@ for spec in $specs; do
   if [ -f "$spec" ]; then run+=("$spec"); else echo "$spec went red earlier and is no longer there (deleted or renamed): not run here; the full run covers it"; fi
 done
 
-draft_run &
-waiting=$!
-trap 'kill "$waiting" 2>/dev/null || true' EXIT
+waiting=''
+if short; then
+  echo "The short way: the full run starts beside the review, without waiting for the draft's."
+else
+  draft_run &
+  waiting=$!
+  trap 'kill "$waiting" 2>/dev/null || true' EXIT
+fi
 
 if [ ${#run[@]} -gt 0 ]; then
   echo "Red on an earlier run of #$pr, run here on $sha: ${run[*]}"
@@ -198,7 +226,7 @@ else
   echo "No browser spec to run here."
 fi
 
-wait "$waiting" || exit 1
+[ -z "$waiting" ] || wait "$waiting" || exit 1
 # A run that was still going may have turned red meanwhile, and the head may have moved.
 unchanged() {
   later=$(tried red_specs 2>/dev/null) || no "$later"

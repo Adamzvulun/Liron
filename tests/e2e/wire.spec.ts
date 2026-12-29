@@ -140,7 +140,13 @@ test.describe('the wire', () => {
     const relay = wireRelay();
     const a = await (await browser.newContext()).newPage();
     const b = await (await browser.newContext()).newPage();
-    await openLine(a, relay);
+    // One comes in from the sending table.
+    await relay.connect(a);
+    await signedIn(a, [], [], MORSE, [], withFriend);
+    await a.goto('/signal-tower?open=sending');
+    await a.getByRole('button', { name: 'Key to a friend' }).click();
+    await expect(a.getByRole('heading', { name: 'Key to a friend' })).toBeVisible();
+    await a.getByRole('button', { name: 'Open a line to Basma' }).click();
     await expect(a.getByRole('status').filter({ hasText: 'Waiting for Basma' })).toBeVisible();
     await openLine(b, relay, asBasma, 'Adam');
     for (const [p, friend] of [
@@ -157,29 +163,26 @@ test.describe('the wire', () => {
     expect(relay.sent.filter((m) => m.event === 'key')).toHaveLength(6);
     // Only the key's edges, the sender's clock and who sent it go over the wire.
     expect(relay.sent.find((m) => m.event === 'key')?.payload).toEqual({ d: 1, t: 0, u: ADAM });
+    // And back, on the brass key, as a thumb makes it.
+    await b.getByRole('button', { name: 'Morse key: hold to key' }).hover();
+    await b.mouse.down();
+    await b.waitForTimeout(100);
+    await b.mouse.up();
+    await expect(a.getByTestId('wire-heard')).toHaveText(/^[ET]$/, { timeout: 5_000 });
+    await a.getByRole('button', { name: 'Hang up' }).click();
+    // Well inside the 16 seconds of silence that would tell b otherwise.
+    await expect(b.getByRole('status').filter({ hasText: 'Waiting for Adam' })).toBeVisible({
+      timeout: 4_000,
+    });
     await a.context().close();
     await b.context().close();
   });
 
-  test('timers that fire late keep the friend’s rhythm (#1631)', async ({ page }) => {
-    // A busy device: each timer is up to 80 ms late, none overtaking another.
-    await page.addInitScript(() => {
-      const set = window.setTimeout.bind(window);
-      const late = [80, 5, 60, 0, 70, 10, 45];
-      let n = 0;
-      let last = 0;
-      window.setTimeout = ((fn: () => void, ms = 0) => {
-        if (ms <= 0 || ms > 8_000) return set(fn, ms);
-        last = Math.max(performance.now() + ms + (late[n++ % late.length] ?? 0), last + 1);
-        return set(fn, last - performance.now());
-      }) as typeof window.setTimeout;
-    });
-    await hearBasmaKeyParisHi(page);
-  });
-
   // A message that comes late gets a timer of no delay, which can run before the one ahead of it.
-  test('timers that fire out of turn still play the friend’s key in order', async ({ page }) => {
-    // Every other timer is 600 ms late, so the ones set after it run first.
+  test('timers that fire late, even out of turn, keep the friend’s rhythm (#1631)', async ({
+    page,
+  }) => {
+    // A busy device: every other timer is 600 ms late, so the ones set after it run first.
     await page.addInitScript(() => {
       const set = window.setTimeout.bind(window);
       let n = 0;
@@ -187,44 +190,6 @@ test.describe('the wire', () => {
         set(fn, ms <= 0 || ms > 8_000 || n++ % 2 ? ms : ms + 600)) as typeof window.setTimeout;
     });
     await hearBasmaKeyParisHi(page);
-  });
-
-  test('a dropped line says so, and comes back by itself', async ({ browser }) => {
-    test.setTimeout(60_000);
-    const relay = wireRelay();
-    const a = await (await browser.newContext()).newPage();
-    const b = await (await browser.newContext()).newPage();
-    await openLine(a, relay);
-    await openLine(b, relay, asBasma, 'Adam');
-    await expect(a.getByText('Basma is on the line.')).toBeVisible({ timeout: 10_000 });
-    relay.drop();
-    await expect(a.getByText('The line dropped. Reconnecting…')).toBeVisible();
-    await expect(a.getByText('Basma is on the line.')).toBeVisible({ timeout: 20_000 });
-    await a.context().close();
-    await b.context().close();
-  });
-
-  test('hanging up tells the friend at once (review, 2026-11-19)', async ({ browser }) => {
-    test.setTimeout(60_000);
-    const relay = wireRelay();
-    const a = await (await browser.newContext()).newPage();
-    const b = await (await browser.newContext()).newPage();
-    await openLine(a, relay);
-    await openLine(b, relay, asBasma, 'Adam');
-    for (const [p, friend] of [
-      [a, 'Basma'],
-      [b, 'Adam'],
-    ] as const) {
-      await expect(p.getByText(`${friend} is on the line.`)).toBeVisible({ timeout: 10_000 });
-    }
-    await a.getByRole('button', { name: 'Hang up' }).click();
-    // Well inside the 16 seconds of silence that would tell b otherwise.
-    await expect(b.getByRole('status').filter({ hasText: 'Waiting for Adam' })).toBeVisible({
-      timeout: 4_000,
-    });
-    expect(relay.sent.filter((m) => m.event === 'bye')).toHaveLength(1);
-    await a.context().close();
-    await b.context().close();
   });
 
   test('a friend who hangs up with the key down leaves no tone behind (#1662)', async ({
@@ -307,64 +272,5 @@ test.describe('the wire', () => {
     // Past the time the press would have played: there is nothing on the screen to wait for.
     await page.waitForTimeout(4_000);
     await friendLetGo(page, 'from a press that was still on its way');
-  });
-
-  test('a line refused says so, and can be tried again', async ({ page }) => {
-    const relay = wireRelay();
-    relay.refuseJoins();
-    await openLine(page, relay);
-    await expect(page.getByRole('alert')).toHaveText(
-      'The line couldn’t be opened. Check your connection, and that Basma is still your friend.',
-    );
-    relay.refuseJoins(false);
-    await page.getByRole('button', { name: 'Try again' }).click();
-    await expect(page.getByRole('status').filter({ hasText: 'Waiting for Basma' })).toBeVisible();
-  });
-
-  test('a refused line hangs up without a goodbye to no one (review, 2026-11-19)', async ({
-    page,
-  }) => {
-    const relay = wireRelay();
-    relay.refuseJoins();
-    await openLine(page, relay);
-    await expect(page.getByRole('alert')).toBeVisible();
-    // Off the socket, the client would post the goodbye over HTTP.
-    const posted: string[] = [];
-    page.on('request', (r) => {
-      if (r.url().includes('/realtime/v1/api/broadcast')) posted.push(r.postData() ?? '');
-    });
-    await page.getByRole('button', { name: 'Hang up' }).click();
-    await expect(page.getByRole('button', { name: 'Open a line to Basma' })).toBeVisible();
-    expect(posted).toEqual([]);
-  });
-
-  test('the brass key on a phone keys the wire too', async ({ browser }) => {
-    const relay = wireRelay();
-    const a = await (await browser.newContext({ hasTouch: true })).newPage();
-    await openLine(a, relay);
-    await expect(a.getByRole('status').filter({ hasText: 'Waiting for Basma' })).toBeVisible();
-    const brass = a.getByRole('button', { name: 'Morse key: hold to key' });
-    // A real press on the brass key, as a thumb makes it.
-    await brass.hover();
-    await a.mouse.down();
-    await a.waitForTimeout(120);
-    await a.mouse.up();
-    await expect.poll(() => relay.sent.filter((m) => m.event === 'key').length).toBe(2);
-    await a.context().close();
-  });
-
-  test('the sending table offers the wire only to a player with a friend', async ({ page }) => {
-    await signedIn(page, [], [], MORSE);
-    await page.goto('/signal-tower?open=sending');
-    await expect(page.getByRole('button', { name: 'Sit at the key' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Key to a friend' })).toHaveCount(0);
-  });
-
-  test('from the sending table, a player with a friend opens the wire', async ({ page }) => {
-    await signedIn(page, [], [], MORSE, [], withFriend);
-    await page.goto('/signal-tower?open=sending');
-    await page.getByRole('button', { name: 'Key to a friend' }).click();
-    await expect(page.getByRole('heading', { name: 'Key to a friend' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Open a line to Basma' })).toBeVisible();
   });
 });

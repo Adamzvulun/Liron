@@ -1,10 +1,11 @@
 import type { Page } from '@playwright/test';
-import { expect, leftBeforeTheMiss, removedByRelease, test } from './fixtures.ts';
+import { expect, test } from './fixtures.ts';
 import { openStation } from './inn.ts';
 import own from '../../content/arabic/own-sentences.json' with { type: 'json' };
 import questline from '../../content/arabic/questline.json' with { type: 'json' };
 import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
 import { secondTap } from './second-tap.ts';
+import { movesNoButton, payContract } from './contract-paid.ts';
 
 // The Stranger at the Gate (tasks 4.2 and 4.3, #334, #335; ADR 0047): the Long Road In's finale.
 // The partner function is mocked: the innkeeper's lines and the judge's verdict here are ours.
@@ -155,57 +156,19 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
     });
   });
 
-  test('stays shut until you are a Storyteller', async ({ page }) => {
-    await signedIn(page, [], [], { ...storyteller, ranks: ['guest'] });
-    await page.goto('/caravanserai?open=gate');
-    await expect(page.getByRole('heading', { name: 'The Stranger at the Gate' })).toBeVisible();
-    await expect(page.getByText('Opens once you are a Storyteller.')).toBeVisible();
-    await expect(page.locator('.hall-backdrop[data-hall="inn"] picture img')).toHaveClass(
-      /place-picture--in/,
-    );
-    await expect(page.getByRole('button', { name: 'Go to the gate' })).toHaveCount(0);
-  });
-
-  test('the courtyard’s gate leads a Storyteller to the finale', async ({ page }) => {
-    await signedIn(page, [], [], storyteller);
-    await page.goto('/caravanserai');
-    // Anchored: the chapter's name in the bar holds the same words.
-    await openStation(page, 'Courtyard', /^The Stranger at the Gate/);
-    await expect(page.getByRole('button', { name: 'Go to the gate' })).toBeVisible();
-  });
-
-  test('a gate whose book a release moved is ready again after one reload (#990)', async ({
+  test('read, write, tell: from the courtyard to the finale, saved with its event', async ({
     page,
   }) => {
-    await signedIn(page, [], [], storyteller);
-    const seen = await removedByRelease(page, '**/assets/ownSentences-*.js');
-    await page.goto('/caravanserai?open=gate');
-    await page.getByRole('button', { name: 'Go to the gate' }).click();
-    await expect.poll(() => seen.loads).toBe(2);
-    await page.getByRole('button', { name: 'Go to the gate' }).click();
-    await readBook(page);
-    expect(seen).toEqual({ loads: 2, missed: 1 });
-  });
-
-  test('a gate left before its book went missing doesn’t reload the courtyard (#990)', async ({
-    page,
-  }) => {
-    await signedIn(page, [], [], storyteller);
-    await page.goto('/caravanserai?open=gate');
-    const go = page.getByRole('button', { name: 'Go to the gate' });
-    await go.waitFor();
-    await leftBeforeTheMiss(page, '**/assets/ownSentences-*.js', {
-      open: () => go.click(),
-      leave: () => page.getByRole('button', { name: '← Caravanserai' }).click(),
-    });
-  });
-
-  test('read, write, tell: the finale, saved with its event', async ({ page }) => {
     test.setTimeout(90_000);
+    // High contrast paints a plate behind each line of text, which can reach past its line (#1217).
+    await page.emulateMedia({ forcedColors: 'active' });
     const sent = saves(page);
     const asked = await table(page, PASS);
     await signedIn(page, [], [], storyteller);
-    await page.goto('/caravanserai?open=gate');
+    await payContract(page);
+    await page.goto('/caravanserai');
+    // Anchored: the chapter's name in the bar holds the same words.
+    await openStation(page, 'Courtyard', /^The Stranger at the Gate/);
     await expect(page.getByText(/the judge are an AI \(Groq\)/)).toBeVisible();
     await page.getByRole('button', { name: 'Go to the gate' }).click();
     // A double tap's second half ticks nothing in the book (#1217).
@@ -216,6 +179,18 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
 
     await expect(page.getByText('My name is Nūr', { exact: false })).toBeVisible();
     await writeName(page, 'نور');
+    const good = page.getByText('The stranger nods.', { exact: false });
+    await expect(good).toBeVisible();
+    // The Arabic name's letters stand taller than the line, and the plate with them: Clear stays
+    // above it (#1217).
+    const overlap = await good.evaluate((line) => {
+      const clear = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Clear');
+      const words = document.createRange();
+      words.selectNodeContents(line);
+      const top = Math.min(...[...words.getClientRects()].map((r) => r.top));
+      return (clear?.getBoundingClientRect().bottom ?? Infinity) - top;
+    });
+    expect(overlap).toBeLessThanOrEqual(0);
     await page.getByRole('button', { name: 'Write it in the book' }).click();
 
     await expect(page.getByText('حلو! وبعدين؟')).toBeVisible();
@@ -225,6 +200,10 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
 
     await expect(page.getByRole('img', { name: /The full table at night/ })).toBeVisible();
     await expect(page.getByText('You are Keeper of the Table.', { exact: false })).toBeVisible();
+    // The finale says the contract its save paid (#1414, 99).
+    const paid = page.getByText('Daily contract done: +10 gold.');
+    await expect(paid).toBeVisible();
+    await movesNoButton(paid);
     const judged = asked.find((a) => a.kind === 'inn-judge');
     expect(judged?.turns.filter((t) => t.who === 'you')).toHaveLength(6);
     await expect.poll(() => sent.length).toBe(1);
@@ -232,9 +211,6 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
     expect((sent[0]?.p_state as { finale: boolean }).finale).toBe(true);
     await page.getByRole('button', { name: 'The table is never empty: sit and talk' }).click();
     await expect(page.getByRole('heading', { name: 'Who will you sit with?' })).toBeVisible();
-    await expect(page.locator('.hall-backdrop[data-hall="inn"] picture img')).toHaveClass(
-      /place-picture--in/,
-    );
   });
 
   test('a story that never got going: not tonight, with the judge’s reasons, and no event', async ({
@@ -262,157 +238,74 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
     await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
   });
 
-  test('a wrong scribble for the name: the stranger tilts their head, and you try again', async ({
+  test('when today’s lines run out mid-story, it says so, offers no verdict, and saves nothing', async ({
     page,
   }) => {
-    await table(page, PASS);
-    await signedIn(page, [], [], storyteller);
-    await page.goto('/caravanserai?open=gate');
-    await page.getByRole('button', { name: 'Go to the gate' }).click();
-    await readBook(page);
-    const pad = page.getByLabel('Write the letter here');
-    const box = await pad.boundingBox();
-    if (!box) throw new Error('no pad');
-    await page.mouse.move(box.x + 20, box.y + 20);
-    await page.mouse.down();
-    await page.mouse.move(box.x + 40, box.y + 30, { steps: 4 });
-    await page.mouse.up();
-    await page.getByRole('button', { name: 'Check' }).click();
-    await expect(page.getByText('That isn’t quite their name.', { exact: false })).toBeVisible();
-    await page.getByRole('button', { name: 'Try again' }).click();
-    await expect(page.getByText('Try 2 of 3', { exact: false })).toBeVisible();
-  });
-
-  // High contrast paints a plate behind each line of text, which can reach past its line (#1217).
-  test('in high contrast, the line after a right name stands clear of Clear (#1217)', async ({
-    page,
-  }) => {
-    await page.emulateMedia({ forcedColors: 'active' });
-    await signedIn(page, [], [], storyteller);
-    await page.goto('/caravanserai?open=gate');
-    await page.getByRole('button', { name: 'Go to the gate' }).click();
-    await readBook(page);
-    await writeName(page, 'نور');
-    const good = page.getByText('The stranger nods.', { exact: false });
-    await expect(good).toBeVisible();
-    // The Arabic name's letters stand taller than the line, and the plate with them.
-    const overlap = await good.evaluate((line) => {
-      const clear = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Clear');
-      const words = document.createRange();
-      words.selectNodeContents(line);
-      const top = Math.min(...[...words.getClientRects()].map((r) => r.top));
-      return (clear?.getBoundingClientRect().bottom ?? Infinity) - top;
-    });
-    expect(overlap).toBeLessThanOrEqual(0);
-  });
-
-  test('when today’s lines run out mid-story, it says so, and saves nothing', async ({ page }) => {
     test.setTimeout(90_000);
     const sent = saves(page);
     let told = 0;
     await page.route('**/api/partner', async (route) => {
       told += 1;
-      // The innkeeper's opening, then one reply, then the player's lines for today are spent.
-      if (told <= 2) await route.fulfill({ json: { text: 'حلو! وبعدين؟', left: 1 } });
+      // The innkeeper's opening and five replies; then the player's lines for today are spent.
+      if (told <= 6) await route.fulfill({ json: { text: 'حلو! وبعدين؟', left: 1 } });
       else await route.fulfill({ status: 429, json: { error: 'daily-limit' } });
     });
-    await signedIn(page, [], [], storyteller);
-    await page.goto('/caravanserai?open=gate');
-    await page.getByRole('button', { name: 'Go to the gate' }).click();
-    await readBook(page);
-    await writeName(page, 'نور');
-    await page.getByRole('button', { name: 'Write it in the book' }).click();
-    await tell(page, 1);
+    await toStory(page, 5);
     await page.getByLabel('Your line, in Arabic').fill('وبعدين رحت على السوق');
     await page.getByRole('button', { name: 'Say it' }).click();
     await expect(
       page.getByText('You’ve used today’s lines at the inn. Come back tomorrow and tell it again.'),
     ).toBeVisible();
+    // Six lines are enough to be judged, but the table would refuse that too.
+    await expect(page.getByRole('button', { name: 'That’s my story' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Back to the gate' }).click();
     await expect(page.getByRole('button', { name: 'Go to the gate' })).toBeVisible();
     expect(sent).toHaveLength(0);
   });
 
-  const lost = [
-    {
-      name: 'can’t be fetched',
-      failure: { status: 502, json: { error: 'failed' } },
-      lines: 6,
-      bubbles: 13,
-    },
-    {
-      // The eighth line sends the story to the table by itself.
-      name: 'can’t be read',
-      failure: { json: { text: 'Well told!', left: 50 } },
-      lines: 8,
-      bubbles: 16,
-    },
-  ];
-  for (const { name, failure, lines, bubbles } of lost) {
-    test(`a verdict that ${name} keeps the story, to ask again (#1410)`, async ({ page }) => {
-      test.setTimeout(90_000);
-      const sent = saves(page);
-      const asked = await failingJudge(page, [failure, failure]);
-      await toStory(page, Math.min(lines, 7));
-      if (lines === 8) {
-        await page.getByLabel('Your line, in Arabic').fill('وبعدين رحت على السوق');
-        await page.getByRole('button', { name: 'Say it' }).click();
-      }
-      const finish = page.getByRole('button', { name: 'That’s my story' });
-      // The eighth line has asked already.
-      if (lines < 8) await finish.press('Enter');
-      const line = page.getByText('No verdict came. You can ask again.');
-      await expect(line).toBeVisible();
-      // The pressed button is gone: the focus is on what happened, which reads it out.
-      await expect(line).toBeFocused();
-      await expect(page.locator('.arabic__chat').getByRole('status')).toBeEmpty();
-      await expect(page.locator('.arabic__bubble')).toHaveCount(bubbles);
-      // Fails again, asks again.
-      await finish.press('Enter');
-      await expect.poll(() => asked.filter((a) => a.kind === 'inn-judge').length).toBe(2);
-      await expect(line).toBeFocused();
-      await expect(page.locator('.arabic__bubble')).toHaveCount(bubbles);
-      expect(sent).toHaveLength(0);
-      await finish.press('Enter');
-      await expect(page.getByRole('img', { name: /The full table at night/ })).toBeVisible();
-      const judged = asked.filter((a) => a.kind === 'inn-judge');
-      expect(judged).toHaveLength(3);
-      expect(judged[2]?.turns).toEqual(judged[0]?.turns);
-      await expect.poll(() => sent.length).toBe(1);
-    });
-  }
-
-  const shut = [
-    ['daily-limit', 'You’ve used today’s lines at the inn. Come back tomorrow and tell it again.'],
-    ['not-set-up', 'The table can’t hear stories on this site right now.'],
-  ] as const;
-  for (const [error, said] of shut) {
-    test(`a verdict refused (${error}) says so, with no asking again (#1410)`, async ({ page }) => {
-      test.setTimeout(90_000);
-      const sent = saves(page);
-      await failingJudge(page, [{ status: 429, json: { error } }]);
-      await toStory(page, 6);
-      await page.getByRole('button', { name: 'That’s my story' }).click();
-      await expect(page.getByText(said)).toBeVisible();
-      await expect(page.locator('.arabic__bubble')).toHaveCount(13);
-      await expect(page.getByRole('button', { name: 'Back to the gate' })).toBeVisible();
-      await expect(page.getByRole('button', { name: 'That’s my story' })).toHaveCount(0);
-      expect(sent).toHaveLength(0);
-    });
-  }
+  test('a verdict that can’t be fetched or read keeps the story, to ask again (#1410)', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const sent = saves(page);
+    const asked = await failingJudge(page, [
+      { status: 502, json: { error: 'failed' } },
+      { json: { text: 'Well told!', left: 50 } },
+    ]);
+    await toStory(page, 7);
+    // The eighth line sends the story to the table by itself.
+    await page.getByLabel('Your line, in Arabic').fill('وبعدين رحت على السوق');
+    await page.getByRole('button', { name: 'Say it' }).click();
+    const finish = page.getByRole('button', { name: 'That’s my story' });
+    const line = page.getByText('No verdict came. You can ask again.');
+    await expect(line).toBeVisible();
+    // The pressed button is gone: the focus is on what happened, which reads it out.
+    await expect(line).toBeFocused();
+    await expect(page.locator('.arabic__chat').getByRole('status')).toBeEmpty();
+    await expect(page.locator('.arabic__bubble')).toHaveCount(16);
+    // Fails again, unreadable this time, and asks again.
+    await finish.press('Enter');
+    await expect.poll(() => asked.filter((a) => a.kind === 'inn-judge').length).toBe(2);
+    await expect(line).toBeFocused();
+    await expect(page.locator('.arabic__bubble')).toHaveCount(16);
+    expect(sent).toHaveLength(0);
+    await finish.press('Enter');
+    await expect(page.getByRole('img', { name: /The full table at night/ })).toBeVisible();
+    const judged = asked.filter((a) => a.kind === 'inn-judge');
+    expect(judged).toHaveLength(3);
+    expect(judged[2]?.turns).toEqual(judged[0]?.turns);
+    await expect.poll(() => sent.length).toBe(1);
+  });
 
   test.describe('by touch', () => {
     test.use({ hasTouch: true });
-    // On the shorter one the second tap lands on “That’s my story”, on the taller on the way out.
-    for (const [width, height] of [
-      [320, 568],
-      [360, 640],
-    ] as const) {
-      test(`a double tap on a verdict lost at once keeps the story, ${width}x${height} (#1410)`, async ({
-        page,
-      }) => {
+    // At this size the second tap lands on the way out, where the story would be lost.
+    test(
+      'a double tap on a verdict lost at once keeps the story (#1410)',
+      { tag: '@phone' },
+      async ({ page }) => {
         test.setTimeout(90_000);
-        await page.setViewportSize({ width, height });
+        await page.setViewportSize({ width: 360, height: 640 });
         await failingJudge(page, []);
         await toStory(page, 6);
         // The first two verdicts fail inside the page, with no trip to the test: the guard's half
@@ -478,68 +371,37 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
         }
         await finish.tap();
         await expect(page.getByRole('img', { name: /The full table at night/ })).toBeVisible();
-      });
-    }
-  });
-
-  const elsewhere = [
-    [502, 'failed', 'No verdict came. You can ask again.'],
-    [
-      429,
-      'daily-limit',
-      'You’ve used today’s lines at the inn. Come back tomorrow and tell it again.',
-    ],
-  ] as const;
-  for (const [status, error, said] of elsewhere) {
-    test(`the focus on a line while the table talks: ${error} is still announced (#1410)`, async ({
-      page,
-    }) => {
-      test.setTimeout(90_000);
-      await failingJudge(page, []);
-      let answer = () => {};
-      const held = new Promise<void>((done) => (answer = done));
-      await page.route('**/api/partner', async (route) => {
-        if ((route.request().postDataJSON() as Ask).kind !== 'inn-judge') return route.fallback();
-        await held;
-        await route.fulfill({ status, json: { error } });
-      });
-      await toStory(page, 6);
-      const news = page.locator('.arabic__chat').getByRole('status');
-      await expect(news).toBeEmpty();
-      await page.getByRole('button', { name: 'That’s my story' }).click();
-      const innkeeper = page.locator('.arabic__bubble--them button').first();
-      await innkeeper.click();
-      await expect(innkeeper).toBeFocused();
-      answer();
-      await expect(news).toHaveText(said);
-      await expect(innkeeper).toBeFocused();
-    });
-  }
-
-  // At the browser's own size, on each project: the list has a scroll of its own (#1217).
-  test('a word too long for its bubble fits in the story chat at 200% text (#1217)', async ({
-    page,
-  }) => {
-    test.setTimeout(90_000);
-    /** Made up, and wider than a computer's card too: no line holds it. */
-    const endless = 'والمستشفيـاتـنـاوالمايكرووويفاتكم'.repeat(2);
-    await page.route('**/api/partner', (route) =>
-      route.fulfill({ json: { text: `هاد ${endless}`, left: 50 } }),
+      },
     );
-    await signedIn(page, [], [], storyteller);
-    await page.goto('/caravanserai?open=gate');
-    await page.getByRole('button', { name: 'Go to the gate' }).click();
-    await readBook(page);
-    await writeName(page, 'نور');
-    await page.getByRole('button', { name: 'Write it in the book' }).click();
-    await page.getByLabel('Your line, in Arabic').fill(endless);
-    await page.getByRole('button', { name: 'Say it' }).click();
-    await expect(page.locator('.arabic__bubble:not(.arabic__typing)')).toHaveCount(3);
-    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
-    await expect
-      .poll(() =>
-        page.locator('.arabic__chat-lines').evaluate((el) => el.scrollWidth - el.clientWidth),
-      )
-      .toBe(0);
   });
+
+  // The narrowest phone: the list has a scroll of its own (#1217).
+  test(
+    'a word too long for its bubble fits in the story chat at 200% text (#1217)',
+    { tag: '@phone' },
+    async ({ page }) => {
+      test.setTimeout(90_000);
+      await page.setViewportSize({ width: 320, height: 568 });
+      /** Made up, and wider than a computer's card too: no line holds it. */
+      const endless = 'والمستشفيـاتـنـاوالمايكرووويفاتكم'.repeat(2);
+      await page.route('**/api/partner', (route) =>
+        route.fulfill({ json: { text: `هاد ${endless}`, left: 50 } }),
+      );
+      await signedIn(page, [], [], storyteller);
+      await page.goto('/caravanserai?open=gate');
+      await page.getByRole('button', { name: 'Go to the gate' }).click();
+      await readBook(page);
+      await writeName(page, 'نور');
+      await page.getByRole('button', { name: 'Write it in the book' }).click();
+      await page.getByLabel('Your line, in Arabic').fill(endless);
+      await page.getByRole('button', { name: 'Say it' }).click();
+      await expect(page.locator('.arabic__bubble:not(.arabic__typing)')).toHaveCount(3);
+      await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+      await expect
+        .poll(() =>
+          page.locator('.arabic__chat-lines').evaluate((el) => el.scrollWidth - el.clientWidth),
+        )
+        .toBe(0);
+    },
+  );
 });

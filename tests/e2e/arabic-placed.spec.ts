@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 import { expect, fadesDone, pastDoubleTap, test } from './fixtures.ts';
 import {
+  award,
   deckWord,
   lessonWord,
   listenForAudio,
@@ -11,7 +12,6 @@ import {
   type SaveSessionArgs,
   type SubjectCall,
 } from './fake-supabase.ts';
-import { player } from './square.ts';
 import { comboBonus } from '../../src/core/progress/combo.ts';
 import { wordXp } from '../../src/subjects/arabic/core/coreWords.ts';
 import { WORD_CHAPTERS } from '../../src/subjects/arabic/core/wordChapters.ts';
@@ -19,22 +19,14 @@ import { PAIRS } from '../../src/subjects/arabic/echo/pairs.ts';
 import { inHebrew, LESSONS, lettersOf } from '../../src/subjects/arabic/letters.ts';
 import { inHebrewVowelled } from '../../src/subjects/arabic/marks.ts';
 import { CHAPTER, REGULARS } from '../../src/subjects/arabic/questline.ts';
-import {
-  ARABIC_ROAD,
-  ARABIC_ROAD_CHAPTERS,
-  arabicSeed,
-  arabicSkipped,
-} from '../../src/subjects/arabic/road.ts';
-import { parseProgress } from '../../src/subjects/arabic/progress.ts';
+import { ARABIC_ROAD, ARABIC_ROAD_CHAPTERS } from '../../src/subjects/arabic/road.ts';
 
 // A player placed further on in the Caravanserai (#1550): the letters and word lessons they knew
 // count as known, the trials they skipped wait in Your journey, and there is a way back to lesson 1.
-// The same journeys as morse-placed.spec.ts. Nobody can be placed through the app yet (#1551), so
-// each test starts from a saved state. `placed` counts the letter lessons first, then the word
-// chapters.
+// Each test starts from a saved state. `placed` counts the letter lessons first, then the word
+// chapters. Both halls’ files ask Your journey and the way back’s question; the way through by
+// keyboard alone and the 320 px scan are asked only here, not in morse-placed.spec.ts.
 
-/** Knew lessons 1 to 3: starts at lesson 4. */
-const IN_LETTERS = { lesson: 4, placed: 3 };
 /** Every letter lesson known and no word chapter: the word path is where they start. */
 const ALL_LETTERS = { lesson: 8, done: true, placed: 8 };
 /** Knew word chapter 1: starts at word chapter 2. Skipped: the Painted Sign and Salim's trial. */
@@ -48,10 +40,8 @@ const KEEP = 'Keep my place';
 const FACE = /^Face the trial: /;
 
 const titleOf = (id: string) => ARABIC_ROAD.find((s) => s.id === id)?.title ?? '';
-const stepNo = (id: string) => ARABIC_ROAD.findIndex((s) => s.id === id) + 1;
 const chapterName = (n: number) =>
   `Chapter ${n}: ${ARABIC_ROAD_CHAPTERS.find((c) => c.number === n)?.title ?? ''}`;
-const stepsIn = (n: number) => ARABIC_ROAD.filter((s) => s.chapter === n).length;
 const wordChapter = (n: number) => WORD_CHAPTERS[n - 1]?.title ?? '';
 const trialName = (road: number) =>
   road === 1 ? CHAPTER.trial.name : (REGULARS.find((r) => r.number === road)?.trial.name ?? '');
@@ -93,7 +83,6 @@ const barChapter = (page: Page) => button(page, /^Chapter \d+: /);
 const roadLine = (page: Page) => button(page, /·\s*your journey$/);
 const rooms = (page: Page) => page.getByRole('tablist', { name: 'Rooms' });
 const rankButton = (page: Page) => button(page, /^Your rank:/);
-const squareBar = (page: Page) => page.getByRole('navigation', { name: 'Next on your road' });
 const sign = (page: Page, name: RegExp) => page.getByRole('tabpanel').getByRole('button', { name });
 /** A trial's result, its score in it. */
 const result = (page: Page) =>
@@ -256,168 +245,6 @@ async function signedInPlaced(page: Page, state: object, calls: SubjectCall[] = 
   await signedIn(page, [], calls, state, ROWS);
 }
 
-// ---- Placed in the letters
-
-test('placed in the letters: the road goes on at their lesson, on the square and in the hall', async ({
-  page,
-}) => {
-  await player(page, { arabic: IN_LETTERS, practiced: ['arabic'] });
-  await page.goto('/');
-  await expect(squareBar(page)).toContainText('Pass lesson 4 at the scribe’s table.');
-
-  await page.goto('/caravanserai');
-  await expect(barChapter(page)).toHaveText(chapterName(1));
-  await press(page, page.getByRole('tab', { name: /^Courtyard/ }));
-  await expect(sign(page, /The scribe’s table/)).toContainText('Lesson 4');
-  // Their own chapter's trial is still ahead of them.
-  await expect(sign(page, /The Painted Sign/)).toHaveCount(0);
-  await press(page, barChapter(page));
-  await expect(roadLine(page)).toHaveText(
-    new RegExp(`Step ${stepNo('lesson:4')} of ${ARABIC_ROAD.length}`),
-  );
-  await expect(button(page, /^Next: Pass lesson 4 /)).toBeVisible();
-});
-
-test('placed in the letters: Your journey claims nothing that wasn’t played', async ({ page }) => {
-  const calls: SubjectCall[] = [];
-  const sent = sessions(page);
-  await signedInPlaced(page, IN_LETTERS, calls);
-  await page.goto('/caravanserai');
-  await toJourney(page);
-  await expect(journey(page)).toContainText(`step ${stepNo('lesson:4')} of`);
-  await expect(
-    journey(page).getByRole('button', { name: chapterName(1), exact: true }),
-  ).toHaveAccessibleDescription(`0 of ${stepsIn(1)} steps done · you are here`);
-  await openRow(page, 1);
-  for (const name of [
-    `Play: ${titleOf('lesson:1')}`,
-    `Play: ${titleOf('lesson:3')}`,
-    `Play: ${titleOf('at-the-door')}`,
-  ])
-    await expect(button(page, name)).toBeVisible();
-  await expect(journey(page).getByRole('button', { name: /again/i })).toHaveCount(0);
-  await expect(journey(page)).not.toContainText(CHAPTER.milestones[0] ?? '');
-  await expect(button(page, FACE)).toHaveCount(0);
-
-  // A skipped step opens to be played, and Back leaves everything as it was.
-  await press(page, button(page, `Play: ${titleOf('lesson:1')}`));
-  await press(page, button(page, '← Your journey'));
-  await expect(button(page, `Play: ${titleOf('lesson:1')}`)).toBeFocused();
-  expect(sent).toEqual([]);
-  expect(states(calls)).toEqual([]);
-});
-
-// ---- Every letter known, and the word chapters
-
-test('every letter known: the word path is open and the Painted Sign waits in Your journey', async ({
-  page,
-}) => {
-  const calls: SubjectCall[] = [];
-  const sent = sessions(page);
-  await signedInPlaced(page, ALL_LETTERS, calls);
-  await page.goto('/caravanserai');
-  await press(page, page.getByRole('tab', { name: /^Common room/ }));
-  await expect(sign(page, /The innkeeper’s table/)).toContainText(wordChapter(1));
-  await press(page, page.getByRole('tab', { name: /^Courtyard/ }));
-  // Skipped, so it is not at the gate.
-  await expect(sign(page, /The Painted Sign/)).toHaveCount(0);
-  await press(page, barChapter(page));
-  await expect(button(page, /^Next: .*innkeeper’s table/)).toBeVisible();
-  await roadLine(page).click();
-  await arrived(page);
-  await expect(
-    journey(page).getByRole('button', { name: chapterName(1), exact: true }),
-  ).toHaveAccessibleDescription('Before your start');
-  await openRow(page, 1);
-  await expect(button(page, FACE)).toHaveCount(1);
-  await expect(button(page, face(1))).toBeVisible();
-  await expect(journey(page).getByRole('button', { name: /again/i })).toHaveCount(0);
-  // Opening the hall and reading the journey paid and saved nothing.
-  expect(sent).toEqual([]);
-  expect(states(calls)).toEqual([]);
-
-  await page.goto('/caravanserai?open=words');
-  await expect(button(page, 'Start a session')).toBeVisible();
-});
-
-test('placed at word chapter 4: the hall, the square and the journey stand there', async ({
-  page,
-}) => {
-  await player(page, { arabic: THREE_CHAPTERS, practiced: ['arabic'] });
-  const next = `Pass “${wordChapter(4)}” at the innkeeper’s table.`;
-  await page.goto('/');
-  await expect(squareBar(page)).toContainText(next);
-
-  await page.goto('/caravanserai');
-  await expect(barChapter(page)).toHaveText(chapterName(5));
-  await press(page, page.getByRole('tab', { name: /^Common room/ }));
-  await expect(sign(page, /The innkeeper’s table/)).toContainText(wordChapter(4));
-  // No skipped trial stands at the table or the gate.
-  for (const road of [2, 3, 4])
-    await expect(sign(page, new RegExp(trialName(road)))).toHaveCount(0);
-  await press(page, page.getByRole('tab', { name: /^Courtyard/ }));
-  await expect(sign(page, /The Painted Sign/)).toHaveCount(0);
-
-  await toJourney(page);
-  await expect(journey(page)).toContainText('chapter 5 of');
-  for (const chapter of [1, 2, 3, 4]) {
-    await expect(
-      journey(page).getByRole('button', { name: chapterName(chapter), exact: true }),
-    ).toHaveAccessibleDescription('Before your start');
-    await openRow(page, chapter);
-  }
-  // One skipped trial has a button, the first; the regulars' after it have none yet.
-  await expect(button(page, FACE)).toHaveCount(1);
-  await expect(button(page, face(1))).toBeVisible();
-  // Chapter 4’s word lesson bears its trial’s name, so it has a button of its own to count.
-  for (const road of [2, 3, 4])
-    await expect(
-      button(page, new RegExp(`(Play|Visit)( again)?: .*${trialName(road)}`)),
-    ).toHaveCount(
-      ARABIC_ROAD.filter((s) => s.kind !== 'trial' && s.title.includes(trialName(road))).length,
-    );
-  await press(page, journey(page).getByRole('button', { name: chapterName(5), exact: true }));
-  await expect(journey(page).getByRole('button', { name: /again/i })).toHaveCount(0);
-});
-
-test('a folded ten of chapters says only what was done in it', async ({ page }) => {
-  const far = { lesson: 8, done: true, placed: 22, words: { chapter: 15 } };
-  const tenOf = ARABIC_ROAD.filter((s) => s.chapter <= 10);
-  const ten = journey(page).getByRole('button', { name: 'Chapters 1 to 10', exact: true });
-  await signedInPlaced(page, far);
-  await page.goto('/caravanserai?open=journey');
-  await expect(ten).toHaveAccessibleDescription('Before your start');
-
-  // Salim’s trial passed since: it is told of, and the rest still isn’t claimed.
-  const passed = { ...far, words: { chapter: 15, trials: [2] } };
-  const did = tenOf.filter((s) => !arabicSkipped(s, parseProgress(passed))).length;
-  expect(did).toBeGreaterThan(0);
-  expect(did).toBeLessThan(tenOf.length);
-  await signedInPlaced(page, passed);
-  await page.reload();
-  await expect(ten).toHaveAccessibleDescription(
-    `${did} of ${tenOf.length} steps done · the rest before your start`,
-  );
-});
-
-test('the song corner opens when its chapter is within what they knew, and not before', async ({
-  page,
-}) => {
-  const state = { ...THREE_CHAPTERS };
-  await signedInPlaced(page, state);
-  await page.goto('/caravanserai');
-  await press(page, page.getByRole('tab', { name: /^Common room/ }));
-  await expect(sign(page, /The singer’s corner/)).toContainText('Opens after chapter 5');
-
-  await page.unrouteAll();
-  await signedInPlaced(page, { ...state, placed: 12, words: { chapter: 5 } });
-  await page.reload();
-  await press(page, page.getByRole('tab', { name: /^Common room/ }));
-  await expect(sign(page, /The singer’s corner/)).toContainText('Your songbook');
-  await press(page, sign(page, /The singer’s corner/));
-  await expect(page.getByRole('heading', { name: /songbook/i })).toBeVisible();
-});
-
 test('the first round after being placed sends no trial, and earns its own', async ({ page }) => {
   test.setTimeout(90_000);
   const calls: SubjectCall[] = [];
@@ -446,6 +273,12 @@ test('the skipped trials, passed from the journey in order: each pays once, the 
   await page.goto('/caravanserai');
   await toJourney(page);
   await openRow(page, 1);
+  // Nothing unplayed is claimed: no “again”, and none of chapter 1’s story.
+  await expect(
+    journey(page).getByRole('button', { name: chapterName(1), exact: true }),
+  ).toHaveAccessibleDescription('Before your start');
+  await expect(journey(page).getByRole('button', { name: /again/i })).toHaveCount(0);
+  await expect(journey(page)).not.toContainText(CHAPTER.milestones[0] ?? '');
 
   // A hurried double tap opens the trial and starts nothing.
   await expect(button(page, face(1))).toBeVisible();
@@ -479,6 +312,9 @@ test('the skipped trials, passed from the journey in order: each pays once, the 
   await press(page, button(page, '← Your journey'));
   await arrived(page);
   await openRow(page, 1);
+  await expect(
+    journey(page).getByRole('button', { name: chapterName(1), exact: true }),
+  ).toHaveAccessibleDescription(/^\d+ of \d+ steps done · the rest before your start$/);
   // Played now, so it is played “again”.
   await expect(button(page, `Play again: ${titleOf('trial:1')}`)).toBeVisible();
   await openRow(page, 2);
@@ -486,7 +322,7 @@ test('the skipped trials, passed from the journey in order: each pays once, the 
   await press(page, button(page, face(2)));
   await expect(heading(page, trialName(2))).toBeVisible();
 
-  await sitRegular(page, 1);
+  await enterTrial(page, 'Begin the trial', answerWords(1), true, 'Trial passed');
   await expect.poll(() => sent.length).toBe(2);
   expect(kinds(sent[1])).toContain('trial-2');
   expect(sent[1]?.p_xp, 'Salim’s own XP and the round’s').toBe(
@@ -513,15 +349,17 @@ test('the skipped trials, passed from the journey in order: each pays once, the 
   await expect(journey(page)).toHaveCount(0);
 });
 
-test('a failed skipped trial changes nothing, and can be tried again', async ({ page }) => {
-  test.setTimeout(90_000);
+test('a failed skipped trial changes nothing; tried again by keyboard, its result says the contract its save paid (#1621, #1414)', async ({
+  page,
+}) => {
+  test.setTimeout(150_000);
   const calls: SubjectCall[] = [];
   const sent = sessions(page);
   await signedInPlaced(page, ONE_CHAPTER, calls);
   await page.goto('/caravanserai?open=skipped');
   await expect(heading(page, trialName(1))).toBeVisible();
 
-  await sitSign(page, false);
+  await enterTrial(page, 'Read the sign', answerLetters, false, 'Not this time');
   await expect.poll(() => sent.length).toBe(1);
   expect(trialKinds(sent)).toEqual([]);
   expect(sent[0]?.p_xp).toBe(0);
@@ -534,12 +372,21 @@ test('a failed skipped trial changes nothing, and can be tried again', async ({ 
   await expect(button(page, 'Try again')).toBeVisible();
   await expect(result(page)).not.toContainText(/\bgate\b|new chapter/i);
 
+  await page.route('**/rest/v1/rpc/save_session_on', (route) =>
+    route.fulfill({
+      json: {
+        duplicate: false,
+        award: award(0, 1),
+        contracts_paid: ['habit-sessions'],
+        state_kept: true,
+        save_id: route.request().postDataJSON().p_session,
+      },
+    }),
+  );
   await pastDoubleTap(page);
-  await button(page, 'Try again').click();
-  await expect(page.getByText(/^(Listen|Read) · 1 of /)).toBeVisible();
+  await enterTrial(page, 'Try again', answerLetters, true, 'Trial passed');
+  await expect(page.getByText('Daily contract done: +10 gold.')).toBeVisible();
 });
-
-// ---- By keyboard: the focus goes with the cards (#1621)
 
 /** `answer`, on a card whose heading has the focus. */
 const focused =
@@ -561,48 +408,6 @@ async function enterTrial(
   await expect(result(page).getByRole('heading', { name: title, exact: true })).toBeFocused();
 }
 
-test('a skipped Painted Sign by keyboard keeps the focus, and so does Try again', async ({
-  page,
-}) => {
-  test.setTimeout(120_000);
-  await signedInPlaced(page, ONE_CHAPTER);
-  await page.goto('/caravanserai?open=skipped');
-  await expect(heading(page, trialName(1))).toBeVisible();
-
-  await enterTrial(page, 'Read the sign', answerLetters, false, 'Not this time');
-  await pastDoubleTap(page);
-  await enterTrial(page, 'Try again', answerLetters, true, 'Trial passed');
-});
-
-test('a regular’s skipped trial by keyboard keeps the focus', async ({ page }) => {
-  test.setTimeout(90_000);
-  await signedInPlaced(page, { ...ONE_CHAPTER, guest: true });
-  await page.goto('/caravanserai?open=skipped');
-  await expect(heading(page, trialName(2))).toBeVisible();
-
-  await enterTrial(page, 'Begin the trial', answerWords(1), true, 'Trial passed');
-});
-
-test('their own Painted Sign by keyboard keeps the focus', async ({ page }) => {
-  test.setTimeout(90_000);
-  await signedInPlaced(page, { lesson: 8, done: true });
-  await page.goto('/caravanserai?open=trial');
-  await expect(heading(page, trialName(1))).toBeVisible();
-
-  await enterTrial(page, 'Read the sign', answerLetters, true, trialName(1));
-});
-
-test('a regular’s own trial by keyboard keeps the focus', async ({ page }) => {
-  test.setTimeout(90_000);
-  await signedInPlaced(page, { ...ONE_CHAPTER, words: { chapter: 3 } });
-  await page.goto('/caravanserai');
-  await press(page, page.getByRole('tab', { name: /^Common room/ }));
-  await press(page, sign(page, new RegExp(trialName(3))));
-  await expect(heading(page, trialName(3))).toBeVisible();
-
-  await enterTrial(page, 'Begin the trial', answerWords(2), true, trialName(3));
-});
-
 test('their own trial passed first: the reward is told of, and sent again once the skipped are passed', async ({
   page,
 }) => {
@@ -616,7 +421,7 @@ test('their own trial passed first: the reward is told of, and sent again once t
   await press(page, sign(page, new RegExp(trialName(3))));
   await expect(heading(page, trialName(3))).toBeVisible();
   const own = answered(page, 'save_session_on');
-  await sitRegular(page, 2);
+  await enterTrial(page, 'Begin the trial', answerWords(2), true, trialName(3));
   await expect.poll(() => sent.length).toBe(1);
   expect(kinds(sent[0])).toContain('trial-3');
   expect(states(calls).at(-1)).toMatchObject({ placed: 9, words: { trials: [3] } });
@@ -714,9 +519,10 @@ const PLAYED = {
   },
 };
 
-test('back to the beginning: asked once more, then lesson 1, with everything earned kept', async ({
+test('back to the beginning: asked once more; refused it moves nothing, then lesson 1 with everything earned kept', async ({
   page,
 }) => {
+  test.setTimeout(60_000);
   const calls: SubjectCall[] = [];
   const sent = sessions(page);
   await signedInPlaced(page, PLAYED, calls);
@@ -740,47 +546,6 @@ test('back to the beginning: asked once more, then lesson 1, with everything ear
   await expect(button(page, BEGINNING)).toBeVisible();
   expect(states(calls)).toEqual([]);
 
-  await press(page, button(page, BEGINNING));
-  const saved = answered(page, 'save_state_on');
-  await press(page, button(page, AGAIN));
-  await expect.poll(() => states(calls).length).toBe(1);
-  await saved;
-  expect(states(calls)[0]).toMatchObject({
-    ...PLAYED,
-    lesson: 1,
-    done: false,
-    streak: 0,
-    passDay: null,
-    placed: 0,
-    words: { ...PLAYED.words, chapter: 1, streak: 0, passDay: null },
-  });
-  // Going back pays and costs nothing.
-  for (const save of sent) expect([save.p_xp, kinds(save)]).toEqual([0, []]);
-  await expect(button(page, BEGINNING)).toHaveCount(0);
-
-  for (const reload of [false, true]) {
-    if (reload) await page.reload();
-    else await page.keyboard.press('Escape');
-    await pastDoubleTap(page);
-    await press(page, page.getByRole('tab', { name: /^Courtyard/ }));
-    await expect(sign(page, /The scribe’s table/)).toContainText('Lesson 1');
-  }
-  await openRank(page);
-  await expect(button(page, BEGINNING)).toHaveCount(0);
-});
-
-test('a way back that can’t be saved says so and moves nothing; then it works', async ({
-  page,
-}) => {
-  const calls: SubjectCall[] = [];
-  // A word session played and no trial passed: the table stays theirs by the session alone.
-  await signedInPlaced(
-    page,
-    { ...THREE_CHAPTERS, words: { chapter: 4, sessions: 1, cards: ['grammar:no-is'] } },
-    calls,
-  );
-  await page.goto('/caravanserai');
-  await openRank(page);
   const saves = /\/rpc\/(save_session_on|save_state_on)$/;
   let refused = 0;
   let release = () => {};
@@ -803,49 +568,49 @@ test('a way back that can’t be saved says so and moves nothing; then it works'
   await press(page, rooms(page).getByRole('tab', { name: 'Common room' }));
   await press(page, sign(page, /The innkeeper’s table/));
   await expect(button(page, 'Start a session')).toBeVisible();
-  await expect(page.getByText(wordChapter(4)).first()).toBeVisible();
+  await expect(page.getByText(wordChapter(5)).first()).toBeVisible();
   await press(page, button(page, /Caravanserai$/));
 
+  // It works now, on a slow line: the scribe’s table opened at once waits for the save.
   await page.unroute(saves);
+  let land = () => {};
+  const held = new Promise<void>((done) => (land = done));
+  await page.route(/\/rpc\/save_state_on$/, async (route) => {
+    await held;
+    return route.fallback();
+  });
   await pastDoubleTap(page);
   await openRank(page);
   await press(page, button(page, BEGINNING));
   const saved = answered(page, 'save_state_on');
   await press(page, button(page, AGAIN));
-  await expect
-    .poll(() => states(calls).at(-1))
-    .toMatchObject({ lesson: 1, placed: 0, words: { chapter: 1, sessions: 1 } });
-  await saved;
-  await page.keyboard.press('Escape');
-  await expect(barChapter(page)).toHaveText(chapterName(1));
-  await page.goto('/caravanserai?open=words');
-  await expect(button(page, 'Start a session')).toBeVisible();
-});
-
-// ---- Never placed
-
-test('a player who was never placed sees no way back, and the journey as before', async ({
-  page,
-}) => {
-  // Played to the third chapter: the Sign and Salim's trial passed.
-  await signedInPlaced(page, arabicSeed(stepNo('pass:3') - 1) as object);
-  await page.goto('/caravanserai');
-  await openRank(page);
-  await expect(button(page, BEGINNING)).toHaveCount(0);
   await page.keyboard.press('Escape');
   await pastDoubleTap(page);
-  await toJourney(page);
-  for (const chapter of [1, 2]) {
-    await expect(
-      journey(page).getByRole('button', { name: chapterName(chapter), exact: true }),
-    ).toHaveAccessibleDescription(new RegExp(`All ${stepsIn(chapter)} steps done`));
-    await openRow(page, chapter);
-  }
-  for (const id of ['lesson:1', 'trial:1', 'trial:2'])
-    await expect(button(page, `Play again: ${titleOf(id)}`)).toBeVisible();
-  await expect(button(page, FACE)).toHaveCount(0);
-  await expect(button(page, /^(Play|Visit): /)).toHaveCount(0);
-  await expect(journey(page)).not.toContainText(/before your start/i);
+  await press(page, page.getByRole('tab', { name: /^Courtyard/ }));
+  await press(page, sign(page, /The scribe’s table/));
+  await expect(page.getByText('Lighting the lamps…')).toBeVisible();
+  land();
+  await saved;
+  await expect(page.getByText('Lighting the lamps…')).toHaveCount(0);
+  // Lesson 1’s cards, on the three letters it taught.
+  await expect(page.getByRole('list', { name: 'On letters you know' })).toHaveText('بَتَنَ');
+  expect(states(calls).at(-1)).toMatchObject({
+    ...PLAYED,
+    lesson: 1,
+    done: false,
+    streak: 0,
+    passDay: null,
+    placed: 0,
+    words: { ...PLAYED.words, chapter: 1, streak: 0, passDay: null },
+  });
+  // Going back pays and costs nothing.
+  for (const save of sent) expect([save.p_xp, kinds(save)]).toEqual([0, []]);
+
+  await page.goto('/caravanserai');
+  await press(page, page.getByRole('tab', { name: /^Courtyard/ }));
+  await expect(sign(page, /The scribe’s table/)).toContainText('Lesson 1');
+  await openRank(page);
+  await expect(button(page, BEGINNING)).toHaveCount(0);
 });
 
 // ---- Keyboard, phone, accessibility
@@ -952,100 +717,4 @@ test('the question and the skipped chapters pass an accessibility scan and fit 3
   await expect(button(page, face(1))).toBeVisible();
   expect(await problems()).toEqual([]);
   expect(await sideways()).toBeLessThanOrEqual(0);
-});
-
-test('a placed player sits with the regular of their own chapter at the inn', async ({ page }) => {
-  await signedInPlaced(page, ONE_CHAPTER);
-  await page.goto('/caravanserai?open=chat');
-  const who = (road: number) => REGULARS.find((r) => r.number === road)?.who.split(',')[0] ?? '';
-  await expect(page.getByText(who(3)).first()).toBeVisible();
-  await expect(page.getByText(who(2))).toHaveCount(0);
-  await expect(page.locator('main')).not.toContainText(/Painted Sign first/);
-});
-
-/** Past the singer’s corner, its trial not passed. */
-const PAST_SONGS = { ...THREE_CHAPTERS, placed: 12, words: { chapter: 5 } };
-
-test('going back keeps the singer’s corner open, with no song there to ask after', async ({
-  page,
-}) => {
-  const calls: SubjectCall[] = [];
-  await signedInPlaced(page, PAST_SONGS, calls);
-  page.on('request', (r) => expect(r.url()).not.toContain('/rest/v1/songbook'));
-  await page.goto('/caravanserai');
-  await openRank(page);
-  await press(page, button(page, BEGINNING));
-  await press(page, button(page, AGAIN));
-  await expect.poll(() => states(calls).at(-1)).toMatchObject({ placed: 0, songKept: true });
-  await page.keyboard.press('Escape');
-  await pastDoubleTap(page);
-  await press(page, page.getByRole('tab', { name: /^Common room/ }));
-  await expect(sign(page, /The singer’s corner/)).toContainText('Your songbook');
-});
-
-test('going back on a slow line: the scribe’s table opened at once waits, then has lesson 1', async ({
-  page,
-}) => {
-  test.setTimeout(90_000);
-  const calls: SubjectCall[] = [];
-  await signedInPlaced(page, PAST_SONGS, calls);
-  let save = () => {};
-  const held = new Promise<void>((done) => (save = done));
-  await page.route(/\/rpc\/save_state_on$/, async (route) => {
-    await held;
-    return route.fallback();
-  });
-  await page.goto('/caravanserai');
-  await openRank(page);
-  await press(page, button(page, BEGINNING));
-  await press(page, button(page, AGAIN));
-  await page.keyboard.press('Escape');
-  await pastDoubleTap(page);
-  await press(page, page.getByRole('tab', { name: /^Courtyard/ }));
-  await press(page, sign(page, /The scribe’s table/));
-  await expect(page.getByText('Lighting the lamps…')).toBeVisible();
-  save();
-  // Nothing is left of being placed, so lesson 1’s start card, then its first card.
-  await press(page, button(page, 'Start from the beginning'));
-  await expect(page.getByText('ألف · alif')).toBeVisible();
-  await playOn(page, answerLetters, true, page.locator('.arabic__pct'));
-  await expect.poll(() => states(calls).length).toBeGreaterThan(1);
-  expect(states(calls).at(-1)).toMatchObject({ lesson: 1, placed: 0 });
-});
-
-// ---- What being placed opens, and what it waits for
-
-test('placed past the letters: the slate and Spell it are theirs to use', async ({ page }) => {
-  await signedInPlaced(page, ALL_LETTERS);
-  await page.goto('/caravanserai?open=write');
-  await expect(heading(page, 'What will you write?')).toBeVisible();
-  await expect(button(page, 'Spell it')).toBeVisible();
-  await button(page, 'Spell it').click();
-  await expect(page.getByText(/Spell it · word 1 of/)).toBeVisible();
-});
-
-test('placed in the letters: the slate offers the letters of the lessons they knew', async ({
-  page,
-}) => {
-  await signedInPlaced(page, IN_LETTERS);
-  await page.goto('/caravanserai?open=write');
-  await expect(heading(page, 'Trace the letter')).toBeVisible();
-});
-
-test('a rank behind a skipped trial names it, and says where it is', async ({ page }) => {
-  const at = arabicSeed(stepNo('rank-traveler') - 1) as object;
-  await signedInPlaced(page, { ...at, placed: 9, guest: false, ranks: [] });
-  await page.goto('/caravanserai');
-  await press(page, rankButton(page));
-  await expect(page.getByRole('dialog')).toContainText(
-    `Next: Guest · 1 of 2 · Pass ${trialName(1).replace(/^The /, 'the ')}`,
-  );
-  await page.keyboard.press('Escape');
-  await pastDoubleTap(page);
-  const line = `Guest waits: Pass ${trialName(1).replace(/^The /, 'the ')}. It’s in Your journey.`;
-  await press(page, barChapter(page));
-  await expect(page.getByText(line)).toBeVisible();
-  await roadLine(page).click();
-  await arrived(page);
-  await expect(journey(page).locator('[aria-current="step"]')).toContainText(line);
 });

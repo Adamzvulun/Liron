@@ -126,7 +126,8 @@ export function WaitingLinkScreen({
   wait: ReactNode;
   onOpen: () => void;
 }) {
-  const [places, setPlaces] = useState<string[] | null>(null);
+  // How many other tabs hold work, once it asks.
+  const [tabs, setTabs] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<LinkFailure | null>(null);
   const [moved, setMoved] = useState(false);
@@ -134,7 +135,7 @@ export function WaitingLinkScreen({
   const stuck = useRef(false);
   const going = useRef(false);
   const heading = useRef<HTMLHeadingElement>(null);
-  const asks = places !== null;
+  const asks = tabs !== null;
 
   // Another account than this link's and the one it waited behind: the player hasn't been asked.
   const since = useCallback(() => !['', link, waitingBehind].includes(signedInId()), [link]);
@@ -185,7 +186,8 @@ export function WaitingLinkScreen({
       if (since()) return setMoved(true);
       const here = signedInId();
       // A browser that doesn't answer: the first time as if nothing is held, later as last seen.
-      seen = here && here !== link ? await workElsewhere(here, seen) : [];
+      const holding = new Set<string>();
+      seen = here && here !== link ? await workElsewhere(here, seen, holding) : [];
       if (!live || going.current || stuck.current) return;
       if (!seen.length) return void open();
       if (!checked) {
@@ -199,7 +201,8 @@ export function WaitingLinkScreen({
           return setFailed(refused);
         }
       }
-      setPlaces(seen);
+      // A browser that didn’t answer counts none: the last count stands.
+      setTabs((last) => holding.size || last || 0);
       timer = setTimeout(() => void look(), 1000);
     };
     void look();
@@ -250,9 +253,9 @@ export function WaitingLinkScreen({
               </>
             ) : (
               <>
-                Your progress in another tab isn’t all saved yet, and opening this link now would
-                lose it. Finish any round or chat you have open there. It then saves by itself once
-                you’re online, and this page goes on by itself.
+                Your progress in {(tabs ?? 0) > 1 ? 'other tabs' : 'another tab'} isn’t all saved
+                yet, and opening this link now would lose it. Finish any round or chat you have open
+                there. It then saves by itself once you’re online, and this page goes on by itself.
               </>
             )}
           </p>

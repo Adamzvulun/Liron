@@ -1,6 +1,6 @@
 # CI for Waymark (issue #14): lint, typecheck, unit tests, build, Playwright.
-# Runs on every PR, and as the checkpoint after each merge into dev (checkpoint.yml calls it): two
-# PRs that are each fine can break together. A push to main doesn't run it: the release PR just ran
+# Runs on every PR, and as the checkpoint on dev (checkpoint.yml calls it, on a push or on its
+# clock): two PRs that are each fine can break together. A push to main doesn't run it: the release PR just ran
 # everything on the same code (since 2026-11-18).
 # A PR into dev that changes nothing that can reach the app or its browser tests
 # (scripts/browser-scope.sh) skips the browser steps. A release PR and the checkpoint skip nothing.
@@ -9,12 +9,12 @@
 # included, are free.
 #
 # Fast (2026-11-18, Adam: "16 minutes is way too long"): jobs side by side instead of one
-# after another. `check` (lint, types, unit tests, the new tests on the old code and the first load), the browser tests in eight parts, the
+# after another. `check` (lint, types, unit tests, the new tests on the old code and the first load), the browser tests in four or eight parts, the
 # `@timing` tests alone, and the specs the PR changed, five times each, over
 # two or three machines. Each job pays its own set-up, so the total minutes stay about what one long
-# job cost, while the wait is the longest job's (then `proof` writes its summary). On a PR into `dev` the phone runs only the
-# specs that check the phone (PHONE_SPECS in playwright.config.ts); a release PR into `main`
-# and the checkpoint run every spec on both. Numbers in docs/archive/CI-2026-12-28.md.
+# job cost, while the wait is the longest job's. On a PR into `dev` the phone runs only the
+# tests tagged `@phone` (playwright.config.ts); a release PR into `main`
+# and the checkpoint run every test on both. Numbers in docs/archive/CI-2026-12-28.md.
 name: CI
 
 on:
@@ -22,7 +22,8 @@ on:
   # runs everything on the same commit. Naming the types drops GitHub's defaults, so all are here.
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
-  # The checkpoint, and the test of a merge (premerge.yml): github.event_name is the caller's `push`.
+  # The checkpoint, and the test of a merge (premerge.yml): github.event_name is the caller's, `push`,
+  # or `schedule` for a timed checkpoint.
   workflow_call:
     inputs:
       # Only `check` and `races`: what premerge.yml can wait for.
@@ -53,12 +54,6 @@ jobs:
     # $0.005 a minute, against $0.006 for x64). Playwright ships Chromium for arm64 Ubuntu 24.04.
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 20
-    # For the `proof` job's summary.
-    outputs:
-      unit: ${{ steps.unit.outcome }}
-      zone: ${{ steps.zone.outcome }}
-      counts: ${{ steps.counts.outputs.counts }}
-      newtests: ${{ steps.newtests.outputs.newtests }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -78,22 +73,31 @@ jobs:
       - run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
       - run: npm run typecheck
-      # A report file beside the usual two reporters, for the counts in the `proof` job's summary.
+      # A change to the game, its docs or other tests alone leaves out the tests of the team's own tools (scripts/tool-tests.sh),
+      # on a pull request into dev and on premerge.yml's merge into dev (its first parent is dev's tip).
       - id: unit
-        run: npm test -- --reporter=default --reporter=github-actions --reporter=json --outputFile.json="$RUNNER_TEMP/unit.json"
-      - id: counts
-        if: ${{ !cancelled() && steps.unit.outcome != 'skipped' }}
-        run: node scripts/proof-summary.ts counts "$RUNNER_TEMP/unit.json"
-      # The checkpoint again, fourteen hours ahead: a test that counts days in UTC fails there.
-      - id: zone
-        if: github.event_name == 'push' && !inputs.unit-only
+        env:
+          UNIT_ONLY: ${{ inputs.unit-only }}
+        run: |
+          leave=''
+          if { [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$GITHUB_BASE_REF" = dev ]; } ||
+            { [ "$UNIT_ONLY" = true ] && [[ $(git log -1 --format=%s) == *' into dev' ]]; }; then
+            # HEAD is a merge commit and its first parent the base; with none to read, everything runs.
+            if git rev-parse -q --verify 'HEAD^2' >/dev/null; then
+              leave=$(bash scripts/tool-tests.sh 'HEAD^1')
+            fi
+          fi
+          # shellcheck disable=SC2086 # one argument to a line, no spaces
+          npm test -- $leave
+      # The checkpoint and a release again, fourteen hours ahead: a test that counts days in UTC
+      # fails there.
+      - if: (github.event_name != 'pull_request' || github.base_ref == 'main') && !inputs.unit-only
         run: npm test
         env:
           TZ: Pacific/Kiritimati
       # The PR's new tests must fail on the old code (#1088). HEAD is GitHub's merge commit, and
       # its first parent the base it merged. A release PR's tests did this on their own PRs.
-      - id: newtests
-        if: github.event_name == 'pull_request' && github.base_ref != 'main'
+      - if: github.event_name == 'pull_request' && github.base_ref != 'main'
         run: |
           git rev-parse -q --verify 'HEAD^2' >/dev/null ||
             { echo "::error::HEAD is not the pull request's merge commit"; exit 1; }
@@ -113,39 +117,65 @@ jobs:
           VITE_SUPABASE_URL: http://127.0.0.1:54321
           VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_e2e
 
-  # Planted bugs the tests must catch (#1089, docs/process/CI.md): every listed rule file, on every
-  # pull request. No job-level `if` but premerge.yml's: on a pull request it ends in success, never skipped.
+  # Planted bugs the tests must catch (#1089, docs/process/CI.md): on a pull request into dev the
+  # listed rule files the change can move, else every one. No
+  # job-level `if` but premerge.yml's: on a pull request it ends in success, never skipped. After a
+  # green draft run on the same commit its steps are skipped (#1816).
   planted:
     name: planted bugs
     if: ${{ !inputs.unit-only }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
-    outputs:
-      result: ${{ steps.planted.outputs.result }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          fetch-depth: 2
+      # Only a pull request into dev that isn't a draft asks: what it reads is the draft's run.
+      - id: draft
+        if: github.event_name == 'pull_request' && !github.event.pull_request.draft && github.base_ref != 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: echo "green=$(bash scripts/draft-was-green.sh "$HEAD_SHA")" >> "$GITHUB_OUTPUT"
+      - if: steps.draft.outputs.green != 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
-      - id: modules
+      - if: steps.draft.outputs.green != 'true'
+        id: modules
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: node_modules
           key: modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json') }}
-      - if: steps.modules.outputs.cache-hit != 'true'
+      - if: steps.draft.outputs.green != 'true' && steps.modules.outputs.cache-hit != 'true'
         run: npm ci
-      - id: planted
-        run: scripts/planted-bugs.sh
+      - if: steps.draft.outputs.green != 'true'
+        id: planted
+        run: |
+          if [ "$GITHUB_EVENT_NAME" != pull_request ] || [ "$GITHUB_BASE_REF" = main ]; then
+            exec scripts/planted-bugs.sh
+          fi
+          # HEAD is GitHub's merge commit, and its first parent the base it merged.
+          git rev-parse -q --verify 'HEAD^2' >/dev/null ||
+            { echo "::error::HEAD is not the pull request's merge commit"; exit 1; }
+          # Each on its own line: a failure must fail the step, not read as "nothing moved".
+          changed=$(git diff --name-only --no-renames 'HEAD^1' HEAD)
+          mapfile -t changed <<<"$changed"
+          picked=$(scripts/planted-bugs.sh --moved "${changed[@]}")
+          if [ -z "$picked" ]; then
+            echo "No listed file can be moved by this change: nothing to plant."
+            exit 0
+          fi
+          # shellcheck disable=SC2086 # listed paths have no spaces
+          scripts/planted-bugs.sh $picked
 
-  # Calls that overlap, on a real Postgres (#1091, docs/process/CI.md). Its steps run when the pull
-  # request touches the database or the race tests, at every checkpoint and on every premerge.yml
-  # run; no job-level `if`, so it never ends skipped.
+  # Calls that overlap, on a real Postgres (#1091, docs/process/CI.md). Its steps run when a pull
+  # request into dev touches the database or the race tests, on every one into main, at every
+  # checkpoint and on every premerge.yml run; no job-level `if`, so it never ends skipped.
   races:
     name: races
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 10
-    outputs:
-      run: ${{ steps.scope.outputs.run }}
     # The major version the Supabase projects run.
     services:
       postgres:
@@ -163,7 +193,7 @@ jobs:
       - id: scope
         run: |
           run=true
-          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then
+          if [ "$GITHUB_EVENT_NAME" = pull_request ] && [ "$GITHUB_BASE_REF" != main ]; then
             git rev-parse -q --verify 'HEAD^2' >/dev/null ||
               { echo "::error::HEAD is not the pull request's merge commit"; exit 1; }
             # On its own line: a failure here must fail the step, not read as "nothing changed".
@@ -198,8 +228,8 @@ jobs:
       matrix:
         # A draft makes only the `changed specs` parts. The full parts must not exist there: GitHub
         # counts a skipped check as passed.
-        # Eight parts (docs/process/CI.md, Cost). Their number is also in `outputs` below, the
-        # `tries` step, merge-when-green.sh and proof-summary.ts (tests/ci-all-checks.test.ts).
+        # Four parts on a pull request into dev (#1866), eight into main and at the checkpoint, where
+        # `base_ref` is empty (docs/process/CI.md, Cost). Both are also in merge-when-green.sh.
         # Only these give a failed test one more try (#1370): one that passes then leaves the job green, and is named
         # (scripts/second-tries.ts). `timing` measures speed, and tests running beside it would slow
         # the page it times. `changed specs` runs the specs this PR changed, five times each with no
@@ -210,7 +240,14 @@ jobs:
           ${{ fromJSON(github.event.pull_request.draft && '[
           {"part":"changed specs 1 of 3","shard":"1/3"},
           {"part":"changed specs 2 of 3","shard":"2/3"},
-          {"part":"changed specs 3 of 3","shard":"3/3"}]' || '[
+          {"part":"changed specs 3 of 3","shard":"3/3"}]' || github.base_ref == 'dev' && '[
+          {"part":"1 of 4","args":"--grep-invert @timing --shard 1/4 --retries 1"},
+          {"part":"2 of 4","args":"--grep-invert @timing --shard 2/4 --retries 1"},
+          {"part":"3 of 4","args":"--grep-invert @timing --shard 3/4 --retries 1"},
+          {"part":"4 of 4","args":"--grep-invert @timing --shard 4/4 --retries 1"},
+          {"part":"timing","args":"--grep @timing --workers 1"},
+          {"part":"changed specs 1 of 2","shard":"1/2"},
+          {"part":"changed specs 2 of 2","shard":"2/2"}]' || '[
           {"part":"1 of 8","args":"--grep-invert @timing --shard 1/8 --retries 1"},
           {"part":"2 of 8","args":"--grep-invert @timing --shard 2/8 --retries 1"},
           {"part":"3 of 8","args":"--grep-invert @timing --shard 3/8 --retries 1"},
@@ -223,16 +260,6 @@ jobs:
           {"part":"changed specs 1 of 2","shard":"1/2"},
           {"part":"changed specs 2 of 2","shard":"2/2"}]') }}
     name: browser (${{ matrix.part }})
-    # For the `proof` job's summary: each part fills its own, and an empty one overwrites none.
-    outputs:
-      second1: ${{ matrix.part == '1 of 8' && steps.tries.outputs.count || '' }}
-      second2: ${{ matrix.part == '2 of 8' && steps.tries.outputs.count || '' }}
-      second3: ${{ matrix.part == '3 of 8' && steps.tries.outputs.count || '' }}
-      second4: ${{ matrix.part == '4 of 8' && steps.tries.outputs.count || '' }}
-      second5: ${{ matrix.part == '5 of 8' && steps.tries.outputs.count || '' }}
-      second6: ${{ matrix.part == '6 of 8' && steps.tries.outputs.count || '' }}
-      second7: ${{ matrix.part == '7 of 8' && steps.tries.outputs.count || '' }}
-      second8: ${{ matrix.part == '8 of 8' && steps.tries.outputs.count || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -240,9 +267,13 @@ jobs:
       # Only a pull request into dev may skip: when scripts/browser-scope.sh says nothing in it can
       # reach the app. For the `changed specs` parts, "full" means there is something to repeat. A
       # release PR and the checkpoint have nothing: those specs were repeated on their own PRs into dev.
+      # Nor has a full run whose draft run on the same commit was green (#1816): it repeated them.
       - id: scope
         env:
           PART: ${{ matrix.part }}
+          DRAFT: ${{ github.event.pull_request.draft }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           full=true
           specs=''
@@ -255,6 +286,9 @@ jobs:
             if [[ $PART == 'changed specs'* ]]; then
               list=$(bash scripts/changed-specs.sh 'HEAD^1')
               specs=$(echo "$list" | xargs)
+              if [ "$DRAFT" = false ] && [ "$(bash scripts/draft-was-green.sh "$HEAD_SHA")" = true ]; then
+                specs=''
+              fi
             else
               full=$(bash scripts/browser-scope.sh 'HEAD^1')
             fi
@@ -300,8 +334,8 @@ jobs:
           CI: true
           PLAYWRIGHT_JSON_OUTPUT_FILE: ${{ runner.temp }}/browser.json
           # One weight a part, so each takes about as long (#1573); how to set them again: docs/process/CI.md.
-          PWTEST_SHARD_WEIGHTS: 869:900:810:1220:835:897:887:980
-          PHONE_ALL: ${{ (github.base_ref == 'main' || github.event_name == 'push') && '1' || '' }}
+          PWTEST_SHARD_WEIGHTS: ${{ github.base_ref == 'dev' && '238:223:251:208' || '869:900:810:1220:835:897:887:980' }}
+          PHONE_ALL: ${{ (github.base_ref == 'main' || github.event_name != 'pull_request') && '1' || '' }}
       # The same projects as above (the config picks them). The @timing tests again alone on one
       # worker; a spec may have tests of only one kind, hence --pass-with-no-tests.
       - if: steps.scope.outputs.full == 'true' && matrix.shard
@@ -313,7 +347,7 @@ jobs:
           SPECS: ${{ steps.scope.outputs.specs }}
       # Names every test that passed only on a second try. No report is red, never “none”.
       - id: tries
-        if: ${{ !cancelled() && steps.scope.outputs.full == 'true' && endsWith(matrix.part, 'of 8') }}
+        if: ${{ !cancelled() && steps.scope.outputs.full == 'true' && contains(matrix.args, '--retries') }}
         run: node scripts/second-tries.ts report "$RUNNER_TEMP/browser.json"
       # The traces too when a second try left the job green.
       - if: ${{ failure() || (steps.tries.outputs.count && steps.tries.outputs.count != '0') }}
@@ -323,32 +357,14 @@ jobs:
           path: test-results/
           retention-days: 7
 
-  # One short summary of what the jobs above found, for Adam (#1092, docs/process/CI.md). It judges
-  # nothing: `all checks` reads each job itself. No artifact and no permission: job outputs only.
-  proof:
-    needs: [check, planted, races, browser]
-    # A failed or cancelled job is what it has to report.
-    if: always() && !inputs.unit-only
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 2
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22
-      - run: node scripts/proof-summary.ts
-        env:
-          NEEDS: ${{ toJSON(needs) }}
-          DRAFT: ${{ github.event.pull_request.draft }}
-
   # The one check GitHub's branch rule requires (.github/rulesets/checked-work-only.json), so a
   # new job needs no change to the rule: it goes into `needs` here (tests/ci-all-checks.test.ts).
   # On a draft it has another name, so a commit with only a draft's run has no `all checks` (#1393).
+  # Only a draft into dev is `draft checks`, the name draft-was-green.sh takes: a check belongs to a
+  # commit, not to a base, and a draft into another base ran less than this diff (#1816).
   all-checks:
-    name: ${{ github.event.pull_request.draft && 'draft checks' || 'all checks' }}
-    needs: [check, planted, races, browser, proof]
+    name: ${{ !github.event.pull_request.draft && 'all checks' || github.base_ref == 'dev' && 'draft checks' || 'draft checks (not into dev)' }}
+    needs: [check, planted, races, browser]
     # Even after a failure or a cancel: a skipped required check would count as passed. Only
     # premerge.yml leaves it out, on a commit no pull request has.
     if: always() && !inputs.unit-only

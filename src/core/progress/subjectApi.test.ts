@@ -2,6 +2,7 @@ import type { ContentSource } from '../content/privateContent.ts';
 import { describe, expect, it, vi } from 'vitest';
 import { Refused, memoryStore, type Award } from './store.ts';
 import { subjectApi } from './subjectApi.ts';
+import { leaveResult } from '../player/paidContracts.ts';
 
 describe('subjectApi', () => {
   it('is bound to one subject', async () => {
@@ -815,5 +816,51 @@ describe('unsent work a screen holds (#1412)', () => {
     api.holdUnsaved?.();
     await held(); // the count didn't drop below what is held
     vi.unstubAllGlobals();
+  });
+});
+
+describe('a contract the save paid is told with its award (#1414, 99)', () => {
+  const paying = () => {
+    const base = memoryStore();
+    const line = { online: true, wait: Promise.resolve() };
+    const store = {
+      ...base,
+      saveSession: async (...args: Parameters<typeof base.saveSession>) => {
+        if (!line.online) throw new Error('offline');
+        await line.wait;
+        const said = await base.saveSession(...args);
+        return { ...said, contractsPaid: said.duplicate ? [] : [`c${args[1].xp}`] };
+      },
+    };
+    const awards: Award[] = [];
+    const api = subjectApi({ id: 'morse' }, store, (a) => awards.push(a));
+    return { api, line, told: () => awards.map((a) => a.contractsPaid) };
+  };
+
+  it('on the round’s own save, once however often it’s sent', async () => {
+    const { api, told } = paying();
+    await api.saveSession({ xp: 1, sessionId: '00000000-0000-4000-8000-000000000001' });
+    await api.saveSession({ xp: 1, sessionId: '00000000-0000-4000-8000-000000000001' });
+    expect(told()).toEqual([['c1']]);
+  });
+
+  it('not for a round kept and sent later, beside the next one', async () => {
+    const { api, line, told } = paying();
+    line.online = false;
+    await expect(api.saveSession({ xp: 1 })).rejects.toThrow('offline');
+    line.online = true;
+    await api.saveSession({ xp: 2 });
+    expect(told()).toEqual([undefined, ['c2']]);
+  });
+
+  it('not once the result was left before the answer', async () => {
+    const { api, line, told } = paying();
+    let answer = () => {};
+    line.wait = new Promise<void>((done) => (answer = done));
+    const saving = api.saveSession({ xp: 1 });
+    leaveResult();
+    answer();
+    await saving;
+    expect(told()).toEqual([undefined]);
   });
 });

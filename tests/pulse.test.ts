@@ -126,6 +126,9 @@ const job = (conclusion: string, name = 'checkpoint', run_attempt = 1) => ({
 type World = {
   pieces?: string;
   next?: string;
+  // Its `Session` line, and the state labels beside `ask:working` or `part`.
+  session?: string;
+  labels?: string[];
   // The `Rests until` line of the chat’s ask, or of its part.
   rests?: string;
   part?: boolean;
@@ -142,7 +145,7 @@ type World = {
   line?: object[];
   checks?: 'green' | 'red' | 'running';
   // The gate's name on the commit: a draft's run ends in `draft checks`.
-  gate?: 'all checks' | 'draft checks';
+  gate?: 'all checks' | 'draft checks' | 'draft checks (not into dev)';
   dirty?: boolean;
   checkpoint?: string;
   // Newest first, instead of the one run `checkpoint` describes. `jobs` null: they can't be read.
@@ -168,12 +171,13 @@ function answers(w: World) {
     status: w.checks === 'running' ? 'in_progress' : 'completed',
     conclusion: w.checks === 'red' ? 'failure' : 'success',
   };
-  const asked = owner(w.pieces ?? '#7', w.next);
+  const asked = owner(w.pieces ?? '#7', w.next, w.session);
   const line = w.rests === undefined ? '' : `- **Rests until:** ${w.rests}\n`;
   const ownerIssue = {
     ...asked,
     body: asked.body + line,
     ...(w.part && { labels: [{ name: 'part' }] }),
+    ...(w.labels && { labels: w.labels.map((name) => ({ name })) }),
   };
   const checkpoint = w.checkpoint ?? 'success';
   const checkpoints = w.checkpoints ?? [{ id: 5, conclusion: checkpoint, jobs: [job(checkpoint)] }];
@@ -186,10 +190,9 @@ function answers(w: World) {
       ref: `refs/heads/${ref}`,
       object: { sha: sha(99) },
     })),
-    'actions/runs?': {
+    'workflows/checkpoint.yml/runs': {
       workflow_runs: checkpoints.map(({ id, conclusion, run_attempt = 1 }) => ({
         id,
-        path: '.github/workflows/checkpoint.yml',
         conclusion,
         run_attempt,
       })),
@@ -315,6 +318,12 @@ describe('pulse.sh report: each reason', () => {
     const out = report({ ...drafted, ...world });
     expect(out).toContain(`${kind} #7: ${step}`);
     expect(reason(out)).toBe(kind);
+  });
+
+  it('a draft into another base has its checks too, under its longer name (#1816)', () => {
+    const gate = 'draft checks (not into dev)' as const;
+    const out = report({ ...drafted, gate, heads: head('review') });
+    expect(out).toContain('FORGOT #7: not reviewed');
   });
 
   it('a ready one with only the draft’s checks isn’t taken for green', () => {
@@ -477,6 +486,8 @@ describe('pulse.sh report: each reason', () => {
     jobs,
   });
 
+  const notDue = { id: 5, conclusion: 'success', jobs: [job('skipped')] };
+
   // The same runs, the same answer as merge-when-green.sh.
   it.each<[string, Checkpoint[], string]>([
     ['cancelled, its checkpoint job failed', [cancelled(job('failure')), green], 'red 5'],
@@ -505,6 +516,14 @@ describe('pulse.sh report: each reason', () => {
     ['a re-run still going', [{ id: 5, conclusion: null, run_attempt: 2 }, green], 'red 5'],
     ['a first try still going', [{ id: 5, conclusion: null }, green], 'green'],
     ['none with a result', [cancelled()], 'unknown'],
+    [
+      'one that wasn’t due after a red one',
+      [notDue, { id: 4, conclusion: 'failure', jobs: [job('failure')] }],
+      'red 4',
+    ],
+    ['one that wasn’t due after a green one', [notDue, green], 'green'],
+    ['none but runs that weren’t due', [notDue], 'unknown'],
+    ['a finished run without a checkpoint job', [{ id: 5, conclusion: 'success' }, green], 'red 5'],
   ])('dev’s checkpoint: %s', (_, checkpoints, dev) => {
     expect(report({ checkpoints })).toContain(`dev checkpoint: ${dev}\n`);
   });
@@ -769,7 +788,7 @@ describe('pulse.sh report: a resting chat', () => {
   it.each<[string, string | undefined]>([
     ['there is none', undefined],
     ['its time has passed', `${stamp(-1)}, for #7`],
-    ['it lies over 55 minutes ahead', `${stamp(60)}, for #7`],
+    ['it lies over 2 hours ahead', `${stamp(130)}, for #7`],
     ['it names nothing to wait for', stamp(30)],
     ['it can’t be read', '2026-02-30 19:00 UTC, for #7'],
     ['it is shell', '$(touch ran) UTC, for #7'],
@@ -780,6 +799,21 @@ describe('pulse.sh report: a resting chat', () => {
     const waits = report({ ...waiting, part: true, rests, lead: quiet });
     expect(waits).toContain('lead quiet for 50 min while its pieces wait');
     expect(alone + waits).not.toContain('resting');
+  });
+
+  // Its report loop ends after two hours: a rest reaches that far, and no report is still SILENT.
+  it('is neither SILENT nor STUCK through a two-hour rest, and SILENT once its loop stops', () => {
+    const rests = `${stamp(119)}, for #1721 to merge`;
+    const world = { rests, lead: { last: ago(110), error: false } };
+    const out = report(world);
+    expect(out).toContain(`  resting until ${stamp(119)}\n`);
+    expect(out).not.toMatch(/SILENT|STUCK/);
+    const gone = report({
+      ...world,
+      file: { v: 1, at: ago(30), agents: [], pieces: [], verdicts: [] },
+    });
+    expect(reason(gone)).toBe('SILENT');
+    expect(gone).toContain('its last report is');
   });
 
   it('still tells of an API error and of a stuck helper', () => {
@@ -882,15 +916,50 @@ cat "${dir}/gh.$n" >"${dir}/gh"\n`,
     ['FORGOT', forgot],
     ['STUCK', { agents: [agent(7, { last: ago(20) })] }],
     ['SILENT', { file: null }],
+    // A lead that stopped while its report loop still sends.
+    ['STUCK lead: ended', { lead: { last: ago(2), error: true } }],
+    ['STUCK lead: no step', { lead: { last: ago(90), error: false } }],
+    ['NOCHAT', { session: 'none', file: null }],
+    ['NOCHAT', { session: 'none', file: null, part: true }],
   ])('tells of %s again each hour it lasts', (word, world) => {
     const dir = checkout();
     watch(dir, [world, world]);
     expect(watch(dir, [world, world]).out).toBe('');
     for (let hour = 2; hour <= 3; hour++) {
       hourLater(dir);
-      expect(watch(dir, [world, world]).out).toContain(`STILL: #1080 ${word}`);
+      expect(watch(dir, [world, world]).out).toMatch(new RegExp(`STILL: (part )?#1080 ${word}`));
       expect(watch(dir, [world, world]).out).toBe('');
     }
+  });
+
+  // In line, Adam’s or parked: nobody should have it. A part may be Adam’s by its Next alone.
+  it.each<[string, World]>([
+    ['an ask in line', { labels: ['ask'] }],
+    ['an ask that waits for Adam', { labels: ['ask', 'ask:waiting'] }],
+    ['a parked ask', { labels: ['ask', 'ask:parked'] }],
+    ['a parked part', { part: true, labels: ['part', 'ask:parked'] }],
+    ['a part whose every piece waits for Adam', { part: true, next: '#7 waits for Adam.' }],
+    [
+      'a part with a merged piece and the rest Adam’s',
+      { part: true, pieces: '#6, #7', next: '#6 merged. #7 waits for Adam.' },
+    ],
+  ])('tells nothing of %s with no chat', (_, world) => {
+    const asked: World = { ...world, session: 'none', file: null };
+    expect(watch(checkout(), [asked, asked, asked]).out).toBe('');
+  });
+
+  it.each<[string, World]>([
+    ['one open piece beside a merged one', { pieces: '#6, #7', next: '#6 merged.' }],
+    ['no piece left to do', { issues: [], next: '#7 merged.' }],
+  ])('says a part with %s has no chat', (_, world) => {
+    const asked: World = { ...world, part: true, session: 'none', file: null };
+    expect(watch(checkout(), [asked, asked]).out).toContain('NEW: part #1080 NOCHAT');
+  });
+
+  it('wants two looks in a row before it says an ask has no chat', () => {
+    const none: World = { session: 'none', file: null };
+    expect(watch(checkout(), [none, working, none, working]).out).toBe('');
+    expect(watch(checkout(), [none, none]).out).toContain('NEW: #1080 NOCHAT');
   });
 
   it('tells of a red dev again each hour it lasts', () => {

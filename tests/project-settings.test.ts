@@ -104,7 +104,7 @@ const world = (): Answers => ({
     { ref: 'refs/heads/bot.v2/backup-c', object: { sha: sha(99) } },
   ],
   'git/matching-refs/heads/bot.v2/pulse-': [{ ref: 'refs/heads/bot.v2/pulse-10' }],
-  'actions/runs?branch=trunk&event=push&per_page=100': { workflow_runs: [run] },
+  'actions/workflows/nightly.yaml/runs?branch=trunk&per_page=100': { workflow_runs: [run] },
   'actions/runs/7/jobs?filter=all&per_page=100': {
     jobs: [{ name: 'night gate (all)', conclusion: 'failure', run_attempt: 1 }],
   },

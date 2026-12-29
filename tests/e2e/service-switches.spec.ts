@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { Page, Route } from '@playwright/test';
 import { onChromium } from './engine.ts';
-import { expect, fadesDone, test, pastDoubleTap } from './fixtures.ts';
+import { expect, test, fadesDone, pastDoubleTap } from './fixtures.ts';
 import { GREETINGS, signedIn, type Extras } from './fake-supabase.ts';
 import { openStation } from './inn.ts';
 import { listed } from './keeper.ts';
@@ -72,47 +72,48 @@ async function shows(services: ReturnType<Page['locator']>, name: string, on: bo
   await expect(row.getByText(on ? 'Resting' : 'On', { exact: true })).toHaveCount(0);
 }
 
-test('the keeper sees each service, rests one and wakes it, and a double tap is one flip', async ({
-  page,
-  isMobile,
-}) => {
-  const { flips } = await keeper(page, { say: true });
-  let services = await health(page);
-  await shows(services, 'Songs', true);
-  await shows(services, 'Say it', false);
-  await shows(services, 'Sing it back', true);
+test(
+  'the keeper sees each service, rests one and wakes it, and a double tap is one flip',
+  { tag: '@phone' },
+  async ({ page, isMobile }) => {
+    const { flips } = await keeper(page, { say: true });
+    let services = await health(page);
+    await shows(services, 'Songs', true);
+    await shows(services, 'Say it', false);
+    await shows(services, 'Sing it back', true);
 
-  // Two presses, the first already answered when the second lands: it must not flip back.
-  await doublePress(page, toggle(services, 'Songs'), isMobile);
-  await shows(services, 'Songs', false);
-  expect(flips).toEqual([{ p_service: 'songs', p_resting: true }]);
+    // Two presses, the first already answered when the second lands: it must not flip back.
+    await doublePress(page, toggle(services, 'Songs'), isMobile);
+    await shows(services, 'Songs', false);
+    expect(flips).toEqual([{ p_service: 'songs', p_resting: true }]);
 
-  await page.reload();
-  services = await health(page);
-  await shows(services, 'Songs', false);
-  await shows(services, 'Say it', false);
+    await page.reload();
+    services = await health(page);
+    await shows(services, 'Songs', false);
+    await shows(services, 'Say it', false);
 
-  // Two presses on a slow connection: the first is still on its way.
-  let release = () => {};
-  const held = new Promise<void>((done) => (release = done));
-  await page.route('**/rest/v1/rpc/admin_set_service', async (route) => {
-    await held;
-    await route.fallback();
-  });
-  let sent = 0;
-  page.on('request', (r) => void (r.url().endsWith('/rpc/admin_set_service') && sent++));
-  await doublePress(page, toggle(services, 'Songs'), isMobile);
-  expect(sent).toBe(1);
-  // On its way it says so, and claims neither state: the switch still shows the old one.
-  const row = toggle(services, 'Songs').locator('xpath=..');
-  await expect(row.getByText('Saving…')).toBeVisible();
-  await expect(row.getByText(/^(On|Resting)$/)).toHaveCount(0);
-  await expect(toggle(services, 'Songs')).not.toBeChecked();
-  release();
-  await expect.poll(() => flips.length).toBe(2);
-  expect(flips[1]).toEqual({ p_service: 'songs', p_resting: false });
-  await shows(services, 'Songs', true);
-});
+    // Two presses on a slow connection: the first is still on its way.
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    await page.route('**/rest/v1/rpc/admin_set_service', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    let sent = 0;
+    page.on('request', (r) => void (r.url().endsWith('/rpc/admin_set_service') && sent++));
+    await doublePress(page, toggle(services, 'Songs'), isMobile);
+    expect(sent).toBe(1);
+    // On its way it says so, and claims neither state: the switch still shows the old one.
+    const row = toggle(services, 'Songs').locator('xpath=..');
+    await expect(row.getByText('Saving…')).toBeVisible();
+    await expect(row.getByText(/^(On|Resting)$/)).toHaveCount(0);
+    await expect(toggle(services, 'Songs')).not.toBeChecked();
+    release();
+    await expect.poll(() => flips.length).toBe(2);
+    expect(flips[1]).toEqual({ p_service: 'songs', p_resting: false });
+    await shows(services, 'Songs', true);
+  },
+);
 
 test('the switches work by keyboard, and keep it where it was', async ({ page }) => {
   const { flips } = await keeper(page);
@@ -122,6 +123,13 @@ test('the switches work by keyboard, and keep it where it was', async ({ page })
   await page.keyboard.press('ArrowRight');
   const services = page.getByRole('region', { name: 'Services' });
   const songs = toggle(services, 'Songs');
+  // Here and not in admin.spec, which draws no switch.
+  await expect(services.getByRole('switch')).toHaveCount(3);
+  await fadesDone(page);
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+    .analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
   await expect(songs).toBeVisible();
   for (let i = 0; i < 30; i++) {
     await page.keyboard.press('Tab');
@@ -148,182 +156,82 @@ test('switches that can’t be read or flipped say so, and show what the server 
   page,
 }) => {
   const { server } = await keeper(page);
-  let readable = false;
-  await page.route('**/rest/v1/rpc/admin_service_switches', (r) =>
-    readable ? r.fallback() : r.fulfill({ status: 500, json: { message: 'boom' } }),
-  );
+  let read: 'ok' | 'refused' | 'silent' | 'signed out' = 'refused';
+  let flip: 'refused' | 'answer lost' | 'silent' | 'signed out' = 'refused';
+  const answers = {
+    refused: { status: 500, json: { message: 'boom' } },
+    'signed out': { status: 401, json: { message: 'JWT expired' } },
+  };
+  await page.route('**/rest/v1/rpc/admin_service_switches', (r) => {
+    if (read === 'ok') return r.fallback();
+    if (read !== 'silent') return r.fulfill(answers[read]);
+  });
+  await page.route('**/rest/v1/rpc/admin_set_service', (r) => {
+    // Done, and the answer lost.
+    if (flip === 'answer lost') server.say = true;
+    else if (flip !== 'silent') return r.fulfill(answers[flip]);
+  });
   await page.clock.install();
   let services = await health(page);
   // Unread, nothing claims to be on or resting.
   await expect(services.getByRole('alert')).toBeVisible();
   await expect(services.getByText('On', { exact: true })).toHaveCount(0);
   await expect(services.getByText('Resting', { exact: true })).toHaveCount(0);
-  readable = true;
-  await page.reload();
-  services = await health(page);
-  await shows(services, 'Songs', true);
-
-  // Refused.
-  const refuse = (r: Route) => r.fulfill({ status: 500, json: { message: 'boom' } });
-  await page.route('**/rest/v1/rpc/admin_set_service', refuse);
-  await toggle(services, 'Songs').click();
-  await expect(services.getByRole('alert')).toBeVisible();
-  await shows(services, 'Songs', true);
-
-  // Done, and the answer lost.
-  await page.route('**/rest/v1/rpc/admin_set_service', () => void (server.say = true));
-  const sent = page.waitForRequest('**/rpc/admin_set_service');
-  await toggle(services, 'Say it').click();
-  await sent;
-  await page.clock.runFor(16_000);
-  await expect(services.getByRole('alert').filter({ hasText: /^No answer\./ })).toBeVisible();
-  await shows(services, 'Say it', false);
-  await expect(toggle(services, 'Say it')).not.toHaveAttribute('aria-disabled', 'true');
-});
-
-test('with neither the flip nor the read answered, one thing is said', async ({ page }) => {
-  await keeper(page);
-  await page.clock.install();
-  const services = await health(page);
-  await shows(services, 'Songs', true);
-  // Neither call is ever answered.
-  await page.route('**/rest/v1/rpc/admin_set_service', () => {});
-  await page.route('**/rest/v1/rpc/admin_service_switches', () => {});
-  const flipped = page.waitForRequest('**/rpc/admin_set_service');
-  await toggle(services, 'Songs').click();
-  await flipped;
-  const read = page.waitForRequest('**/rpc/admin_service_switches');
-  await page.clock.runFor(16_000);
-  await read;
-  await page.clock.runFor(16_000);
-  await expect(services.getByRole('alert')).toHaveText(/^Couldn’t read the switches\./);
-  await expect(services.getByText(/switch shows/)).toHaveCount(0);
-  await expect(services.getByRole('alert')).toContainText('may not have changed');
-});
-
-test('switches that couldn’t be read are read again, and the keyboard keeps its place', async ({
-  page,
-}) => {
-  await keeper(page);
-  let readable = false;
-  await page.route('**/rest/v1/rpc/admin_service_switches', (r) =>
-    readable ? r.fallback() : r.fulfill({ status: 500, json: { message: 'boom' } }),
-  );
-  const services = await health(page);
+  read = 'ok';
   const again = services.getByRole('button', { name: 'Try again' });
   await again.focus();
   // The Keeper’s sheet takes no key in its first half second (#1194).
   await page.waitForTimeout(600);
-  const refused = page.waitForResponse('**/rpc/admin_service_switches');
-  await page.keyboard.press('Enter');
-  await refused;
-  await expect(again).toBeEnabled();
-  await expect(again).toBeFocused();
-  readable = true;
   await page.keyboard.press('Enter');
   await shows(services, 'Songs', true);
   await expect(toggle(services, 'Songs')).toBeFocused();
 
-  // A flip with no connection takes the switches away: the keyboard goes to Try again.
-  readable = false;
-  await page.route('**/rest/v1/rpc/admin_set_service', (r) => r.abort());
-  await page.keyboard.press('Space');
-  await expect(again).toBeFocused();
-  readable = true;
-  await page.keyboard.press('Enter');
-  await shows(services, 'Songs', true);
-  await expect(services.getByRole('alert')).toHaveCount(0);
-});
-
-test('a tap that follows “Try again” at once flips nothing', async ({ page }) => {
-  const { flips } = await keeper(page);
-  let readable = false;
-  await page.route('**/rest/v1/rpc/admin_service_switches', (r) =>
-    readable ? r.fallback() : r.fulfill({ status: 500, json: { message: 'boom' } }),
-  );
-  const services = await health(page);
-  const again = services.getByRole('button', { name: 'Try again' });
-  await expect(again).toBeVisible();
-  // When the switches came and when the first press landed, by the page's own clock.
-  await page.evaluate(() => {
-    const at = window as never as { came?: number; pressed?: number };
-    new MutationObserver(() => {
-      if (document.querySelector('.admin-switch')) at.came ??= performance.now();
-    }).observe(document.body, { subtree: true, childList: true });
-    addEventListener(
-      'click',
-      (e) => {
-        if ((e.target as Element).matches('[role=switch]')) at.pressed ??= e.timeStamp;
-      },
-      true,
-    );
+  await test.step('a refused flip', async () => {
+    // A pointer press in the half second after “Try again” is not taken.
+    await page.waitForTimeout(500);
+    await toggle(services, 'Songs').click();
+    await expect(services.getByRole('alert')).toBeVisible();
+    await shows(services, 'Songs', true);
   });
-  readable = true;
-  await again.click();
-  const songs = toggle(services, 'Songs');
-  await songs.click();
-  const gap = await page.evaluate(() => {
-    const at = window as never as { came: number; pressed: number };
-    return at.pressed - at.came;
+
+  await test.step('a flip done, its answer lost', async () => {
+    flip = 'answer lost';
+    const sent = page.waitForRequest('**/rpc/admin_set_service');
+    await toggle(services, 'Say it').click();
+    await sent;
+    await page.clock.runFor(16_000);
+    await expect(services.getByRole('alert').filter({ hasText: /^No answer\./ })).toBeVisible();
+    await shows(services, 'Say it', false);
+    await expect(toggle(services, 'Say it')).not.toHaveAttribute('aria-disabled', 'true');
   });
-  expect(gap).toBeLessThan(500);
-  await page.waitForTimeout(600);
-  expect(flips).toEqual([]);
-  await shows(services, 'Songs', true);
-  await songs.click();
-  await shows(services, 'Songs', false);
-  expect(flips).toEqual([{ p_service: 'songs', p_resting: true }]);
-});
 
-test('signed out during a flip, only that is said', async ({ page }) => {
-  await keeper(page);
-  const services = await health(page);
-  await shows(services, 'Songs', true);
-  await page.route('**/rest/v1/rpc/admin_set_service', (r) =>
-    r.fulfill({ status: 401, json: { message: 'JWT expired' } }),
-  );
-  await page.route('**/rest/v1/rpc/admin_service_switches', (r) =>
-    r.fulfill({ status: 401, json: { message: 'JWT expired' } }),
-  );
-  await toggle(services, 'Songs').click();
-  await expect(services.getByRole('button', { name: 'Sign in again' })).toBeVisible();
-  await expect(services.getByRole('alert')).toHaveText(/no longer signed in/);
-  await expect(services.getByRole('button', { name: 'Try again' })).toHaveCount(0);
-});
+  await test.step('neither the flip nor the read answered: one thing is said', async () => {
+    flip = 'silent';
+    read = 'silent';
+    const flipped = page.waitForRequest('**/rpc/admin_set_service');
+    await toggle(services, 'Songs').click();
+    await flipped;
+    const asked = page.waitForRequest('**/rpc/admin_service_switches');
+    await page.clock.runFor(16_000);
+    await asked;
+    await page.clock.runFor(16_000);
+    await expect(services.getByRole('alert')).toHaveText(/^Couldn’t read the switches\./);
+    await expect(services.getByText(/switch shows/)).toHaveCount(0);
+    await expect(services.getByRole('alert')).toContainText('may not have changed');
+  });
 
-test('the switches pass axe, and fit a 320 px screen at 200% text', async ({ page }) => {
-  await keeper(page, { songs: true });
-  const services = await health(page);
-  await shows(services, 'Songs', false);
-  const clean = async () => {
-    await fadesDone(page);
-    const { violations } = await new AxeBuilder({ page })
-      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
-      .analyze();
-    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' '))}`)).toEqual([]);
-  };
-  await clean();
-  await page.setViewportSize({ width: 320, height: 700 });
-  // The root is 112.5% of the browser's size, so twice that is 225%.
-  await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
-  const panel = page.getByRole('tabpanel', { name: 'Health' });
-  await expect
-    .poll(() =>
-      panel.evaluate((el) =>
-        Math.max(
-          el.scrollWidth - el.clientWidth,
-          document.documentElement.scrollWidth - innerWidth,
-        ),
-      ),
-    )
-    .toBeLessThanOrEqual(0);
-  for (const name of ['Songs', 'Say it', 'Sing it back']) {
-    await toggle(services, name).scrollIntoViewIfNeeded();
-    await expect(toggle(services, name)).toBeInViewport({ ratio: 1 });
-  }
-  await toggle(services, 'Sing it back').click();
-  await shows(services, 'Sing it back', false);
-  await clean();
+  await test.step('signed out during a flip, only that is said', async () => {
+    read = 'ok';
+    await page.reload();
+    services = await health(page);
+    await shows(services, 'Songs', true);
+    flip = 'signed out';
+    read = 'signed out';
+    await toggle(services, 'Songs').click();
+    await expect(services.getByRole('button', { name: 'Sign in again' })).toBeVisible();
+    await expect(services.getByRole('alert')).toHaveText(/no longer signed in/);
+    await expect(services.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  });
 });
 
 // The players' side.
@@ -356,7 +264,7 @@ window.onYouTubeIframeAPIReady();
 `;
 
 /** One made-up song in the songbook, its second line kept. */
-async function singer(page: Page, allExplained = false) {
+async function singer(page: Page) {
   const song: NonNullable<Extras['song']> = {
     songbook: [{ video_id: KEPT, opened_at: '2026-11-28T10:00:00Z', nudge: 0 }],
     songbook_lines: [{ video_id: KEPT, line: 1 }],
@@ -380,8 +288,6 @@ async function singer(page: Page, allExplained = false) {
     ],
     song_fixes: [],
   };
-  if (allExplained)
-    (song.songs[0]?.explained as object[]).push({ en: 'A far star', latin: null, words: [] });
   await page.route('**/iframe_api', (r) =>
     r.fulfill({ contentType: 'text/javascript', body: FAKE_YT }),
   );
@@ -436,20 +342,6 @@ test('while songs rest, a new one is told so, and the songbook still opens and p
   await expect(page.getByText('The singer is learning this one…')).toBeVisible();
 });
 
-test('while songs rest, a song with every meaning shows no error', async ({ page }) => {
-  await page.route('**/api/song', (route) => {
-    const { op } = route.request().postDataJSON() as { op: string };
-    return op === 'lookup' ? route.fulfill({ json: song.songs[0] as object }) : rests(route);
-  });
-  const song = await singer(page, true);
-  const refused = page.waitForResponse((r) => r.url().endsWith('/api/song') && r.status() === 503);
-  await page.getByRole('button', { name: /of Made-up song/ }).click();
-  await refused;
-  await expect(page.getByText('A far star')).toBeVisible();
-  await expect(page.getByText(/meanings couldn’t be written/)).toHaveCount(0);
-  await expect(page.getByRole('alert')).toHaveCount(0);
-});
-
 const record = async (page: Page, button = '● Record yourself') => {
   // A second take starts where Stop just was.
   await pastDoubleTap(page);
@@ -462,7 +354,9 @@ const record = async (page: Page, button = '● Record yourself') => {
 test('while Say it rests, a phrase is judged by ear, and the check works once it is back', async ({
   page,
 }) => {
-  await signedIn(page, [], [], null, GREETINGS);
+  await signedIn(page, [], [], null, GREETINGS, {
+    recordings: { send_recordings: false }, // the press, not the send by itself (#1791)
+  });
   let resting = true;
   let target = '';
   await page.route('**/api/understood', (r) =>

@@ -100,6 +100,7 @@ const world = (more: Answers = {}): Answers => ({
   'matching-refs': [],
   'actions/runs?branch': runs,
   'actions/runs/3/jobs': { jobs: [{ name: 'checkpoint', conclusion: 'failure', run_attempt: 1 }] },
+  'actions/runs/1/jobs': { jobs: [{ name: 'checkpoint', conclusion: 'success', run_attempt: 1 }] },
   'workflows/checkpoint.yml/runs': runs,
   'contents/pulse.json?ref=claude/pulse-10': pulse([agent()]),
   'pulls/12': { mergeable_state: 'clean' },
@@ -137,6 +138,8 @@ function checkout(config: object | null = { timeZone: 'Asia/Jerusalem' }) {
 function serve(dir: string, answers: Answers) {
   const cases = Object.entries(answers).flatMap(([path, answer], i) => {
     if (answer === undefined) return [];
+    // What gh says of an address GitHub doesn't have.
+    if (answer === 404) return [`*'${path}'*) echo 'gh: Not Found (HTTP 404)' >&2; exit 1 ;;`];
     writeFileSync(join(dir, `${i}.json`), JSON.stringify(answer));
     return [`*'${path}'*) cat "${dir}/${i}.json" ;;`];
   });
@@ -206,9 +209,43 @@ describe('dashboard.sh', () => {
         'actions/runs/5/jobs': {
           jobs: [{ name: 'checkpoint', conclusion: 'success', run_attempt: 1 }],
         },
+        'actions/runs/4/jobs': {
+          jobs: [{ name: 'checkpoint', conclusion: 'success', run_attempt: 1 }],
+        },
       }),
     );
     expect(data.dev).toMatchObject({ state: 'green', since: '2031-01-04T00:00:00Z' });
+  });
+
+  it.each([
+    // Newest first: s is a run that wasn't due, g and r ran everything.
+    ['green since the first green run, not a skipped one while red', 'sgsr', 'green', 3],
+    ['red since the first red, past runs that weren’t due', 'srsrg', 'red', 2],
+  ])('gives %s', (_, letters, state, since) => {
+    const all = [...letters].map((c, i) => ({
+      c,
+      id: letters.length - i,
+      at: `2031-02-0${letters.length - i}T00:00:00Z`,
+    }));
+    const list = {
+      workflow_runs: all.map(({ c, id, at }) => run(id, c === 'r' ? 'failure' : 'success', at)),
+    };
+    const jobs = Object.fromEntries(
+      all.map(({ c, id }) => [
+        `actions/runs/${id}/jobs`,
+        {
+          jobs: [
+            {
+              name: 'checkpoint',
+              conclusion: c === 's' ? 'skipped' : c === 'r' ? 'failure' : 'success',
+              run_attempt: 1,
+            },
+          ],
+        },
+      ]),
+    );
+    const { data } = read(world({ ...jobs, 'workflows/checkpoint.yml/runs': list }));
+    expect(data.dev).toMatchObject({ state, since: `2031-02-0${since}T00:00:00Z` });
   });
 
   it('counts on dev only what came after the release’s files', () => {
@@ -376,7 +413,7 @@ describe('dashboard.sh', () => {
         'matching-refs/heads/claude/pulse-': [],
         'releases?per_page': [],
         'actions/runs?branch': none,
-        'workflows/checkpoint.yml/runs': undefined,
+        'workflows/checkpoint.yml/runs': 404,
       }),
     );
     expect(data.sources).toMatchObject({
