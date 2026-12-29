@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, test, watchTimers } from './fixtures.ts';
 import { friendCard, signedIn } from './fake-supabase.ts';
 import { doublePress, heldEnter } from './second-tap.ts';
 
@@ -184,11 +184,14 @@ test('a sharing save that fails or loses its answer ends on what the server hold
     server.write = server.read = 'cut';
     const before = server.reads;
     await page.clock.install();
+    // Stands still but for the skips, so the app’s own 10 s give-up, with the same words, is not met.
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 1000);
+    const timerSet = await watchTimers(page);
     await share.click();
     // supabase-js tries a failed read three times more before it gives up. Each wait is skipped
-    // only once its try has failed: jumped early, the app’s own 10 s give-up says the same words.
-    for (const [i, wait] of [1000, 2000, 4000].entries()) {
-      await expect.poll(() => server.reads - before).toBe(i + 1);
+    // once its timer is set.
+    for (const wait of [1000, 2000, 4000]) {
+      await timerSet(wait);
       await page.clock.runFor(wait);
     }
     await expect(page.getByText(MAY_BE_SHARING)).toBeVisible();

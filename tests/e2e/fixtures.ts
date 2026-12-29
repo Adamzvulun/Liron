@@ -134,6 +134,29 @@ export async function press(button: import('@playwright/test').Locator) {
 export const roundOver = (page: Page) => page.clock.runFor(11_000);
 
 /**
+ * For a page that is open, after `page.clock.install()`. What it returns waits until the page has
+ * set a timer of `ms`: the clock moved before that, the wait is lost (#1864). A request the server
+ * has counted may not be answered yet.
+ */
+export async function watchTimers(page: Page) {
+  await page.evaluate(() => {
+    const set = window.setTimeout.bind(window);
+    const waits: unknown[] = [];
+    Object.assign(window, {
+      waits,
+      setTimeout: (run: TimerHandler, ms?: number, ...args: unknown[]) => {
+        waits.push(ms);
+        return set(run, ms, ...args);
+      },
+    });
+  });
+  return (ms: number) =>
+    expect
+      .poll(() => page.evaluate(() => (window as never as { waits: number[] }).waits))
+      .toContain(ms);
+}
+
+/**
  * A line of Morse ends `seconds` after it is asked for, however long it is: every tone is still
  * scheduled, and the app hears the end the way it does a real one. Before the page is opened, and
  * only where the spec isn’t about the listening. A whole line is sat through in morse-lesson.spec.ts
