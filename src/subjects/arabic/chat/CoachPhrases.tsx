@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import type { ReviewGrade } from '../../../core/srs/grades.ts';
 import { Button } from '../../../core/ui/Button.tsx';
+import { ContractPaid } from '../../../core/player/ContractPaid.tsx';
 import type { ArabicProgress } from '../progress.ts';
 import { lineInHebrew, type Glossary } from './innChat.ts';
 import { Glosses } from './Glosses.tsx';
@@ -56,6 +57,7 @@ export function CoachPhrases({
         <div className="lesson__actions">
           <Button onClick={onDone}>Back to the table</Button>
         </div>
+        <ContractPaid />
       </div>
     );
 

@@ -43,7 +43,7 @@ import type { WireApi } from '../fellowship/wire.ts';
 import { NO_WIRE } from '../fellowship/liveLinks.ts';
 import { SpeechError, type SendChoice, type SpeechSource } from '../speech.ts';
 import { holdReloadWhile, holdRound } from '../staleTab.ts';
-import { resultsLeft } from '../player/paidContracts.ts';
+import { forgetUnsaid, resultsLeft } from '../player/paidContracts.ts';
 import { MEDIA_PATH, MEDIA_PATH_MAX, PACK_SOURCE } from '../content/patterns.ts';
 
 const MAX_XP = 10_000; // per call; the same limits are enforced again in the database
@@ -91,6 +91,7 @@ export function subjectApi<State extends object>(
   rounds: RoundsApi = NO_ROUNDS,
   wire: WireApi = NO_WIRE,
   choice: SendChoice | null = null,
+  onContracts: (ids: string[]) => void = () => {},
 ): SubjectApi<State> {
   const packs = new Map<string, Promise<{ items: Item[]; lessons: Lesson[] }>>();
   // The private media each loaded pack names: a subject may only link files its own content names
@@ -388,13 +389,15 @@ export function subjectApi<State extends object>(
       return null;
     })().finally(() => (resending = null)));
   const saveNow = () => settle(sendHeld()).then(() => {});
-  const paid = (award: Award | null) => {
+  const paid = (award: Award | null, alone?: string[]) => {
     if (award) onAward(award);
+    // A contract paid by a round that earned nothing has no award to come with.
+    else if (alone?.length) onContracts(alone);
   };
   /** Pays an applied save's award; a failure showing it doesn't make the save count as failed. */
-  const pay = (award: Award | null) => {
+  const pay = (award: Award | null, alone?: string[]) => {
     try {
-      paid(award);
+      paid(award, alone);
     } catch (e) {
       console.error('Waymark: showing an award failed', e);
     }
@@ -463,6 +466,7 @@ export function subjectApi<State extends object>(
 
     news = false;
     const since = resultsLeft();
+    forgetUnsaid();
     if (behind) state = undefined;
     const round = {
       reviews: [...reviews],
@@ -506,7 +510,8 @@ export function subjectApi<State extends object>(
     changed();
     // A contract is said on this round’s own result only, so not once that was left.
     const { award, contractsPaid } = sent;
-    pay(award && since === resultsLeft() ? { ...award, contractsPaid } : award);
+    const here = since === resultsLeft();
+    pay(award && here ? { ...award, contractsPaid } : award, here ? contractsPaid : undefined);
   };
   /** Builds a checked report's write from what the database holds now, and sends it. */
   const deliver = async (
