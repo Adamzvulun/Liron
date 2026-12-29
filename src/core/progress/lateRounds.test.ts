@@ -1067,34 +1067,25 @@ describe('a slow connection with rounds kept (#1743)', () => {
     expect(page.api.behind()).toBe(false);
   });
 
-  it('keeps a round whose first send is never answered, and counts it once', async () => {
+  it('a first send that takes 20 s still answers and pays', async () => {
     const db = database();
-    await db.base.saveState('morse', { a: 1 });
     db.line.up = true;
     const page = await visit(db);
     await page.api.loadState();
     await vi.dynamicImportSettled();
     const send = db.store.saveSession;
-    let arrive: (() => Promise<unknown>) | undefined;
-    db.store.saveSession = (...a) => {
-      arrive = () => send(...a);
-      return new Promise<never>(() => {});
+    db.store.saveSession = async (...a) => {
+      await new Promise((done) => setTimeout(done, 20_000));
+      return send(...a);
     };
     vi.useFakeTimers();
     let got: unknown = 'waiting';
-    void page.api.saveSession({ state: { a: 2 }, xp: 7 }).then(
+    void page.api.saveSession({ xp: 7 }).then(
       () => (got = 'saved'),
       (e: unknown) => (got = (e as Error).message),
     );
-    await vi.advanceTimersByTimeAsync(15_000);
-    expect(got).toBe('save timed out');
-    expect(page.status()).toBe('kept');
-    db.store.saveSession = send;
-    await arrive?.();
-    await page.api.saveNow();
-    expect(await xp(db)).toBe(7);
-    expect(await stored(db)).toEqual({ a: 2 });
-    expect(page.status()).toBe('saved');
-    expect(device.has(KEY)).toBe(false);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(got).toBe('saved');
+    expect(page.paid).toEqual([7]);
   });
 });

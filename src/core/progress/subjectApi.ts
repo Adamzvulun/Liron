@@ -183,7 +183,7 @@ export function subjectApi<State extends object>(
   // - Only the database's no counts against it, never a connection: refused TRIES times beside
   //   saves that get through, the round is let go.
   // - Every one is held; a full device is the only limit, and then the page holds it.
-  // - Saves that start together share one resend, and a send or resend that hangs is given up on.
+  // - Saves that start together share one resend, and a resend that hangs is given up on.
   type Waiting = Kept & { stored: boolean; flying: boolean };
   let queue: Waiting[] = [];
   // The mark of what the screens here hold, and the ids of this page's own states since then: an
@@ -349,7 +349,7 @@ export function subjectApi<State extends object>(
     return Promise.race([
       p,
       new Promise<never>((_, no) => {
-        timer = setTimeout(() => no(new Error('save timed out')), RESEND_WAIT_MS);
+        timer = setTimeout(() => no(new Error('resend timed out')), RESEND_WAIT_MS);
       }),
     ]).finally(() => clearTimeout(timer));
   };
@@ -479,8 +479,7 @@ export function subjectApi<State extends object>(
     let sent: Awaited<ReturnType<typeof deliver>>;
     try {
       if (!leftBehind()) stuck = await sendHeld();
-      // The limit is inside: a page left behind never answers. Past it the round counts as kept.
-      sent = await sending(() => inTime(deliver(report, entry ? () => entry.state : undefined)));
+      sent = await sending(() => deliver(report, entry ? () => entry.state : undefined));
     } catch (e) {
       if (entry) entry.flying = false;
       changed();
