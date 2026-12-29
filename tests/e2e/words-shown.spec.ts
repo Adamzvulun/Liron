@@ -212,6 +212,7 @@ test.describe(() => {
   test('a silent take sends nothing and says so, by itself and by the small button, and a spoken one is heard', async ({
     page,
   }) => {
+    test.slow(); // a dozen takes
     const choice = { send_recordings: null as boolean | null };
     const check = await corner(page, choice, 'مرحبا');
     await voice(page);
@@ -236,6 +237,16 @@ test.describe(() => {
     await expect(ask(page)).toBeVisible();
     await pastDoubleTap(page);
     expect(check.count).toBe(0);
+    // While a new take is being made the button sends nothing: the old take is as good as gone.
+    await button(page, '● Record again').click();
+    await expect(button(page, '■ Stop')).toBeVisible();
+    await pastDoubleTap(page);
+    await ask(page).click({ force: true }); // it says it is busy, which a plain click waits out
+    await pastDoubleTap(page);
+    expect(check.count).toBe(0);
+    await button(page, '■ Stop').click();
+    await expect(ask(page)).toBeVisible();
+    await pastDoubleTap(page);
     const release = await held(page);
     await ask(page).focus();
     await page.keyboard.press('Enter');
@@ -271,6 +282,45 @@ test.describe(() => {
     await expect(marks(page)).toHaveCount(0);
     await pastDoubleTap(page);
     expect(check.count).toBe(2);
+
+    // Three takes missed, one after another: going on is suggested, and not before.
+    await hush(page, false);
+    check.says = 'شكرا';
+    const tries = page.getByText('That’s three tries. Go on, and come back to it later.');
+    for (let n = 3; n <= 5; n++) {
+      await again(page);
+      await expect.poll(() => check.count).toBe(n);
+      await expect(notQuite(page)).toBeVisible();
+      await pastDoubleTap(page); // time for this take’s own answer to be on the card
+      await expect(tries).toHaveCount(n < 5 ? 0 : 1);
+    }
+
+    // Offline: said at once, with no read of the choice and nothing sent.
+    let reads = 0;
+    page.on('request', (r) => {
+      if (r.method() === 'GET' && r.url().includes('send_recordings')) reads++;
+    });
+    const offline = page.getByText('You’re offline, so nothing was checked. Compare by ear.');
+    const retry = button(page, 'Check again');
+    await page.context().setOffline(true);
+    await again(page);
+    await expect(offline).toBeVisible();
+    await expect(marks(page)).toHaveCount(0);
+    await pastDoubleTap(page);
+    await retry.focus();
+    await page.keyboard.press('Enter');
+    await pastDoubleTap(page);
+    await expect(offline).toBeVisible();
+    await expect(retry).toBeFocused();
+    expect([reads, check.count]).toEqual([0, 5]);
+
+    // Back online the same press checks that take, and the focus stays on the card.
+    await page.context().setOffline(false);
+    check.says = null;
+    await page.keyboard.press('Enter');
+    await expect(marks(page)).toBeVisible();
+    await expect(page.locator('.arabic__say-check')).toBeFocused();
+    expect([reads, check.count]).toEqual([1, 6]);
   });
 });
 

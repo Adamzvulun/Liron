@@ -232,22 +232,28 @@ function SayCheck({
     };
   }, [step]);
 
-  const look = async () => {
+  /** `again`: by the offline “Check again”. */
+  const look = async (again = false) => {
     const saved = await savingRef.current;
     if (!here.current) return;
     // The take that gave the answer may be gone, so the one asking again says why.
     if (saved === false) setUnsaved(true);
-    let choice: boolean | null | 'unread';
-    try {
-      choice = await api.recordingsChoice();
-    } catch (e) {
-      console.warn('recordings choice: not read', e);
-      choice = 'unread';
+    let choice: boolean | null | 'unread' = 'unread';
+    // Offline the client would retry for seconds: don’t read, and so send nothing.
+    if (navigator.onLine !== false) {
+      try {
+        choice = await api.recordingsChoice();
+      } catch (e) {
+        console.warn('recordings choice: not read', e);
+      }
     }
     if (!here.current) return;
-    keepFocus(card.current);
+    const next = stepAfterRead(choice, replacingRef.current, navigator.onLine !== false);
+    // Still offline, the button stays and keeps the focus; a key still held must not press it.
+    if (again && next === 'offline') guardPage(true);
+    else keepFocus(card.current);
     setRereading(false);
-    setStep(stepAfterRead(choice, replacingRef.current, navigator.onLine !== false));
+    setStep(next);
   };
   useEffect(() => {
     here.current = true;
@@ -306,7 +312,7 @@ function SayCheck({
             guardTap();
             setRetried(true);
             setRereading(true);
-            void look();
+            void look(true);
           }}
         />
       </div>

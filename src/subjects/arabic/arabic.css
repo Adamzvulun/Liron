@@ -822,7 +822,8 @@
   visibility: hidden;
 }
 
-/* In shadowing the check is followed by “How did it go?”: room for its button (#1828). */
+/* In shadowing the check is followed by “How did it go?”, which “Check again” touched (the play of
+   #1876, left for #1793). */
 .arabic__compare + .arabic__check {
   margin-bottom: 14px;
 }
