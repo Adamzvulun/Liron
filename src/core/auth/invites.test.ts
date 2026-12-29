@@ -43,6 +43,24 @@ describe('invite links (ADR 0052)', () => {
     expect((await checkInvite(CODE, answering({ open: false, from: 'Adam' }))).from).toBeNull();
   });
 
+  it('a check that isn’t answered in 15 seconds has failed (#1414)', async () => {
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal);
+    // Answers, then is cut off while the body is read.
+    const fetchFn = vi.fn(async () => {
+      limit.abort();
+      return new Response('{"open":');
+    });
+    const check = await checkInvite(CODE, fetchFn as unknown as typeof fetch);
+    expect(fetchFn).toHaveBeenCalledWith(
+      '/api/join',
+      expect.objectContaining({ signal: limit.signal }),
+    );
+    expect(timeout).toHaveBeenCalledWith(15_000);
+    expect(check.state).toBe('failed');
+    timeout.mockRestore();
+  });
+
   it('joining answers null when the account is made, else what went wrong', async () => {
     const join = { code: CODE, email: 'f@x.com', password: 'long enough' };
     const fetchFn = answering({ ok: true });

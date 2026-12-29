@@ -61,11 +61,15 @@ export type JoinProblem =
   | 'offline'
   | 'failed';
 
-const post = async (body: object, fetchFn: typeof fetch) => {
+/** How long a check may take before the page offers another try (#1414). Joining has no limit. */
+const CHECK_MS = 15_000;
+
+const post = async (body: object, fetchFn: typeof fetch, signal?: AbortSignal) => {
   const res = await fetchFn('/api/join', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
+    signal,
   });
   const answer = (await res.json().catch(() => ({}))) as {
     open?: unknown;
@@ -83,7 +87,10 @@ export async function checkInvite(
 ): Promise<InviteCheck> {
   const only = (state: InviteState): InviteCheck => ({ state, from: null });
   try {
-    const { res, answer } = await post({ action: 'check', code }, fetchFn);
+    const signal = AbortSignal.timeout(CHECK_MS);
+    const { res, answer } = await post({ action: 'check', code }, fetchFn, signal);
+    // Cut off mid-answer, the body reads as empty: that is no “closed”.
+    if (signal.aborted) return only('failed');
     if (answer.error === 'not-set-up') return only('not-set-up');
     if (!res.ok) return only('failed');
     if (answer.open !== true) return only('closed');

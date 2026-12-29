@@ -502,6 +502,12 @@ export function SetPasswordScreen({ email, onDone }: { email?: string; onDone: (
 const toSignIn = () => window.location.assign('/login');
 
 /**
+ * A second try says “Checking…” at least this long, so the second of a double tap (500 ms,
+ * `useDialogFocus`) finds nothing to press, however fast the answer (#1414).
+ */
+const RETRY_MS = 500;
+
+/**
  * The page an invite link opens (ADR 0052): the friend chooses their own email and password,
  * the server makes the account, and they're signed in.
  */
@@ -518,10 +524,13 @@ export function JoinScreen({ code }: { code: string }) {
   const [made, setMade] = useState(false);
   // A try whose answer never came: the account may have been made, and the link used by it.
   const lost = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [tries, setTries] = useState(0);
 
   useEffect(() => {
     let live = true;
-    void checkInvite(code).then((check) => {
+    const shown = tries ? new Promise((done) => setTimeout(done, RETRY_MS)) : null;
+    void Promise.all([checkInvite(code), shown]).then(([check]) => {
       if (!live) return;
       setState(check.state);
       setFrom(check.from);
@@ -529,7 +538,14 @@ export function JoinScreen({ code }: { code: string }) {
     return () => {
       live = false;
     };
-  }, [code]);
+  }, [code, tries]);
+
+  function tryAgain() {
+    // The button goes with the press: the title, which stays, takes the keyboard’s place.
+    heading.current?.focus();
+    setState('checking');
+    setTries(tries + 1);
+  }
 
   async function create(e: FormEvent) {
     e.preventDefault();
@@ -575,7 +591,7 @@ export function JoinScreen({ code }: { code: string }) {
 
   if (made) {
     return (
-      <Gate title="Your account is ready">
+      <Gate title="Your account is ready" titleRef={heading}>
         <p className="auth__text">
           Sign in with <strong className="auth__email">{email.trim()}</strong> and the password you
           just chose.
@@ -587,7 +603,7 @@ export function JoinScreen({ code }: { code: string }) {
 
   if (state === 'checking') {
     return (
-      <Gate title="Create your account">
+      <Gate title="Create your account" titleRef={heading}>
         <p className="auth__text auth__loading" role="status">
           Checking your invite…
         </p>
@@ -602,8 +618,12 @@ export function JoinScreen({ code }: { code: string }) {
           ? JOIN_PROBLEM['not-set-up']
           : 'Couldn’t check your invite. Check your connection and try again.';
     return (
-      <Gate title={state === 'closed' ? 'Invite link expired' : 'Create your account'}>
+      <Gate
+        title={state === 'closed' ? 'Invite link expired' : 'Create your account'}
+        titleRef={heading}
+      >
         <p className="auth__text">{text}</p>
+        {state === 'failed' && <Button onClick={tryAgain}>Try again</Button>}
         <Button kind="quiet" onClick={toSignIn}>
           Go to sign in
         </Button>
@@ -611,7 +631,7 @@ export function JoinScreen({ code }: { code: string }) {
     );
   }
   return (
-    <Gate title="Create your account">
+    <Gate title="Create your account" titleRef={heading}>
       <form className="auth__form" onSubmit={create}>
         <p className="auth__text auth__text--tight">
           {from ? (
