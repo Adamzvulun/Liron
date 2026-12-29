@@ -56,3 +56,13 @@ describe('taps that go on after a dialog closed', () => {
     expect(press(30_850)).toBe(true);
   });
 });
+
+describe('a guard that reaches less far (#1419)', () => {
+  it('leaves the next square alone, and still stops a finger’s own second tap', () => {
+    expect(tap(100, 900)).toBe(true);
+    guardTap(24);
+    expect(tap(128, 900)).toBe(true);
+    guardTap(24);
+    expect(tap(148, 900)).toBe(false);
+  });
+});

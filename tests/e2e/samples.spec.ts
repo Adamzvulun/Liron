@@ -1,6 +1,6 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import { FURNITURE_PIECES, STARTER } from '../../src/core/home/layout.ts';
-import { hangs, lift, pointOn } from './decorating.ts';
+import { aMoment, hangs, lift, pointOn } from './decorating.ts';
 import { expect, test } from './fixtures.ts';
 import { fakeSession, signedIn, type Extras } from './fake-supabase.ts';
 
@@ -339,6 +339,7 @@ test('a keeper places, turns and stores sample furniture; the room keeps it, the
   await place(page, 'cushion', 4, 4);
   await test.step('a sample turns', async () => {
     await place(page, 'window seat', 5, 8);
+    await aMoment(page);
     await tapCell(page, 5, 8);
     await isHeld(page, 'window seat');
     await page.getByRole('button', { name: /^Turn the window seat\b/ }).click();
@@ -348,6 +349,7 @@ test('a keeper places, turns and stores sample furniture; the room keeps it, the
   });
   await test.step('a sample is put away, and is a sample still', async () => {
     await place(page, 'bench', 5, 3);
+    await aMoment(page);
     await tapCell(page, 5, 3);
     await page.getByRole('button', { name: /^Store the bench\b/ }).click();
     await expect(tray(page).getByRole('button', { name: sampled('bench') })).toBeVisible();

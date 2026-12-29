@@ -141,7 +141,13 @@ export function Guidebook({
   const at = pages.findIndex((p) => p.id === current);
   const page = pages[at];
   useTitle(found && page ? `${page.title} – ${GUIDEBOOK.title}` : GUIDEBOOK.title);
-  const focus = (id: string) => document.getElementById(id)?.focus();
+  const focus = (id: string) => {
+    const el = document.getElementById(id);
+    el?.focus();
+    // Safari's tapped link takes no focus, so the title may keep it: focus() alone scrolls
+    // nowhere then (#1419, #981).
+    el?.scrollIntoView({ block: 'nearest' });
+  };
   // Opened from another screen, its own title takes the focus that went with that one.
   useEffect(() => {
     // On a phone an open page hides the book’s title.
