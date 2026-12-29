@@ -11,6 +11,7 @@ const hooks = vi.hoisted(() => ({
   late: false,
   effect: undefined as undefined | (() => undefined | (() => void)),
   tried: true,
+  trying: false,
 }));
 // The hook is run by hand: there is no DOM to render it in.
 vi.mock('react', async (real) => {
@@ -38,6 +39,7 @@ vi.mock('../../avatar/shapes.ts', async (real) => {
       lamp: file(() => import('../../avatar/pieces/lamp.json')),
     }),
     useShapes: () => hooks.tried,
+    useTryAgain: () => [hooks.trying, vi.fn()],
   };
 });
 
@@ -105,6 +107,13 @@ describe('where the line shows', () => {
         <CornerRoom {...props} look={look({ head: 'cap' })} onLoad={vi.fn()} />,
       );
       expect(html).toMatch(/role="alert">Part of your look couldn’t be loaded\..*Try again/);
+      // The press is seen and heard: the line changes, and the button stays, busy.
+      hooks.trying = true;
+      const busy = renderToStaticMarkup(
+        <CornerRoom {...props} look={look({ head: 'cap' })} onLoad={vi.fn()} />,
+      );
+      expect(busy).toMatch(/role="alert">Trying again….*aria-busy="true".*Try again/);
+      hooks.trying = false;
       vi.restoreAllMocks();
     });
 });

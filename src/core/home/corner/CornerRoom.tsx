@@ -19,7 +19,7 @@ import {
 import { paintPet, petSide } from '../../avatar/figure.ts';
 import type { Look } from '../../avatar/looks.ts';
 import { AVATAR_BOX } from '../../avatar/paint.ts';
-import { shapes, shapesOf, useShapes } from '../../avatar/shapes.ts';
+import { shapes, shapesOf, useShapes, useTryAgain } from '../../avatar/shapes.ts';
 import { useTitle } from '../../useTitle.ts';
 import { stoodAt, stoodIn } from '../../messages/lastPlace.ts';
 import { BackLink } from '../../ui/BackLink.tsx';
@@ -731,6 +731,7 @@ export function CornerRoom({
   if (lostNow !== lostId) setLostId(lostNow);
   const lookLine = useLookLine(look, tried);
   const room = useRef<HTMLDivElement>(null);
+  const [trying, tryAgain] = useTryAgain(shapesOf(look));
   // “Try again” goes with its line, at a press or at a later try: the focus it had goes to the room.
   const tryLook = useCallback((button: HTMLButtonElement | null) => {
     if (!button) return;
@@ -1384,12 +1385,10 @@ export function CornerRoom({
                 className={cramped ? 'place__loading corner__failed' : 'corner__look-lost'}
                 role="alert"
               >
-                Part of your look couldn’t be loaded. Check your connection.{' '}
-                <Button
-                  ref={tryLook}
-                  kind="plain"
-                  onClick={() => void shapes.retry(shapesOf(look))}
-                >
+                {trying
+                  ? 'Trying again…'
+                  : 'Part of your look couldn’t be loaded. Check your connection.'}{' '}
+                <Button ref={tryLook} kind="plain" busy={trying} onClick={() => void tryAgain()}>
                   Try again
                 </Button>
               </p>

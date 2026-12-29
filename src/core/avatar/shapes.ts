@@ -147,3 +147,14 @@ export function useShapes(needs: string[]): boolean {
 
   return shapes.ready(needs) || tried.key === key;
 }
+
+/** “Try again”: true while the press is being answered, so it can be said. */
+export function useTryAgain(needs: string[]) {
+  const [trying, setTrying] = useState(false);
+  const tryAgain = async () => {
+    setTrying(true);
+    await shapes.retry(needs);
+    setTrying(false);
+  };
+  return [trying, tryAgain] as const;
+}
