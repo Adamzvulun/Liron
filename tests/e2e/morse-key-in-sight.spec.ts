@@ -288,6 +288,73 @@ test('a save that fails while you key says so, doesn’t push the key, and Try a
   expect.soft(await stand(), 'once it is saved').toEqual(before);
 });
 
+// Sideways the desk holds its height from the first press, so a message had no room (#1737).
+test('sideways, a save that fails while you key says so in sight, with Try again, and moves nothing', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await signedIn(page, [], [], beginner);
+  const alert = page.getByRole('alert');
+  const tryAgain = button(page, 'Try again');
+  const startOver = button(page, 'Start over');
+  const SAVE = '**/rest/v1/rpc/save_session_on';
+  const stand = async () => ({
+    key: await key(page).boundingBox(),
+    startOver: await startOver.boundingBox(),
+    done: await done(page).boundingBox(),
+  });
+  const sideways = [
+    [667, 375],
+    [844, 390],
+    [932, 430],
+  ] as const;
+  for (const [width, height] of sideways) {
+    await test.step(`${width}x${height}`, async () => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/signal-tower?open=sending');
+      await button(page, 'Sit at the key').click();
+      await expect(letter(page)).toBeVisible();
+      // The save of the first drill is slow, and then fails: you are keying the next one by then.
+      let fail: (() => Promise<void>) | undefined;
+      await page.route(SAVE, (route) => {
+        fail = () => route.fulfill({ status: 500, json: { message: 'down' } });
+      });
+      await pastDoubleTap(page);
+      await key(page).tap();
+      await done(page).click();
+      const another = button(page, 'Key another');
+      await expect(another).toBeVisible();
+      await pastDoubleTap(page);
+      await another.click();
+      await expect(letter(page)).toBeVisible();
+      await pastDoubleTap(page);
+      await key(page).tap();
+      await expect(done(page)).toBeEnabled();
+      const before = await stand();
+      await expect(alert).toHaveCount(0);
+      await expect.poll(() => !!fail, { message: 'the save was sent' }).toBe(true);
+      await fail?.();
+      await expect(alert).toContainText('Not saved yet.');
+      const seen = () =>
+        hidden({ ...desk(page), 'Start over': startOver, message: alert, 'Try again': tryAgain });
+      expect.soft(await settled(page, seen), `${width}x${height}, not saved`).toEqual([]);
+      expect.soft(await stand(), `${width}x${height}, as the message comes`).toEqual(before);
+      // It gets through while you key.
+      await page.unroute(SAVE);
+      await tryAgain.tap();
+      const saved = page.getByText('It’s saved now.');
+      await expect(saved).toBeVisible();
+      expect
+        .soft(
+          await settled(page, () => hidden({ ...desk(page), 'saved line': saved })),
+          `${width}x${height}, saved`,
+        )
+        .toEqual([]);
+      expect.soft(await stand(), `${width}x${height}, once it is saved`).toEqual(before);
+    });
+  }
+});
+
 // Where there is no Hear it, nothing is under the middle of the key (#1598, reached the live site).
 // A finger, not a mouse: a phone gives a tap near a button to that button.
 test('on the wire, a tap just under the middle of the key keeps your line and sends nothing', async ({
