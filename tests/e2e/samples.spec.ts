@@ -331,8 +331,6 @@ test('a keeper places, turns and stores sample furniture; the room keeps it, the
 
   // A real change, to be saved as chosen: the travel chest moves.
   await tapCell(page, 9, 4);
-  // The square beside it, this soon, would be a double tap’s second.
-  await aMoment(page);
   await tapCell(page, 8, 4);
   await isDown(page, 'travel chest');
   // The real plant stands on a sample rug.

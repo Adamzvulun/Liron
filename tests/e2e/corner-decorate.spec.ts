@@ -194,7 +194,6 @@ test.describe('the way in and back', () => {
       await tapCell(page, isMobile, [4, 7]);
       await expect(said(page, 'Set down the chair.')).toBeVisible();
       await stands(page, 'home-chair', [4, 7], 'to-right');
-      await aMoment(page);
       await lift(page, isMobile, STARTER, 'home:desk');
       await expect(page.getByRole('button', { name: /^Turn/ })).toHaveCount(0);
       await button(page, 'Put it back').click();
@@ -361,6 +360,24 @@ test.describe('by tap', () => {
       await tapCell(page, isMobile, [4, 7]);
       await expect(piece(page, 'home-chair')).toHaveCount(1);
       await expect(button(page, 'Pick up the chair')).toHaveCount(0);
+      // A quick tap on the next square is no double tap: up, and down beside where it was.
+      const middle = (col: number) => show(page, isMobile, floorPoint(col + 0.5, 7.5));
+      const [was, beside] = [await middle(4), await middle(5)];
+      await aMoment(page);
+      await page.mouse.click(...was);
+      await page.mouse.click(...beside);
+      await expect(said(page, 'Set down the chair.')).toBeVisible();
+      await stands(page, 'home-chair', [5, 7]);
+      // Set down by one of WebKit’s two clicks, the other doesn’t pick it up again.
+      await aMoment(page);
+      await page.mouse.click(...beside);
+      const empty = await middle(7);
+      await aMoment(page);
+      await page.mouse.click(...empty);
+      await page.mouse.click(...empty);
+      await expect(said(page, 'Set down the chair.')).toBeVisible();
+      await expect(button(page, 'Put it back')).toHaveCount(0);
+      await stands(page, 'home-chair', [7, 7]);
     },
   );
 

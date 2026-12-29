@@ -610,11 +610,19 @@ test.describe('the Market (#49)', () => {
     await page.clock.fastForward(10_000);
     await expect(ware.getByText('No answer came. It may still have gone through.')).toBeVisible();
     await page.clock.fastForward(500);
-    await ware.getByRole('button', { name: 'Cancel' }).click();
+    await ware.getByRole('button', { name: 'Cancel' }).press('Enter');
     await expect(ware.getByRole('group')).toHaveCount(0);
+    // Gone on by key: the late answer leaves the focus where the player took it.
+    await expect(ware.getByRole('button', { name: 'Give to a friend' })).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(ware.getByRole('button', { name: 'Give to a friend' })).not.toBeFocused();
+    const went = await page.evaluateHandle(() => document.activeElement);
     answer();
     await expect(ware.getByText('Red tarboosh is on its way to Basma.')).toBeVisible();
     await expect(page.getByText('440 gold', { exact: true })).toBeVisible();
+    expect(await went.evaluate((el) => el !== document.body && el === document.activeElement)).toBe(
+      true,
+    );
   });
 
   test('while a gift is on its way, the list stays open (#1288)', async ({ page }) => {
