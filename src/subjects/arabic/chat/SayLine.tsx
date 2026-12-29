@@ -11,25 +11,44 @@ import { guardPage } from '../../../core/player/useDialogFocus.ts';
 
 const PROBLEM: Record<string, string> = {
   'others-first':
-    'Others are practicing too, and today’s last checks go to them first. Type your line instead.',
-  'site-limit': 'The listening is used up for everyone today. Type your line instead.',
+    'Others are practicing too, and the last checks go to them first. Type your line instead.',
+  'site-limit':
+    'The listening everyone shares is used up for now. It comes back little by little. Type your line instead.',
   'too-big': 'That was too long. Say a shorter line.',
   'not-allowed': 'Listening isn’t open to your account. Type your line instead.',
   resting: 'Listening is resting for now. Type your line instead.',
 };
 
+/** Why it didn't work: a problem's own words, or the words given. Always on the page, so a screen
+ * reader hears what comes into it (#1799). */
+export function SayNote({ note }: { note: string }) {
+  return (
+    <p className="arabic__note" role="status">
+      {PROBLEM[note] ?? note}
+    </p>
+  );
+}
+
 export function SayLine({
   api,
   disabled,
+  sends,
   onHeard,
 }: {
   api: SubjectApi;
   disabled: boolean;
+  /** How many lines were sent: one more, and the note has had its day. */
+  sends: number;
   onHeard: (text: string) => void;
 }) {
   const rec = useRecorder();
   const [listening, setListening] = useState(false);
   const [note, setNote] = useState('');
+  const [seen, setSeen] = useState(sends);
+  if (seen !== sends) {
+    setSeen(sends);
+    setNote('');
+  }
   const sent = useRef<Blob | null>(null);
   const { blob, reset } = rec;
 
@@ -56,7 +75,11 @@ export function SayLine({
         setListening(false);
         reset();
         const problem = e instanceof SpeechError ? e.problem : 'failed';
-        setNote(PROBLEM[problem] ?? 'The listening didn’t work just now. Type your line instead.');
+        setNote(
+          PROBLEM[problem]
+            ? problem
+            : 'The listening didn’t work just now. Type your line instead.',
+        );
       },
     );
     return () => {
@@ -97,7 +120,7 @@ export function SayLine({
           {MIC_FAILED}
         </p>
       )}
-      {note && <p className="arabic__note">{note}</p>}
+      <SayNote note={note} />
     </div>
   );
 }

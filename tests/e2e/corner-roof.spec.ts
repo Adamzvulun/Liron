@@ -27,7 +27,7 @@ import {
   tapCell,
   aMoment,
 } from './decorating.ts';
-import { expect, test } from './fixtures.ts';
+import { doubleTapOnto, expect, test } from './fixtures.ts';
 import { overFigure } from './over-figure.ts';
 import { friendCard, signedIn, type Extras } from './fake-supabase.ts';
 
@@ -119,6 +119,8 @@ test.describe('up there and back', () => {
       if (press === 'click') await button(page, 'Up to the roof').click();
       else await button(page, 'Up to the roof').press('Enter');
       await arrivedIn(page, 'roof');
+      // The next press of the stairs is a player’s own: this soon it would be a double tap’s second.
+      await aMoment(page);
       await expect(heading(page, 'Your roof')).toBeFocused();
       await expect(scene(page)).toHaveAttribute('data-at', '0,4');
       await standsAt(page, [0, 4]);
@@ -132,11 +134,17 @@ test.describe('up there and back', () => {
       await expect(scene(page).locator('image[href*="/roof-"]')).toHaveCount(0);
       await expect(button(page, 'Down to your room')).toHaveCount(0);
       await expect(button(page, 'Decorate')).toBeVisible();
+      await aMoment(page);
     }
-    // A hurried second tap doesn't take you straight down again.
-    await button(page, 'Up to the roof').dblclick();
+    // A hurried second tap doesn't take you straight back, up or down, also as WebKit sends
+    // it (#981): two clicks that each count as one, the second on the button that just came.
+    await doubleTapOnto(page, button(page, 'Up to the roof'), 'Down to your room');
     await arrivedIn(page, 'roof');
-    await expect(scene(page)).toHaveAttribute('data-room', 'roof');
+    await aMoment(page);
+    await climbDown(page);
+    await climbUp(page);
+    await doubleTapOnto(page, button(page, 'Down to your room'), 'Up to the roof');
+    await arrivedIn(page, 'home');
     expect(noise).toEqual([]);
   });
 });
@@ -162,8 +170,8 @@ test.describe('opening the roof', () => {
     await expect(said(page, 'The roof is yours. Decorate it with anything you own.')).toBeVisible();
     await expect(ask(page)).toHaveCount(0);
     expect(asked).toBe(1);
-    await button(page, 'Down to your room').click();
-    await arrivedIn(page, 'home');
+    await aMoment(page);
+    await climbDown(page);
     await expect(button(page, 'The roof…')).toHaveCount(0);
     await button(page, 'Up to the roof').click();
     await arrivedIn(page, 'roof');
@@ -400,6 +408,7 @@ test('a friend’s roof is seen from the corner too, when they have one', async 
   for (let again = 0; again < 2; again++) {
     await button(page, 'Up to their roof').click();
     await arrivedIn(page, 'roof', (p) => roof(p, 'Basma’s'));
+    await aMoment(page);
     await expect(heading(page, 'Basma’s roof')).toBeFocused();
     await expect(scene(page)).toHaveAttribute('data-at', '0,4');
     await expect(piece(page, 'home-chair')).toBeVisible();
@@ -408,6 +417,7 @@ test('a friend’s roof is seen from the corner too, when they have one', async 
     await arrivedIn(page, 'home', (p) => room(p, 'Basma’s'));
     await expect(heading(page, 'Basma’s house')).toBeFocused();
     await expect(piece(page, 'home-chair')).toHaveCount(0);
+    await aMoment(page);
   }
 });
 
@@ -441,10 +451,12 @@ async function leaveBy(page: Page, how: 'Done' | 'Cancel') {
 async function climbUp(page: Page) {
   await button(page, 'Up to the roof').click();
   await arrivedIn(page, 'roof');
+  await aMoment(page);
 }
 async function climbDown(page: Page) {
   await button(page, 'Down to your room').click();
   await arrivedIn(page, 'home');
+  await aMoment(page);
 }
 /** Picks up what is on a diamond and puts it away in the tray. */
 async function putAway(page: Page, cell: Cell, name: string) {

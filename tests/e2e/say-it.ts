@@ -16,10 +16,48 @@ export const fakeMic = {
   }),
 };
 
-/** From the coffee corner to its first Say it card, hearing on the way that only that card checks. */
+/**
+ * What the microphone hears from here on, until the page is loaded again: a made voice (a tone in
+ * bursts), or nothing at all after `hush`. Chromium's fake beeps only now and then, so most short
+ * takes of it hold no sound and the silence check (#1793) would rightly send nothing.
+ */
+export const voice = (page: Page) =>
+  page.evaluate(() => {
+    let context: AudioContext | undefined;
+    navigator.mediaDevices.getUserMedia = async () => {
+      context ??= new AudioContext();
+      await context.resume();
+      const tone = context.createOscillator();
+      const loud = context.createGain();
+      const out = context.createMediaStreamDestination();
+      loud.gain.value = 0;
+      if (!(window as { quiet?: boolean }).quiet)
+        for (let i = 0; i < 240; i++)
+          loud.gain.setValueAtTime(i % 2 ? 0 : 0.3, context.currentTime + i / 8);
+      tone.connect(loud).connect(out);
+      tone.start();
+      return out.stream;
+    };
+  });
+
+/** Nobody speaks into the takes started from now on; `hush(page, false)` speaks again. */
+export const hush = (page: Page, quiet = true) =>
+  page.evaluate((q) => void Object.assign(window, { quiet: q }), quiet);
+
+/** What a check shows (#1793): a line above the words, the words one by one, what was written. */
+export const marks = (page: Page) => page.getByRole('list', { name: 'Your phrase, word by word' });
+export const understood = (page: Page) => page.getByText(/^\W*Understood\W*$/);
+export const notQuite = (page: Page) => page.getByText(/^\W*Not quite yet\W*$/);
+export const wrote = (page: Page) => page.getByText(/Groq wrote: /);
+
+/**
+ * From the coffee corner to its first Say it card. The take made on the way, while meeting a
+ * phrase, is silent: nothing of it is sent, and no question comes of it (#1793).
+ */
 export async function toSayIt(page: Page) {
+  await voice(page);
   await page.getByRole('button', { name: 'Meet the phrases' }).click();
-  // Meeting a phrase has the recorder but no check.
+  await hush(page);
   // Record comes where “Meet the phrases” was, on a phone: a player’s pause (#1412).
   await pastDoubleTap(page);
   await page.getByRole('button', { name: '● Record yourself' }).click();
@@ -28,7 +66,7 @@ export async function toSayIt(page: Page) {
   await expect(page.getByRole('button', { name: '▶ You' })).toBeVisible();
   // Long enough for a take sent by itself to have left, before the card goes.
   await pastDoubleTap(page);
-  await expect(page.getByRole('button', { name: 'Would they understand me?' })).toBeHidden();
+  await hush(page, false);
   for (let i = 0; i < 14; i++) await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Start practice' }).click();
   for (let i = 0; i < 15; i++) {

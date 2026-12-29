@@ -22,6 +22,7 @@ const AFTER_A_PRESS = [
   'table talks it over',
   'singer is',
   'On the air',
+  'Declining…',
 ];
 
 const sources = (dir: string): string[] =>

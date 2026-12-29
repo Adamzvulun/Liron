@@ -293,6 +293,15 @@
   box-shadow: inset 0 0 0 2px var(--brass);
 }
 
+/* “Marked … as fixed” with its Undo beside it, or under it where there is no room. */
+.admin__done {
+  margin-top: 12px;
+}
+
+.admin__done p {
+  margin: 0;
+}
+
 .admin__entry p {
   margin: 4px 0;
 }
@@ -853,6 +862,11 @@
   display: none;
 }
 
+/* The status line stands ready, and takes no room until it says something. */
+.admin-players__said:empty {
+  margin: 0;
+}
+
 @media (min-width: 900px) {
   .admin-players__cards {
     display: none;
@@ -1022,6 +1036,29 @@
     border-top: 1px solid var(--ink);
   }
 
+  .admin-need__text {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
+
+  /* A long name or email wraps, rather than slide People (#1415). */
+  .admin-players__table :is(th[scope='row'], td:nth-of-type(1)) {
+    overflow-wrap: anywhere;
+  }
+
+  .admin-players__table td .admin__tab {
+    white-space: nowrap;
+  }
+
+  /* Their share of the table, or a short name breaks letter by letter. */
+  .admin-players__table thead th:nth-child(1) {
+    width: 28%;
+  }
+
+  .admin-players__table thead th:nth-child(2) {
+    width: 36%;
+  }
+
   .admin-home__charts {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -1030,6 +1067,26 @@
 
   .admin-home__charts .admin-chart {
     margin: 0;
+  }
+}
+
+/* Three and four in a narrow panel: in two columns too, or a line stands one word wide (#1415). */
+@media (min-width: 900px) {
+  @container (max-width: 48em) {
+    .admin-need ul:has(li:nth-child(3)) {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      column-gap: 16px;
+    }
+
+    .admin-need ul:has(li:nth-child(3)) li:nth-child(odd) {
+      border-left: 0;
+      padding-left: 0;
+    }
+
+    .admin-need ul:has(li:nth-child(3)) li:nth-child(n + 3) {
+      border-top: 1px solid var(--ink);
+    }
   }
 }
 
@@ -1453,4 +1510,19 @@
 .admin-settings__goals .admin__tab[aria-pressed='true'] {
   background: var(--ink);
   color: var(--vellum);
+}
+
+/* A card's Try again goes under the player, or it leaves their name a sliver (#1415). */
+.admin-card--row {
+  flex-wrap: wrap;
+}
+
+.admin-card--row > .admin__tab {
+  flex-basis: 100%;
+}
+
+/* A sentence may print a name or an email, as long as one word: it breaks, rather than slide the
+   section (#1415). */
+.admin__panel :is(p, .admin-act__row > span) {
+  overflow-wrap: anywhere;
 }

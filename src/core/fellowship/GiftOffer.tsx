@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { NO_ANSWER } from '../progress/store.ts';
 import { Button } from '../ui/Button.tsx';
 import { LATE_AFTER_MS } from '../ui/PlaceWait.tsx';
+import { moveFocus } from '../ui/screenFocus.ts';
 import { giftProblem } from './together.ts';
 import './together.css';
 
@@ -69,12 +70,24 @@ export function GiftOffer({
       window.scrollTo({ top: pressedAt.current, behavior: 'instant' });
   }, [open]);
 
+  const wasOpen = useRef(open);
   // The list takes the keyboard, keeps it when a picked friend's button goes off, and gives it back.
   // Never onto a friend: one more Enter there would spend the gold.
   useEffect(() => {
-    // After a press it never scrolls: that would slide another button under the pointer. After a
-    // key the page follows the focus.
-    if (open === false) opener.current?.focus({ preventScroll: pressedAt.current !== null });
+    // False when a gift’s late answer alone runs this again.
+    const moved = wasOpen.current !== open;
+    wasOpen.current = open;
+    // Only focus that was lost is moved. As the list closes by key the page follows it, and
+    // Safari's focus() alone does not (#981). After a press it never scrolls: that would slide
+    // another button under the pointer. Nor on a late answer.
+    if (open === false && document.activeElement === document.body) {
+      if (!moved || pressedAt.current !== null) opener.current?.focus({ preventScroll: true });
+      else {
+        moveFocus(opener.current);
+        // Its whole ware, so the name comes too (#1419).
+        opener.current?.closest('li')?.scrollIntoView({ block: 'nearest' });
+      }
+    }
     const at = document.activeElement;
     if (open && (at === document.body || (list.current?.contains(at) && at?.matches(':disabled'))))
       list.current?.focus({ preventScroll: true });

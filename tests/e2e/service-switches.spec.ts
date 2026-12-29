@@ -6,6 +6,7 @@ import { GREETINGS, signedIn, type Extras } from './fake-supabase.ts';
 import { openStation } from './inn.ts';
 import { listed } from './keeper.ts';
 import { doublePress } from './second-tap.ts';
+import { understood, voice } from './say-it.ts';
 
 // The keeper's switches for the paid services (#862): in Health, each of Songs, Say it and Sing it
 // back is on or resting. A player who meets a resting one is told so, and goes on.
@@ -364,6 +365,7 @@ test('while Say it rests, a phrase is judged by ear, and the check works once it
   );
   await page.goto('/caravanserai');
   await openStation(page, 'Common room', /Coffee corner/);
+  await voice(page);
   await page.getByRole('button', { name: 'Meet the phrases' }).click();
   for (let i = 0; i < 14; i++) await page.getByRole('button', { name: 'Next' }).click();
   await page.getByRole('button', { name: 'Start practice' }).click();
@@ -382,7 +384,7 @@ test('while Say it rests, a phrase is judged by ear, and the check works once it
   target = (await page.locator('.arabic__phrase-ar').textContent()) ?? '';
   await record(page);
   await page.getByRole('button', { name: 'Would they understand me?' }).click();
-  await expect(page.getByText('Understood ✓ · Groq heard')).toBeVisible();
+  await expect(understood(page)).toBeVisible();
 });
 
 test('while Say it rests, a line at the inn is typed instead', async ({ page }) => {

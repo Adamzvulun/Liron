@@ -15,18 +15,28 @@ const jobs = new Map<string, string>();
 for (let i = 1; i < parts.length; i += 2) jobs.set(parts[i] ?? '', parts[i + 1] ?? '');
 const gate = jobs.get('all-checks') ?? '';
 
-/** The browser matrix as written: what a draft makes, then what every other run makes. */
-const [draftParts = [], fullParts = []] = [
-  ...(jobs.get('browser') ?? '').matchAll(/'(\[[^']*\])'/g),
-].map((m) => (JSON.parse(m[1] ?? '') as { part: string }[]).map((p) => p.part));
+type Part = { part: string; args?: string; shard?: string };
+const written = (jobs.get('browser') ?? '').split('${{ fromJSON(')[1]?.split(') }}\n')[0] ?? "'[]'";
+/** The browser matrix as GitHub works it out: its `&&`, `||` and `==` read as JavaScript's. */
+const matrix = (draft: boolean | null, base_ref: string) => {
+  const read = new Function('github', `return ${written.replace(/\n/g, ' ')};`) as (
+    g: object,
+  ) => string;
+  return JSON.parse(read({ base_ref, event: { pull_request: { draft } } })) as Part[];
+};
+const names = (list: Part[]) => list.map((p) => p.part);
+const draftParts = names(matrix(true, 'dev'));
+const devParts = names(matrix(false, 'dev'));
+const fullParts = names(matrix(false, 'main'));
+const numbered = (list: string[]) => list.filter((p) => /^\d+ of \d+$/.test(p));
 
 const GATE_NAME =
   "${{ !github.event.pull_request.draft && 'all checks' || github.base_ref == 'dev' && 'draft checks' || 'draft checks (not into dev)' }}";
 
 /** The check names a job makes on a pull request that isn't a draft. */
-const checkNames = ([id, body]: [string, string]) => {
+const checkNames = ([id, body]: [string, string], full = fullParts) => {
   const name = (/^ {4}name: (.+)$/m.exec(body)?.[1] ?? id).replace(GATE_NAME, 'all checks');
-  return id === 'browser' ? fullParts.map((p) => name.replace('${{ matrix.part }}', p)) : [name];
+  return id === 'browser' ? full.map((p) => name.replace('${{ matrix.part }}', p)) : [name];
 };
 
 /** A list of check names that merge-when-green.sh takes for a full set. */
@@ -75,7 +85,7 @@ describe('the `all checks` job', () => {
     const required = rules.rules.flatMap(
       (r) => r.parameters?.required_status_checks?.map((c) => c.context) ?? [],
     );
-    const made = [...jobs].flatMap(checkNames);
+    const made = [...jobs].flatMap((job) => checkNames(job));
     expect(made).toContain('browser (timing)');
     for (const name of required) expect(made, `the rule asks for “${name}”`).toContain(name);
     expect(required).toEqual(['all checks']);
@@ -107,8 +117,18 @@ describe('a draft pull request (#1393)', () => {
   it('makes no browser job but the changed specs', () => {
     expect(jobs.get('browser')).toContain('fromJSON(github.event.pull_request.draft &&');
     expect(draftParts).toEqual(specs(3));
-    expect(fullParts).toEqual([
-      ...Array.from({ length: 8 }, (_, i) => `${i + 1} of 8`),
+    expect(names(matrix(true, 'main'))).toEqual(specs(3));
+  });
+
+  // The checkpoint calls ci.yml with no base and no pull request (checkpoint.yml).
+  it.each<[string, boolean | null, string, number]>([
+    ['a ready pull request into dev', false, 'dev', 4],
+    ['one into main', false, 'main', 8],
+    ['one into another branch', false, 'claude/a-stacked-branch', 8],
+    ['the checkpoint', null, '', 8],
+  ])('plays the browser tests of %s in the right number of parts', (_, draft, base, n) => {
+    expect(names(matrix(draft, base))).toEqual([
+      ...Array.from({ length: n }, (_, i) => `${i + 1} of ${n}`),
       'timing',
       ...specs(2),
     ]);
@@ -123,48 +143,73 @@ describe('a draft pull request (#1393)', () => {
   });
 
   it('is judged by the merge script on every check a full run makes', () => {
-    const made = [...jobs].filter(([id]) => id !== 'all-checks').flatMap(checkNames);
+    const others = [...jobs].filter(([id]) => id !== 'all-checks');
+    const made = others.flatMap((job) => checkNames(job));
     expect(
       [scriptList('full'), scriptList('whole')],
       'Keep `full` or `whole` in merge-when-green.sh like ci.yml.',
     ).toContainEqual(made.sort());
+    // Into dev, the parts of four stand in for those of eight, and nothing else differs.
+    const intoDev = others.flatMap((job) => checkNames(job, devParts)).sort();
+    const eight = scriptList('full').filter((n) => !n.endsWith(' of 8)'));
+    expect([...eight, ...scriptList('four')].sort()).toEqual(intoDev);
     // The two differ in the browser parts alone.
     expect(unsplit(scriptList('whole'))).toEqual(unsplit(scriptList('full')));
   });
 });
 
 describe('the browser tests’ parts', () => {
-  it('are shards 1/M to M/M, each once', () => {
-    const shards = [...yml.matchAll(/--shard (\d+\/\d+)/g)].map((m) => m[1]);
-    expect(shards.length).toBeGreaterThan(0);
-    expect(shards).toEqual(shards.map((_, i) => `${i + 1}/${shards.length}`));
+  const full = [matrix(false, 'dev'), matrix(false, 'main')];
+
+  it('are shards 1/M to M/M, each once, with a second try and no @timing', () => {
+    for (const list of full) {
+      const parts = list.filter((p) => /^\d+ of \d+$/.test(p.part));
+      expect(parts.map((p) => p.args)).toEqual(
+        parts.map((_, i) => `--grep-invert @timing --shard ${i + 1}/${parts.length} --retries 1`),
+      );
+    }
   });
 
-  // Their number is written in more than ci.yml's matrix: a change must not miss one.
-  it('are as many in the merge script and the job’s steps', () => {
-    const parts = fullParts.filter((p) => /^\d+ of \d+$/.test(p));
-    const count = parts.length;
-    expect(scriptList('full').filter((n) => /\(\d+ of \d+\)$/.test(n))).toEqual(
-      parts.map((p) => `browser (${p})`).sort(),
+  // `timing` and the changed specs, args and all: the numbered parts alone may differ by base.
+  it('leave every other part alike into dev and into main', () => {
+    const rest = (list: Part[]) => list.filter((p) => !/^\d+ of \d+$/.test(p.part));
+    const [dev = [], main = []] = full.map(rest);
+    expect(dev).toEqual(main);
+  });
+
+  // Their names are written in more than ci.yml's matrix: a change must not miss one.
+  it('are as many in the merge script, and each is named for a second try', () => {
+    expect(
+      [...scriptList('full'), ...scriptList('four')].filter(
+        (n) => / of \d\)$/.test(n) && !n.includes('specs'),
+      ),
+    ).toEqual([...numbered(fullParts), ...numbered(devParts)].map((p) => `browser (${p})`));
+    for (const list of full)
+      expect(list.filter((p) => p.args?.includes('--retries')).map((p) => p.part)).toEqual(
+        numbered(names(list)),
+      );
+    expect(yml).toContain(
+      "steps.scope.outputs.full == 'true' && contains(matrix.args, '--retries')",
     );
-    const read = (file: string) => readFileSync(file, 'utf8');
-    expect(read('scripts/merge-when-green.sh')).toContain(`"$(of ${count})"`);
-    expect(yml).toContain(`endsWith(matrix.part, 'of ${count}')`);
+    const script = readFileSync('scripts/merge-when-green.sh', 'utf8');
+    for (const list of full) expect(script).toContain(`$(of ${numbered(names(list)).length})`);
   });
 });
 
 // Each part gets a share of the tests by its weight, so the parts take about as long (#1573).
 describe('the browser parts’ weights', () => {
-  it('are one a part, and reach the parts’ step alone', () => {
+  it('are one a part into dev and elsewhere, and reach the parts’ step alone', () => {
     const lines = yml.match(/^(?![ \t]*#).*PWTEST_SHARD_WEIGHTS.*$/gm) ?? [];
     expect(lines).toHaveLength(1);
-    const weights = /^ {10}PWTEST_SHARD_WEIGHTS: ([1-9]\d*(?::[1-9]\d*)*)$/.exec(
-      lines[0] ?? '',
-    )?.[1];
-    expect(weights?.split(':')).toHaveLength(
-      fullParts.filter((p) => /^\d+ of \d+$/.test(p)).length,
-    );
-    // In the step of the eight parts: the changed specs have two or three shards, and would fail.
+    const chosen =
+      /^ {10}PWTEST_SHARD_WEIGHTS: \$\{\{ (.+) \}\}$/.exec(lines[0] ?? '')?.[1] ?? "''";
+    const weights = new Function('github', `return ${chosen};`) as (github: object) => string;
+    for (const base_ref of ['dev', 'main', '']) {
+      const given = weights({ base_ref });
+      expect(given).toMatch(/^[1-9]\d*(:[1-9]\d*)*$/);
+      expect(given.split(':')).toHaveLength(numbered(names(matrix(false, base_ref))).length);
+    }
+    // In the step of those parts: the changed specs have two or three shards, and would fail.
     const steps = (jobs.get('browser') ?? '').split(/^ {6}- /m);
     const step = steps.filter((s) => s.includes('PWTEST_SHARD_WEIGHTS'));
     expect(step).toHaveLength(1);
@@ -203,11 +248,17 @@ describe('the changed specs’ parts', () => {
   const browser = jobs.get('browser') ?? '';
 
   it('are each given their own shard, 1/N to N/N', () => {
-    const given = [
-      ...browser.matchAll(/"part":"changed specs (\d+) of (\d+)","shard":"([\d/]+)"/g),
-    ];
-    expect(given.map((m) => `${m[1]}/${m[2]}`)).toEqual(['1/3', '2/3', '3/3', '1/2', '2/2']);
-    expect(given.map((m) => m[3])).toEqual(['1/3', '2/3', '3/3', '1/2', '2/2']);
+    for (const [draft, shards] of [
+      [true, ['1/3', '2/3', '3/3']],
+      [false, ['1/2', '2/2']],
+    ] as const)
+      for (const base of ['dev', 'main']) {
+        const given = matrix(draft, base).filter((p) => p.part.startsWith('changed specs'));
+        expect(given.map((p) => p.part)).toEqual(
+          shards.map((n) => `changed specs ${n.replace('/', ' of ')}`),
+        );
+        expect(given.map((p) => p.shard)).toEqual(shards);
+      }
   });
 
   it('hand it to both runs, the ordinary one and the @timing one', () => {
@@ -220,17 +271,18 @@ describe('the changed specs’ parts', () => {
   });
 });
 
-// The eight parts’ limit is Adam’s to change (#1573, docs/process/CI.md, Cost).
+// The full parts’ limit is Adam’s to change (#1573, docs/process/CI.md, Cost).
 describe('a browser part’s time limit', () => {
-  it('is 60 minutes for changed specs, 20 for `timing` and 25 for each of the eight parts', () => {
+  it('is 60 minutes for changed specs, 20 for `timing` and 25 for each of the four or eight parts', () => {
     expect(jobs.get('browser')).toContain(
       "timeout-minutes: ${{ startsWith(matrix.part, 'changed specs') && 60 || matrix.part == 'timing' && 20 || 25 }}",
     );
-    // The last is for every part that is neither: `timing` and the eight.
-    expect(fullParts.filter((p) => !p.startsWith('changed specs'))).toEqual([
-      ...Array.from({ length: 8 }, (_, i) => `${i + 1} of 8`),
-      'timing',
-    ]);
+    // The last is for every part that is neither: `timing` and the numbered ones.
+    for (const list of [devParts, fullParts])
+      expect(list.filter((p) => !p.startsWith('changed specs'))).toEqual([
+        ...numbered(list),
+        'timing',
+      ]);
   });
 });
 

@@ -193,6 +193,11 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       return 'The Market couldn’t do that. Try again in a moment.';
     }
   };
+  function tellContracts(ids: string[]) {
+    const board = state.contracts?.contracts;
+    tellPaid(ids.map((id) => board?.find((c) => c.id === id)?.gold));
+  }
+
   /**
    * Loads today's contracts; finished ones are paid on the way, so the purse follows. A
    * failure leaves the board as it was: contracts never block the rest of the game.
@@ -340,11 +345,10 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
         return 'Your roof couldn’t be opened. Try again in a moment.';
       }
     },
+    /** Says on the result which daily contracts its save paid. */
+    tellContracts,
     applyAward(award: Award) {
-      if (award.contractsPaid?.length) {
-        const board = state.contracts?.contracts;
-        tellPaid(award.contractsPaid.map((id) => board?.find((c) => c.id === id)?.gold));
-      }
+      if (award.contractsPaid?.length) tellContracts(award.contractsPaid);
       // A save's purse is shown as it comes, but takes no ticket: a purchase or chest already on
       // its way most likely reached the database after the save, so its purse still wins when it
       // answers (third review, 2026-11-19).

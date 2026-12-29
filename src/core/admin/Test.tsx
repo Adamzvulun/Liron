@@ -429,8 +429,8 @@ export function Test({ client = supabase }: { client?: Pick<Db, 'rpc' | 'auth'> 
     if (await setSamples(client, false)) {
       setShown(false);
       setSaid('Done: the samples are gone.');
-      // Its button leaves with them.
-      setFocus('test-all');
+      // Its button leaves with them. Not `setFocus`: it may hold this id already.
+      document.getElementById('test-all')?.focus();
     } else setFailed('Couldn’t take the samples away. Try again.');
   };
   return (

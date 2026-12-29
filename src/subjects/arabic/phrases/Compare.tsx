@@ -3,11 +3,20 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { newRecording } from '../../../core/audio.ts';
 import { guardPage, guardTap } from '../../../core/player/useDialogFocus.ts';
-import { SpeechError, type Heard, type SpeechProblem } from '../../../core/speech.ts';
+import type { Heard, SpeechProblem } from '../../../core/speech.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { intoSight } from '../../../core/ui/useSaveFirst.ts';
 import { Button } from '../../../core/ui/Button.tsx';
-import { judge, type Verdict } from './understood.ts';
+import { recordingHasSound } from './silence.ts';
+import {
+  noteTake,
+  sendTake,
+  stepAfterRead,
+  threeTries,
+  type Checked,
+  type Takes,
+} from './takes.ts';
+import type { Verdict } from './understood.ts';
 import { MIC_FAILED, useRecorder } from './useRecorder.ts';
 
 /** What a Say it card asks of the platform for its check. */
@@ -27,9 +36,9 @@ const ANSWERS = [
 ] as const;
 
 /**
- * Record yourself and play it back beside the speaker. With `check` (the Say it cards only) a
- * take goes to Groq once the learner said yes to that (#1791), or when they press the check;
- * otherwise nothing leaves the browser.
+ * Record yourself and play it back beside the speaker. With `check` (meeting a phrase and Say it)
+ * a take with sound in it goes to Groq once the learner said yes to that (#1791), or when they
+ * press the check; otherwise nothing leaves the browser.
  */
 export function Compare({
   audio,
@@ -37,6 +46,7 @@ export function Compare({
   play,
   check,
   savingRef,
+  onChecked,
 }: {
   /** The speaker's recording (a private media path). */
   audio: string;
@@ -46,14 +56,19 @@ export function Compare({
   check?: CheckApi;
   /** With `check`. */
   savingRef?: Saving;
+  /** Each checked take of this phrase: was it understood. */
+  onChecked?: (understood: boolean) => void;
 }) {
   const rec = useRecorder();
   const said = useRef<HTMLDivElement>(null);
+  /** This phrase's checked takes: a card is one phrase's. */
+  const [takes, setTakes] = useState<Takes>(new Map());
+  const replacing = rec.state === 'starting' || rec.state === 'recording';
   /** A new take is being made: the one on the card is as good as gone. */
   const replacingRef = useRef(false);
   useLayoutEffect(() => {
-    replacingRef.current = rec.state === 'starting' || rec.state === 'recording';
-  }, [rec.state]);
+    replacingRef.current = replacing;
+  }, [replacing]);
   if (rec.state === 'unsupported')
     return <p className="arabic__note">Say it aloud, then play the speaker again to compare.</p>;
   return (
@@ -95,6 +110,12 @@ export function Compare({
               card={said}
               savingRef={savingRef}
               replacingRef={replacingRef}
+              held={replacing}
+              tries={threeTries(takes)}
+              onResult={(result) => {
+                setTakes((t) => noteTake(t, rec.url ?? '', result));
+                if (result.kind === 'heard') onChecked?.(result.verdict.understood);
+              }}
             />
           )}
         </div>
@@ -114,17 +135,27 @@ export function Compare({
 }
 
 const PROBLEMS: Record<SpeechProblem, string> = {
-  'site-limit': 'Today’s checks are used up for everyone. Compare by ear; more tomorrow.',
+  'site-limit':
+    'The checks everyone shares are used up for now. They come back little by little. Compare by ear, and try again in a while.',
   'others-first':
-    'Others are practicing too, and today’s last checks go to them first. Compare by ear for now, and try again later.',
+    'Others are practicing too, and the last checks go to them first. Compare by ear for now, and try again later.',
   busy: 'Groq is busy right now. Try again in a minute.',
   'too-big': 'That one’s too long to check. Keep it under half a minute.',
   'not-set-up': 'The check isn’t set up yet. Judge it by ear.',
   'signed-out': 'Sign in again to use the check.',
   'not-allowed': 'The check isn’t open to your account. Judge it by ear.',
   resting: 'The check is resting for now. Judge it by ear.',
+  offline: 'You’re offline, so nothing was checked. Compare by ear.',
   failed: 'Couldn’t check that one. Try again, or judge it by ear.',
 };
+
+/** A press while still offline changes the words, after a moment without them: it was taken. */
+const STILL = 'Still offline, so nothing was checked. Compare by ear.';
+const STILL_MS = 300;
+
+/** After these a second press can help; after the others it can't (#1828). */
+const AGAIN: readonly SpeechProblem[] = ['busy', 'failed', 'site-limit', 'others-first', 'offline'];
+const offersAgain = (state: Checked) => state.kind === 'problem' && AGAIN.includes(state.problem);
 
 /** The focus is never dropped with a button that goes: the box that stays takes it. */
 function keepFocus(box: HTMLElement | null) {
@@ -132,9 +163,9 @@ function keepFocus(box: HTMLElement | null) {
 }
 
 /**
- * One take on a Say it card (#1791). The choice is read from the profile first: yes sends the
- * take, no offers the button, and until there is an answer it is asked. Whenever in doubt,
- * nothing is sent. A take that was replaced or left is never sent.
+ * One take of a phrase (#1791). A silent one says so and goes nowhere (#1793). Else the choice is
+ * read from the profile first: yes sends the take, no offers the button, and until there is an
+ * answer it is asked. Whenever in doubt, nothing is sent. A take replaced or left is never sent.
  */
 function SayCheck({
   audio,
@@ -143,6 +174,9 @@ function SayCheck({
   card,
   savingRef,
   replacingRef,
+  held,
+  tries,
+  onResult,
 }: {
   audio: Blob;
   target: string;
@@ -150,8 +184,16 @@ function SayCheck({
   card: RefObject<HTMLDivElement | null>;
   savingRef: Saving;
   replacingRef: RefObject<boolean>;
+  held: boolean;
+  tries: boolean;
+  onResult: (result: Checked) => void;
 }) {
-  const [step, setStep] = useState<'reading' | 'ask' | 'press' | 'send' | 'unread'>('reading');
+  const [step, setStep] = useState<'reading' | 'silent' | ReturnType<typeof stepAfterRead>>(
+    'reading',
+  );
+  /** “Check again” was pressed where the choice couldn’t be read offline. */
+  const [retried, setRetried] = useState(false);
+  const [rereading, setRereading] = useState(false);
   const [busy, setBusy] = useState(false);
   const [unsaved, setUnsaved] = useState(false);
   const here = useRef(true);
@@ -194,29 +236,36 @@ function SayCheck({
     };
   }, [step]);
 
-  const look = async () => {
+  /** `again`: by the offline “Check again”. */
+  const look = async (again = false) => {
     const saved = await savingRef.current;
     if (!here.current) return;
     // The take that gave the answer may be gone, so the one asking again says why.
     if (saved === false) setUnsaved(true);
-    let choice: boolean | null | 'unread';
-    try {
-      choice = await api.recordingsChoice();
-    } catch (e) {
-      console.warn('recordings choice: not read', e);
-      choice = 'unread';
+    let choice: boolean | null | 'unread' = 'unread';
+    // Offline the client would retry for seconds: don’t read, and so send nothing.
+    if (navigator.onLine !== false) {
+      try {
+        choice = await api.recordingsChoice();
+      } catch (e) {
+        console.warn('recordings choice: not read', e);
+      }
     }
     if (!here.current) return;
-    keepFocus(card.current);
-    if (choice === 'unread') setStep('unread');
-    else if (choice === null) setStep('ask');
-    else setStep(choice === true && !replacingRef.current ? 'send' : 'press');
+    const next = stepAfterRead(choice, replacingRef.current, navigator.onLine !== false);
+    // Still offline, the button stays and keeps the focus; a key still held must not press it.
+    if (again && next === 'offline') guardPage(true);
+    else keepFocus(card.current);
+    setRereading(false);
+    setStep(next);
   };
   useEffect(() => {
     here.current = true;
-    // It sets state only after waiting.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void look();
+    void recordingHasSound(audio).then((sound) => {
+      if (!here.current) return;
+      if (sound) return look();
+      setStep('silent');
+    });
     return () => {
       here.current = false;
     };
@@ -247,6 +296,32 @@ function SayCheck({
 
   if (step === 'reading')
     return slow ? <p className="arabic__note arabic__loading">One moment…</p> : null;
+  if (step === 'silent')
+    return (
+      <p className="arabic__note">
+        I couldn’t hear you. Try again, a little closer to the microphone.
+      </p>
+    );
+  if (step === 'offline')
+    return (
+      <div className="arabic__check">
+        <CheckView
+          state={
+            rereading
+              ? { kind: 'checking', was: 'offline', still: navigator.onLine === false }
+              : { kind: 'problem', problem: 'offline', still: retried }
+          }
+          held={held}
+          onRun={() => {
+            guardTap();
+            setRetried(true);
+            setRereading(true);
+            if (navigator.onLine === false) setTimeout(() => void look(true), STILL_MS);
+            else void look(true);
+          }}
+        />
+      </div>
+    );
   if (step === 'unread')
     return (
       <p className="arabic__note" role="alert">
@@ -260,6 +335,10 @@ function SayCheck({
         target={target}
         check={api.transcribe}
         auto={step === 'send'}
+        was={retried ? 'offline' : undefined}
+        held={held}
+        tries={tries}
+        onResult={onResult}
       />
     );
   return (
@@ -316,17 +395,12 @@ function SayCheck({
   );
 }
 
-type Checked =
-  | { kind: 'ready' }
-  | { kind: 'checking' }
-  | { kind: 'heard'; heard: string; verdict: Verdict; left: number }
-  | { kind: 'problem'; problem: SpeechProblem };
-
 /**
  * "Did it understand you?" (ADR 0014): on a press, or by itself with `auto` (the learner said
- * yes, #1791), sends this one recording to Groq once and shows what it heard. It only advises; the learner still rates the phrase. With `hint` (shadowing,
- * #196) it only shows what it heard, with no verdict: a take made over the speaker may hold the
- * speaker's voice too.
+ * yes, #1791), sends this one recording to Groq and shows which words it heard (#1793); a press
+ * again after a refusal that may pass sends the same one (#1828). It only advises; the learner
+ * still rates the phrase. With `hint` (shadowing, #196) it only shows what it heard, with no
+ * verdict: a take made over the speaker may hold the speaker's voice too.
  */
 export function UnderstoodCheck({
   audio,
@@ -334,27 +408,40 @@ export function UnderstoodCheck({
   check,
   hint = false,
   auto = false,
+  was,
+  held = false,
+  tries = false,
+  onResult,
 }: {
   audio: Blob;
   target: string;
   check: (audio: Blob) => Promise<Heard>;
   hint?: boolean;
   auto?: boolean;
+  was?: SpeechProblem;
+  /** A new take is being made: nothing is sent. */
+  held?: boolean;
+  tries?: boolean;
+  onResult?: (result: Checked) => void;
 }) {
-  const [state, setState] = useState<Checked>({ kind: auto ? 'checking' : 'ready' });
+  const [state, setState] = useState<Checked>(auto ? { kind: 'checking', was } : { kind: 'ready' });
   const box = useRef<HTMLDivElement>(null);
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => {
+      here.current = false;
+    };
+  }, []);
   const done = (result: Checked) => {
-    keepFocus(box.current);
+    // A key still held from the press must not press “Check again” (#1708).
+    guardPage(true);
+    // The button that stays keeps the focus.
+    if (!offersAgain(result)) keepFocus(box.current);
     setState(result);
+    onResult?.(result);
   };
-  const send = () =>
-    check(audio).then(
-      ({ text, left }) => done({ kind: 'heard', heard: text, verdict: judge(text, target), left }),
-      (e: unknown) => {
-        console.warn('speech check failed', e);
-        done({ kind: 'problem', problem: e instanceof SpeechError ? e.problem : 'failed' });
-      },
-    );
+  const send = () => sendTake(check, audio, target, () => here.current, done);
   const sent = useRef(false);
   useEffect(() => {
     if (!auto || sent.current) return;
@@ -364,26 +451,85 @@ export function UnderstoodCheck({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const run = () => {
-    setState({ kind: 'checking' });
+    // Nor may a double tap send twice, however fast the refusal: each send can use up a check.
+    guardTap();
+    const was = state.kind === 'problem' ? state.problem : undefined;
+    // Pressed again with still no connection: nothing to send, and nothing to listen to.
+    if (was === 'offline' && navigator.onLine === false) {
+      setState({ kind: 'checking', was, still: true });
+      setTimeout(() => {
+        if (here.current) done({ kind: 'problem', problem: 'offline', still: true });
+      }, STILL_MS);
+      return;
+    }
+    setState({ kind: 'checking', was });
     void send();
   };
   return (
-    <div className="arabic__check" aria-live="polite" tabIndex={-1} ref={box}>
-      {(state.kind === 'ready' || state.kind === 'checking') && (
-        <>
-          <Button kind="plain" busy={state.kind === 'checking'} onClick={run}>
-            {state.kind === 'checking'
-              ? 'Listening…'
-              : hint
-                ? 'What would they hear?'
-                : 'Would they understand me?'}
-          </Button>
-          <p className="arabic__note">
-            Sends this recording to Groq, which writes down what it heard.
-            {hint && ' Wear headphones when you shadow, or it hears the speaker too.'}
-          </p>
-        </>
+    // On a phrase’s card the box around it is already read out, and was there before (#1793).
+    <div className="arabic__check" aria-live={hint ? 'polite' : undefined} tabIndex={-1} ref={box}>
+      <CheckView state={state} hint={hint} held={held} tries={tries} onRun={run} />
+    </div>
+  );
+}
+
+/** Each word of the phrase, heard or not caught, then what was written and what to do next. */
+function Marks({ verdict, heard, tries }: { verdict: Verdict; heard: string; tries: boolean }) {
+  return (
+    <>
+      <p className={`arabic__heard ${verdict.understood ? 'is-right' : 'is-wrong'}`}>
+        {verdict.understood ? 'Understood ✓' : 'Not quite yet'}
+      </p>
+      <ul className="arabic__marks" dir="rtl" aria-label="Your phrase, word by word">
+        {verdict.words.map((w, i) => (
+          <li key={i} className={w.heard ? 'is-right' : 'is-wrong'}>
+            <bdi lang="ar" dir="rtl" className="arabic__heard-ar">
+              {w.word}
+            </bdi>{' '}
+            <span dir="ltr">
+              <span aria-hidden="true">{w.heard ? '✓' : '✕'}</span>{' '}
+              {w.heard ? 'heard' : 'not caught'}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="arabic__note">
+        Groq wrote:{' '}
+        <bdi lang="ar" dir="rtl" className="arabic__heard-ar">
+          {heard || '(nothing)'}
+        </bdi>
+      </p>
+      {!verdict.understood && (
+        <p className="arabic__note">
+          {tries
+            ? 'That’s three tries. Go on, and come back to it later.'
+            : 'Hear the speaker and record again, or go on.'}
+        </p>
       )}
+    </>
+  );
+}
+
+/** What the check shows. The button keeps its place here, so it stays one element from press to
+ * refusal and the keyboard isn't dropped. */
+export function CheckView({
+  state,
+  hint = false,
+  held = false,
+  tries = false,
+  onRun,
+}: {
+  state: Checked;
+  hint?: boolean;
+  held?: boolean;
+  tries?: boolean;
+  onRun: () => void;
+}) {
+  const checking = state.kind === 'checking';
+  const going = state.kind === 'ready' || (checking && !state.was);
+  const problem = state.kind === 'problem' ? state.problem : checking ? state.was : undefined;
+  return (
+    <>
       {state.kind === 'heard' && hint && (
         <p className="arabic__heard">
           It heard:{' '}
@@ -393,14 +539,31 @@ export function UnderstoodCheck({
         </p>
       )}
       {state.kind === 'heard' && !hint && (
-        <p className={`arabic__heard ${state.verdict.understood ? 'is-right' : 'is-wrong'}`}>
-          {state.verdict.understood ? 'Understood ✓' : 'Not quite'} · Groq heard{' '}
-          <bdi lang="ar" dir="rtl" className="arabic__heard-ar">
-            {state.heard || '(nothing)'}
-          </bdi>
+        <Marks verdict={state.verdict} heard={state.heard} tries={tries} />
+      )}
+      {/* While it is checked again the words keep their room, so the button doesn’t jump. */}
+      {problem && (
+        <p className={`arabic__note${checking ? ' arabic__note--was' : ''}`}>
+          {state.kind === 'problem' && state.still ? STILL : PROBLEMS[problem]}
         </p>
       )}
-      {state.kind === 'problem' && <p className="arabic__note">{PROBLEMS[state.problem]}</p>}
-    </div>
+      {(state.kind === 'ready' || checking || offersAgain(state)) && (
+        <Button kind="plain" busy={held || checking} onClick={onRun}>
+          {checking && !state.still
+            ? 'Listening…'
+            : state.kind === 'problem' || checking
+              ? 'Check again'
+              : hint
+                ? 'What would they hear?'
+                : 'Would they understand me?'}
+        </Button>
+      )}
+      {going && (
+        <p className="arabic__note">
+          Sends this recording to Groq, which writes down what it heard.
+          {hint && ' Wear headphones when you shadow, or it hears the speaker too.'}
+        </p>
+      )}
+    </>
   );
 }

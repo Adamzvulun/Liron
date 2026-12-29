@@ -69,7 +69,7 @@ const card = (id: string, subject: string | null, text: string, gold: number) =>
   paid: false,
 });
 const HABIT = card('habit-sessions', null, 'Finish 3 sessions today', 10);
-const RUN = card('morse-run-90', 'morse', 'Pass a Koch run at 90%', 20);
+const RUN = card('morse-run-90', 'morse', 'Copy a run of letters at 90%', 20);
 const ROUNDS = card('morse-recognition', 'morse', 'Play 2 rounds of Instant Recognition', 15);
 const SLATE = card('arabic-slate', 'arabic', 'Write letters on the slate', 15);
 const LETTERS = card('arabic-letters', 'arabic', 'Finish 2 letters sessions', 15);

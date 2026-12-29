@@ -346,6 +346,23 @@ test.describe('the Guidebook’s addresses and the browser’s Back', () => {
       await expect
         .poll(async () => Math.abs(((await chosen.boundingBox())?.y ?? NaN) - left))
         .toBeLessThan(2);
+      // Page after page as Safari has it (#981): the tapped link takes no focus, so the title
+      // keeps it, and every new page must still start with its title in view. A short screen.
+      await page.setViewportSize({ width: 390, height: 500 });
+      await entry('The Market').click();
+      await onPage(page, 'market', 'The Market');
+      const next = book(page).turn.getByRole('button', { name: /^After:/ });
+      for (let turns = 0; turns < 2; turns++) {
+        const to = (await next.getAttribute('aria-label'))?.replace('After: ', '') ?? '';
+        await next.scrollIntoViewIfNeeded();
+        await next.dispatchEvent('click');
+        await expect(title(to)).toBeFocused();
+        await expect(title(to)).toBeInViewport({ ratio: 1 });
+        // Room above it for its focus ring: 3 px, 3 px out.
+        expect((await title(to).boundingBox())?.y).toBeGreaterThanOrEqual(6);
+      }
+      await page.goBack();
+      await atContents(page, true);
       await page.goBack();
       await outOfTheBook(page);
     },

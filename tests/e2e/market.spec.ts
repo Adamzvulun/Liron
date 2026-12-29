@@ -162,6 +162,8 @@ test.describe('the Market (#49)', () => {
   test('the friends list takes the keyboard, and Cancel or Escape closes it (#1288)', async ({
     page,
   }) => {
+    // Short, so the ware can be scrolled out of sight.
+    await page.setViewportSize({ width: 390, height: 500 });
     await signedIn(page, [], [], null, [], { gold: 500, ...withFriend() });
     await page.goto('/market');
     const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
@@ -187,6 +189,22 @@ test.describe('the Market (#49)', () => {
     await openByKey();
     await page.keyboard.press('Escape');
     await closed();
+
+    // Scrolled away from the list, Escape brings its opener back into sight. Safari’s `focus()`
+    // didn’t (#981), so for this go it scrolls nothing here either.
+    await openByKey();
+    await page.evaluate(() => {
+      const native = HTMLElement.prototype.focus;
+      HTMLElement.prototype.focus = function () {
+        native.call(this, { preventScroll: true });
+      };
+      scrollTo(0, document.documentElement.scrollHeight);
+    });
+    await expect(open).not.toBeInViewport();
+    await page.keyboard.press('Escape');
+    await closed();
+    await expect(open).toBeInViewport({ ratio: 1 });
+    await expect(ware.getByText('Red tarboosh', { exact: true })).toBeInViewport({ ratio: 1 });
 
     await openByKey();
     await cancel.focus();
@@ -574,30 +592,87 @@ test.describe('the Market (#49)', () => {
     expect(spent).toHaveLength(1);
   });
 
-  test('a gift with no answer says so after 10 s, and the list can close (#1418)', async ({
+  for (const by of ['key', 'pointer', 'key, then a click away'] as const) {
+    test(`a gift with no answer says so after 10 s, and the list closes by ${by} (#1418)`, async ({
+      page,
+    }) => {
+      await page.clock.install();
+      // Short, so the ware can be scrolled out of sight.
+      await page.setViewportSize({ width: 390, height: 500 });
+      await signedIn(page, [], [], null, [], { gold: 500, ...withFriend() });
+      let answer = () => {};
+      const held = new Promise<void>((done) => (answer = done));
+      await page.route('**/rest/v1/rpc/give_item', async (route) => {
+        await held;
+        await route.fallback();
+      });
+      await page.goto('/market');
+      const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
+      // Keys all the way here: Chromium then rings a script’s focus even after a click.
+      const press = (name: string) => {
+        const button = ware.getByRole('button', { name });
+        return by === 'key, then a click away' ? button.press('Enter') : button.click();
+      };
+      await press('Give to a friend');
+      await page.clock.fastForward(500);
+      await press('Basma');
+      await page.clock.fastForward(10_000);
+      await expect(ware.getByText('No answer came. It may still have gone through.')).toBeVisible();
+      await page.clock.fastForward(500);
+      const cancel = ware.getByRole('button', { name: 'Cancel' });
+      await (by === 'pointer' ? cancel.click() : cancel.press('Enter'));
+      await expect(ware.getByRole('group')).toHaveCount(0);
+      if (by === 'key, then a click away') {
+        // On words that take no focus, far down the page: the late answer leaves it there.
+        const read = page.getByText(/^New wares in /);
+        await read.click();
+        await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+        await expect(ware).not.toBeInViewport();
+        const was = (await boxOf(read)).y;
+        answer();
+        await expect(ware.getByText('Red tarboosh is on its way to Basma.')).toBeAttached();
+        await page.evaluate(async () => {
+          await document.fonts.ready;
+          await new Promise((drawn) => requestAnimationFrame(() => requestAnimationFrame(drawn)));
+        });
+        // A pixel for rounding.
+        expect(Math.abs((await boxOf(read)).y - was)).toBeLessThanOrEqual(1);
+        // And the keyboard is not left on nothing.
+        await expect(ware.getByRole('button', { name: 'Give to a friend' })).toBeFocused();
+      } else {
+        // Gone on by key since: the late answer leaves the focus where the player took it.
+        await expect(ware.getByRole('button', { name: 'Give to a friend' })).toBeFocused();
+        await page.keyboard.press('Shift+Tab');
+        await expect(ware.getByRole('button', { name: 'Give to a friend' })).not.toBeFocused();
+        const went = await page.evaluateHandle(() => document.activeElement);
+        answer();
+        await expect(ware.getByText('Red tarboosh is on its way to Basma.')).toBeVisible();
+        await expect(page.getByText('440 gold', { exact: true })).toBeVisible();
+        expect(
+          await went.evaluate((el) => el !== document.body && el === document.activeElement),
+        ).toBe(true);
+      }
+    });
+  }
+
+  test('at 320 px, after a gift, Escape brings the opener and its ware’s name (#1419)', async ({
     page,
   }) => {
-    await page.clock.install();
-    await signedIn(page, [], [], null, [], { gold: 500, ...withFriend() });
-    let answer = () => {};
-    const held = new Promise<void>((done) => (answer = done));
-    await page.route('**/rest/v1/rpc/give_item', async (route) => {
-      await held;
-      await route.fallback();
-    });
+    await page.setViewportSize({ width: 320, height: 568 });
+    await signedIn(page, [], [], null, [], { gold: 100, ...withFriend() });
     await page.goto('/market');
     const ware = page.getByRole('listitem').filter({ hasText: 'Red tarboosh' });
-    await ware.getByRole('button', { name: 'Give to a friend' }).click();
-    await page.clock.fastForward(500);
-    await ware.getByRole('button', { name: 'Basma' }).click();
-    await page.clock.fastForward(10_000);
-    await expect(ware.getByText('No answer came. It may still have gone through.')).toBeVisible();
-    await page.clock.fastForward(500);
-    await ware.getByRole('button', { name: 'Cancel' }).click();
-    await expect(ware.getByRole('group')).toHaveCount(0);
-    answer();
+    const open = ware.getByRole('button', { name: 'Give to a friend' });
+    await open.focus();
+    await page.keyboard.press('Enter');
+    await ware.getByRole('button', { name: 'Basma' }).focus();
+    await page.keyboard.press('Enter');
     await expect(ware.getByText('Red tarboosh is on its way to Basma.')).toBeVisible();
-    await expect(page.getByText('440 gold', { exact: true })).toBeVisible();
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    await page.keyboard.press('Escape');
+    await expect(open).toBeFocused();
+    await expect(open).toBeInViewport({ ratio: 1 });
+    await expect(ware.getByText('Red tarboosh', { exact: true })).toBeInViewport({ ratio: 1 });
   });
 
   test('while a gift is on its way, the list stays open (#1288)', async ({ page }) => {
