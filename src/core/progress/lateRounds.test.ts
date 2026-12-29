@@ -892,9 +892,11 @@ describe('a slow connection with rounds kept (#1743)', () => {
     expect(await stored(db)).toEqual({ a: 50 });
     expect(await xp(db)).toBe(6);
     expect(page.api.behind()).toBe(true);
+    const door = page.api.loadState();
     page.api.catchUp();
     expect(page.status()).toBe('newest');
-    expect(await after(10_000, page.api.loadState())).toEqual({ a: 50 });
+    expect(await after(10_000, door)).toEqual({ a: 50 });
+    expect(page.api.behind()).toBe(false);
   });
 
   it('refuses the hall’s save on the old state before the database has answered', async () => {
@@ -916,8 +918,9 @@ describe('a slow connection with rounds kept (#1743)', () => {
     await vi.advanceTimersByTimeAsync(12_000);
     // The door: the last kept round is still unanswered.
     expect(page.api.behind()).toBe(false);
-    page.api.catchUp();
+    // As at a real door: the screen's effect asks before the hall's catches up.
     const door = page.api.loadState();
+    page.api.catchUp();
     await rest();
     expect(await door).toEqual({ a: 50 });
     expect(page.api.behind()).toBe(false);
@@ -926,6 +929,60 @@ describe('a slow connection with rounds kept (#1743)', () => {
     await rest();
     await round;
     expect(await stored(db)).toEqual({ a: 51 });
+  });
+
+  it('isn’t made current by a reread no door asked for', async () => {
+    const { db, page } = await slowVisit({ meanwhile: { a: 50 } });
+    expect(await after(10_000, page.api.loadState())).toEqual({ a: 4 });
+    await rest();
+    expect(page.api.behind()).toBe(true);
+    // As a screen already left does after its own save: nobody shows the answer.
+    await after(10_000, page.api.loadState());
+    const old = page.api.saveState({ a: 8 }).then(
+      () => 'saved',
+      (e: unknown) => (e as Error).constructor.name,
+    );
+    await rest();
+    expect(await old).toBe('MovedOnError');
+    expect(await stored(db)).toEqual({ a: 50 });
+    page.api.catchUp();
+    expect(page.status()).toBe('newest');
+  });
+
+  // Spell counts a passed round after its own save, when the player may be on another screen.
+  it('keeps an old screen refused after a second read by peek and its save', async () => {
+    const { db, page } = await slowVisit({ meanwhile: { a: 50 } });
+    const send = db.store.saveSession;
+    db.store.saveSession = async (...a) => {
+      if (a[1].xp === 9) await new Promise((done) => setTimeout(done, 20_000));
+      return send(...a);
+    };
+    await after(1_000, page.api.loadState());
+    const count = page.api
+      .saveSession({ xp: 9 })
+      .then(() => page.api.peek())
+      .then((s) => page.api.saveState({ ...s, b: 1 }))
+      .then(
+        () => 'saved',
+        (e: unknown) => (e as Error).constructor.name,
+      );
+    // The kept round fails to send once, and goes again while Spell’s own is still out.
+    await vi.advanceTimersByTimeAsync(4_000);
+    db.line.up = false;
+    await vi.advanceTimersByTimeAsync(4_000);
+    db.line.up = true;
+    page.window.dispatchEvent(new Event('online'));
+    await rest();
+    expect(await count).toBe('MovedOnError');
+    const old = page.api.saveState({ a: 8 }).then(
+      () => 'saved',
+      (e: unknown) => (e as Error).constructor.name,
+    );
+    await rest();
+    expect(await old).toBe('MovedOnError');
+    expect(await stored(db)).toEqual({ a: 50 });
+    page.api.catchUp();
+    expect(page.status()).toBe('newest');
   });
 
   it('reads the database early when what waits holds no state', async () => {

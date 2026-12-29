@@ -247,7 +247,7 @@ export interface SubjectApi<State extends object = Record<string, unknown>> {
   progressSummary(): Promise<SubjectProgress>;
   /** The subject's saved state, or null if it never saved any. A screen's later saves build on it. */
   loadState(): Promise<State | null>;
-  /** The same for a reader that never saves (the road, a ledger): it changes what no save builds on. */
+  /** The same, changing what no save builds on: for a reader that never saves, or may be off screen. */
   peek(): Promise<State | null>;
   /**
    * Replaces the subject's saved state. A state that doesn't get through is kept for the next door

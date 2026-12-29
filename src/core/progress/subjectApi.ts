@@ -573,6 +573,8 @@ export function subjectApi<State extends object>(
   // is queued, as when a send fails, and the sending goes on. `hold`: a screen will save on it.
   const read = async (hold: boolean): Promise<State | null> => {
     void loadScheduler().catch(() => {});
+    // Already so: a reread on an old screen, or a door whose `catchUp` is about to come.
+    const was = behind;
     const all = saving;
     let timer: ReturnType<typeof setTimeout> | undefined;
     await Promise.race([
@@ -590,11 +592,11 @@ export function subjectApi<State extends object>(
       if (hold) on = grown(kept.on ?? [], kept.id);
       return structuredClone(kept.state) as State;
     }
-    // Asked after newer progress was found, so it is that progress: the screen is current.
+    // Found while this load waited, so it reads that progress: the screen is current.
     const late = behind;
     const now = await store.loadState(id);
     if (hold) on = [now.mark];
-    if (hold && late) {
+    if (hold && late && !was) {
       behind = false;
       news = true;
       changed();

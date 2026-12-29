@@ -131,9 +131,10 @@ export function Spell({ api }: { api: SubjectApi }) {
         at: new Date(),
       });
       // Three passed rounds open the inn on the Arabic keyboard (EARS 6). If only this write
-      // fails, the round is saved but not counted; the player sees the save message.
+      // fails or is refused, the round is saved but not counted.
       if (share >= SPELL_PASS && counts) {
-        const p = parseProgress(await api.loadState());
+        // `peek`: the player may have left, and `loadState` would pass the next screen off as new.
+        const p = parseProgress(await api.peek());
         await api.saveState({ ...p, spelled: p.spelled + 1 });
       }
     })().then(
