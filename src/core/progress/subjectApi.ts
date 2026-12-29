@@ -590,8 +590,15 @@ export function subjectApi<State extends object>(
       if (hold) on = grown(kept.on ?? [], kept.id);
       return structuredClone(kept.state) as State;
     }
+    // Asked after newer progress was found, so it is that progress: the screen is current.
+    const late = behind;
     const now = await store.loadState(id);
     if (hold) on = [now.mark];
+    if (hold && late) {
+      behind = false;
+      news = true;
+      changed();
+    }
     return now.state as State | null;
   };
 

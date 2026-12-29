@@ -792,24 +792,36 @@ describe('a slow connection with rounds kept (#1743)', () => {
     }
     if (meanwhile) await db.base.saveState('morse', meanwhile);
     db.line.up = true;
-    const slow =
-      <A extends unknown[], R>(f: (...a: A) => Promise<R>) =>
-      async (...a: A) => {
-        await new Promise((done) => setTimeout(done, SLOW));
-        return f(...a);
+    const fast = db.store;
+    /** A store for the next page to open; the returned function leaves that page. */
+    const slowStore = () => {
+      let left = false;
+      const slow =
+        <A extends unknown[], R>(f: (...a: A) => Promise<R>) =>
+        async (...a: A) => {
+          await new Promise((done) => setTimeout(done, SLOW));
+          if (left) return new Promise<never>(() => {});
+          return f(...a);
+        };
+      db.store = {
+        ...fast,
+        loadState: slow(fast.loadState),
+        reviewCards: slow(fast.reviewCards),
+        saveState: slow(fast.saveState),
+        saveSession: slow(fast.saveSession),
       };
-    const s = db.store;
-    db.store = {
-      ...s,
-      loadState: slow(s.loadState),
-      reviewCards: slow(s.reviewCards),
-      saveState: slow(s.saveState),
-      saveSession: slow(s.saveSession),
+      return () => void (left = true);
     };
+    const leave = slowStore();
     vi.useFakeTimers();
     const page = await visit(db);
     await vi.dynamicImportSettled();
-    return { db, page };
+    const reload = () => {
+      leave();
+      slowStore();
+      return visit(db);
+    };
+    return { db, page, reload };
   }
   /** What a load has answered after `ms`; 'waiting' if it hasn't. */
   async function after(ms: number, load: Promise<unknown>) {
@@ -837,10 +849,12 @@ describe('a slow connection with rounds kept (#1743)', () => {
   });
 
   it('counts each round once when the page is reloaded while sending', async () => {
-    const { db, page } = await slowVisit();
+    const { db, page, reload } = await slowVisit();
     await after(10_000, page.api.loadState());
-    const again = await visit(db);
+    expect(sentXp(db)).toEqual([1]);
+    const again = await reload();
     await rest();
+    expect(sentXp(db)).toEqual([1, 2, 3]);
     expect(await after(10_000, again.api.loadState())).toEqual({ a: 4 });
     expect(await xp(db)).toBe(6);
     expect(await stored(db)).toEqual({ a: 4 });
@@ -881,6 +895,37 @@ describe('a slow connection with rounds kept (#1743)', () => {
     page.api.catchUp();
     expect(page.status()).toBe('newest');
     expect(await after(10_000, page.api.loadState())).toEqual({ a: 50 });
+  });
+
+  it('refuses the hall’s save on the old state before the database has answered', async () => {
+    const { db, page } = await slowVisit({ meanwhile: { a: 50 } });
+    await after(10_000, page.api.loadState());
+    const early = page.api.saveState({ a: 8 }).then(
+      () => 'saved',
+      (e: unknown) => (e as Error).constructor.name,
+    );
+    await rest();
+    expect(await early).toBe('MovedOnError');
+    expect(await stored(db)).toEqual({ a: 50 });
+    expect(await xp(db)).toBe(6);
+  });
+
+  it('saves from a door opened just before the database says there is newer', async () => {
+    const { db, page } = await slowVisit({ meanwhile: { a: 50 } });
+    await after(10_000, page.api.loadState());
+    await vi.advanceTimersByTimeAsync(12_000);
+    // The door: the last kept round is still unanswered.
+    expect(page.api.behind()).toBe(false);
+    page.api.catchUp();
+    const door = page.api.loadState();
+    await rest();
+    expect(await door).toEqual({ a: 50 });
+    expect(page.api.behind()).toBe(false);
+    expect(page.status()).toBe('newest');
+    const round = page.api.saveSession({ state: { a: 51 }, xp: 9 });
+    await rest();
+    await round;
+    expect(await stored(db)).toEqual({ a: 51 });
   });
 
   it('reads the database early when what waits holds no state', async () => {
