@@ -3,7 +3,7 @@ import type { SubjectApi } from '../../../core/subject.ts';
 import { parseProgress, unlockedChars, type MorseProgress } from '../lesson/progress.ts';
 import { scoreCopy, type RunScore } from '../lesson/score.ts';
 import { readAsked } from './asked.ts';
-import { decode, START_DIT_MS, wpmFor, type Decoded, type Mark } from './decoder.ts';
+import { decode, shownWpm, START_DIT_MS, wpmFor, type Decoded, type Mark } from './decoder.ts';
 import { analyseFist, STEADY, type Fist, type Measure } from './fist.ts';
 import {
   applyDrill,
@@ -13,6 +13,7 @@ import {
   WORD_DRILL,
   wordDrillText,
   xpForDrill,
+  savedDit,
 } from './drill.ts';
 import {
   applyLamp,
@@ -716,7 +717,7 @@ function Gauge({ label, m, unit }: { label: string; m?: Measure; unit: string })
   );
 }
 
-function Result({
+export function Result({
   stage,
   onAgain,
 }: {
@@ -735,7 +736,7 @@ function Result({
             {words} of {text.split(' ').length} words ·{' '}
           </>
         )}
-        {score.right} of {score.played} letters read right · {fist.wpm} wpm
+        {score.right} of {score.played} letters read right · {shownWpm(savedDit(decoded.ditMs))} wpm
       </p>
       <dl className="send__compare">
         <div>
@@ -803,7 +804,7 @@ function LampIntro({
         The beacon’s lamp has a shutter, and a keyer works it by hand. Send {LAMP_WORDS} common
         words with the straight key.
         {!replay &&
-          ` The tower must read ${LAMP_PASS} of them, and your keying must be ${Math.round(1200 / KEYER_DIT_MS)} wpm or faster.`}
+          ` The tower must read ${LAMP_PASS} of them, and your keying must be ${shownWpm(KEYER_DIT_MS)} wpm or faster.`}
       </p>
       {passed && !replay && (
         <p className="lesson__note">Passed. You can send it again for practice.</p>
@@ -871,7 +872,7 @@ function LampResultCard({
           ? 'The lamp speaks for you'
           : !result.read
             ? `The tower needs ${LAMP_PASS} words`
-            : `Faster: ${Math.round(1200 / KEYER_DIT_MS)} wpm`}
+            : `Faster: ${shownWpm(KEYER_DIT_MS)} wpm`}
       </h2>
       {sent}
       <p className="lesson__note round-xp">+{xp} XP</p>

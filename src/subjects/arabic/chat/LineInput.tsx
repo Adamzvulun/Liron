@@ -33,6 +33,7 @@ export function LineInput({
 }) {
   const [typed, setTyped] = useState('');
   const box = useShowNewest(typed);
+  const [sends, setSends] = useState(0);
   /** What Whisper heard you say: it goes into the text box in Arabic, to fix before sending. */
   const heard = useCallback((text: string) => setTyped(text.slice(0, MAX_TYPED)), []);
   /** What they'll read: what you typed, from Hebrew letters if that's how you type. */
@@ -57,6 +58,7 @@ export function LineInput({
           e.preventDefault();
           if (!line || disabled) return;
           setTyped('');
+          setSends((n) => n + 1);
           onSay(line);
         }}
       >
@@ -74,7 +76,7 @@ export function LineInput({
           Say it
         </Button>
       </form>
-      <SayLine api={api} disabled={disabled} onHeard={heard} />
+      <SayLine api={api} disabled={disabled} sends={sends} onHeard={heard} />
       {hebrew ? (
         <>
           <p className="arabic__chat-reads">

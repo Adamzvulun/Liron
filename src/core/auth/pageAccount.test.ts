@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const token = (sub?: string) => `Bearer x.${btoa(JSON.stringify({ sub }))}.y`;
 const assign = vi.fn();
+const noted = vi.fn();
 const sent = vi.fn(async () => new Response());
 const device = { id: '' };
 const load = async () => {
@@ -19,6 +20,7 @@ const send = (f: typeof fetch, auth: string, path = '/rest/v1/rpc/save_session',
 
 beforeEach(() => {
   vi.stubGlobal('window', { location: { assign } });
+  vi.stubGlobal('sessionStorage', { setItem: noted });
   vi.stubGlobal('fetch', sent);
 });
 afterEach(() => {
@@ -50,6 +52,8 @@ describe('a page is for one account (#1142)', () => {
     await expect(send(pageFetch, token('B'), path, method)).rejects.toThrow('another account');
     expect(sent).not.toHaveBeenCalled();
     expect(assign).toHaveBeenCalledWith('/');
+    // The tab that reloads for this doesn’t ask for that account’s password (#1797).
+    expect(noted).toHaveBeenCalledWith('waymark-switched-under', '1');
   });
 
   it('lets a switch read who it switches to, and leaves the reload to it', async () => {

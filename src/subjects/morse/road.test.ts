@@ -3,6 +3,9 @@ import pack from '../../../content/morse/road.json' with { type: 'json' };
 import type { RoadContext } from '../../core/road/road.ts';
 import { MORSE_CHARS } from './code.ts';
 import { NEW_PROGRESS, type MorseProgress } from './lesson/progress.ts';
+import { morseLedger } from './ledger.ts';
+import { MORSE_RANKS, morseMet } from './ranks.ts';
+import { applyDrill } from './send/drill.ts';
 import {
   MORSE_CHECKS,
   MORSE_DOORS,
@@ -237,5 +240,21 @@ describe('which rounds a friend’s challenge can be taken on in (#1170)', () =>
 
   it('with a digit both are open', () => {
     expect(at({ trials: [1, 2], unlocked: 24 })).toEqual({ words: null, rush: null });
+  });
+});
+
+describe('the speed the records show is the speed that counts (#1703)', () => {
+  it('the Keyer and “fifteen-wpm” take every drill shown as 15 wpm or faster', () => {
+    for (let dit = 60; dit <= 120; dit++) {
+      const p = applyDrill(NEW_PROGRESS, dit);
+      const row = morseLedger(p, { cards: [], week: [], due: 0 }).rows.find(
+        (r) => r.label === 'Sending speed',
+      );
+      const shown = parseInt(row?.value ?? '', 10) >= 15;
+      const keyer = MORSE_RANKS.find((r) => r.id === 'keyer');
+      if (!keyer) throw new Error('no Keyer');
+      expect([dit, morseMet(keyer, p)[1]]).toEqual([dit, shown]);
+      expect([dit, MORSE_CHECKS['fifteen-wpm']?.done(p)]).toEqual([dit, shown]);
+    }
   });
 });

@@ -68,3 +68,20 @@ describe('a long evening on the wire (review, 2026-11-19)', () => {
     expect(marks.length).toBeLessThanOrEqual(KEEP_MARKS);
   });
 });
+
+describe('a friend who leaves (#1662)', () => {
+  it('lets the held key go, and reads their new clock from the start', () => {
+    const p = new Playback();
+    p.sound({ down: true, t: 0 }, p.at({ down: true, t: 0 }, 1000));
+    expect(() => p.rest(5000)).not.toThrow();
+    // The mark ends where they left, and the key is no longer down.
+    expect(p.held).toBeNull();
+    expect(p.rest(6000)).toEqual([{ down: 1000 + WIRE_DELAY_MS, up: 5000 }]);
+    // Back on the line: their clock has started over, or run on.
+    expect(p.at({ down: true, t: 60_000 }, 9000)).toBe(9000 + WIRE_DELAY_MS);
+  });
+
+  it('adds no mark when the key was up, or nothing was keyed', () => {
+    expect(new Playback().rest(10)).toEqual([]);
+  });
+});

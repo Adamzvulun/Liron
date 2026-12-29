@@ -244,3 +244,10 @@ export function decode(marks: readonly Mark[], options: DecodeOptions = {}): Dec
 
 /** Words per minute for a dit length (PARIS: a dit is 1.2 s / wpm). */
 export const wpmFor = (ditMs: number) => 1200 / ditMs;
+
+/** The speed as the screens show it. */
+export const shownWpm = (ditMs: number) => Math.round(wpmFor(ditMs));
+
+/** A dot against a limit, both as shown: what reads “15 wpm” counts as 15 (#1623, #1703). */
+export const fastEnough = (ditMs: number, limitDitMs: number) =>
+  shownWpm(ditMs) >= shownWpm(limitDitMs);
