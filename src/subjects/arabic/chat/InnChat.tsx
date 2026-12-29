@@ -87,6 +87,18 @@ function coachFailure(r: Regular, e: unknown): 'failed' | { over: string } {
   return 'failed';
 }
 
+/**
+ * A note under a line can land below the log’s edge: the log alone moves (`scrollIntoView` would
+ * move the page too), by as little as shows the whole bubble.
+ */
+const showNote = (note: HTMLElement | null) => {
+  const bubble = note?.closest('li');
+  const log = bubble?.parentElement;
+  if (!bubble || !log) return;
+  const under = bubble.getBoundingClientRect().bottom - log.getBoundingClientRect().bottom;
+  if (under > 0) log.scrollTop += Math.ceil(under);
+};
+
 /** "Hear it" (ADR 0064): fetched on press only; a played line's audio is kept in `urls`. */
 function HearIt({
   api,
@@ -144,7 +156,7 @@ function HearIt({
   };
   if (state === 'resting')
     return (
-      <p className="arabic__note" role="status">
+      <p ref={showNote} className="arabic__note" role="status">
         {regular.who}’s voice is resting until tomorrow.
       </p>
     );
@@ -160,7 +172,7 @@ function HearIt({
         {state === 'loading' ? '…' : 'Hear it'}
       </Button>
       {state === 'failed' && (
-        <p className="arabic__note" role="status">
+        <p ref={showNote} className="arabic__note" role="status">
           {regular.who} can’t speak just now.
         </p>
       )}
