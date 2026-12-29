@@ -73,7 +73,7 @@ export const NOT_INCLUDED: Record<string, string> = {
   song_claims: 'a daily counter',
   song_pastes: 'a counter: no one can read it',
   player_messages: 'in the file as my_messages',
-  error_log: 'our own crash log: no one can read it, and it holds nothing you typed',
+  error_log: 'our own crash log: players can’t read it, the keeper can; it holds nothing you typed',
 };
 const PAGE = 1000;
 
