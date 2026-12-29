@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test, pastDoubleTap } from './fixtures.ts';
 import { openStation } from './inn.ts';
 import { GREETINGS, signedIn, type Extras } from './fake-supabase.ts';
-import { fakeMic, record, toSayIt } from './say-it.ts';
+import { fakeMic, marks, notQuite, record, toSayIt, understood, voice, wrote } from './say-it.ts';
 
 // May your recordings go to Groq? (#1791): asked once, on a Say it card at the coffee corner, with
 // a switch in Settings. After a yes each take is checked by itself; otherwise nothing is sent.
@@ -22,8 +22,6 @@ async function answerWith(page: Page, button: typeof yes) {
   await button(page).click();
 }
 const ask = (page: Page) => page.getByRole('button', { name: 'Would they understand me?' });
-const understood = (page: Page) => page.getByText('Understood ✓ · Groq heard');
-const notQuite = (page: Page) => page.getByText('Not quite · Groq heard');
 const choiceSwitch = (page: Page) => page.getByRole('switch', { name: 'Feedback on what you say' });
 /** What the switch’s row in Settings says aloud. */
 const said = (page: Page) =>
@@ -170,14 +168,14 @@ test('before an answer nothing is sent; a yes sends that take, and each later on
   expect(check.count).toBe(3);
 });
 
-test('meeting a phrase sends nothing; switched off on another device, the next take isn’t sent', async ({
+test('a silent take while meeting sends nothing; switched off on another device, the next take isn’t sent', async ({
   page,
 }) => {
   const choice = chose(true);
   const check = await onSayIt(page, choice);
   await record(page);
   await expect(understood(page)).toBeVisible();
-  // Take 0, made while meeting the phrase, stayed here even after a yes.
+  // Take 0, made while meeting the phrase, was silent: it stayed here even after a yes.
   expect(await sentTakes(page)).toEqual([1]);
 
   choice.send_recordings = false;
@@ -192,6 +190,37 @@ test('meeting a phrase sends nothing; switched off on another device, the next t
   await ask(page).click();
   await expect(understood(page)).toBeVisible();
   expect(await sentTakes(page)).toEqual([1, 2]);
+});
+
+// Changed by #1793: meeting a phrase had no question and sent nothing, even after a yes.
+test('meeting a phrase asks too, and after the yes each take is checked by itself', async ({
+  page,
+}) => {
+  const choice = chose();
+  await signedIn(page, [], [], null, GREETINGS, { recordings: choice });
+  const check = await fakeCheck(page);
+  await page.goto('/caravanserai');
+  await openStation(page, 'Common room', /Coffee corner/);
+  await voice(page);
+  await page.getByRole('button', { name: 'Meet the phrases' }).click();
+  await record(page);
+  await expect(question(page)).toBeVisible();
+  await pastDoubleTap(page);
+  expect(check.count).toBe(0);
+
+  await answerWith(page, yes);
+  await expect(understood(page)).toBeVisible();
+  await expect(marks(page)).toBeVisible();
+  await expect(ask(page)).toHaveCount(0);
+  expect(choice.send_recordings).toBe(true);
+  expect(await sentTakes(page)).toEqual([0]);
+
+  await pastDoubleTap(page);
+  await page.getByRole('button', { name: 'Next' }).click();
+  await record(page);
+  await expect(understood(page)).toBeVisible();
+  await expect(question(page)).toHaveCount(0);
+  expect(await sentTakes(page)).toEqual([0, 1]);
 });
 
 test('Settings has the switch before the question ever came: on sends, off stops', async ({
@@ -396,7 +425,7 @@ test('a take replaced or left while the choice is being read is never sent', asy
   await expect(card(page, 2)).toBeVisible();
   await readBack();
   expect(check.count).toBe(1);
-  await expect(page.getByText('Groq heard')).toHaveCount(0);
+  await expect(wrote(page)).toHaveCount(0);
 });
 
 test('a yes that reaches the server after a saved no leaves the no', async ({ page, isMobile }) => {

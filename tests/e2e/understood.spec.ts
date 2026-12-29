@@ -1,7 +1,7 @@
 import { expect, test, pastDoubleTap } from './fixtures.ts';
 import { openStation } from './inn.ts';
 import { GREETINGS, signedIn } from './fake-supabase.ts';
-import { fakeMic, record, toSayIt } from './say-it.ts';
+import { fakeMic, record, toSayIt, understood } from './say-it.ts';
 
 // "Would they understand me?" (ADR 0014) in the coffee corner, with Chromium's fake microphone
 // and our function (api/understood.ts) faked. It is the press of a player who said no to sending
@@ -66,7 +66,7 @@ test('after a no nothing goes by itself; the button sends the one recording, and
   await pastDoubleTap(page);
   expect(sent).toHaveLength(1);
   await ask.click();
-  await expect(page.getByText('Understood ✓ · Groq heard')).toBeVisible();
+  await expect(understood(page)).toBeVisible();
 
   // The learner still rates; the next card asks nothing and sends nothing by itself.
   answer = { status: 429, json: { error: 'site-limit' } };
