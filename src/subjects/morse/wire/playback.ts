@@ -47,6 +47,17 @@ export class Playback {
     return this.marks;
   }
 
+  /**
+   * They left, or the line fell (#1662): a held key is let go, and their next edge sets the clock
+   * anew, since theirs may have started over. Returns the marks so far.
+   */
+  rest(now: number): readonly Mark[] {
+    this.sound({ down: false, t: 0 }, now);
+    this.offset = null;
+    this.lastAt = -Infinity;
+    return this.marks;
+  }
+
   /** Lets the oldest marks go, from the first pause that leaves at most KEEP_MARKS. */
   private forget() {
     const m = this.marks;

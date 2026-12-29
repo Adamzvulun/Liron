@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
-import { keyText } from './key-text.ts';
+import { keyExact, keyText } from './key-text.ts';
 
 // The Lamp Signal (#175): the Keyer's trial. Ten words with the straight key, nine read right,
 // at 15 wpm or faster. A short failed try is saved with no trial event. Then (@timing: keyed in
@@ -23,7 +23,7 @@ const words = async (page: Page) =>
   (await page.getByRole('group', { name: /^Key: / }).getAttribute('aria-label'))?.slice(5) ?? '';
 
 test.describe('The Lamp Signal (#175)', () => {
-  test('the sending station names the trial, and a short try fails and is saved', async ({
+  test('the station names the trial; a short try fails, and one shown as 15 wpm passes (#1703)', async ({
     page,
   }) => {
     const sent = saves(page);
@@ -51,6 +51,14 @@ test.describe('The Lamp Signal (#175)', () => {
     await expect.poll(() => sent.length).toBe(1);
     expect(sent[0]?.p_events).toEqual([]);
     expect((sent[0]?.p_state as { rankTrials: string[] }).rankTrials).toEqual([]);
+
+    // A dot of 82 ms is shown as 15 wpm: that is 15.
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await keyExact(page, await words(page), 82);
+    await expect(page.getByText('words read right · 15 wpm')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'The lamp speaks for you' })).toBeVisible();
+    await expect.poll(() => sent.length).toBe(2);
+    expect(sent[1]?.p_events).toEqual([{ kind: 'trial-lamp-signal', count: 1 }]);
   });
 
   test(

@@ -6,7 +6,7 @@ import type { SubjectApi } from '../../../core/subject.ts';
 import type { MorseProgress } from '../lesson/progress.ts';
 import { KEYER_DIT_MS } from '../ranks.ts';
 import { MORSE_WORDS } from '../words.ts';
-import { wpmFor, type Decoded } from './decoder.ts';
+import { fastEnough, shownWpm, type Decoded } from './decoder.ts';
 
 export const LAMP_ID = 'lamp-signal';
 export const LAMP_WORDS = 10;
@@ -62,11 +62,11 @@ export function lampResult(text: string, decoded: Decoded): LampResult {
   const sent = text.split(' ');
   const right = wordsRight(sent, decoded.text.split(' ').filter(Boolean));
   const read = right >= LAMP_PASS;
-  const fast = decoded.ditMs <= KEYER_DIT_MS;
+  const fast = fastEnough(decoded.ditMs, KEYER_DIT_MS);
   return {
     right,
     total: sent.length,
-    wpm: Math.round(wpmFor(decoded.ditMs)),
+    wpm: shownWpm(decoded.ditMs),
     read,
     fast,
     passed: read && fast,
