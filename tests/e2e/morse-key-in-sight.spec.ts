@@ -292,8 +292,9 @@ test('a save that fails while you key says so, doesn’t push the key, and Try a
 test('sideways, a save that fails while you key says so in sight, with Try again, and moves nothing', async ({
   page,
 }) => {
-  test.setTimeout(90_000);
-  await signedIn(page, [], [], beginner);
+  test.setTimeout(150_000);
+  // The lamp passed, so that the Far Station is open too.
+  await signedIn(page, [], [], { ...beginner, rankTrials: ['lamp-signal'] });
   const alert = page.getByRole('alert');
   const tryAgain = button(page, 'Try again');
   const startOver = button(page, 'Start over');
@@ -304,6 +305,8 @@ test('sideways, a save that fails while you key says so in sight, with Try again
     done: await done(page).boundingBox(),
   });
   const sideways = [
+    // The narrowest with the message in the top row.
+    [640, 360],
     [667, 375],
     [844, 390],
     [932, 430],
@@ -360,6 +363,47 @@ test('sideways, a save that fails while you key says so in sight, with Try again
         .toEqual([]);
       expect.soft(await stand(), `${width}x${height}, once it is saved`).toEqual(before);
     });
+  }
+
+  // The Radio Room's words are in the top row: there the message stays under the desk, and the
+  // text gives its second row to it (one already up when the turn begins). Low screens, with the browser's bars.
+  await page.route(SAVE, (route) => route.fulfill({ status: 500, json: { message: 'down' } }));
+  await page.setViewportSize({ width: 667, height: 331 });
+  await page.goto('/signal-tower?open=far');
+  const turn = async () => {
+    await page.getByLabel('Their call').fill('X');
+    await button(page, 'Over').click();
+    await expect(letter(page)).toBeVisible();
+  };
+  const press = async () => {
+    await pastDoubleTap(page);
+    await key(page).tap();
+    await done(page).click();
+  };
+  // A first contact with nothing right: its save fails.
+  await button(page, 'Tune in').click();
+  await turn();
+  await press();
+  await expect(page.getByText('AGN?')).toBeVisible();
+  await press();
+  for (const field of ['Signal report (RST)', 'Their name', 'Their town (QTH)'])
+    await page.getByLabel(field).fill('X');
+  await button(page, 'Over').click();
+  await press();
+  await press();
+  await page.getByRole('radio', { name: 'KN' }).check();
+  await button(page, 'Over').click();
+  await expect(alert).toContainText('Not saved yet.');
+  await page.locator('.send__result').getByRole('button', { name: 'Try again' }).click();
+  await turn();
+  for (const [width, height] of [
+    [667, 331],
+    [844, 340],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+    const seen = () => hidden({ ...desk(page), message: alert, 'Try again': tryAgain });
+    expect.soft(await settled(page, seen), `Far Station ${width}x${height}`).toEqual([]);
   }
 });
 
