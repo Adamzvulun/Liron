@@ -136,7 +136,7 @@ export function subjectApi<State extends object>(
       return source;
     });
   };
-  // Saves still on their way; a load waits for them (see loadState).
+  // Saves still on their way; a load waits for them, up to a limit (see `read`).
   let saving: Promise<unknown> = Promise.resolve();
   let onTheWay = false;
   const settle = <T>(p: Promise<T>): Promise<T> => {
@@ -397,7 +397,7 @@ export function subjectApi<State extends object>(
     }
   };
   // At the next visit, once the page has its account, what was kept for it goes out. A load
-  // waits for that, as it waits for any save.
+  // waits for that, as for any save (see `read`).
   onceOwned(() => {
     const kept = (readKept(pageOwner()) ?? []).filter((e) => e.subject === id);
     if (!kept.length) return;
@@ -566,21 +566,33 @@ export function subjectApi<State extends object>(
     return store.saveSession(id, write);
   };
 
+  // Under the 10 s a loading screen waits before it says so, with room for the hall's own reads.
+  const LOAD_WAIT_MS = 4_000;
   // A load waits for any save still on its way, so a door opened right after a run reads that
-  // run's state, not the one before it (review, 2026-11-15). `hold`: a screen will save on it.
-  const read = (hold: boolean): Promise<State | null> => {
+  // run's state, not the one before it (review, 2026-11-15). After LOAD_WAIT_MS it reads what
+  // is queued, as when a send fails, and the sending goes on. `hold`: a screen will save on it.
+  const read = async (hold: boolean): Promise<State | null> => {
     void loadScheduler().catch(() => {});
-    return saving.then(async () => {
-      sync();
-      const kept = queue.findLast((e) => e.state !== undefined);
-      if (kept) {
-        if (hold) on = grown(kept.on ?? [], kept.id);
-        return structuredClone(kept.state) as State;
-      }
-      const now = await store.loadState(id);
-      if (hold) on = [now.mark];
-      return now.state as State | null;
-    });
+    const all = saving;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    await Promise.race([
+      all,
+      new Promise<void>((done) => {
+        timer = setTimeout(done, LOAD_WAIT_MS);
+      }),
+    ]);
+    clearTimeout(timer);
+    // What the queue doesn't hold can only be read once it has arrived.
+    if (bare > 0) await all;
+    sync();
+    const kept = queue.findLast((e) => e.state !== undefined);
+    if (kept) {
+      if (hold) on = grown(kept.on ?? [], kept.id);
+      return structuredClone(kept.state) as State;
+    }
+    const now = await store.loadState(id);
+    if (hold) on = [now.mark];
+    return now.state as State | null;
   };
 
   return {
