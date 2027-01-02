@@ -12,7 +12,7 @@ import {
 } from 'react';
 import { subjects } from '../subjects/index.ts';
 import { GOODBYE_KEY } from './account/goodbye.ts';
-import { isPageAccount, ownSession } from './auth/pageAccount.ts';
+import { isPageAccount, ownSession, pageOwner } from './auth/pageAccount.ts';
 import { forgetLinkError } from './auth/linkError.ts';
 import { PageNotice } from './auth/PageNotice.tsx';
 import { inviteCode, supabaseInvites } from './auth/invites.ts';
@@ -74,6 +74,7 @@ import { localDay } from './road/road.ts';
 import { eventOn } from './events.ts';
 import { stepWatcher } from './player/stepsDone.ts';
 import { subjectApi } from './progress/subjectApi.ts';
+import { roundWaits } from './progress/unsavedStore.ts';
 import { supabaseStore } from './progress/supabaseStore.ts';
 import { savesFirst } from './home/savesFirst.ts';
 import { savePassword, signedInId, signOutHere, switcher } from './auth/accounts.ts';
@@ -139,6 +140,7 @@ const MilestoneCheck = lazy(() => views().then((m) => ({ default: m.MilestoneChe
 const Fellowship = lazy(() => views().then((m) => ({ default: m.Fellowship })));
 const FriendHouse = lazy(() => views().then((m) => ({ default: m.FriendHouse })));
 const PartyFeed = lazy(() => views().then((m) => ({ default: m.PartyFeed })));
+const BetCard = lazy(() => views().then((m) => ({ default: m.BetCard })));
 const ChestShelf = lazy(() => views().then((m) => ({ default: m.ChestShelf })));
 const CornerHouse = lazy(() => views().then((m) => ({ default: m.CornerHouse })));
 const MarketBackdrop = lazy(() => views().then((m) => ({ default: m.MarketBackdrop })));
@@ -552,6 +554,12 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       window.removeEventListener('focus', back);
     };
   }, [player]);
+  // The bet follows every save and day that `today` brings, and is read again at the board.
+  const atBoard = path === '/notice-board';
+  const loaded = state.today;
+  useEffect(() => {
+    if (loaded) void player.loadBet();
+  }, [player, loaded, atBoard]);
   const moved = useRef(false);
   useEffect(() => {
     // Again on every move: a session in a hall may have finished one.
@@ -1051,6 +1059,16 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                       </PlaceWait>
                     }
                   >
+                    {state.bet && (
+                      <BetCard
+                        data={state.bet}
+                        gold={state.wallet?.gold ?? null}
+                        pending={state.betTry !== null}
+                        busy={state.betting}
+                        waiting={roundWaits(pageOwner())}
+                        onPlace={player.placeBet}
+                      />
+                    )}
                     <ChestShelf
                       shelf={chestShelf(state.chests, state.contracts, subjects, event?.chest)}
                       onOpen={openChest}

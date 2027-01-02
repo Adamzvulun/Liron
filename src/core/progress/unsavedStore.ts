@@ -132,3 +132,7 @@ export function changeKept(owner: string, change: (list: Kept[]) => Kept[]): boo
 export function forgetKept(owner: string): void {
   write(owner, []);
 }
+
+/** Whether a round with practice time waits here: it counts on the day it is saved (#1912). */
+export const roundWaits = (owner: string) =>
+  readKept(owner)?.some((e) => (e.round?.minutes ?? 0) > 0) ?? false;

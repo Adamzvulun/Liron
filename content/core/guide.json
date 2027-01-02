@@ -113,6 +113,10 @@
               {
                 "title": "Chests",
                 "text": "Chests you earn wait on the Notice Board until you open them. One you buy at the Market opens at once."
+              },
+              {
+                "title": "A bet on yourself",
+                "text": "Put gold down that you’ll reach your daily goal {betDays} days running, and get more back. The bet keeps the goal you made it with. A day saved by a shield doesn’t count, and a round kept offline counts on the day it’s saved."
               }
             ],
             "place": "board"
