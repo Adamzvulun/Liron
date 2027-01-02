@@ -158,7 +158,10 @@ function ShadowCard({
   const [takes, setTakes] = useState(0);
   useRound(index > 0 || takes > 0);
   const [shadowing, setShadowing] = useState(false);
-  const [broken, setBroken] = useState(false);
+  /** What couldn't play, for “Try again”: its speed, and your take if both were asked. */
+  const [broken, setBroken] = useState<false | { speed: number; mine?: string }>(false);
+  /** The speaker of this press of Shadow has started to sound. */
+  const [sounding, setSounding] = useState(false);
   /** Which press of Shadow is on: Stop before the microphone opens, or leaving, ends it. */
   const run = useRef(0);
   useEffect(
@@ -171,9 +174,16 @@ function ShadowCard({
   const hear = async (speed: number, mine?: string) => {
     // Unsaid as a new try starts, so a second failure is a new notice and is read out.
     setBroken(false);
-    const news = { start: () => setBroken(false), stall: () => setBroken(true) };
+    const what = { speed, mine };
+    const news = {
+      start: () => {
+        setBroken(false);
+        setSounding(true);
+      },
+      stall: () => setBroken(what),
+    };
     const how = await player.play(line.audio, speed, news, mine);
-    if (how !== 'stopped') setBroken(how === 'failed');
+    if (how !== 'stopped') setBroken(how === 'failed' && what);
     return how === 'played';
   };
   const mic = rec.state !== 'unsupported' && rec.state !== 'denied';
@@ -186,6 +196,7 @@ function ShadowCard({
     const mine = ++run.current;
     const recorded = mic && (await rec.start());
     if (mine !== run.current) return;
+    setSounding(false);
     const ok = await hear(rate);
     if (mine !== run.current) return;
     setShadowing(false);
@@ -243,7 +254,7 @@ function ShadowCard({
                 // This button goes: the keyboard goes to the card’s play button.
                 const card = e.currentTarget.closest('.wood-board');
                 moveFocus(card?.querySelector('.arabic__compare button') ?? null);
-                void hear(rate);
+                void hear(broken.speed, broken.mine);
               }}
             >
               Try again
@@ -254,9 +265,14 @@ function ShadowCard({
       {shadowing && (
         <p className="arabic__note" aria-live="polite">
           {/* Nothing while the browser asks: no speaker plays yet (#1708). */}
-          {rec.state === 'recording'
-            ? 'Recording: speak along with the speaker.'
-            : rec.state !== 'starting' && 'Speak along with the speaker.'}
+          {rec.state !== 'starting' &&
+            (rec.state === 'recording'
+              ? sounding
+                ? 'Recording: speak along with the speaker.'
+                : 'Recording: waiting for the speaker…'
+              : sounding
+                ? 'Speak along with the speaker.'
+                : 'Waiting for the speaker…')}
         </p>
       )}
       {!shadowing && takes === 0 && (

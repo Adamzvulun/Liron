@@ -472,7 +472,9 @@
   font-family: var(--font-display);
   font-variant-numeric: lining-nums;
   font-weight: 900;
-  font-size: var(--arabic-score) !important;
+  /* One line on a narrow phone with large text; at the usual text size, 18vw caps it only under 312 px. */
+  font-size: min(var(--arabic-score), 18vw) !important;
+  white-space: nowrap;
   color: var(--cream);
 }
 

@@ -658,3 +658,138 @@
     width: min(100%, 230px);
   }
 }
+
+/* Chests to buy (#1898): the second board, in rows on a phone and three columns on a computer. */
+.chestshop {
+  container-type: inline-size;
+  margin-top: var(--space-4);
+}
+
+.chestshop__list,
+.chestshop__odds {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chestshop__list {
+  display: grid;
+  margin: var(--space-4) 0;
+}
+
+.chestshop__chest {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-3);
+  align-content: start;
+  align-items: start;
+  padding: var(--space-3) 0;
+}
+
+.chestshop__chest + .chestshop__chest {
+  border-top: 2px dashed var(--board-dash);
+}
+
+.chestshop__chest .chest {
+  justify-self: center;
+  max-width: 100%;
+}
+
+.chestshop__words {
+  display: flex;
+  flex-direction: column;
+  overflow-wrap: break-word;
+}
+
+.chestshop__price {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.chestshop__said {
+  grid-column: 1 / -1;
+}
+
+.chestshop__fine {
+  max-width: none;
+  margin: 0;
+}
+
+/* A narrow phone: the price under the words, which keep room for whole lines. */
+@container (max-width: 20em) {
+  .chestshop__chest {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+
+  .chestshop__price {
+    grid-column: 2;
+    justify-self: start;
+  }
+}
+
+/* Large text on a small board: everything under the drawing, across the board. */
+@container (max-width: 12em) {
+  .chestshop__chest {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .chestshop__price {
+    grid-column: auto;
+  }
+}
+
+@media (min-width: 900px) {
+  .chestshop__list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-rows: auto 1fr auto auto;
+  }
+
+  .chestshop__chest {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: subgrid;
+    grid-row: span 4;
+    justify-items: center;
+    padding: 0 var(--space-3);
+    text-align: center;
+  }
+
+  .chestshop__chest + .chestshop__chest {
+    border-top: 0;
+    border-left: 2px dashed var(--board-dash);
+  }
+
+  .chestshop__chest .chest {
+    width: 112px;
+    height: auto;
+  }
+
+  .chestshop__price .market__buy {
+    min-width: 160px;
+  }
+
+  .chestshop__said {
+    grid-column: auto;
+  }
+
+  .chestshop__fine {
+    text-align: center;
+  }
+}
+
+@media (min-width: 1600px) and (min-height: 880px) {
+  .chestshop {
+    width: min(1564px, 81.5vw);
+    margin-inline: calc(50% - min(1564px, 81.5vw) / 2);
+    padding: var(--space-5) var(--space-6);
+  }
+
+  .chestshop .panel__title {
+    font-size: var(--text-3xl);
+  }
+
+  .chestshop :is(.panel__note, .market__buy, .market__said, .market__short) {
+    font-size: var(--text-xl);
+  }
+}
