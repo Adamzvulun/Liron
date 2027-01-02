@@ -132,6 +132,8 @@ You put down **50 gold** that you'll reach your daily goal **seven days running*
 - A round kept offline and saved on a later day counts for the later day, as it does for the daily goal.
 
 ## Haggle
+The database’s half is built; the screen that plays it comes with #1962.
+
 Once a day a player haggles with the merchant over one of the day’s five wares that they don’t own ([ADR 0079](../decisions/0079-spending-safely-and-chests-to-buy.md), #1961). Rare things and chests are never haggled over.
 
 - He says **five prices; catching three wins.** That they were caught is the browser’s word, as it is for XP: the most it can give away is 90 gold a day.

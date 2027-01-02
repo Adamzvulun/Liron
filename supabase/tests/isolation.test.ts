@@ -121,7 +121,7 @@ const CALLABLE: Record<string, string> = {
   'place_bet(p_key uuid)': 'the caller’s own purse pays the fixed price for their own bet',
   'finish_haggle(p_key uuid, p_item text, p_caught integer)':
     'the caller’s own haggle, once a day; moves no gold',
-  'buy_item(p_item text)': 'spends the caller’s own gold; one of each item',
+  'buy_item(p_item text, p_price integer)': 'spends the caller’s own gold; one of each item',
   'can_invite()': 'whether the caller may make invite links (ADR 0052)',
   'chat_lines_per_day()': 'a constant',
   'check_daily_goal()': 'the caller’s own day',

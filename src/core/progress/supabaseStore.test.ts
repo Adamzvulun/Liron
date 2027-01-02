@@ -353,6 +353,25 @@ describe('supabaseStore mapping', () => {
     expect(calls).toEqual([['finish_haggle', { p_key: 'k', p_item: 'banner', p_caught: 3 }]]);
   });
 
+  it('sends the price the player was shown with a buy, when there is one (#1961)', async () => {
+    const calls: unknown[] = [];
+    const wallet = { gold: 4, gems: 0, streak_shields: 1 };
+    const s = supabaseStore(
+      fakeClient({
+        rpc: (fn, args) => {
+          calls.push([fn, args]);
+          return { error: null, data: { wallet } };
+        },
+      }),
+    );
+    await s.buyItem('i1');
+    await s.buyItem('i1', 96);
+    expect(calls).toEqual([
+      ['buy_item', { p_item: 'i1' }],
+      ['buy_item', { p_item: 'i1', p_price: 96 }],
+    ]);
+  });
+
   it('reads the ledger in pages until a short page comes back', async () => {
     const full = Array.from({ length: 1000 }, (_, i) => ({ day: `d${i}`, minutes: 1 }));
     const froms: number[] = [];

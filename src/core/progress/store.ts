@@ -301,8 +301,11 @@ export interface ProgressStore {
   market(): Promise<MarketStall>;
   /** Buys a chest and opens it (#1897); the same key again takes nothing. */
   buyChest(kind: string, key: string): Promise<BoughtChest>;
-  /** Buys one of today's wares: the database takes the gold and gives the item, or refuses. */
-  buyItem(id: string): Promise<{ gold: number; gems: number; shields: number }>;
+  /**
+   * Buys one of today's wares: the database takes the gold and gives the item, or refuses.
+   * `price` is what the player was shown: a ware that costs more by now is refused.
+   */
+  buyItem(id: string, price?: number): Promise<{ gold: number; gems: number; shields: number }>;
   /**
    * The day's haggle over one of the wares (#1961): `caught` of his prices. The database
    * records it, or refuses; the same key again answers the same.

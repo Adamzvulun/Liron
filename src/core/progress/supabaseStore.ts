@@ -229,10 +229,11 @@ export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): Progre
     async market() {
       return call<MarketStall>('market_today', {}, 'open the Market');
     },
-    async buyItem(id) {
+    async buyItem(id, price) {
       const r = await call<{ wallet: { gold: number; gems: number; streak_shields: number } }>(
         'buy_item',
-        { p_item: id },
+        // Left out of the request when undefined.
+        { p_item: id, p_price: price },
         'buy it',
       );
       return { gold: r.wallet.gold, gems: r.wallet.gems, shields: r.wallet.streak_shields };

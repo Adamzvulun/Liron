@@ -1,6 +1,6 @@
 -- Waymark: Haggle (#1961, ADR 0079). Applies to dev on merge and to prod on release (ADR 0018).
 -- The live app keeps working: a new table and new functions, market_today() says a little more,
--- and buy_item() answers and refuses as before.
+-- and buy_item() called with the ware alone answers and refuses as before.
 
 -- One row per player and day. Written only by the functions.
 create table public.haggles (
@@ -146,7 +146,11 @@ end;
 $$;
 
 -- As before (20270412000000), at the price market_today() shows; a lower price buys once.
-create or replace function public.buy_item(p_item text) returns jsonb
+-- `p_price` is the price the player was shown: a ware that costs more by now (the lower price
+-- was used elsewhere, or the day is over) is refused. Dropped first: with both signatures a call
+-- with the ware alone would have two to choose from.
+drop function public.buy_item(text);
+create function public.buy_item(p_item text, p_price integer default null) returns jsonb
 language plpgsql security definer set search_path = '' as $$
 declare
   uid uuid := auth.uid();
@@ -177,6 +181,9 @@ begin
   end if;
   -- Read behind the lock: of two buys at once, only the first finds the lower price unused.
   cost := public.ware_price(uid, today, it.id);
+  if cost > p_price then
+    raise exception 'price changed' using errcode = '22023';
+  end if;
   if w.gold < cost then
     raise exception 'too little gold' using errcode = '22023';
   end if;
@@ -194,3 +201,5 @@ begin
     jsonb_build_object('gold', w.gold, 'gems', w.gems, 'streak_shields', w.streak_shields));
 end;
 $$;
+revoke execute on function public.buy_item(text, integer) from public, anon;
+grant execute on function public.buy_item(text, integer) to authenticated;

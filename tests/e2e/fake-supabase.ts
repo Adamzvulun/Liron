@@ -428,7 +428,7 @@ export async function fakeSupabase(
     if (url.pathname === '/rest/v1/songbook' || url.pathname === '/rest/v1/songbook_lines') {
       return route.fulfill({ json: [] });
     }
-    if (url.pathname === '/rest/v1/bets') {
+    if (url.pathname === '/rest/v1/bets' || url.pathname === '/rest/v1/haggles') {
       return route.fulfill({ json: [] });
     }
     if (url.pathname === '/rest/v1/milestone_checks') {

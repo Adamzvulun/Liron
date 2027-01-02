@@ -65,7 +65,11 @@ async function shopper(gold: number | null, name: string = randomUUID()) {
         item,
         caught,
       ]),
-    buy: (item: string) => one<{ wallet: { gold: number } }>('buy_item($1)', [item]),
+    buy: (item: string, shown?: number | null) =>
+      shown === undefined
+        ? one<{ wallet: { gold: number } }>('buy_item($1)', [item])
+        : one<{ wallet: { gold: number } }>('buy_item($1, $2)', [item, shown]),
+    give: (friend: string, item: string) => one<number>('give_item($1, $2)', [friend, item]),
     gold: async () =>
       (
         await database.owner<{ gold: number }>(`select gold from wallets where user_id = $1`, [
@@ -250,6 +254,72 @@ describe('haggling (#1961)', () => {
     await expect(p.buy(SHIELD)).rejects.toThrow('too little gold');
     expect(await p.gold()).toBe(95);
     expect((await p.stall()).wares[0]?.now).toBe(96);
+  });
+
+  it('one player’s purchase doesn’t use up another’s lower price', async () => {
+    await stock(SHIELD);
+    const [a, b] = [await shopper(500), await shopper(500)];
+    await a.haggle(SHIELD, 3);
+    await b.haggle(SHIELD, 3);
+    await a.buy(SHIELD);
+    expect((await b.stall()).wares[0]?.now).toBe(96);
+  });
+
+  it('a gift takes the full price and leaves the lower one', async () => {
+    const [, id] = (await priced())[2] as readonly [number, string];
+    await stock(id);
+    const [a, friend] = [await shopper(1000), await shopper(0)];
+    await database.owner(
+      `insert into friendships (low, high, asked_by, accepted_at)
+       values (least($1::uuid, $2), greatest($1::uuid, $2), $1, now())`,
+      [a.user, friend.user],
+    );
+    await a.haggle(id, 3);
+    expect(await a.give(friend.user, id)).toBe(820);
+    expect((await a.stall()).wares[0]?.now).toBe(144);
+  });
+
+  it('a price shown lower than it is by now is refused, and nothing is taken', async () => {
+    await stock(SHIELD);
+    // Bought on another device, and a day that ended: both screens still show 96.
+    const used = await shopper(1000);
+    await used.haggle(SHIELD, 3);
+    await used.buy(SHIELD, 96);
+    const over = await shopper(1000);
+    await over.haggle(SHIELD, 3);
+    passTime(24 * HOUR);
+    for (const p of [used, over]) {
+      const before = await everything();
+      await expect(p.buy(SHIELD, 96)).rejects.toMatchObject({
+        message: 'price changed',
+        code: '22023',
+      });
+      expect(await everything()).toEqual(before);
+    }
+  });
+
+  it('the price shown, a higher one or none buys at the price it costs', async () => {
+    await stock(SHIELD);
+    for (const shown of [120, 150, null]) {
+      const p = await shopper(1000);
+      await p.buy(SHIELD, shown);
+      expect(await p.gold()).toBe(880);
+    }
+  });
+
+  it('with an old price, not for sale and owned come first, too little gold after', async () => {
+    const [[, mine], , [, other]] = (await priced()) as [
+      readonly [number, string],
+      readonly [number, string],
+      readonly [number, string],
+    ];
+    await stock(mine);
+    const p = await shopper(5000);
+    await p.buy(mine);
+    await expect(p.buy(other, 1)).rejects.toThrow('not for sale today');
+    await expect(p.buy(mine, 1)).rejects.toThrow('already owned');
+    const poor = await shopper(0);
+    await expect(poor.buy(mine, 1)).rejects.toThrow('price changed');
   });
 
   it('a visitor can’t haggle', async () => {
