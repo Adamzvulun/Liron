@@ -129,7 +129,9 @@ The parts, back to front in each view:
 
 The legs, arms and head turn, and what a piece draws on them turns with them; `far`, `under`, `over` and `top` don't. `behind` isn't seen from the back.
 
-A pet is modeled at `0,0` like a person and draws in `top` only; `figure.ts` moves it beside the person, and `paintPet` draws it alone. It stands 100 of the data’s pixels to the side and the box ends at about 143, so keep it about 85 pixels wide (0.55 model units), centered on `0,0`.
+A small pet is modeled at `0,0` like a person and draws in `top` only; `figure.ts` moves it beside the person, and `paintPet` draws it alone. It stands 100 of the data’s pixels to the side and the box ends at about 143, so keep it about 85 pixels wide (0.55 model units), centered on `0,0`.
+
+A **large** animal (the gray mare, the gazelle, the peacock) is wider than that and stands whole behind its person: it draws in `far` only, and says where it stands in `large: {x, y, shadow}`, in the data’s pixels. `x` is from the person’s middle to the animal’s, `y` lifts its feet (negative is up), `shadow` is the half width of its shadow ([sizes and places](../docs/design/rare-animals-v0/README.md)). The shapes carry no shadow and no offset. `front` has the head to the viewer’s right and `back` to the left, as the model turns; the app mirrors them so that the head points away from the person. A second state is `open: {large, front, back}` beside the closed one (the peacock’s tail).
 
 Colors of its own are `PLACES` in the script, written as in `model.py`, each `color` as `#rrggbb`; a name is the piece's own. `of='dye'` takes the player's dye, with `color` for none; only the tunic is dyed, as today. `_make.py` also writes `covers`: which of the bare figure's shapes the piece hides whole, so the app leaves them out (`pieces/_covers.py`). Scripts named `_*.py` in `pieces/` are shared by pieces. **After an edit to them, to `art/people/*.py` or to `art/toon.py`, run `_make.py` for every piece again.**
 
