@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect } from './fixtures.ts';
+import { expect, pastDoubleTap } from './fixtures.ts';
 
 /** Changes screen as the app does, without loading the page again. */
 export const go = (page: Page, path: string) =>
@@ -22,7 +22,9 @@ export async function playLesson(
   await expect(next.or(practice)).toBeVisible();
   if (await next.isVisible()) {
     const start = page.getByRole('button', { name: 'Start practice', exact: true });
+    // A press on “Next” that comes too soon turns no card (#1412), so it is pressed again.
     while (!(await start.isVisible())) await next.click();
+    await pastDoubleTap(page);
     await start.click();
   } else await practice.click();
   const sent = page.waitForRequest('**/rest/v1/rpc/save_session_on', { timeout: 20_000 });

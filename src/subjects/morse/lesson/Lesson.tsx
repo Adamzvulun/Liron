@@ -645,7 +645,7 @@ function Result({
 
   return (
     <div className="lesson__result">
-      <div className="lesson__card wood-board lesson__score">
+      <div className="lesson__card wood-board lesson__score is-koch">
         <p className={`lesson__pct${score.accuracy >= 0.9 ? ' is-good' : ''}`}>{pct}%</p>
         <h2 className="lesson__kicker">
           {score.right} of {score.played} right

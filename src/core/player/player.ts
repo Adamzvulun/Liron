@@ -5,6 +5,7 @@ import {
   MAX_NAME_LENGTH,
   cleanName,
   type Award,
+  type BoughtChest,
   type Chest,
   type ChestContents,
   type DayResult,
@@ -14,6 +15,7 @@ import {
   type Today,
   type TodaysContracts,
   type Wallet,
+  Refused,
   Unreachable,
   MARKET_UNREACHED,
   WARE_GONE,
@@ -43,6 +45,15 @@ export interface PlayerState {
   chests: Chest[];
   /** Today's Market stall (#49); null until the Market is visited. */
   market: MarketStall | null;
+  /** The key of each kind's try to buy a chest that has no answer yet (#1898). */
+  chestTries: Readonly<Record<string, string>>;
+  /**
+   * The kind whose press is still waited for, null when none is. Kept here so that leaving the
+   * Market and coming back finds its button busy, not “no answer”.
+   */
+  chestBuying: string | null;
+  /** Chests bought and not yet collected, the one to show first. */
+  bought: BoughtChest[];
   /** The player's achievements (#177); null until Your House is visited. */
   achievements: MyAchievements | null;
 }
@@ -54,6 +65,16 @@ export const inTime = <T>(asked: Promise<T>) =>
     asked,
     new Promise<'late'>((late) => setTimeout(late, ANSWER_WAIT_MS, 'late' as const)),
   ]);
+
+/** What the chest board says of a try with no answer: its key is kept, so it is paid once. */
+export const CHEST_UNANSWERED = 'No answer came. Press again for your chest: it won’t cost twice.';
+
+const CHEST_REFUSED: [RegExp, string][] = [
+  [/too little gold/, 'Not enough gold yet.'],
+  [/too few gems/, 'Not enough gems yet.'],
+  [/enough for today/, 'You’ve bought all of today’s chests.'],
+  [/not for sale/, 'That chest isn’t for sale now.'],
+];
 
 /** The browser's time zone, e.g. "Asia/Jerusalem". */
 export const browserTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -74,6 +95,9 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     contracts: null,
     chests: [],
     market: null,
+    chestTries: {},
+    chestBuying: null,
+    bought: [],
     achievements: null,
   };
   const listeners = new Set<() => void>();
@@ -193,6 +217,48 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       return 'The Market couldn’t do that. Try again in a moment.';
     }
   };
+  /** What the purse, shields, wardrobe and stall become with a chest's contents. */
+  const withChest = (
+    c: ChestContents & { left?: number },
+    ticket: number,
+  ): Partial<PlayerState> => {
+    const next: Partial<PlayerState> = {};
+    // A shield from a chest isn’t the lost buy landing.
+    if (lostShield !== null && c.shield && !c.shieldGold) lostShield++;
+    const item = c.itemGold ? null : c.item;
+    if (item && state.profile && !state.profile.owned.includes(item)) {
+      next.profile = { ...state.profile, owned: [...state.profile.owned, item] };
+    }
+    const w = c.wallet && newerPurse(ticket, c.wallet.gold) ? c.wallet : null;
+    if (w && state.wallet) next.wallet = { ...state.wallet, gold: w.gold, gems: w.gems };
+    if (w && state.today) next.today = { ...state.today, shields: w.shields };
+    if (state.market) {
+      const shop = state.market.chests;
+      next.market = {
+        ...state.market,
+        // Buying only lowers how many are left, so the smaller count is the newer one.
+        ...(shop &&
+          c.left !== undefined && { chests: { ...shop, left: Math.min(shop.left, c.left) } }),
+        wares: state.market.wares.map((x) => ({
+          ...x,
+          owned: x.owned || x.id === item || (x.kind === 'functional' && !!w && w.shields >= 2),
+          affordable: w ? w.gold >= x.price : x.affordable,
+        })),
+      };
+    }
+    return next;
+  };
+  // The presses to buy a chest: only the newest one ends the wait.
+  let chestPresses = 0;
+  // The chests already shown: two presses of one try may both be answered.
+  const shown = new Set<string>();
+  /** Forgets a try once it has its answer. */
+  const answered = (kind: string, key: string) => {
+    if (state.chestTries[kind] !== key) return;
+    set({
+      chestTries: Object.fromEntries(Object.entries(state.chestTries).filter(([k]) => k !== kind)),
+    });
+  };
   function tellContracts(ids: string[]) {
     const board = state.contracts?.contracts;
     tellPaid(ids.map((id) => board?.find((c) => c.id === id)?.gold));
@@ -268,24 +334,60 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       const ticket = ++purseTicket;
       try {
         const c = await store.openChest(id);
-        const next: Partial<PlayerState> = { chests: state.chests.filter((x) => x.id !== id) };
-        // A shield from a chest isn’t the lost buy landing.
-        if (lostShield !== null && c.shield && !c.shieldGold) lostShield++;
-        if (c.wallet && newerPurse(ticket, c.wallet.gold)) {
-          if (state.wallet) {
-            next.wallet = { ...state.wallet, gold: c.wallet.gold, gems: c.wallet.gems };
-          }
-          if (state.today) next.today = { ...state.today, shields: c.wallet.shields };
-        }
-        if (c.item && !c.itemGold && state.profile && !state.profile.owned.includes(c.item)) {
-          next.profile = { ...state.profile, owned: [...state.profile.owned, c.item] };
-        }
-        set(next);
+        set({ ...withChest(c, ticket), chests: state.chests.filter((x) => x.id !== id) });
         return c;
       } catch {
         // The shelf says it couldn't; the rest of the game carries on.
         return null;
       }
+    },
+    /**
+     * Buys a chest at the Market, which opens at once (#1898): it joins `bought`. The key is made
+     * at the press and kept until an answer comes, so pressing again never pays twice. Returns
+     * the chest it added, why it was refused, CHEST_UNANSWERED, or null when another press of the
+     * same try was answered first.
+     */
+    async buyChest(kind: string): Promise<BoughtChest | string | null> {
+      const key = state.chestTries[kind] ?? crypto.randomUUID();
+      set({ chestTries: { ...state.chestTries, [kind]: key }, chestBuying: kind });
+      const ticket = ++purseTicket;
+      const press = ++chestPresses;
+      const done = () => {
+        clearTimeout(late);
+        if (press === chestPresses) set({ chestBuying: null });
+      };
+      // No answer yet: the buttons work again, and a late answer still counts (#1418).
+      const late = setTimeout(done, ANSWER_WAIT_MS);
+      try {
+        const c = await store.buyChest(kind, key);
+        answered(kind, key);
+        if (shown.has(c.id)) return null;
+        shown.add(c.id);
+        set({ ...withChest(c, ticket), bought: [...state.bought, c] });
+        return c;
+      } catch (e) {
+        console.warn('buy chest', e);
+        // Another press of this try was answered meanwhile.
+        if (state.chestTries[kind] !== key) return null;
+        if (e instanceof Refused) {
+          answered(kind, key);
+          await reread();
+          const why = CHEST_REFUSED.find(([message]) => message.test(e.message))?.[1];
+          if (why) return why;
+          reportError(e);
+          return 'The Market couldn’t do that. Try again in a moment.';
+        }
+        // It may have been paid: the key stays, and the purse is read as it is now.
+        if (!(e instanceof Unreachable)) reportError(e);
+        await reread();
+        return CHEST_UNANSWERED;
+      } finally {
+        done();
+      }
+    },
+    /** The chest shown first has been collected. */
+    collectChest() {
+      set({ bought: state.bought.slice(1) });
     },
     /**
      * Reads today's Market stall. Resolves false if it couldn't, leaving the stall as it was:

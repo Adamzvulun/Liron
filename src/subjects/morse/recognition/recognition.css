@@ -120,6 +120,29 @@
   visibility: hidden;
 }
 
+/* The combo mark's line is there before the mark is, so no key moves when it comes (#1413). */
+.ir__stage > div:empty::after {
+  content: 'Combo ×1';
+  display: block;
+  margin-bottom: 12px;
+  font-size: var(--text-lg);
+  font-weight: 800;
+  visibility: hidden;
+}
+
+/* The held line would push the keys down: a low screen takes that back from the empty space. */
+@media (max-height: 900px) {
+  .ir__round {
+    gap: 8px;
+  }
+
+  .ir__stage .ir__feedback,
+  .ir__stage .combo-mark,
+  .ir__stage > div:empty::after {
+    margin-block: 0;
+  }
+}
+
 @media (max-width: 760px) {
   .ir__lamp {
     width: 120px;
@@ -131,8 +154,6 @@
 /* A short phone with many letters (#1374): the lamp stands beside its words, so the keys fit. */
 @media (max-width: 760px) and (max-height: 700px), (max-height: 500px) and (pointer: coarse) {
   .ir__round:has(.lesson__pad > :nth-child(9)) {
-    gap: 8px;
-
     .ir__stage {
       display: grid;
       /* A width of its own for the words, so the lamp doesn't move as they change. */
@@ -149,27 +170,11 @@
       height: 84px;
       margin: 4px 8px;
     }
-
-    .ir__feedback {
-      margin: 0;
-    }
-
-    .ir__stage .combo-mark {
-      margin: 0;
-    }
-
-    /* And the combo mark's line, before there is one. */
-    .ir__stage > div:empty::after {
-      content: 'Combo ×1';
-      display: block;
-      font-weight: 800;
-      visibility: hidden;
-    }
   }
 }
 
 .ir__bars li {
-  grid-template-columns: 28px 1fr 76px;
+  grid-template-columns: 28px 1fr calc(76rem / 18); /* "missed" at any text size */
 }
 
 /* Windows high contrast (#998): the system's own colors, or what is on can't be seen. */

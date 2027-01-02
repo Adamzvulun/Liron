@@ -454,6 +454,29 @@ async function endCard(page: Page, line: string, good: boolean) {
   await expect(page.locator('section.lesson .btn--main')).toHaveText(['Back to your journey']);
 }
 
+/** The end’s score on a 320 px phone with text at 200%: one line, inside its card. */
+async function scoreFits(page: Page) {
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: 320, height: 640 });
+  const large = await page.addStyleTag({ content: ':root { font-size: 200% !important; }' });
+  const score = page.locator('section.lesson .lesson__pct');
+  await expect(score).toHaveText('10 / 10');
+  expect(
+    await score.evaluate((el) => {
+      const text = document.createRange();
+      text.selectNodeContents(el);
+      const boxes = [...text.getClientRects()];
+      const card = el.closest('.lesson__card')?.getBoundingClientRect();
+      return {
+        lines: new Set(boxes.map((b) => Math.round(b.top))).size,
+        inCard: !!card && boxes.every((b) => b.left >= card.left && b.right <= card.right),
+      };
+    }),
+  ).toEqual({ lines: 1, inCard: true });
+  await large.evaluate((el) => (el as Element).remove());
+  if (size) await page.setViewportSize(size);
+}
+
 // ---- What is written
 
 /** What the app POSTs on any page load or to sign a recording’s link: no progress in any. */
@@ -508,6 +531,8 @@ test.describe('a step played again (#1533)', () => {
             tick: () => page.clock.fastForward('03:00'),
           });
           await endCard(page, kind.lines[0], true);
+          // “10 / 10” stays on one line on the tightest screen (#1412).
+          if (kind.step === 'pass:3') await scoreFits(page);
           await expect.poll(() => writes.length, 'the minutes count').toBe(1);
           onlyMinutes(writes);
           const sent = writes[0]?.body as { p_minutes: number };

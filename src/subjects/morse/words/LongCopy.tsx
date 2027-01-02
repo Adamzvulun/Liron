@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { Button } from '../../../core/ui/Button.tsx';
+import { Status } from './Status.tsx';
 import { speedOf, type MorseProgress } from '../lesson/progress.ts';
 import { MorsePlayer } from '../player.ts';
 import { choicesFor } from '../qso/fortyWinters.ts';
@@ -132,9 +133,12 @@ export function LongCopy({
   if (behind) {
     return (
       <div className="lesson__card wood-board lesson__copy">
-        <p className="lesson__kicker" aria-live="polite">
-          The Long Copy · {speed.charWpm} wpm, once · {playing ? 'copy one word behind' : 'finish'}
-        </p>
+        <Status
+          live="polite"
+          start={`The Long Copy · ${speed.charWpm} wpm, once · `}
+          ends={['copy one word behind', 'finish']}
+          now={playing ? 'copy one word behind' : 'finish'}
+        />
         <label className="words__behind">
           Your copy, word by word
           <input
@@ -171,7 +175,16 @@ export function LongCopy({
     );
 
   return (
-    <>
+    <Ask
+      busy={busy}
+      message={line}
+      choices={choices}
+      onDone={(given) => {
+        setAnswers(given);
+        finish(answersScore(line.questions, given));
+      }}
+      onPick={() => setPicked(true)}
+    >
       {!again && !picked && (
         <Button
           kind="plain"
@@ -184,17 +197,7 @@ export function LongCopy({
           Hear it again, for half credit
         </Button>
       )}
-      <Ask
-        busy={busy}
-        message={line}
-        choices={choices}
-        onDone={(given) => {
-          setAnswers(given);
-          finish(answersScore(line.questions, given));
-        }}
-        onPick={() => setPicked(true)}
-      />
-      <div className="lesson__actions">{leaveButton}</div>
-    </>
+      {leaveButton}
+    </Ask>
   );
 }

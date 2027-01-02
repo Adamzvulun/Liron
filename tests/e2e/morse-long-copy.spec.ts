@@ -31,6 +31,10 @@ test.describe('The Long Copy in the Codebook (#509)', () => {
     // Nothing of the line shows until it has ended.
     await expect(page.getByText('What did it say?')).toBeVisible({ timeout: 60_000 });
     await expect(page.locator('fieldset')).toHaveCount(3);
+    // Its buttons are in the card with the questions, not floating above and below it (#1413).
+    const card = page.locator('.lesson__card').filter({ has: page.getByText('What did it say?') });
+    for (const name of [/^Hear it again/, /^Leave$/])
+      await expect.soft(card.getByRole('button', { name })).toHaveCount(1);
     for (const fieldset of await page.locator('fieldset').all()) {
       await expect(fieldset.getByRole('radio')).toHaveCount(4);
       await fieldset.getByRole('radio').first().check({ force: true });
