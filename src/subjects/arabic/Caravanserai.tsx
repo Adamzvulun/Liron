@@ -171,7 +171,6 @@ function Court({ api }: { api: SubjectApi }) {
   if (view === 'dice')
     return (
       <>
-        <StationPicture place={pictureOf(view)} />
         <StepBack to="Back" onBack={stepBack} />
         <RetryBoundary>
           <Dice home={api.subjectId} onLesson={() => go('lesson')} onBack={stepBack} />

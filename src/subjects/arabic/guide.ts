@@ -18,6 +18,7 @@ const KEY: Partial<Record<string, string>> = {
   echo: 'well',
   read: 'storyteller',
   phrases: 'coffee',
+  dice: 'dice',
 };
 
 export function cardFor(view: string) {

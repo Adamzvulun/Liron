@@ -86,6 +86,8 @@ const THINGS: [title: RegExp, box: number[]][] = [
   [/^The storyteller$/, boxOf('common', 'storyteller')],
   [/^The innkeeper’s table$/, boxOf('common', 'innkeeper')],
   [/^The singer’s corner$/, boxOf('common', 'singer')],
+  // Laid on the rug in code: its tap box (layout.ts).
+  [/^Abu Sami’s dice$/, [347, 888, 475, 980]],
   [/^Face /, boxOf('ground', 'gateway')],
   [/^Lessons$/, boxOf('ground', 'lessons')],
   [/^Instant Recognition$/, boxOf('ground', 'instant')],
@@ -133,7 +135,7 @@ async function enter(
   state: object | null,
   rows: ContentRow[] = LESSON_ROWS,
 ) {
-  await signedIn(page, [], [], state, rows);
+  await signedIn(page, [], [], state, rows, { dice: {} });
   // The app keeps the content it has read while its version stays: each visit's rows are new.
   const version = new Date(Date.UTC(2026, 10, 1, 0, 0, ++visits)).toISOString();
   await page.route(/content_items\?select=updated_at/, (route) =>

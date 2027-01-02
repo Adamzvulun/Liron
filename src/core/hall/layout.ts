@@ -108,14 +108,18 @@ const BY_HAND: Partial<
       slate: [70, 579, 206, 774],
     },
   },
-  // The dice table’s sign has no drawn thing yet (#1964): its point and its tap area by hand.
+  // The dice table’s tray is laid on the floor in code, as Pairs' cards are (#1964).
   common: {
-    you: [398, 1112],
-    taps: { dice: [320, 850, 470, 925] },
+    you: [398, 1250],
+    taps: { dice: [347, 888, 475, 980] },
     points: {
       dice: [
-        [960, 800],
-        [395, 900],
+        [1030, 768],
+        [411, 934],
+      ],
+      diceTray: [
+        [1022, 702],
+        [412, 945],
       ],
     },
   },

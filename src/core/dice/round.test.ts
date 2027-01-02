@@ -112,8 +112,8 @@ describe('a round of dice (#1964)', () => {
   });
 
   it.each([
-    ['too little gold', /enough gold/],
-    ['too much for today', /further down/],
+    ['too little gold', /another window/],
+    ['too much for today', /another window/],
     ['something new', /couldn’t take that bet/],
   ])('says why “%s” was refused, and reads the table again', async (message, why) => {
     const { api, round } = await atTable(async () => {

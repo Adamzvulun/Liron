@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import dice from '../../../content/core/dice.json' with { type: 'json' };
 import { subjects } from '../../subjects/index.ts';
 import { FRIEND_SPOTS } from '../city/layout.ts';
 import { ROOM } from '../home/layout.ts';
@@ -115,6 +116,18 @@ describe('the Guidebook', () => {
     expect(NUMBERS.shieldPrice).toBeGreaterThan(0);
     expect(fill(whole('market'))).toContain(`from ${NUMBERS.cheapestWare} gold`);
     expect(fill(whole('gold'))).toContain(`${NUMBERS.roofPrice} gems`);
+  });
+
+  it('has a page for the dice table, with the table’s own numbers (#1964)', () => {
+    const table = dice.items[0]?.data as { rounds: number; down: number; stakes: number[] };
+    expect(GUIDEBOOK.chapters.map((c) => c.id)).toContain('dice');
+    const text = fill(whole('dice'));
+    expect(text).toContain(
+      `${table.stakes.slice(0, -1).join(', ')} or ${table.stakes.at(-1)} gold`,
+    );
+    expect(text).toContain(`${table.rounds} rounds a day`);
+    expect(text).toContain(`more than ${table.down} gold`);
+    expect(text).toContain('Never real money.');
   });
 
   it('names each company on the songs page, each in its own part (#974)', () => {

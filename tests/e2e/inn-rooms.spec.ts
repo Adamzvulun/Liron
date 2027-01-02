@@ -53,7 +53,7 @@ async function inRoom(page: Page, room: Room) {
 }
 
 async function hall(page: Page, state: object | null, rows: ContentRow[] = LESSON_ROWS) {
-  await signedIn(page, [], [], state, rows);
+  await signedIn(page, [], [], state, rows, { dice: {} });
   await page.goto('/caravanserai');
   await expect(page.getByRole('tablist', { name: 'Rooms' })).toBeVisible();
 }
@@ -86,7 +86,7 @@ test.describe('the way in', () => {
 
       await tab(page, COMMON).click();
       await inRoom(page, COMMON);
-      await expect(signs(page)).toHaveCount(4);
+      await expect(signs(page)).toHaveCount(5);
       await expect(sign(page, 'Coffee corner')).toContainText('Phrases · At the door');
       await expect(sign(page, 'The storyteller')).toContainText('Read short words');
       await expect(sign(page, 'The innkeeper’s table')).toHaveAccessibleName(
@@ -147,7 +147,7 @@ test.describe('a trial or the finale waits', () => {
     // Eight lamps and the open gate.
     await expect(cutouts(page)).toHaveCount(9);
     await tab(page, COMMON).click();
-    await expect(signs(page)).toHaveCount(4);
+    await expect(signs(page)).toHaveCount(5);
     await expect(sign(page, GATE_TRIAL)).toHaveCount(0);
 
     await go(page).click();

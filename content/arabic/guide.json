@@ -82,6 +82,16 @@
         "text": "Everyday phrases, a few at a time, for greeting people and getting by.",
         "speaker": "The innkeeper"
       }
+    },
+    {
+      "id": "guide-card-dice",
+      "subject": "arabic",
+      "type": "guide-card",
+      "data": {
+        "title": "Abu Sami’s dice",
+        "text": "Bet gold on two dice that he calls, in Arabic or in Morse. Waymark gold only, never real money.",
+        "speaker": "The innkeeper"
+      }
     }
   ]
 }

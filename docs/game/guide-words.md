@@ -53,6 +53,7 @@ Spoken Palestinian Arabic is learned here, the letters first and then the words.
 - **The echo well:** Tell two easy-to-mix-up sounds apart, or try Hear it: whole sentences with no text, once you have passed a chapter.
 - **The storyteller:** Read short words made of the letters you know.
 - **Coffee corner:** Everyday phrases, a few at a time, for greeting people and getting by.
+- **Abu Sami’s dice:** Bet gold on two dice that he calls, in Arabic or in Morse. Waymark gold only, never real money.
 
 ## The Guidebook (§3.5)
 
@@ -136,6 +137,18 @@ Gold buys gear, furniture, chests and streak shields at the Market.
 - **Gems:** Gems are rarer: one every 5th level, one in the daily chest on every 7th day of a streak, some for achievements, and now and then one in a chest.
 - **The jeweled chest:** It costs 5 gems at the Market.
 - **The roof:** For 15 gems you can open the roof of your house, a second room.
+
+### Dice with Abu Sami
+
+Played with Waymark gold only. Never real money.
+
+- **A round:** Choose a bet and a stake of 5, 10 or 20 gold. Abu Sami throws two dice under his cup and calls them, in Arabic or in Morse. Lift the cup to see them.
+- **The bets:** Under 7 and Over 7 pay double. Exactly 7 pays 5 times. What you get includes your stake.
+- **The chances:** On average, 83 of every 100 gold come back, whichever bet you choose. How it works, at the table, shows all 36 ways two dice can fall.
+
+- The table is at the coffee corner in the Caravanserai, where you bet gold on the sum of two dice.
+- The table opens once you reach today’s goal.
+- You can play 10 rounds a day, and a day at the table never costs you more than 60 gold.
 
 ### Your streak
 

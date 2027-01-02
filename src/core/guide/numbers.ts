@@ -5,6 +5,7 @@ import chests from '../../../content/core/chests.json' with { type: 'json' };
 import home from '../../../content/core/home.json' with { type: 'json' };
 import items from '../../../content/core/items.json' with { type: 'json' };
 import { FRIEND_SPOTS, SHORT_FRIEND_SPOTS } from '../city/layout.ts';
+import { BACK, BETS, MOST_DOWN, ROUNDS, STAKES, WAYS } from '../dice/rules.ts';
 import { CHEAPEST_WARE } from '../player/compass.ts';
 import {
   BET_DAYS,
@@ -47,6 +48,14 @@ export const NUMBERS: Readonly<Record<string, number>> = {
   roofPrice: roof?.price ?? NaN,
   friendSpots: FRIEND_SPOTS.length,
   shortFriendSpots: SHORT_FRIEND_SPOTS.length,
+  diceStakeLow: STAKES[0] ?? NaN,
+  diceStakeMid: STAKES[1] ?? NaN,
+  diceStakeHigh: STAKES[2] ?? NaN,
+  diceSevenPays: BETS.find((b) => b.id === 'seven')?.pays ?? NaN,
+  diceBack: BACK,
+  diceWays: WAYS,
+  diceRounds: ROUNDS,
+  diceMostDown: MOST_DOWN,
 };
 
 /** A page's text with its numbers in. Throws on a name that isn't a number here. */

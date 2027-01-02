@@ -18,11 +18,11 @@ const NEVER = /Never real money/;
 const AVERAGE = 'On average, 83 of every 100 gold come back.';
 const FIVE_THREE = ['lingualism-pcav/w3975.mp3', 'lingualism-pcav/w3973.mp3'];
 
-const theWayIn = (page: Page) => page.getByRole('button', { name: /Dice with Abu Sami/ });
+const theWayIn = (page: Page) => page.getByRole('button', { name: /Abu Sami’s dice/ });
 const room = (page: Page) => page.getByRole('tab', { name: /^Common room/ });
 const coffee = (page: Page) => page.getByRole('button', { name: /^Coffee corner/ });
 
-/** The way in. Where the table’s sign stands is still being drawn: point this at it. */
+/** The way in: the table’s sign in the common room (docs/design/dice-table-v0). */
 async function openTable(page: Page) {
   await page.goto('/caravanserai');
   await room(page).click();

@@ -1,9 +1,10 @@
-import { useContext, useEffect, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useState, type ReactNode, type CSSProperties } from 'react';
 import { DiceContext } from '../../../core/dice/api.ts';
 import { MovedOnError } from '../../../core/subject.ts';
 import { Cutout } from '../../../core/hall/Cutout.tsx';
 import { HallFrame, type HallRoom } from '../../../core/hall/HallFrame.tsx';
 import { spotStyle } from '../../../core/hall/layout.ts';
+import diceTray from '../../../assets/dice/floor-1920.avif';
 import type { HallStation } from '../../../core/hall/StationSign.tsx';
 import type { SkillRating, SubjectApi } from '../../../core/subject.ts';
 import { LESSONS, lettersUpTo } from '../letters.ts';
@@ -99,6 +100,24 @@ const Ar = ({ children }: { children: string }) => (
   </bdi>
 );
 
+/** Abu Sami’s cup and tray on the rug, where the dice’s sign hangs (#1964). */
+const DiceTray = () => (
+  <span className="hall-cut">
+    <img
+      className="hall-spot"
+      src={diceTray}
+      alt=""
+      style={
+        {
+          ...spotStyle('common', 'diceTray'),
+          '--cut': 200 / 1920,
+          '--tcut': 140 / 780,
+        } as CSSProperties
+      }
+    />
+  </span>
+);
+
 export function Courtyard({
   api,
   room,
@@ -125,10 +144,15 @@ export function Courtyard({
   // The dice table’s sign stands only where the database knows the dice (#1964).
   const dice = useContext(DiceContext);
   const [hasDice, setHasDice] = useState(() => !!dice?.known);
+  const [beforeGoal, setBeforeGoal] = useState(false);
   useEffect(() => {
     let live = true;
     dice?.open().then(
-      () => live && setHasDice(true),
+      ({ table }) => {
+        if (!live) return;
+        setHasDice(true);
+        setBeforeGoal(table.closed === 'goal');
+      },
       (e: unknown) => console.warn('dice: no table', e),
     );
     return () => {
@@ -308,9 +332,19 @@ export function Courtyard({
             : `Phrases · ${PHRASE_SETS[progress.phraseSet - 1]?.title ?? ''}`,
           'phrases',
         ),
-        ...(hasDice ? [sign('dice', 'Dice with Abu Sami', 'At the coffee corner', 'dice')] : []),
+        ...(hasDice
+          ? [
+              sign(
+                'dice',
+                'Abu Sami’s dice',
+                beforeGoal ? 'Opens at today’s goal' : 'At the coffee corner',
+                'dice',
+              ),
+            ]
+          : []),
         sign('storyteller', 'The storyteller', 'Read short words', 'read'),
       ],
+      laid: hasDice && <DiceTray />,
     },
   ];
 

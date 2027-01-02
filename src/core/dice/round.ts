@@ -27,15 +27,10 @@ export interface DiceState {
   why: string | null;
 }
 
-const REFUSALS: readonly [RegExp, string][] = [
-  [/too little gold/, 'You don’t have enough gold for that stake.'],
-  [
-    /too much for today/,
-    'That stake could put you further down than a day allows. Choose a smaller one.',
-  ],
-  [/no rounds left/, 'Today’s rounds are all played.'],
-  [/table closed/, 'The table opens once you reach today’s goal.'],
-];
+// Each of these can only follow a change made elsewhere: the screen offers no such bet.
+const ELSEWHERE = /too little gold|too much for today|no rounds left|table closed/;
+const ELSEWHERE_SAID =
+  'You also played in another window, so this bet wasn’t taken. The table is up to date now.';
 
 export function createRound(api: DiceApi) {
   let state: DiceState = {
@@ -101,9 +96,12 @@ export function createRound(api: DiceApi) {
       clearTimeout(late);
       if (e instanceof Refused) {
         key = null;
-        const why = REFUSALS.find(([message]) => message.test(e.message))?.[1];
-        if (!why) reportError(e);
-        set({ stage: 'bet', why: why ?? 'Abu Sami couldn’t take that bet. Try again.' });
+        const known = ELSEWHERE.test(e.message);
+        if (!known) reportError(e);
+        set({
+          stage: 'bet',
+          why: known ? ELSEWHERE_SAID : 'Abu Sami couldn’t take that bet. Try again.',
+        });
         await read();
         return;
       }

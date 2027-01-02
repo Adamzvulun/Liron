@@ -9,10 +9,10 @@ const PIPS: Record<number, string> = {
 
 /** One die’s face, small, beside the words that say it. */
 export const Die = ({ face }: { face: number }) => (
-  <svg className="dice__die" viewBox="0 0 40 40" aria-hidden="true">
-    <rect x="1.5" y="1.5" width="37" height="37" rx="7" />
+  <svg className="dice__flat" role="img" aria-label={String(face)} viewBox="0 0 30 30">
+    <rect x="1.5" y="1.5" width="27" height="27" rx="4" />
     {(PIPS[face] ?? '').split(' ').map((at) => (
-      <circle key={at} cx={10 + 10 * Number(at[0])} cy={10 + 10 * Number(at[1])} r="3.5" />
+      <circle key={at} cx={7 + 8 * Number(at[0])} cy={7 + 8 * Number(at[1])} r="2.7" />
     ))}
   </svg>
 );

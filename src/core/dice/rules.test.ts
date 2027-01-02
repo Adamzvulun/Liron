@@ -35,12 +35,14 @@ describe('the dice table’s chances', () => {
       .replace(/\s+/g, ' ');
     for (const b of BETS) expect(text).toContain(`${b.ways} in 36`);
     expect(text).toContain(`${table.rounds} rounds a day`);
-    expect(text).toContain(`more than ${table.down} gold`);
+    expect(text).toContain(`never costs you more than ${table.down} gold`);
     expect(text).toContain(
       `${table.stakes.slice(0, -1).join(', ')} or ${table.stakes.at(-1)} gold`,
     );
     expect(text).toContain('83 of every 100');
-    for (const t of TOTALS) expect(text).toContain(`Total ${t.sum}: ${t.ways} of 36 ways`);
+    const bets = { under: 'under 7', seven: 'exactly 7', over: 'over 7' };
+    for (const t of TOTALS)
+      expect(text).toContain(`${t.sum} , ${bets[t.bet]}: ${t.ways} of 36 ways`);
   });
 
   it('are called in words, with no “and” in the call itself', () => {

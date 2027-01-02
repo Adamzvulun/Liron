@@ -20,7 +20,7 @@ const MILESTONES = Array.from({ length: LESSONS }, (_, i) => `milestone${i + 1}`
 // `gate` and `trial` are where a trial's or the finale's sign hangs, only while one waits.
 const ROOMS = {
   court: ['slate', 'fountain', 'scribe', 'well', 'gate'],
-  common: ['innkeeper', 'singer', 'coffee', 'storyteller', 'trial'],
+  common: ['innkeeper', 'singer', 'coffee', 'storyteller', 'trial', 'dice'],
 } satisfies Partial<Record<PlaceId, string[]>>;
 
 const THINGS = {

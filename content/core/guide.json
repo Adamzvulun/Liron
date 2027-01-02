@@ -255,6 +255,31 @@
             ]
           },
           {
+            "id": "dice",
+            "group": "earn",
+            "title": "Dice with Abu Sami",
+            "lede": "Played with Waymark gold only. Never real money.",
+            "parts": [
+              {
+                "title": "A round",
+                "text": "Choose a bet and a stake of {diceStakeLow}, {diceStakeMid} or {diceStakeHigh} gold. Abu Sami throws two dice under his cup and calls them, in Arabic or in Morse. Lift the cup to see them."
+              },
+              {
+                "title": "The bets",
+                "text": "Under 7 and Over 7 pay double. Exactly 7 pays {diceSevenPays} times. What you get includes your stake."
+              },
+              {
+                "title": "The chances",
+                "text": "On average, {diceBack} of every 100 gold come back, whichever bet you choose. How it works, at the table, shows all {diceWays} ways two dice can fall."
+              }
+            ],
+            "facts": [
+              "The table is at the coffee corner in the Caravanserai, where you bet gold on the sum of two dice.",
+              "The table opens once you reach today’s goal.",
+              "You can play {diceRounds} rounds a day, and a day at the table never costs you more than {diceMostDown} gold."
+            ]
+          },
+          {
             "id": "streak",
             "group": "earn",
             "title": "Your streak",
