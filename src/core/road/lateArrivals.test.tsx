@@ -9,19 +9,25 @@ const page = vi.hoisted(() => ({
   states: [] as unknown[],
   below: null as object | null,
   holdTaps: vi.fn(),
+  guardTap: vi.fn(),
+  saves: undefined as object | undefined,
+  leave: [] as (() => void)[],
 }));
 vi.mock('../player/useDialogFocus.ts', () => ({
   DOUBLE_PRESS_MS: 400,
   guardPage() {},
-  guardTap() {},
+  guardTap: page.guardTap,
   holdTaps: page.holdTaps,
 }));
 vi.mock('react', async (original) => ({
   ...(await original<typeof import('react')>()),
   useState: (first: unknown) => [page.states.length ? page.states.shift() : first, () => {}],
-  useContext: () => ({ view: 'lesson', go() {}, again() {}, before: null }),
+  useContext: () => ({ view: 'lesson', go() {}, again() {}, before: null, saves: page.saves }),
   useEffect: () => {},
-  useLayoutEffect: (run: () => void) => run(),
+  useLayoutEffect: (run: () => unknown) => {
+    const leave = run();
+    if (typeof leave === 'function') page.leave.push(leave as () => void);
+  },
   useMemo: (make: () => unknown) => make(),
   useRef: (current: unknown) => ({ current }),
 }));
@@ -105,4 +111,15 @@ it.each([
 ])('%s, nothing is held back', (_, ms, below) => {
   after(ms, below);
   expect(page.holdTaps).not.toHaveBeenCalled();
+});
+
+// The next round may have a box where this result had none (#1887): a double tap on “Practice
+// again” pressed “Play the word again” under it.
+it('left, a result guards the second of a double tap', () => {
+  page.saves = {};
+  result(false);
+  page.guardTap.mockClear();
+  page.leave.splice(0).forEach((leave) => leave());
+  expect(page.guardTap).toHaveBeenCalled();
+  page.saves = undefined;
 });

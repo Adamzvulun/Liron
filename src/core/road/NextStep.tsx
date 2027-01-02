@@ -22,6 +22,8 @@ import { RoadHereContext, useAfresh, type RoadHere, type RoadReading } from './r
 import { PlayAgainButtons } from './PlayAgainButtons.tsx';
 import { usePlayingAgain } from './replay.ts';
 import { Button } from '../ui/Button.tsx';
+import { NotSaved } from '../ui/NotSaved.tsx';
+import { claimSaves } from '../ui/savesClaim.ts';
 import { ContractPaid } from '../player/ContractPaid.tsx';
 import { leaveResult, paidLine } from '../player/paidContracts.ts';
 import { endOf, isCard, useBelow } from './useBelow.ts';
@@ -40,6 +42,7 @@ export function RoadGuide({
   names,
   visiting = false,
   stale,
+  saves,
   children,
 }: Omit<RoadHere, 'before' | 'again'> & {
   /** What each door is called, for a message sent from behind it (#1555). */
@@ -115,8 +118,9 @@ export function RoadGuide({
       seen,
       text,
       stale,
+      saves,
     }),
-    [view, before, loadState, read, onward, again, seen, text, stale],
+    [view, before, loadState, read, onward, again, seen, text, stale, saves],
   );
   return <RoadHereContext value={here}>{children}</RoadHereContext>;
 }
@@ -227,6 +231,19 @@ export function NextStep({
     if (arrived && performance.now() - shown.current > DOUBLE_PRESS_MS)
       holdTaps(mark.current && endOf(mark.current));
   }, [arrived]);
+  // The one box for a save that waits, after the result’s buttons (NotSaved.tsx, #1887).
+  const saves = playing ? undefined : here?.saves;
+  useLayoutEffect(() => {
+    if (!saves) return;
+    const release = claimSaves();
+    return () => {
+      release();
+      // The next screen may have a box of its own where this result had none, so the button under
+      // the finger differs: the second of a double tap presses nothing there.
+      guardTap();
+    };
+  }, [saves]);
+  const end = useBelow(mark, () => false);
   // A step played again finishes nothing and goes nowhere on the road.
   if (playing) return <PlayAgainButtons />;
   const text = here?.text ?? ((w: string) => w);
@@ -263,6 +280,7 @@ export function NextStep({
           </div>,
           below,
         )}
+      {saves && end && createPortal(<NotSaved api={saves} result />, end)}
       {!paidGoes && <ContractPaid />}
       {/* Last: between two buttons it would take away the gap a `+` rule gives them. */}
       <span ref={mark} className="road-mark" hidden />

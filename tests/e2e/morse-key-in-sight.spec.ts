@@ -793,3 +793,46 @@ test('a letter half keyed on the brass key is there after the message form (#157
   // One letter, and the one asked: not the start of it read as one, and the rest as another.
   await expect(mine).toHaveText(asked);
 });
+
+// A send with no answer has not failed: the desk says so all the same (#1887).
+test('a save with no answer is said on the desk, and moves no key as it comes, fails and gets through', async ({
+  page,
+}) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.clock.install();
+  await signedIn(page, [], [], beginner);
+  await page.goto('/signal-tower?open=sending');
+  await button(page, 'Sit at the key').click();
+  await expect(letter(page)).toBeVisible();
+  let fail: (() => Promise<void>) | undefined;
+  await page.route('**/rest/v1/rpc/save_session_on', (route) => {
+    fail = () => route.fulfill(refused);
+  });
+  await pastDoubleTap(page);
+  await garble(page);
+  await pastDoubleTap(page);
+  await button(page, 'Key another').click();
+  await pastDoubleTap(page);
+  await key(page).click();
+  await expect(done(page)).toBeEnabled();
+  const before = await drillStands(page);
+  const alert = page.getByRole('alert');
+  const seen = (more: Record<string, Locator>) =>
+    settled(page, () => hidden({ ...desk(page), ...more }));
+
+  await page.clock.runFor(17_000);
+  await expect(alert).toContainText('still sending it');
+  expect.soft(await seen({ message: alert }), 'still sending').toEqual([]);
+  expect.soft(await drillStands(page), 'still sending').toEqual(before);
+  await fail?.();
+  await expect(alert).toContainText('tries again');
+  expect
+    .soft(await seen({ message: alert, 'Try again': button(page, 'Try again') }), 'failed')
+    .toEqual([]);
+  expect.soft(await drillStands(page), 'failed').toEqual(before);
+  await page.unroute('**/rest/v1/rpc/save_session_on');
+  await button(page, 'Try again').dispatchEvent('click');
+  await expect(page.getByText('It’s saved now.')).toBeVisible();
+  expect.soft(await drillStands(page), 'saved').toEqual(before);
+});

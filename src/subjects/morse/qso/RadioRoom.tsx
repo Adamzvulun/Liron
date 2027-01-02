@@ -96,7 +96,6 @@ export function RadioRoom({ api, onFar }: { api: SubjectApi; onFar?: () => void 
   const afresh = useAfresh();
   const [progress, setProgress] = useState<MorseProgress | null>(null);
   const [failed, setFailed] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
   const [stage, setStage] = useState<Stage>({ kind: 'room' });
   useRound(stage.kind === 'contact' && stage.at > 0);
   const audio = useDeskAudio();
@@ -124,10 +123,8 @@ export function RadioRoom({ api, onFar }: { api: SubjectApi; onFar?: () => void 
     events: readonly { kind: string }[] = [],
   ) => {
     setProgress(next);
-    reportRadio(api, next, res, seconds, events).then(
-      () => setSaveFailed(false),
-      () => setSaveFailed(true),
-    );
+    // NotSaved says a save that did not go.
+    reportRadio(api, next, res, seconds, events).catch(() => {});
   };
 
   const station = stationOf(progress.radio);
@@ -217,9 +214,18 @@ export function RadioRoom({ api, onFar }: { api: SubjectApi; onFar?: () => void 
     setStage({ kind: 'result', contact: s.contact, wpm: s.wpm, copies, reads, result, cleanFast });
   };
 
+  // On a keying turn the desk has a spot for it; elsewhere it stands after what there is to press.
+  const keying =
+    stage.kind === 'contact' &&
+    !stage.waiting &&
+    contactSteps(stage.contact)[stage.at]?.kind !== 'hear';
+  // Always there: a send with no answer has not failed yet (#1887). One key, so the same one goes
+  // from the end to the desk and is not said again.
+  const saves = <NotSaved key="saves" api={api} after={!keying} />;
+
   return (
     <section className="lesson send qso" aria-label="The Radio Room">
-      {saveFailed && <NotSaved api={api} />}
+      {keying && saves}
       {!roomOpen(progress) ? (
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">On the air</p>
@@ -273,6 +279,7 @@ export function RadioRoom({ api, onFar }: { api: SubjectApi; onFar?: () => void 
           onRename={() => setStage({ kind: 'setup' })}
         />
       )}
+      {!keying && saves}
     </section>
   );
 }

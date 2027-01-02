@@ -221,9 +221,10 @@ export class MovedOnError extends Error {
 
 /**
  * Saves that didn't get through: 'kept' on this device, or 'open' only while this page is;
- * 'saved' once they got through; null when none has waited.
+ * 'sending' and 'sending-open' the same two while the first send has had no answer for a while and
+ * is still out (#1887); 'saved' once they got through; null when none has waited.
  */
-export type SaveStatus = 'kept' | 'open' | 'saved' | 'newest' | null;
+export type SaveStatus = 'kept' | 'open' | 'sending' | 'sending-open' | 'saved' | 'newest' | null;
 
 /**
  * Everything a subject may ask of the platform. `State` is the subject's own saved data

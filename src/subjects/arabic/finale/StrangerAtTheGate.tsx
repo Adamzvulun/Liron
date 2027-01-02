@@ -95,6 +95,7 @@ export function StrangerAtTheGate({
   const afresh = useAfresh();
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
   const [failed, setFailed] = useState(false);
+  const replay = usePlayingAgain() !== null;
   const [saveFailed, setSaveFailed] = useState(false);
   const [stage, setStage] = useState<Stage>({ kind: 'intro' });
   const [noPage, setNoPage] = useState(false);
@@ -202,7 +203,8 @@ export function StrangerAtTheGate({
 
   return (
     <section className="lesson arabic finale" aria-label={FINALE_STORY.title}>
-      {saveFailed && <NotSaved api={api} />}
+      {/* The “passed” card has its box after its buttons. */}
+      {saveFailed && !(stage.kind === 'passed' && !replay) && <NotSaved api={api} />}
       {stage.kind === 'intro' && (
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">The finale · the Long Road In</p>
@@ -303,7 +305,7 @@ export function StrangerAtTheGate({
           </div>
         </div>
       )}
-      {stage.kind === 'passed' && <Finale xp={stage.xp} onTable={onTable} />}
+      {stage.kind === 'passed' && <Finale api={api} xp={stage.xp} onTable={onTable} />}
     </section>
   );
 }
@@ -564,7 +566,7 @@ function Verdicts({ verdict }: { verdict: Verdict }) {
 }
 
 /** The finale screen: worth reaching. */
-function Finale({ xp, onTable }: { xp: number; onTable?: () => void }) {
+function Finale({ api, xp, onTable }: { api: SubjectApi; xp: number; onTable?: () => void }) {
   // Opened by the keeper (#1554): nothing is won, so nothing is claimed.
   const replay = usePlayingAgain() !== null;
   return (
@@ -586,6 +588,7 @@ function Finale({ xp, onTable }: { xp: number; onTable?: () => void }) {
         {onTable && <Button onClick={onTable}>The table is never empty: sit and talk</Button>}
       </div>
       <ContractPaid />
+      {!replay && <NotSaved api={api} result />}
     </div>
   );
 }

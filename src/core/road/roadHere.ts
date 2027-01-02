@@ -2,6 +2,7 @@
 // (docs/game/the-road.md §6): given by the hall around it, read by <NextStep>.
 import { createContext, useCallback, useContext } from 'react';
 import type { ReactNode } from 'react';
+import type { SubjectApi } from '../subject.ts';
 import type { RoadAnswer, RoadStep } from './road.ts';
 
 export interface RoadReading {
@@ -27,6 +28,8 @@ export interface RoadHere {
    * the same door doesn't announce them again.
    */
   seen?(ids: ReadonlySet<string>): void;
+  /** The hall's saves, for a result to say which of them still wait (#1887). */
+  saves?: Pick<SubjectApi, 'watchSaves' | 'saveNow'>;
   /** Whether the screen holds older progress than the database (#1698). */
   stale?: () => boolean;
   /** Shows a beat; a subject with its own script marks it up here. */

@@ -161,6 +161,7 @@ function Tower({ api }: { api: SubjectApi }) {
           names={DOOR_NAMES satisfies Record<Exclude<HallDoor, 'journey'>, string>}
           visiting={over}
           stale={api.behind}
+          saves={api}
           loadState={loadState}
           read={readRoad}
           go={go}

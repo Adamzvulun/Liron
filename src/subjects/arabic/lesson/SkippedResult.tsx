@@ -1,5 +1,7 @@
 // The result of a trial faced from Your journey by a placed player (#1550): no gate opens and no
 // chapter begins, for they are past both.
+import type { SubjectApi } from '../../../core/subject.ts';
+import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 import type { ReactNode } from 'react';
 import { Button } from '../../../core/ui/Button.tsx';
 import { skippedTrials, type ArabicProgress } from '../progress.ts';
@@ -33,6 +35,7 @@ export function SkippedResult({
   chest,
   onAgain,
   onLeave,
+  saves,
   children,
 }: {
   name: string;
@@ -44,6 +47,8 @@ export function SkippedResult({
   chest: ReactNode;
   onAgain: () => void;
   onLeave: () => void;
+  /** For the box after the buttons while its save waits. */
+  saves?: Pick<SubjectApi, 'watchSaves' | 'saveNow'>;
   children?: ReactNode;
 }) {
   return (
@@ -73,6 +78,7 @@ export function SkippedResult({
         </>
       )}
       <ContractPaid />
+      {saves && <NotSaved api={saves} result />}
     </div>
   );
 }

@@ -22,6 +22,8 @@ vi.mock('react', async (real) => {
     },
     useRef: (current: unknown) => kept.slots[slot({ current })],
     useCallback: (f: unknown) => f,
+    // No result is up to claim the box.
+    useSyncExternalStore: (_: unknown, now: () => unknown) => now(),
     useEffect: (f: () => void) => void kept.effects.push(f),
     useLayoutEffect: (f: () => void) => void kept.effects.push(f),
   };

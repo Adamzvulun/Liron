@@ -30,7 +30,6 @@ export function CoachPhrases({
   const [index, setIndex] = useState(0);
   const [open, setOpen] = useState(false);
   const [grades, setGrades] = useState<{ itemId: string; grade: ReviewGrade }[]>([]);
-  const [saveFailed, setSaveFailed] = useState(false);
   const tip = tips[index];
   useRound(index > 0 && !!tip); // the grades are saved only after the last tip
 
@@ -41,17 +40,14 @@ export function CoachPhrases({
     setOpen(false);
     setIndex(index + 1);
     if (index + 1 >= tips.length)
-      api.saveSession({ reviews: all }).then(
-        () => setSaveFailed(false),
-        () => setSaveFailed(true),
-      );
+      // The box below says what didn’t get through.
+      api.saveSession({ reviews: all }).catch((error: unknown) => console.error(error));
   };
 
   if (!tip)
     return (
       <div className="lesson__card wood-board lesson__start">
         <p className="lesson__kicker">The Coach’s phrases · done</p>
-        {saveFailed && <NotSaved api={api} />}
         <p>
           {grades.filter((g) => g.grade === 'good').length} of {grades.length} said the Palestinian
           way. They’ll come back when it’s time.
@@ -60,6 +56,7 @@ export function CoachPhrases({
           <Button onClick={onDone}>Back to the table</Button>
         </div>
         <ContractPaid />
+        <NotSaved api={api} result />
       </div>
     );
 

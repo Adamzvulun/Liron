@@ -9,6 +9,9 @@ import {
   type SaveSessionArgs,
   type SubjectCall,
 } from './fake-supabase.ts';
+import { onlyStrip } from './strip.ts';
+import { lateServer } from './late-server.ts';
+import { ADAM } from './two-accounts.ts';
 
 // A player placed further on in the Signal Tower (#1548): the letters they knew count as known,
 // the trials they skipped wait in Your journey, and there is a way back to lesson 1. Each test
@@ -182,6 +185,33 @@ test('the skipped trials, passed from the journey in order: each pays, the lesso
   await page.goBack();
   await expect(rooms(page)).toBeVisible();
   await expect(journey(page)).toHaveCount(0);
+});
+
+test('a passed skipped trial whose save gets no answer says so under its button, once (#1887)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const server = lateServer();
+  server.setState(ADAM, 'morse', PLACED);
+  await readyToRun(page);
+  await signedIn(page, [], [], PLACED);
+  await server.use(page);
+  await page.goto('/signal-tower?open=skipped');
+  await expect(trialHeading(page, 'The Gatekeeper')).toBeVisible();
+  server.hangSaves = true;
+  await copy(page, 'Face the trial', true);
+
+  const back = button(page, 'Back to your journey');
+  const before = await back.boundingBox();
+  await page.clock.runFor(17_000);
+  const alarm = page.getByRole('alert').filter({ hasText: /Not saved yet/ });
+  await expect(alarm).toHaveText(/It’s kept on this device/);
+  await expect(page.getByText(/Not saved yet/)).toHaveCount(1);
+  expect(await back.boundingBox(), 'the button stayed put').toEqual(before);
+  expect((await alarm.boundingBox())?.y, 'under the button').toBeGreaterThan(before?.y ?? 0);
+
+  server.answer();
+  await expect(page.getByRole('status').filter({ hasText: 'It’s saved now.' })).toBeVisible();
 });
 
 /** A round the keyboard player started: the focus is on its heading, and Space skips one. */
@@ -367,4 +397,25 @@ test('back to the beginning: asked once more; refused it moves nothing, then les
   await expect(button(page, /Lessons.*Hear K and M/)).toBeVisible();
   await openRank(page);
   await expect(button(page, BEGINNING)).toHaveCount(0);
+});
+
+test('sideways, a skipped trial’s failed save hides no button (#1887)', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 844, height: 390 });
+  const server = lateServer();
+  server.setState(ADAM, 'morse', PLACED);
+  await readyToRun(page);
+  await signedIn(page, [], [], PLACED);
+  await server.use(page);
+  await page.goto('/signal-tower?open=skipped');
+  await expect(trialHeading(page, 'The Gatekeeper')).toBeVisible();
+  server.refuseSaves = true;
+  await copy(page, 'Face the trial', true);
+  await expect(page.getByRole('alert')).toContainText('Not saved yet');
+  await onlyStrip(page);
+  // The keyboard brings all of it into view (WCAG 2.4.11).
+  await button(page, 'Back to your journey').focus();
+  await page.keyboard.press('Tab');
+  await expect(button(page, 'Save now')).toBeFocused();
+  await expect(page.locator('.not-saved--late:not(p)')).toBeInViewport({ ratio: 1 });
 });

@@ -196,14 +196,16 @@ export function SendDrill({
 
   return (
     <section className="lesson send" aria-label="Sending practice">
-      {saveFailed &&
-        (replay ? (
+      {/* Always there, outside a replay: a send with no answer has not failed yet (#1887). */}
+      {replay ? (
+        saveFailed && (
           <p className="lesson__warning" role="alert">
             {REPLAY_NOT_SAVED}
           </p>
-        ) : (
-          <NotSaved api={api} />
-        ))}
+        )
+      ) : (
+        <NotSaved api={api} />
+      )}
       {stage.kind === 'intro' && (
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">The telegraph table · straight key</p>

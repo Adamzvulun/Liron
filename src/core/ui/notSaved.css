@@ -7,7 +7,8 @@
   gap: var(--space-2) var(--space-3);
 }
 
-.not-saved > p {
+/* Two classes, so that a card’s own space under a paragraph doesn’t leave a strip in the box. */
+.lesson__warning.not-saved > p[role='alert'] {
   flex: 1 1 16rem;
   margin: 0;
 }
@@ -16,4 +17,24 @@
 p.not-saved.not-saved--done {
   border-color: transparent;
   color: var(--cream-soft);
+}
+
+/* After everything there is to press (a result, and a room’s turn or card), so it moves none of
+   it. Until the page is scrolled to its place it waits at the bottom edge with only its top 36px
+   showing, at every text size: a button is 46px or more, so it hides none whole (#1887). */
+.not-saved.not-saved--late {
+  --strip: 36px;
+  position: sticky;
+  bottom: calc(var(--strip) - var(--tall, var(--strip)));
+  margin-bottom: 0;
+  z-index: 1;
+  align-self: stretch;
+  grid-column: 1 / -1;
+  margin-top: var(--space-3);
+  background: var(--board);
+}
+
+/* The keyboard's focus scrolls clear of it (WCAG 2.4.11). */
+html:has(.not-saved--late) {
+  scroll-padding-bottom: 36px;
 }

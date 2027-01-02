@@ -178,6 +178,7 @@ function Court({ api }: { api: SubjectApi }) {
           names={DOOR_NAMES satisfies Record<Exclude<CourtyardDoor, 'journey'>, string>}
           visiting={over}
           stale={api.behind}
+          saves={api}
           loadState={loadState}
           read={readRoad}
           go={go}

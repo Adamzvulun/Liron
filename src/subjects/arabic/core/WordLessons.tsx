@@ -328,6 +328,8 @@ export function WordLessons({
   return (
     <section className="lesson arabic" aria-label="The innkeeper’s table">
       {saveFailed &&
+        // A skipped trial’s result has its box after its buttons.
+        !(stage.kind === 'result' && !replay && stage.trial && onLeave) &&
         (replay ? (
           <p className="lesson__warning" role="alert">
             {REPLAY_NOT_SAVED}
@@ -605,6 +607,7 @@ export function WordLessons({
           chest={<ChestWaits progress={progress} trial={stage.trial.number} />}
           onAgain={() => stage.trial && faceTrial(stage.trial, Date.now())}
           onLeave={onLeave}
+          saves={api}
         />
       )}
       {stage.kind === 'result' && !replay && stage.trial && !onLeave && (

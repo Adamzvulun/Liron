@@ -127,16 +127,20 @@ export function FarStation({ api, onRoom }: { api: SubjectApi; onRoom?: () => vo
     );
   };
 
+  // On a keying turn the desk has a spot for it; elsewhere it stands after what there is to press.
+  const keying = stage.kind === 'qso' && qsoSteps(stage.qso)[stage.at]?.kind === 'key';
+  // Always there, outside a replay: a send with no answer has not failed yet (#1887). One key, so
+  // the same one goes from the end to the desk and is not said again.
+  const saves = !replay && <NotSaved key="saves" api={api} after={!keying} />;
+
   return (
     <section className="lesson send qso" aria-label="The Radio Room">
-      {saveFailed &&
-        (replay ? (
-          <p className="lesson__warning" role="alert">
-            {REPLAY_NOT_SAVED}
-          </p>
-        ) : (
-          <NotSaved api={api} />
-        ))}
+      {replay && saveFailed && (
+        <p className="lesson__warning" role="alert">
+          {REPLAY_NOT_SAVED}
+        </p>
+      )}
+      {keying && saves}
       {stage.kind === 'intro' && (
         <Intro ready={farOpen(progress)} passed={farPassed(progress)} onBegin={begin} />
       )}
@@ -158,6 +162,7 @@ export function FarStation({ api, onRoom }: { api: SubjectApi; onRoom?: () => vo
           onLeave={onRoom ?? (() => setStage({ kind: 'intro' }))}
         />
       )}
+      {!keying && saves}
     </section>
   );
 }
