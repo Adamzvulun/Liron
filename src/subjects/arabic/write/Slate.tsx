@@ -6,6 +6,7 @@ import { lettersUpTo, LESSONS, LETTERS, type Letter } from '../letters.ts';
 import { metIds, parseProgress, type ArabicProgress } from '../progress.ts';
 import { seeded } from '../lesson/questions.ts';
 import { isSecondTap } from '../doubleTap.ts';
+import { guardPage } from '../../../core/player/useDialogFocus.ts';
 import { extend, gridFrom, judgeInk, missText, type Ink, type Verdict } from './trace.ts';
 import { drawGlyph, FONT, GRID, glyphGrid, PAD, prepareShapes, rivalsOf } from './glyph.ts';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
@@ -442,6 +443,8 @@ export function Pad({
           <Button
             disabled={!inked}
             onClick={() => {
+              // An Enter or Space still held, or doubled, presses nothing on the verdict (#1945).
+              guardPage();
               const g = ink().getContext('2d');
               const read = g?.getImageData(0, 0, PAD, PAD).data;
               if (read) onCheck({ ...gridFrom(read, PAD, PAD, GRID), strokes: strokes.current });
