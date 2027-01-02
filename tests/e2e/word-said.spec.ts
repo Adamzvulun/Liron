@@ -27,6 +27,17 @@ const GUEST = {
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const choices = (page: Page) => page.getByRole('group', { name: 'Choices' }).getByRole('button');
 
+/** The next save of the choice about recordings waits until released. */
+async function heldSave(page: Page) {
+  let release = () => {};
+  const wait = new Promise<void>((done) => (release = done));
+  await page.route('**/rest/v1/profiles?*', async (route) => {
+    if (route.request().method() === 'PATCH') await wait;
+    await route.fallback();
+  });
+  return () => release();
+}
+
 /** Enter on a button, once it takes a press and a player’s pause has passed. */
 async function enter(target: Locator) {
   await expect(target).toBeEnabled();
@@ -161,4 +172,31 @@ test('a word said in a lesson: nothing is sent before a yes or after a no, a yes
       false,
     ),
   );
+
+  // Asked anew, and gone on while the yes is being saved: the next word waits for it (#1794).
+  choice.send_recordings = null;
+  const save = await heldSave(page);
+  await page.goto('/caravanserai?open=words&run=short');
+  await voice(page);
+  await button(page, 'Start a session').click();
+  const sayOne = async () => {
+    await choices(page).first().click();
+    await button(page, 'Say it yourself').click();
+    await record(page);
+  };
+  await sayOne();
+  await expect(yes).toBeEnabled();
+  await pastDoubleTap(page);
+  await yes.click();
+  await pastDoubleTap(page);
+  await next.click();
+  const before = sent;
+  await sayOne();
+  await expect(page.getByText('One moment…')).toBeVisible();
+  await expect(question).toHaveCount(0);
+  expect(sent).toBe(before);
+  save();
+  await expect(marks(page)).toBeVisible();
+  await expect(question).toHaveCount(0);
+  expect(sent).toBe(before + 1);
 });
