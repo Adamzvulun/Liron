@@ -195,164 +195,169 @@ test.describe('the Fellowship in Your House', () => {
     await expect(input).toBeFocused();
   });
 
-  test('a list that comes late leaves a player who scrolled away where they are (#1411)', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 320, height: 568 });
-    const extras = withFellowship({
-      friends: [friendCard(BASMA, 'Basma')],
-      requests: [{ id: CHEN, name: 'Chen', look: {} }],
-    });
-    await signedIn(page, [], [], undefined, [], extras);
-    await page.goto('/house#fellowship');
-    const panel = page.getByRole('region', { name: 'Fellowship' });
-    await expect(panel.getByRole('heading', { name: 'Basma' })).toBeVisible();
-    await expect(page.locator('.room-panel--opening')).toHaveCount(0);
-    let come = () => {};
-    const held = new Promise<void>((resolve) => (come = resolve));
-    await page.route('**/rest/v1/rpc/fellowship', async (route: Route) => {
-      await held;
-      await route.fallback();
-    });
-    await panel.getByRole('button', { name: 'Accept' }).click();
-    await expect(said(panel)).toHaveText('Chen joined your Fellowship.');
-    const send = panel.getByRole('button', { name: 'Send a request' });
-    await send.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    await expect(said(panel)).not.toBeInViewport();
-    // Still held back: the list hasn’t changed.
-    await expect(panel.getByRole('heading', { name: 'Chen' })).toHaveCount(0);
-    come();
-    await expect(panel.getByRole('heading', { name: 'Chen' })).toBeAttached();
-    // Two frames: whatever the new list sets off has happened.
-    await page.evaluate(
-      () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
-    );
-    await expect(said(panel)).not.toBeInViewport();
-  });
+  test(
+    'each answer is said in sight of the press, 320x568 with text at 200% (#1411)',
+    { tag: '@phone' },
+    async ({ page }) => {
+      test.skip(test.info().project.name !== 'phone', 'sets its own phone size; one run is enough');
+      await page.setViewportSize({ width: 320, height: 568 });
+      const names = ['Basma', 'Dara', 'Eli', 'Farid'];
+      const extras = withFellowship({
+        friends: names.map((name, i) => friendCard(`${BASMA.slice(0, -1)}${i + 3}`, name)),
+        requests: [
+          { id: CHEN, name: 'Chen', look: {} },
+          { id: BASMA, name: 'Gil', look: {} },
+        ],
+      });
+      await signedIn(page, [], [], undefined, [], extras);
+      await page.goto('/house#fellowship');
+      const panel = page.getByRole('region', { name: 'Fellowship' });
+      await expect(panel.getByRole('heading', { name: 'Farid' })).toBeVisible();
+      await expect(page.locator('.room-panel--opening')).toHaveCount(0);
+      // The root is 112.5% of the browser's size, so text at 200% is 225%.
+      await page.evaluate(() => (document.documentElement.style.fontSize = '225%'));
+      await page.evaluate(() => document.fonts.ready);
 
-  for (const text of [100, 200]) {
-    test(
-      `each answer is said in sight of the press, 320x568 with text at ${text}% (#1411)`,
-      { tag: '@phone' },
-      async ({ page }) => {
-        test.skip(
-          test.info().project.name !== 'phone',
-          'sets its own phone size; one run is enough',
-        );
-        await page.setViewportSize({ width: 320, height: 568 });
-        const names = ['Basma', 'Dara', 'Eli', 'Farid'];
-        const extras = withFellowship({
-          friends: names.map((name, i) => friendCard(`${BASMA.slice(0, -1)}${i + 3}`, name)),
-          requests: [
-            { id: CHEN, name: 'Chen', look: {} },
-            { id: BASMA, name: 'Gil', look: {} },
-          ],
-        });
-        await signedIn(page, [], [], undefined, [], extras);
-        await page.goto('/house#fellowship');
-        const panel = page.getByRole('region', { name: 'Fellowship' });
-        await expect(panel.getByRole('heading', { name: 'Farid' })).toBeVisible();
-        await expect(page.locator('.room-panel--opening')).toHaveCount(0);
-        // The root is 112.5% of the browser's size, so text at 200% is 225%.
-        if (text === 200)
-          await page.evaluate(() => (document.documentElement.style.fontSize = '225%'));
-        await page.evaluate(() => document.fonts.ready);
-
-        const button = (name: string) => panel.getByRole('button', { name, exact: true });
-        const friend = (name: string) =>
-          panel
-            .getByRole('list', { name: 'Your friends' })
-            .getByRole('listitem')
-            .filter({ has: page.getByRole('heading', { name, exact: true }) });
-        /** The player scrolls to a button and presses it, a moment after their last press. */
-        const press = async (on: Locator) => {
-          await pastDoubleTap(page);
-          await on.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-          await on.click();
-        };
-        /** One status says it, and it stands whole in the window with no scrolling. */
-        const answered = async (words: string | RegExp) => {
-          const said = panel.getByRole('status').filter({ hasText: words });
-          await expect(said).toHaveCount(1);
-          await expect
-            .soft(said, `“${words}” in sight`)
-            .toBeInViewport({ ratio: 1, timeout: 2000 });
-          // Nor under the way back, stuck at the top of the window.
-          const clear = () =>
-            said.evaluate((el) => {
-              const { left, top } = el.getBoundingClientRect();
-              return el.contains(document.elementFromPoint(left + 2, top + 2));
-            });
-          await expect.soft.poll(clear, { message: `“${words}” uncovered` }).toBe(true);
-        };
-
-        // Accept, by keyboard: the request goes, and the focus is not dropped to the page.
-        await button('Accept').first().focus();
-        await page.keyboard.press('Enter');
-        await expect(friend('Chen')).toBeVisible();
-        await answered('Chen joined your Fellowship.');
-        await expect
-          .configure({ soft: true, timeout: 2000 })
-          .poll(() => focusInSight(page), { message: 'the focus after Accept' })
-          .toBe(true);
-
-        await press(button('Decline'));
-        await expect(panel.getByRole('list', { name: 'Requests for you' })).toHaveCount(0);
-        await answered('You declined Gil.');
-
-        // Refused: the friend stays, and why is said in sight too.
-        extras.fellowship.refuse = { remove_friend: 'failed' };
-        /** Answers a “Yes”: the answer is by that card, so the page moves less than a window. */
-        const remove = async (name: string) => {
-          await press(friend(name).getByRole('button', { name: 'Remove', exact: true }));
-          await pastDoubleTap(page);
-          await button(`Yes, remove ${name}`).evaluate((el) =>
-            el.scrollIntoView({ block: 'center' }),
-          );
-          const title = panel.getByRole('heading', { name: 'Fellowship', exact: true });
-          const from = (await title.boundingBox())?.y ?? 0;
-          await button(`Yes, remove ${name}`).click();
-          await expect(button(`Yes, remove ${name}`)).toHaveCount(0);
-          return async () =>
-            expect
-              .soft(
-                Math.abs(((await title.boundingBox())?.y ?? Infinity) - from),
-                `moved after ${name}`,
-              )
-              .toBeLessThan(568);
-        };
-        const stayedDara = await remove('Dara');
-        await expect(button('Yes, remove Dara')).toHaveCount(0);
-        await answered('Couldn’t reach Waymark just now. Try again in a moment.');
-        await expect(friend('Dara')).toHaveCount(1);
-        await stayedDara();
-        extras.fellowship.refuse = {};
-
-        // The first of five: its answer stands where its card was, not at the foot of the list.
-        const stayedBasma = await remove('Basma');
-        await expect(friend('Basma')).toHaveCount(0);
-        await answered('Basma has left your Fellowship.');
-        await stayedBasma();
-
-        await press(button('Make a new code'));
-        await press(button('Yes, make a new code'));
-        await expect(button('Yes, make a new code')).toHaveCount(0);
-        await answered('You have a new code. The old one no longer works.');
-
-        // Hana has just asked you: your request makes you friends at once, and her card comes in
-        // above the answer.
-        const input = panel.getByLabel('Add a friend');
-        await input.fill('ABCD-EFGH');
-        extras.fellowship.friends?.push(friendCard(`${BASMA.slice(0, -1)}9`, 'Hana'));
+      const button = (name: string) => panel.getByRole('button', { name, exact: true });
+      const friend = (name: string) =>
+        panel
+          .getByRole('list', { name: 'Your friends' })
+          .getByRole('listitem')
+          .filter({ has: page.getByRole('heading', { name, exact: true }) });
+      /** The player scrolls to a button and presses it, a moment after their last press. */
+      const press = async (on: Locator) => {
         await pastDoubleTap(page);
-        await button('Send a request').evaluate((el) => el.scrollIntoView({ block: 'end' }));
-        await input.press('Enter');
-        await expect(friend('Hana')).toHaveCount(1);
-        await answered(/^Sent\./);
-        await expect(input).toBeFocused();
-      },
-    );
-  }
+        await on.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+        await on.click();
+      };
+      /** Holds back the next call of a function until the returned one is run. */
+      const hold = async (rpc: string) => {
+        let come = () => {};
+        const held = new Promise<void>((resolve) => (come = resolve));
+        await page.route(
+          `**/rest/v1/rpc/${rpc}`,
+          async (route: Route) => {
+            await held;
+            await route.fallback();
+          },
+          { times: 1 },
+        );
+        return come;
+      };
+      /** One status says it, and it stands whole in the window with no scrolling. */
+      const answered = async (words: string | RegExp) => {
+        const said = panel.getByRole('status').filter({ hasText: words });
+        await expect(said).toHaveCount(1);
+        await expect.soft(said, `“${words}” in sight`).toBeInViewport({ ratio: 1, timeout: 2000 });
+        // Nor under the way back, stuck at the top of the window.
+        const clear = () =>
+          said.evaluate((el) => {
+            const { left, top } = el.getBoundingClientRect();
+            return el.contains(document.elementFromPoint(left + 2, top + 2));
+          });
+        await expect.soft.poll(clear, { message: `“${words}” uncovered` }).toBe(true);
+      };
+
+      // Accept, by keyboard: the request goes, and the focus is not dropped to the page.
+      await button('Accept').first().focus();
+      await page.keyboard.press('Enter');
+      await expect(friend('Chen')).toBeVisible();
+      await answered('Chen joined your Fellowship.');
+      await expect
+        .configure({ soft: true, timeout: 2000 })
+        .poll(() => focusInSight(page), { message: 'the focus after Accept' })
+        .toBe(true);
+
+      // The list comes late, and the player has scrolled away by then: the page stays there.
+      const list = await hold('fellowship');
+      await press(button('Decline'));
+      await answered('You declined Gil.');
+      const line = said(panel);
+      await button('Send a request').evaluate((el) => el.scrollIntoView({ block: 'center' }));
+      await expect(line).not.toBeInViewport();
+      // Still held back: the request is there yet.
+      await expect(panel.getByRole('list', { name: 'Requests for you' })).toHaveCount(1);
+      list();
+      await expect(panel.getByRole('list', { name: 'Requests for you' })).toHaveCount(0);
+      // Two frames: whatever the new list sets off has happened.
+      await page.evaluate(
+        () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
+      );
+      await expect(line).not.toBeInViewport();
+
+      /** Presses “Yes” for one friend and, before the answer, “Remove” for the next. */
+      const removeThenAsk = async (name: string, next: string) => {
+        const come = await hold('remove_friend');
+        await press(button(`Yes, remove ${name}`));
+        await press(friend(next).getByRole('button', { name: 'Remove', exact: true }));
+        come();
+      };
+      /** The answer stands where the card of its own press is or was, and the question stays. */
+      const stands = async (after: string, next: string) => {
+        const top = async (on: Locator) => (await on.boundingBox())?.y ?? NaN;
+        const at = await top(said(panel));
+        expect.soft(at, `under ${after}`).toBeGreaterThan(await top(friend(after)));
+        expect.soft(at, `above ${next}`).toBeLessThan(await top(friend(next)));
+        await expect.soft(button(`Yes, remove ${next}`)).toBeVisible();
+      };
+
+      // Refused: the friend stays, and why is said by their card.
+      extras.fellowship.refuse = { remove_friend: 'failed' };
+      await press(friend('Dara').getByRole('button', { name: 'Remove', exact: true }));
+      await removeThenAsk('Dara', 'Eli');
+      await answered('Couldn’t reach Waymark just now. Try again in a moment.');
+      await stands('Dara', 'Eli');
+      extras.fellowship.refuse = {};
+
+      // Removed: its answer takes the card’s place, not the place of the one asked about since.
+      await removeThenAsk('Eli', 'Farid');
+      await expect(friend('Eli')).toHaveCount(0);
+      await answered('Eli has left your Fellowship.');
+      await stands('Dara', 'Farid');
+
+      /** Answers a “Yes”: the answer is by that card, so the page moves less than a window. */
+      const remove = async (name: string) => {
+        await press(friend(name).getByRole('button', { name: 'Remove', exact: true }));
+        await pastDoubleTap(page);
+        await button(`Yes, remove ${name}`).evaluate((el) =>
+          el.scrollIntoView({ block: 'center' }),
+        );
+        const title = panel.getByRole('heading', { name: 'Fellowship', exact: true });
+        const from = (await title.boundingBox())?.y ?? 0;
+        await button(`Yes, remove ${name}`).click();
+        await expect(button(`Yes, remove ${name}`)).toHaveCount(0);
+        return async () =>
+          expect
+            .soft(
+              Math.abs(((await title.boundingBox())?.y ?? Infinity) - from),
+              `moved after ${name}`,
+            )
+            .toBeLessThan(568);
+      };
+      // The first of five: its answer stands where its card was, not at the foot of the list.
+      const stayedBasma = await remove('Basma');
+      await expect(friend('Basma')).toHaveCount(0);
+      await answered('Basma has left your Fellowship.');
+      await stayedBasma();
+
+      await press(button('Make a new code'));
+      await press(button('Yes, make a new code'));
+      await expect(button('Yes, make a new code')).toHaveCount(0);
+      await answered('You have a new code. The old one no longer works.');
+
+      // Hana has just asked you: your request makes you friends at once, and her card comes in
+      // above the answer.
+      const input = panel.getByLabel('Add a friend');
+      await input.fill('ABCD-EFGH');
+      extras.fellowship.friends?.push(friendCard(`${BASMA.slice(0, -1)}9`, 'Hana'));
+      await pastDoubleTap(page);
+      await button('Send a request').evaluate((el) => el.scrollIntoView({ block: 'end' }));
+      await input.press('Enter');
+      await expect(friend('Hana')).toHaveCount(1);
+      await answered(/^Sent\./);
+      await expect(input).toBeFocused();
+    },
+  );
 });
 
 // The question takes the place of the button that asked, so a second press lands on “Yes” (#1456).

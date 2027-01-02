@@ -54,6 +54,8 @@ const inSight = (el: Element | null) => {
 
 /** Where an answer is said: by what was pressed. */
 type Place = 'requests' | 'friends' | 'code' | 'add';
+/** The card a removal’s “Yes” was pressed on, and where it stood among the friends. */
+type Pressed = { id: string; index: number };
 
 /**
  * Your House's Fellowship (task 3.1, #326; docs/game/fellowship.md): your friend code, requests
@@ -120,7 +122,7 @@ export function Fellowship({
   // Only the newest answer shows, by what was pressed, and is brought into sight if it isn’t
   // already: when it comes, and again once the list is read, which can push it down, unless the
   // player has scrolled away from it meanwhile (#1411).
-  const [said, setSaid] = useState<{ at: Place; words: string }>();
+  const [said, setSaid] = useState<{ at: Place; words: string; by?: Pressed }>();
   const [answered, setAnswered] = useState(0);
   const line = useRef<HTMLParagraphElement>(null);
   // Braces: Chromium’s scrollIntoView returns a promise, which is no cleanup.
@@ -135,11 +137,11 @@ export function Fellowship({
   );
 
   /** Runs an action, then reads the list again. */
-  const act = async (at: Place, what: () => Promise<unknown>, done: string) => {
+  const act = async (at: Place, what: () => Promise<unknown>, done: string, by?: Pressed) => {
     if (running.current) return false;
     running.current = true;
     const answer = (words: string) => {
-      setSaid({ at, words });
+      setSaid({ at, words, by });
       setAnswered((n) => n + 1);
     };
     try {
@@ -211,10 +213,9 @@ export function Fellowship({
             <Friends
               friends={state.cards.filter((c) => !c.me)}
               said={place('friends')}
-              // The status moves to the card that asks, without its old words.
-              onAsking={() => setSaid((s) => (s?.at === 'friends' ? undefined : s))}
-              onRemove={(f) =>
-                act('friends', () => source.remove(f.id), `${f.name} has left your Fellowship.`)
+              by={said?.by}
+              onRemove={(f, by) =>
+                act('friends', () => source.remove(f.id), `${f.name} has left your Fellowship.`, by)
               }
             />
             {!named && (
@@ -286,20 +287,20 @@ function Requests({
 function Friends({
   friends,
   said,
-  onAsking,
+  by,
   onRemove,
 }: {
   friends: FriendCard[];
   said: ReactNode;
-  onAsking: () => void;
-  onRemove: (f: FriendCard) => Promise<boolean>;
+  /** The removal being answered, if that is the newest answer. */
+  by?: Pressed;
+  onRemove: (f: FriendCard, by: Pressed) => Promise<boolean>;
 }) {
   const [removing, setRemoving] = useState<string | null>(null);
-  // The answer stands after the card that asked, and in its place once the card is gone.
-  const [spot, setSpot] = useState<{ id: string; index: number }>();
-  const asked = friends.findIndex((f) => f.id === spot?.id);
-  // The card the status stands before; with no “Remove” asked yet, the foot of the list.
-  const at = !spot ? friends.length : asked < 0 ? spot.index : asked + 1;
+  const asked = friends.findIndex((f) => f.id === by?.id);
+  // The card the status stands before: after the card answered, in its place once that is gone,
+  // else the foot of the list.
+  const at = !by ? friends.length : asked < 0 ? by.index : asked + 1;
   const cards = friends.map((f, i) => (
     <li key={f.id} className="fellowship__friend" style={{ order: 2 * i }}>
       <Avatar look={f.look} view="portrait" className="fellowship__face" width={72} height={72} />
@@ -337,7 +338,15 @@ function Friends({
         </ButtonLink>
         {removing === f.id ? (
           <>
-            <Button kind="danger" onClick={() => void onRemove(f).then(() => setRemoving(null))}>
+            <Button
+              kind="danger"
+              onClick={() =>
+                // Only this card’s question closes: another may have been asked meanwhile.
+                void onRemove(f, { id: f.id, index: i }).then(() =>
+                  setRemoving((r) => (r === f.id ? null : r)),
+                )
+              }
+            >
               Yes, remove {f.name}
             </Button>
             <Button kind="quiet" onClick={() => setRemoving(null)}>
@@ -345,14 +354,7 @@ function Friends({
             </Button>
           </>
         ) : (
-          <Button
-            kind="quiet"
-            onClick={() => {
-              setRemoving(f.id);
-              setSpot({ id: f.id, index: friends.indexOf(f) });
-              onAsking();
-            }}
-          >
+          <Button kind="quiet" onClick={() => setRemoving(f.id)}>
             Remove
           </Button>
         )}
