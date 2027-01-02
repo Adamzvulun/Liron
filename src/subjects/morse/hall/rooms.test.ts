@@ -34,6 +34,7 @@ describe('the picture behind each station (#1043)', () => {
       koch: 'desk',
       entrance: 'desk',
       recognition: 'desk',
+      pairs: 'desk',
       skipped: 'ground',
       trial: 'ground',
       sending: 'desk',

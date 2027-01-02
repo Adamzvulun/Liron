@@ -145,6 +145,7 @@ export const SCREENS = [
   '/signal-tower?open=far',
   '/signal-tower?open=wire',
   '/signal-tower?open=beacon',
+  '/signal-tower?open=pairs',
   '/signal-tower?open=journey',
   '/caravanserai?open=journey',
   '/signal-tower?open=trial',
@@ -398,6 +399,32 @@ const morse = (
   ...steps: (string | RegExp)[]
 ) => at(`/signal-tower?open=${open}&run=short`, ready, { state }, ...steps);
 
+/** A game of Pairs played out: the cards are turned two by two until every pair has been tried. */
+const pairsResult =
+  (seed: Seed = {}): Open =>
+  async (page) => {
+    await at(
+      '/signal-tower?open=pairs',
+      /^Pairs$/,
+      { state: { unlocked: 4, met: [...'KMUR'] }, ...seed },
+      'Deal the cards',
+    )(page);
+    const card = (n: number) => page.getByRole('button', { name: new RegExp(`^Card ${n},`) });
+    const done = page.getByRole('heading', { name: 'All pairs found' });
+    const cards = Array.from({ length: 8 }, (_, i) => i + 1);
+    for (const a of cards)
+      for (const b of cards.filter((n) => n > a)) {
+        const name = (n: number) => card(n).getAttribute('aria-label');
+        if ((await done.count()) > 0) return;
+        if (/found/.test((await name(a)) ?? '') || /found/.test((await name(b)) ?? '')) continue;
+        await card(a).click();
+        await card(b).click();
+        // Found, or turned back by themselves.
+        await expect(card(b)).toHaveAccessibleName(/closed|found/);
+      }
+    await expect(done).toBeVisible();
+  };
+
 /** A place in two rooms, on the one named: it opens on the room of the next step. */
 const inRoom =
   (path: string, room: string, ready: string | RegExp, seed: Seed = {}): Open =>
@@ -572,6 +599,10 @@ const table: [name: string, open: Open][] = [
     at('/signal-tower?run=short', /Which letter/, {}, /Instant Recognition/, 'Start round'),
   ],
   ['entrance', morse('entrance', 'Start the test', {})],
+  ['pairs', morse('pairs', 'Deal the cards', EARLY)],
+  ['pairs-table', morse('pairs', /^Pairs$/, EARLY, 'Deal the cards')],
+  ['pairs-result', pairsResult()],
+  ['pairs-lost', pairsResult({ lose: ['finish_pairs'] })],
   ['sending', morse('sending', 'Sit at the key', MORSE)],
   ['sending-key', morse('sending', /Done/, MORSE, 'Sit at the key')],
   ['codebook', morse('words', 'Start a round', EARLY)],

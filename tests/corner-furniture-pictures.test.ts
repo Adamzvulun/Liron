@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import home from '../content/core/home.json';
 import { HALF_H, HALF_W } from '../src/core/home/corner/grid.ts';
+import { GRAND_IDS } from '../src/core/home/layouts.fixture.ts';
 
 // The corner view's furniture (#1017): every script in art/corner/pieces/ has its pictures, drawn
 // from the scripts as they are (as tests/corner-pictures.test.ts holds the walls' and floor's).
@@ -42,6 +43,7 @@ const listing = (name: string): Listing => {
 /** The pieces with a second picture, and its state. */
 const STATES: Record<string, string[]> = {
   'home-lantern': ['lit'],
+  'home-lamp-tree': ['lit'],
   'home-letterbox': ['mail'],
   'home-shelf': ['trophies'],
 };
@@ -50,6 +52,10 @@ const STATES: Record<string, string[]> = {
 const OVER = 10;
 
 describe("the corner view's furniture (#1017)", () => {
+  it('draws each of the grand pieces (#1908)', () => {
+    expect(names).toEqual(expect.arrayContaining(GRAND_IDS));
+  });
+
   it('has a script for every piece', () => {
     expect([...pieces.keys()].filter((id) => !names.includes(id))).toEqual([]);
   });

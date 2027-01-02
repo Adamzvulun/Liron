@@ -866,6 +866,86 @@
         "rarity": "rare",
         "price": 180
       }
+    },
+    {
+      "id": "home-fountain",
+      "subject": "core",
+      "type": "item",
+      "data": {
+        "kind": "treasure",
+        "rarity": "epic",
+        "price": 3000
+      }
+    },
+    {
+      "id": "home-canopy-bed",
+      "subject": "core",
+      "type": "item",
+      "data": {
+        "kind": "treasure",
+        "rarity": "epic",
+        "price": 2500
+      }
+    },
+    {
+      "id": "home-divan",
+      "subject": "core",
+      "type": "item",
+      "data": {
+        "kind": "treasure",
+        "rarity": "epic",
+        "price": 2000
+      }
+    },
+    {
+      "id": "home-pearl-cabinet",
+      "subject": "core",
+      "type": "item",
+      "data": {
+        "kind": "treasure",
+        "rarity": "epic",
+        "price": 1800
+      }
+    },
+    {
+      "id": "home-lamp-tree",
+      "subject": "core",
+      "type": "item",
+      "data": {
+        "kind": "treasure",
+        "rarity": "epic",
+        "price": 1500
+      }
+    },
+    {
+      "id": "home-screen",
+      "subject": "core",
+      "type": "item",
+      "data": {
+        "kind": "treasure",
+        "rarity": "epic",
+        "price": 1200
+      }
+    },
+    {
+      "id": "home-lemon-tree",
+      "subject": "core",
+      "type": "item",
+      "data": {
+        "kind": "treasure",
+        "rarity": "epic",
+        "price": 1000
+      }
+    },
+    {
+      "id": "home-loom",
+      "subject": "core",
+      "type": "item",
+      "data": {
+        "kind": "treasure",
+        "rarity": "epic",
+        "price": 1000
+      }
     }
   ]
 }

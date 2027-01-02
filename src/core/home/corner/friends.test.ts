@@ -5,6 +5,7 @@ import { onSeat, seatAll, sitAt, type Places } from './friends.ts';
 import { floorPoint, GRIDS, HALF_W, type Pt } from './grid.ts';
 import { withFigure } from './pictures.ts';
 import { seatOn } from './use.ts';
+import { UNIT } from './walk.ts';
 
 describe('a friend in the corner room (#1026)', () => {
   it('is kept anywhere on its room’s floor, and never off it', () => {
@@ -144,6 +145,38 @@ describe('how many a seat holds (#1694)', () => {
     expect(sit(places, '', on)).toEqual(b);
     expect(sit(places, 'b', on)).toEqual(a);
     expect(sitAt(places, 'a', on)).toBeNull();
+  });
+
+  // In floor squares from the divan’s left end, its art covers to 1.24 with the short leg and from
+  // 4.5 with the end bolster (art/corner/pieces/home-divan.py).
+  it('the long divan holds three, 0.9 apart, on its long run between the two (#1908)', () => {
+    expect(DEFS.get('home-divan')?.does).toBe('sit');
+    const on = seat('home-divan');
+    expect(on.holds).toBe(3);
+    const places: Places = new Map();
+    const xs = ['a', 'b', 'c'].map((who) => {
+      const [x, y] = sit(places, who, on);
+      expect(y - on.feet[1]).toBeCloseTo((x - on.feet[0]) / 2);
+      // The art’s feet are 13 of its units to the left of the body.
+      return (x + 13 * UNIT - floorPoint(AT[0], AT[1] + 0.85)[0]) / HALF_W;
+    });
+    expect(sitAt(places, '', on)).toBeNull();
+    const [low, middle, high] = [...xs].sort((a, b) => a - b) as [number, number, number];
+    expect(low).toBeGreaterThan(1.24);
+    expect(high).toBeLessThan(4.5);
+    expect(middle - low).toBeCloseTo(0.9);
+    expect(high - middle).toBeCloseTo(0.9);
+  });
+
+  it('the canopy bed holds two, as the bed does (#1908)', () => {
+    expect(DEFS.get('home-canopy-bed')?.does).toBe('sit');
+    const on = seat('home-canopy-bed');
+    const places: Places = new Map();
+    const a = sit(places, 'a', on);
+    expect(a).toEqual(on.feet);
+    const b = sit(places, '', on);
+    expect(Math.abs(b[0] - a[0])).toBeCloseTo(0.9 * HALF_W);
+    expect(sitAt(places, 'b', on)).toBeNull();
   });
 
   it('frees the seat of one who moves to another', () => {
