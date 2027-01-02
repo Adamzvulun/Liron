@@ -140,7 +140,7 @@
                 "text": "Up to {chestsADay} a day to buy, with gold or, for the jeweled one, gems. Each shows its chances and opens as you buy it."
               }
             ],
-            "facts": ["You can also buy any of them but the shield as a gift for a friend."],
+            "facts": ["You can also buy any of the wares but the shield as a gift for a friend."],
             "place": "market"
           },
           {
@@ -239,6 +239,10 @@
               {
                 "title": "Gems",
                 "text": "Gems are rarer: one every {gemEveryLevels}th level, one in the daily chest on every {streakGemEvery}th day of a streak, some for achievements, and now and then one in a chest."
+              },
+              {
+                "title": "The jeweled chest",
+                "text": "It costs {jeweledChestGems} gems at the Market."
               },
               {
                 "title": "The roof",

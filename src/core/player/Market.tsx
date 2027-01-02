@@ -97,6 +97,7 @@ export function Market({
   /** Buying chests (#1898); the board shows when the database sells them. */
   chests?: {
     tries: Readonly<Record<string, string>>;
+    buying: string | null;
     bought: BoughtChest | undefined;
     onBuy: (kind: string) => Promise<BoughtChest | string | null>;
     onCollect: () => void;

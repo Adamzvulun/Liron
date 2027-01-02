@@ -47,6 +47,11 @@ export interface PlayerState {
   market: MarketStall | null;
   /** The key of each kind's try to buy a chest that has no answer yet (#1898). */
   chestTries: Readonly<Record<string, string>>;
+  /**
+   * The kind whose press is still waited for, null when none is. Kept here so that leaving the
+   * Market and coming back finds its button busy, not “no answer”.
+   */
+  chestBuying: string | null;
   /** Chests bought and not yet collected, the one to show first. */
   bought: BoughtChest[];
   /** The player's achievements (#177); null until Your House is visited. */
@@ -91,6 +96,7 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     chests: [],
     market: null,
     chestTries: {},
+    chestBuying: null,
     bought: [],
     achievements: null,
   };
@@ -242,6 +248,8 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     }
     return next;
   };
+  // The presses to buy a chest: only the newest one ends the wait.
+  let chestPresses = 0;
   // The chests already shown: two presses of one try may both be answered.
   const shown = new Set<string>();
   /** Forgets a try once it has its answer. */
@@ -341,8 +349,15 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
      */
     async buyChest(kind: string): Promise<BoughtChest | string | null> {
       const key = state.chestTries[kind] ?? crypto.randomUUID();
-      set({ chestTries: { ...state.chestTries, [kind]: key } });
+      set({ chestTries: { ...state.chestTries, [kind]: key }, chestBuying: kind });
       const ticket = ++purseTicket;
+      const press = ++chestPresses;
+      const done = () => {
+        clearTimeout(late);
+        if (press === chestPresses) set({ chestBuying: null });
+      };
+      // No answer yet: the buttons work again, and a late answer still counts (#1418).
+      const late = setTimeout(done, ANSWER_WAIT_MS);
       try {
         const c = await store.buyChest(kind, key);
         answered(kind, key);
@@ -366,6 +381,8 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
         if (!(e instanceof Unreachable)) reportError(e);
         await reread();
         return CHEST_UNANSWERED;
+      } finally {
+        done();
       }
     },
     /** The chest shown first has been collected. */

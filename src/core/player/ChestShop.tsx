@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { CHESTS_A_DAY, MAX_SHIELDS } from '../progress/economy.ts';
 import type { BoughtChest, ChestShop as Shop } from '../progress/store.ts';
+import { useBackStep } from '../ui/backStep.ts';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
-import { LATE_AFTER_MS } from '../ui/PlaceWait.tsx';
 import { ChestArt, ChestOpening } from './Chests.tsx';
 import { chestName, chestOdds, type ChestOdds } from './chests.ts';
 import { CoinIcon, GemIcon } from './icons.tsx';
@@ -21,6 +21,15 @@ function odds({ gold, gemChance, gems, gearChance, shieldChance }: ChestOdds) {
   ];
 }
 
+/** The bought chest’s scene. Back closes it and stays at the Market (#1407). */
+function BoughtScene({ contents, onDone }: { contents: BoughtChest; onDone: () => void }) {
+  useBackStep(() => {
+    onDone();
+    return false;
+  });
+  return <ChestOpening contents={contents} onDone={onDone} settle />;
+}
+
 /** The Market’s second board (#1898): chests to buy, each opened as it is bought. */
 export function ChestShop({
   shop,
@@ -29,6 +38,7 @@ export function ChestShop({
   gems,
   guard,
   tries,
+  buying,
   bought,
   onBuy,
   onCollect,
@@ -41,18 +51,17 @@ export function ChestShop({
   guard: ReturnType<typeof useTapGuard>;
   /** The kinds with a try that has no answer yet: pressing only asks for it. */
   tries: Readonly<Record<string, string>>;
+  /** The kind whose press is still waited for. */
+  buying: string | null;
   bought: BoughtChest | undefined;
   onBuy: (kind: string) => Promise<BoughtChest | string | null>;
   onCollect: () => void;
 }) {
-  const [buying, setBuying] = useState<string | null>(null);
   const [said, setSaid] = useState<{ kind: string; text: string; day: string } | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   // The kind just collected, whose button gets the focus back.
   const collected = useRef<string>(undefined);
-  // The newest press: an older one that answers late leaves the buttons alone.
-  const presses = useRef(0);
   const spot = (kind: string) => list.current?.querySelector<HTMLElement>(`[data-chest="${kind}"]`);
   // An effect: the dialog gives its own focus back first.
   useEffect(() => {
@@ -68,20 +77,15 @@ export function ChestShop({
     const to = spot(said.kind);
     if (at === document.body || (to?.contains(at) && at?.matches(':disabled'))) to?.focus();
   }, [said]);
-  const buy = async (kind: string, pointer: boolean) => {
-    const mine = ++presses.current;
-    setBuying(kind);
+  // The wait ends, by an answer or by time: a second tap right then isn’t the next buy (#1305).
+  const waited = useRef(buying);
+  useLayoutEffect(() => {
+    if (waited.current && !buying) guard.move();
+    waited.current = buying;
+  }, [buying, guard]);
+  const buy = async (kind: string) => {
     setSaid(null);
-    const done = () => {
-      // A second tap right after the answer isn’t the next buy (#1305).
-      if (pointer) guard.move();
-      if (mine === presses.current) setBuying(null);
-    };
-    // No answer yet: the buttons work again, and a late answer still counts (#1418).
-    const late = setTimeout(done, LATE_AFTER_MS);
     const got = await onBuy(kind);
-    clearTimeout(late);
-    done();
     // No answer is said for as long as its try is kept.
     if (typeof got === 'string' && got !== CHEST_UNANSWERED) setSaid({ kind, text: got, day });
   };
@@ -133,7 +137,7 @@ export function ChestShop({
                     busy={buying === kind}
                     disabled={off || (buying !== null && buying !== kind)}
                     aria-label={`Buy ${name} for ${price} ${unit}`}
-                    onClick={(e) => void buy(kind, e.detail > 0)}
+                    onClick={() => void buy(kind)}
                   >
                     <Icon />
                     {buying === kind ? 'Buying…' : price}
@@ -156,7 +160,7 @@ export function ChestShop({
           gold. On average, a chest bought with gold gives back less gold than it costs.
         </p>
       </Panel>
-      {bought && <ChestOpening key={bought.id} contents={bought} onDone={collect} settle />}
+      {bought && <BoughtScene key={bought.id} contents={bought} onDone={collect} />}
     </>
   );
 }

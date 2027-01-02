@@ -19,23 +19,33 @@ const KINDS = [
 
 const guard = { move: () => {}, list: {} } as never;
 
-/** The board's buttons, in order: what each is called and whether it can be pressed. */
-const buttons = (more: { gold?: number; gems?: number; left?: number; tries?: object }) =>
-  [
-    ...renderToStaticMarkup(
-      <ChestShop
-        shop={{ left: more.left ?? 3, kinds: KINDS }}
-        day="d"
-        gold={more.gold ?? 0}
-        gems={more.gems ?? 0}
-        guard={guard}
-        tries={(more.tries ?? {}) as Record<string, string>}
-        bought={undefined}
-        onBuy={async () => null}
-        onCollect={() => {}}
-      />,
-    ).matchAll(/<button[^>]*>/g),
-  ].map(([tag]) => !tag.includes('disabled=""'));
+type Shown = {
+  gold?: number;
+  gems?: number;
+  left?: number;
+  tries?: object;
+  buying?: string;
+};
+
+const board = (more: Shown) =>
+  renderToStaticMarkup(
+    <ChestShop
+      shop={{ left: more.left ?? 3, kinds: KINDS }}
+      day="d"
+      gold={more.gold ?? 0}
+      gems={more.gems ?? 0}
+      guard={guard}
+      tries={(more.tries ?? {}) as Record<string, string>}
+      buying={more.buying ?? null}
+      bought={undefined}
+      onBuy={async () => null}
+      onCollect={() => {}}
+    />,
+  );
+
+/** The board's buttons, in order: whether each can be pressed. */
+const buttons = (more: Shown) =>
+  [...board(more).matchAll(/<button[^>]*>/g)].map(([tag]) => !tag.includes('disabled=""'));
 
 describe('the chest board', () => {
   it('opens each button at exactly its price, in gold and in gems', () => {
@@ -49,6 +59,14 @@ describe('the chest board', () => {
     expect(buttons({ left: 0, tries: { brass: 'k' } })).toEqual([false, true, false]);
   });
 
+  // Also for a player who left the Market and came back: the press is still on its way.
+  it('says no answer came only once the press is no longer waited for', () => {
+    const waiting = board({ gold: 60, tries: { wooden: 'k' }, buying: 'wooden' });
+    expect(waiting).not.toContain('No answer came');
+    expect(waiting).toContain('aria-busy="true"');
+    expect(board({ gold: 60, tries: { wooden: 'k' } })).toContain('No answer came');
+  });
+
   it('is not there on a database that sells no chests', () => {
     const market = (chests?: { left: number; kinds: typeof KINDS }) =>
       renderToStaticMarkup(
@@ -60,7 +78,13 @@ describe('the chest board', () => {
           onLoad={async () => true}
           onBuy={async () => null}
           onRoom={async () => null}
-          chests={{ tries: {}, bought: undefined, onBuy: async () => null, onCollect: () => {} }}
+          chests={{
+            tries: {},
+            buying: null,
+            bought: undefined,
+            onBuy: async () => null,
+            onCollect: () => {},
+          }}
         />,
       );
     expect(market({ left: 3, kinds: KINDS })).toContain('Buy Wooden chest for 60 gold');
@@ -210,6 +234,29 @@ describe('buying a chest', () => {
     expect(player.getSnapshot().market?.chests?.left).toBe(2);
     // The ware’s purse is the newer one, and stands.
     expect(player.getSnapshot().wallet?.gold).toBe(105);
+  });
+
+  it('waits for a press for ten seconds, whether or not the board is on the screen', async () => {
+    const { player, server, keys, state } = await shop();
+    vi.useFakeTimers();
+    try {
+      const waiting: ((c: BoughtChest) => void)[] = [];
+      server.buy = () => new Promise((res) => waiting.push(res));
+      const first = player.buyChest('wooden');
+      await vi.advanceTimersByTimeAsync(6000);
+      expect(state().chestBuying).toBe('wooden');
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(state().chestBuying).toBeNull();
+      // Pressed again: waited for again, with the same key.
+      const second = player.buyChest('wooden');
+      expect(state().chestBuying).toBe('wooden');
+      expect(keys[1]).toBe(keys[0]);
+      waiting.forEach((res) => res(chest()));
+      await Promise.all([first, second]);
+      expect(state().chestBuying).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it.each([

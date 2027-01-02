@@ -1,6 +1,7 @@
 // The numbers the Guidebook's pages quote (the-guide.md §3.5, R16; #412), read from the code and
 // content that set them, so a page can't go on saying an old price. A page names one as
 // {name}; a test fails on a name that isn't here.
+import chests from '../../../content/core/chests.json' with { type: 'json' };
 import home from '../../../content/core/home.json' with { type: 'json' };
 import items from '../../../content/core/items.json' with { type: 'json' };
 import { FRIEND_SPOTS, SHORT_FRIEND_SPOTS } from '../city/layout.ts';
@@ -15,6 +16,9 @@ import {
   MAX_SHIELDS,
   STREAK_GEM_EVERY,
 } from '../progress/economy.ts';
+
+const jeweled = chests.items.find((i) => i.id === 'jeweled')?.data as
+  { price?: { gems?: number } } | undefined;
 
 const shield = items.items.find((i) => i.id === 'streak-shield')?.data as
   { price?: number } | undefined;
@@ -35,6 +39,7 @@ export const NUMBERS: Readonly<Record<string, number>> = {
   shieldPrice: shield?.price ?? NaN,
   maxShields: MAX_SHIELDS,
   chestsADay: CHESTS_A_DAY,
+  jeweledChestGems: jeweled?.price?.gems ?? NaN,
   floorPieces: room?.caps.floor ?? NaN,
   wallPieces: room?.caps.wall ?? NaN,
   roofPrice: roof?.price ?? NaN,

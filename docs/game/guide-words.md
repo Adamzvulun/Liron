@@ -89,7 +89,7 @@ Five wares are set out each day, the same for everyone.
 - **For your room:** Furniture, a wallpaper or a floor.
 - **Chests:** Up to 3 a day to buy, with gold or, for the jeweled one, gems. Each shows its chances and opens as you buy it.
 
-- You can also buy any of them but the shield as a gift for a friend.
+- You can also buy any of the wares but the shield as a gift for a friend.
 
 ### Your House
 
@@ -132,6 +132,7 @@ Lessons and drills earn XP, and XP raises your level.
 Gold buys gear, furniture, chests and streak shields at the Market.
 
 - **Gems:** Gems are rarer: one every 5th level, one in the daily chest on every 7th day of a streak, some for achievements, and now and then one in a chest.
+- **The jeweled chest:** It costs 5 gems at the Market.
 - **The roof:** For 15 gems you can open the roof of your house, a second room.
 
 ### Your streak

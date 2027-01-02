@@ -232,6 +232,33 @@ test.describe('chests to buy at the Market (#1898)', () => {
     await expect(chests(page)).toContainText(THREE_TOMORROW);
   });
 
+  test(
+    'Back closes an opened chest and stays at the Market; Collect leaves no step behind',
+    { tag: '@phone' },
+    async ({ page }) => {
+      test.skip(test.info().project.name !== 'phone', 'Back is the phone’s; one run is enough');
+      await signedIn(page, [], [], null, [], { gold: 200, chestShop: { left: 3 } });
+      await page.goto('/');
+      await page.goto('/market');
+
+      await buyWooden(page).click();
+      await expect(scene(page)).toBeVisible();
+      await page.goBack();
+      await expect(scene(page)).toHaveCount(0);
+      await expect(page).toHaveURL(/\/market$/);
+      await expect(buyWooden(page)).toBeFocused();
+
+      await pastDoubleTap(page);
+      await buyWooden(page).click();
+      await expect(scene(page)).toBeVisible();
+      await pastDoubleTap(page);
+      await collect(page).click();
+      await expect(scene(page)).toHaveCount(0);
+      await page.goBack();
+      await expect(page).not.toHaveURL(/market/);
+    },
+  );
+
   test('another tab bought the last one: plain words, and none left', async ({ page }) => {
     const chestShop = { left: 1 };
     await signedIn(page, [], [], null, [], { gold: 500, chestShop });

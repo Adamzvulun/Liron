@@ -1092,6 +1092,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                     gems={state.wallet?.gems ?? null}
                     chests={{
                       tries: state.chestTries,
+                      buying: state.chestBuying,
                       bought: state.bought[0],
                       onBuy: buyChest,
                       onCollect: player.collectChest,
