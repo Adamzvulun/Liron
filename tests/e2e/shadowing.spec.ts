@@ -191,11 +191,17 @@ test('a recording that can’t play is said, is no take, Try again keeps the key
     w.played = [];
   });
   await pastDoubleTap(page);
+  const check = page.getByRole('button', { name: 'What would they hear?' });
+  // Or a double press proved nothing: its second press has to land on the check.
+  const onCheck = (at: { x: number; y: number }) =>
+    check.evaluate((el, { x, y }) => el.contains(document.elementFromPoint(x, y)), at);
   // Pressed twice, low on the button (#1943): the notice goes at the first press and the card moves
   // up, so the second must not press “What would they hear?”, which sends the take.
   await page.evaluate(() => scrollTo(0, 0));
-  await doublePress(page, page.getByRole('button', { name: 'Try again' }), isMobile, { down: 0.8 });
+  const retry = page.getByRole('button', { name: 'Try again' });
+  const second = await doublePress(page, retry, isMobile, { down: 0.8 });
   expect(uploads, 'a double press on “Try again” sent the take').toEqual([]);
+  expect(await onCheck(second), 'the check lies under “Try again”’s spot').toBe(true);
   // The speaker alone is asked for first in either case: wait for both.
   await expect.poll(async () => (await played(page)).sort()).toEqual(['speaker at 0.75', 'you']);
 
@@ -208,14 +214,14 @@ test('a recording that can’t play is said, is no take, Try again keeps the key
   await page.evaluate(() => ((window as unknown as Speaker).speaker = undefined));
   await pastDoubleTap(page);
   await page.evaluate((y) => scrollTo(0, y), isMobile ? 0 : 9999);
-  await doublePress(page, back.getByRole('button', { name: '▶ Speaker' }), isMobile, {
+  const third = await doublePress(page, back.getByRole('button', { name: '▶ Speaker' }), isMobile, {
     down: isMobile ? 0.1 : 0.5,
   });
   expect(uploads, 'a double press on “▶ Speaker” sent the take').toEqual([]);
+  expect(await onCheck(third), 'the check lies under “▶ Speaker”’s spot').toBe(true);
 
   // A notice that comes or goes by itself moves the card too: a press just then sends nothing.
   await pastDoubleTap(page);
-  const check = page.getByRole('button', { name: 'What would they hear?' });
   const middle = async () => {
     await check.scrollIntoViewIfNeeded();
     const box = await check.boundingBox();
@@ -233,38 +239,58 @@ test('a recording that can’t play is said, is no take, Try again keeps the key
     await back.getByRole('button', { name: '▶ Speaker' }).click();
     await expect.poll(() => page.evaluate(() => !!(window as unknown as Speaker).sound)).toBe(true);
   };
-  const noticed = (there: boolean) =>
-    page.waitForFunction((t) => !!document.querySelector('.arabic__sound-note') === t, there, {
-      polling: 'raf',
-      timeout: 15_000,
-    });
-  const pressAt = async ([x, y]: readonly [number, number]) =>
-    isMobile ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+  // A press the moment the notice comes or goes, made in the page: one sent from here could miss
+  // the 400 ms on a loaded machine. `detail: 1` says a finger or mouse made it.
+  const pressAs = async (
+    there: boolean,
+    [x, y]: readonly [number, number],
+    then?: () => Promise<unknown>,
+  ) => {
+    await page.evaluate(
+      ({ there, x, y }) => {
+        const w = window as unknown as { pressed: Promise<boolean> };
+        w.pressed = new Promise((resolve) => {
+          const seen = new MutationObserver(() => {
+            if (!!document.querySelector('.arabic__sound-note') !== there) return;
+            seen.disconnect();
+            const on = document.elementFromPoint(x, y);
+            const onCheck = !!on?.closest('button')?.textContent?.includes('What would they hear?');
+            const press = { bubbles: true, cancelable: true, detail: 1, clientX: x, clientY: y };
+            on?.dispatchEvent(new MouseEvent('click', press));
+            resolve(onCheck);
+          });
+          seen.observe(document.body, { childList: true, subtree: true });
+        });
+      },
+      { there, x, y },
+    );
+    await then?.();
+    const onCheck = await page.evaluate(
+      () => (window as unknown as { pressed: Promise<boolean> }).pressed,
+    );
+    expect(onCheck, 'the press landed on the check').toBe(true);
+    await page.waitForTimeout(600);
+  };
+  const fail = () => page.evaluate(() => (window as unknown as Speaker).fail?.());
   // It fails late: the notice arrives.
   await speakerAgain();
   await page.waitForTimeout(600);
-  await page.evaluate(() => (window as unknown as Speaker).fail?.());
-  await noticed(true);
+  await fail();
+  await expect(alert.filter({ hasText: 'This recording couldn’t play.' })).toBeVisible();
   const withNotice = await middle();
   expect(withNotice[1] - without[1], 'the notice moves the check').toBeGreaterThan(40);
   await pastDoubleTap(page);
   await speakerAgain();
   await page.waitForTimeout(600);
-  await page.evaluate(() => (window as unknown as Speaker).fail?.());
-  await noticed(true);
-  await pressAt(withNotice);
-  await page.waitForTimeout(600);
+  await pressAs(true, withNotice, fail);
   expect(uploads, 'a press as the notice came sent the take').toEqual([]);
   // Nothing for 10 seconds, then it sounds after all: the notice comes, and goes.
   await speakerAgain();
-  await noticed(true);
-  await pressAt(withNotice);
-  await page.waitForTimeout(600);
+  await pressAs(true, withNotice);
   expect(uploads, 'a press as a slow notice came sent the take').toEqual([]);
-  await page.evaluate(() => (window as unknown as Speaker).sound?.());
-  await noticed(false);
-  await pressAt(without);
-  await page.waitForTimeout(600);
+  await pressAs(false, without, () =>
+    page.evaluate(() => (window as unknown as Speaker).sound?.()),
+  );
   expect(uploads, 'a press as the notice went sent the take').toEqual([]);
   await page.evaluate(() => {
     (window as unknown as Speaker).end();

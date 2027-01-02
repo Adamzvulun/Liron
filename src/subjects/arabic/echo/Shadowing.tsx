@@ -197,12 +197,10 @@ function ShadowCard({
     // Unsaid as a new try starts, so a second failure is a new notice and is read out.
     setBroken(false);
     const what = { speed, mine };
-    // When it comes or goes by itself, it moves the buttons under a finger (#1943). Shadow keeps
-    // it off the screen until its play is over.
+    // When it comes or goes by itself, it moves the buttons under a finger (#1943).
     let up = false;
-    let unseen = !!sounded;
     const say = (failed: boolean) => {
-      if (!unseen && failed !== up) holdTaps(card.current);
+      if (failed !== up) holdTaps(card.current);
       up = failed;
       setBroken(failed && what);
     };
@@ -215,10 +213,7 @@ function ShadowCard({
       stall: () => say(true),
     };
     const how = await player.play(line.audio, speed, news, mine);
-    if (how !== 'stopped') {
-      if (unseen) unseen = up = false;
-      say(how === 'failed');
-    }
+    if (how !== 'stopped') say(how === 'failed');
     return how === 'played';
   };
   const mic = rec.state !== 'unsupported' && rec.state !== 'denied';
