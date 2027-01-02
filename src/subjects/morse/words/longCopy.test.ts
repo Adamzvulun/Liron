@@ -31,21 +31,25 @@ describe('the Long Copy (#509)', () => {
     }
   });
 
-  it('draws each question of the monthly check from everyone, as the months before (#1856)', () => {
+  it('draws each question of the monthly check apart, as before, and the drill’s together (#1856)', () => {
     const open = OPERATORS.slice(0, 3);
-    let apart = 0;
-    for (let seed = 1; seed <= 200; seed++) {
-      const { questions } = buildLine(open, seededRandom(seed), true);
-      const named = (field: 'name' | 'qth', ask: string) => {
-        const q = questions.find((x) => x.ask === ask);
-        const all = q && [q.answer, ...q.wrong];
-        return all && OPERATORS.filter((o) => all.includes(o[field])).map((o) => o.id);
-      };
-      const names = named('name', 'What’s the name?');
-      const towns = named('qth', 'Where is the station?');
-      if (names && towns && names.join() !== towns.join()) apart++;
-    }
-    expect(apart).toBeGreaterThan(0);
+    const apartIn = (probe: boolean) => {
+      let apart = 0;
+      for (let seed = 1; seed <= 200; seed++) {
+        const { questions } = buildLine(open, seededRandom(seed), probe);
+        const named = (field: 'name' | 'qth', ask: string) => {
+          const q = questions.find((x) => x.ask === ask);
+          const all = q && [q.answer, ...q.wrong];
+          return all && OPERATORS.filter((o) => all.includes(o[field])).map((o) => o.id);
+        };
+        const names = named('name', 'What’s the name?');
+        const towns = named('qth', 'Where is the station?');
+        if (names && towns && names.join() !== towns.join()) apart++;
+      }
+      return apart;
+    };
+    expect(apartIn(true)).toBeGreaterThan(0);
+    expect(apartIn(false)).toBe(0);
   });
 
   it('copies behind from 28 wpm', () => {

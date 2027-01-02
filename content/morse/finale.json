@@ -62,7 +62,7 @@
           {
             "ask": "What should you tell her?",
             "answer": "The tea is still warm",
-            "wrong": ["The tea has gone cold", "The door is still open"]
+            "wrong": ["The tea has gone cold", "The door was left open"]
           }
         ],
         "reply": "I WILL TELL HER = SHE IS HERE"
@@ -138,7 +138,7 @@
             "wrong": ["In a coat", "Under the key"]
           },
           {
-            "ask": "What does it say?",
+            "ask": "What is written on it?",
             "answer": "I will answer tomorrow",
             "wrong": ["I will be back by spring", "I will call at midnight"]
           }
