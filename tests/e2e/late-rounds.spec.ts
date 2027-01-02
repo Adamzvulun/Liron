@@ -1,11 +1,13 @@
 import AxeBuilder from '@axe-core/playwright';
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { levelProgress } from '../../src/core/progress/economy.ts';
-import { expect, fadesDone, test, lineEndsSoon } from './fixtures.ts';
+import { expect, fadesDone, test, lineEndsSoon, pastDoubleTap } from './fixtures.ts';
+import { movesNoButton, payContract } from './contract-paid.ts';
 import { KEEPER_ID, PASSWORD, signedIn, WALLET, listenForMorse } from './fake-supabase.ts';
+import { playHear, ROWS as HEAR_ROWS } from './hear.ts';
 import { openStation } from './inn.ts';
 import { goOffline, goOnline, lateServer, waiting, type LateServer } from './late-server.ts';
-import { go } from './play-lesson.ts';
+import { go, playLesson } from './play-lesson.ts';
 import { ADAM, besideKeeperInHall, playMorse, startArabic, who, WORDS } from './two-accounts.ts';
 import { morseSeed, MORSE_ROAD } from '../../src/subjects/morse/road.ts';
 
@@ -78,7 +80,12 @@ async function morseRun(page: Page, button = 'Begin', drop = async () => {}) {
 /** Script lesson 1, meet and practice, to its result. `drop` happens at the first question. */
 async function arabicLesson(page: Page, drop: () => Promise<unknown>) {
   await startArabic(page);
-  for (let i = 0; i < 7; i++) await page.getByRole('button', { name: 'Next' }).click();
+  // A card at a time: a second press at once turns none (#1412).
+  for (let i = 0; i < 7; i++) {
+    await pastDoubleTap(page);
+    await page.getByRole('button', { name: 'Next' }).click();
+  }
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: 'Start practice' }).click();
   const choice = page.getByRole('group', { name: 'Choices' }).getByRole('button').first();
   await expect(choice).toBeVisible();
@@ -527,7 +534,9 @@ test('row 6, Morse: an open run screen writes no old progress over another devic
   expect(server.applied[1]?.p_state).toBeNull();
   expect(server.state(ADAM, 'morse')).toEqual(elsewhere);
 
-  // “Next run” opens the station afresh, with the other device’s progress, and says so.
+  // “Next run” opens the station afresh, with the other device’s progress, and says so. The save
+  // just answered may have brought “Next:” into place, which holds a press back (#1412).
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: 'Next run' }).click();
   await expect(page.getByText(NEWEST)).toBeVisible();
   await expect(page.getByText('Lesson 3', { exact: true })).toBeVisible();
@@ -666,8 +675,166 @@ test('Morse trial: “Try again” behind another device opens the newest, and t
   await expect.poll(() => server.applied.length).toBe(1);
   expect(server.state(ADAM, 'morse')).toMatchObject({ runs: 9 });
 
+  // “Next:” may only now have pushed “Try again” along: a press at once is held back (#1412).
+  await page.waitForTimeout(500);
   await page.getByRole('button', { name: 'Try again', exact: true }).click();
   await openedAfresh(page);
   await miss();
   await keptWhole(server, 'morse', 2);
+});
+
+/** What a player can press, and where on the screen it is. */
+const pressable = async (page: Page) => {
+  await fadesDone(page);
+  return page.locator(':is(button, a[href], input, summary):visible').evaluateAll((all) =>
+    all.map((e) => {
+      const { x, y } = e.getBoundingClientRect();
+      return `${e.textContent.trim()} at ${Math.round(x)},${Math.round(y)}`;
+    }),
+  );
+};
+
+test.describe('a result whose save is answered late, on a small phone', () => {
+  test.use({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
+
+  // “Practice again” stepped down for “Next:” to take its place; in the tower “Daily contract
+  // done” pushed the red letters of the review down.
+  test('“Next:” and “Daily contract done” move nothing under the finger (#1412)', async ({
+    page,
+  }) => {
+    const paid = page.getByText('Daily contract done: +10 gold.');
+
+    await test.step('a script lesson: the road’s button and the contract', async () => {
+      // Lesson 1 with every card met, so the table opens on “Practice”.
+      const met = ['alef', 'beh', 'teh', 'noon', 'yeh'].map((l) => `letter:${l}`);
+      met.push('mark:fatha', 'mark:kasra', 'mark:damma');
+      await signedIn(page, [], [], { lesson: 1, streak: 0, met, done: false, sessions: 1 }, WORDS);
+      let answer = () => {};
+      await payContract(page, new Promise<void>((done) => (answer = done)));
+      await playLesson(page, () => page.goto('/caravanserai?open=lesson'));
+      await expect(page.getByText('Session done')).toBeVisible();
+      const before = await pressable(page);
+      // Late: more than a second after the result came up.
+      await page.waitForTimeout(1200);
+      answer();
+      await expect(page.locator('.road-next__go')).toBeVisible();
+      await expect(paid).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Practice again' })).toBeVisible();
+      expect(await pressable(page)).toEqual(expect.arrayContaining(before));
+    });
+
+    await test.step('a Koch run: the contract, over the letters of the review', async () => {
+      // Every letter played is then K, and every one copied M: all missed, so all can be pressed.
+      await page.addInitScript(() => (Math.random = () => 0));
+      await signedIn(page, [], [], MORSE);
+      let answer = () => {};
+      await payContract(page, new Promise<void>((done) => (answer = done)));
+      await openTower(page);
+      await page.getByRole('button', { name: 'Begin' }).click();
+      await expect(page.locator('.lesson__pad .lesson__key')).toHaveCount(2);
+      await page.keyboard.type('mmmmmmmmmmmmmmmm', { delay: 60 });
+      await expect(page.locator('.lesson__cell.is-miss').first()).toBeVisible(SLOW);
+      const before = await pressable(page);
+      // Late: more than a second after the result came up.
+      await page.waitForTimeout(1200);
+      answer();
+      await expect(paid).toBeVisible();
+      expect(await pressable(page)).toEqual(expect.arrayContaining(before));
+    });
+  });
+
+  // With every letter right the review has nothing to press, and the score card is the last that
+  // has: its contract line keeps its place, and “Next:” goes under the review.
+  test('a clean Koch run, “Next:” and then the contract late: nothing moves (#1412)', async ({
+    page,
+  }) => {
+    // The road’s next step is the brass key, so the result offers it.
+    const warm = morseSeed(MORSE_ROAD.findIndex((s) => s.id === 'warm-key')) as object;
+    await page.addInitScript(() => (Math.random = () => 0));
+    await signedIn(page, [], [], { ...warm, met: ['K', 'M', 'U', 'R'] });
+    let answer = () => {};
+    await payContract(page, new Promise<void>((done) => (answer = done)));
+    await openTower(page);
+    await page.getByRole('button', { name: 'Begin' }).click();
+    await expect(page.locator('.lesson__pad .lesson__key').first()).toBeVisible();
+    await page.keyboard.type('kmurr', { delay: 60 });
+    await expect(page.locator('.lesson__pct')).toHaveText('100%', SLOW);
+    await fadesDone(page);
+    const review = page.locator('.lesson__review');
+    const at = await review.boundingBox();
+    // Past the second a result stands, and then past what a read waits for the save.
+    await page.waitForTimeout(1200);
+    expect(await review.boundingBox()).toEqual(at);
+    await expect(page.locator('.road-next__go')).toBeVisible(SLOW);
+    expect(await review.boundingBox()).toEqual(at);
+    const before = await pressable(page);
+    answer();
+    await expect(page.getByText('Daily contract done: +10 gold.')).toBeVisible();
+    expect(await review.boundingBox()).toEqual(at);
+    expect(await pressable(page)).toEqual(expect.arrayContaining(before));
+  });
+
+  // The save is out for longer than a read waits for it, so “Next:” comes first and the contract’s
+  // line after: in a row of buttons it stood above “Next:” and pushed it down.
+  test('“Next:” late, then “Daily contract done”: “Next:” stays put (#1412)', async ({ page }) => {
+    await page.clock.install();
+    await listenForMorse(page);
+    await lineEndsSoon(page, 1);
+    const seed = morseSeed(MORSE_ROAD.findIndex((s) => s.id === 'trial:1')) as object;
+    await signedIn(page, [], [], seed);
+    let answer = () => {};
+    await payContract(page, new Promise<void>((done) => (answer = done)));
+    await page.goto('/signal-tower?open=trial');
+    await page.getByRole('button', { name: 'Face the trial' }).click();
+    await expect(page.getByLabel('Run')).toBeVisible();
+    // Nothing typed: the gate holds, and its buttons stand in a row.
+    await expect(async () => {
+      await page.clock.runFor(10_000);
+      await expect(page.getByRole('heading', { name: 'The gate holds' })).toBeVisible({
+        timeout: 100,
+      });
+    }).toPass({ intervals: [100], timeout: 30_000 });
+    await shows(page, page.locator('.road-late .road-next__go'));
+    const before = await pressable(page);
+    answer();
+    const paid = page.getByText('Daily contract done: +10 gold.');
+    await shows(page, paid);
+    expect(await pressable(page)).toEqual(expect.arrayContaining(before));
+    await movesNoButton(paid);
+  });
+});
+
+// Chromium keeps a page that got shorter under a scrolled screen at its new end, so a late “Next:”
+// brought the page down by its own height, and itself under the finger (#1412).
+test.describe('Hear it at 375×667, text at 200%', () => {
+  test.use({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
+
+  test('a late “Next:” scrolls nothing: a tap does what it was meant for (#1412)', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      addEventListener('DOMContentLoaded', () => {
+        document.documentElement.style.fontSize = '200%';
+      });
+    });
+    await signedIn(page, [], [], { words: { chapter: 3 } }, HEAR_ROWS);
+    await page.route('**/rest/v1/rpc/save_session_on', async (route) => {
+      // Longer than a result stands, shorter than a read waits for the save.
+      await new Promise((done) => setTimeout(done, 2000));
+      await route.fallback();
+    });
+    await playHear(page);
+    await fadesDone(page);
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    const back = page.getByRole('button', { name: 'Back to the well' });
+    const at = await back.boundingBox();
+    if (!at) throw new Error('no way back');
+    const before = await pressable(page);
+    // Or a slow machine measured after it came, and proved nothing.
+    await expect(page.locator('.road-next__go')).toHaveCount(0);
+    await expect(page.locator('.road-next__go')).toBeVisible();
+    expect(await pressable(page)).toEqual(expect.arrayContaining(before));
+    await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
+    await expect(page.getByRole('button', { name: 'Hear sentences', exact: true })).toBeVisible();
+  });
 });

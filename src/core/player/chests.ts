@@ -8,6 +8,20 @@ const entries = chestData.items as readonly {
   data: { name?: string; chest?: string };
 }[];
 
+/** What a chest may hold, as content/core/chests.json has it and the database rolls it. */
+export interface ChestOdds {
+  gold: number[];
+  gemChance: number;
+  gems: number[];
+  gearChance: number;
+  shieldChance: number;
+}
+
+export function chestOdds(kind: string) {
+  const data = entries.find((i) => i.type === 'chest' && i.id === kind)?.data;
+  return data as ChestOdds | undefined;
+}
+
 /** A chest's name from content/core/chests.json, e.g. "Brass chest". */
 export function chestName(kind: string): string {
   return entries.find((i) => i.type === 'chest' && i.id === kind)?.data.name ?? 'Chest';
@@ -37,6 +51,8 @@ export function chestReason(chest: Chest, subjects: readonly SubjectInfo[]): str
     return `${place}: chapter ${chapter} trial passed`;
   }
   if (chest.source === 'milestone') return 'For your first milestone check';
+  // Opened as it is bought, so it never waits on the shelf; named in case one does.
+  if (chest.source === 'market') return 'Bought at the Market';
   const days = chest.sourceKey.split(':')[1];
   return `For a ${days}-day streak`;
 }

@@ -141,6 +141,8 @@ test(
   'a lost look’s “Try again” keeps its ring off the words, the keyboard’s place and the report button clear',
   { tag: '@phone' },
   async ({ page, hasTouch }) => {
+    // One step waits for the app’s own next try, up to 30 s away.
+    test.setTimeout(60_000);
     // A piece’s file fails until `mend`, then waits to be let through.
     const broken = async (piece: string) => {
       let down = true;
@@ -263,21 +265,35 @@ test(
         for (const el of document.querySelectorAll('.room-panel, .room-panel *'))
           el.scrollTop = el.scrollHeight;
       });
+    const choice = panel.getByRole('radio', { name: 'Average' });
+    const inSight = () =>
+      choice.evaluate((radio) => {
+        const r = radio.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        return !!radio.closest('label')?.contains(hit);
+      });
     for (const to of [() => bags.scrollIntoViewIfNeeded(), toEnd]) {
       kufi.fail();
       await arrive();
       await to();
       await tryByKeyboard(kufi);
-      const choice = panel.getByRole('radio', { name: 'Average' });
       await expect(choice).toBeFocused();
-      const inSight = () =>
-        choice.evaluate((radio) => {
-          const r = radio.getBoundingClientRect();
-          const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
-          return !!radio.closest('label')?.contains(hit);
-        });
       await expect.poll(inSight).toBe(true);
     }
+    // It fails once more, then arrives by itself: the keyboard still lands on the choice (#1907).
+    kufi.fail();
+    await arrive();
+    await toEnd();
+    await again.focus();
+    await page.keyboard.press('Enter');
+    await expect(said).toContainText('couldn’t be loaded');
+    await expect(again).not.toHaveAttribute('aria-busy', 'true');
+    await expect(again).toBeFocused();
+    kufi.mend();
+    kufi.release();
+    await expect(again).toHaveCount(0, { timeout: 35_000 });
+    await expect(choice).toBeFocused();
+    await expect.poll(inSight).toBe(true);
     // With a change to save, the keyboard lands on Save.
     await panel.locator('label', { hasText: 'Walking staff' }).click();
     await tryByKeyboard(staff);

@@ -71,14 +71,14 @@ describe('which finished steps the journey opens again (#1532, #1533)', () => {
 });
 
 describe('the end of a letters replay (#1533)', () => {
-  const end = (right: number, asked: number) =>
+  const end = (right: number, asked: number, kind: 'listen' | 'read' = 'listen') =>
     renderToStaticMarkup(
       createElement(
         PlayingAgainContext,
         { value: { back: () => {}, again: () => {} } },
         createElement(LettersEnd, {
           answers: Array.from({ length: asked }, (_, i) => ({
-            kind: 'listen' as const,
+            kind,
             wordId: 'w',
             letters: [LESSONS[0]?.letters[0]?.id ?? ''],
             right: i < right,
@@ -96,6 +96,13 @@ describe('the end of a letters replay (#1533)', () => {
   it('lists what was missed from 90% up too, and nothing when nothing was', () => {
     expect(end(19, 20)).toContain('Listen again for:');
     expect(end(20, 20)).not.toContain('Listen again for:');
+  });
+
+  // The Painted Sign asks only by eye.
+  it('never says to listen again for what was only read, and still shows the letters', () => {
+    const html = end(0, 5, 'read');
+    expect(html).toContain(LESSONS[0]?.letters[0]?.letter);
+    expect(html).not.toMatch(/listen/i);
   });
 });
 

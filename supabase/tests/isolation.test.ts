@@ -112,6 +112,9 @@ const SHARED_TABLES = [
  * fails "only reviewed functions are callable" until it is added here.
  */
 const CALLABLE: Record<string, string> = {
+  'buy_chest(p_kind text, p_key uuid)':
+    'spends the caller’s own gold or gems; one key pays once, 3 a day; answers nothing',
+  'bought_chest(p_key uuid)': 'only a chest the caller bought; changes nothing',
   'buy_item(p_item text)': 'spends the caller’s own gold; one of each item',
   'can_invite()': 'whether the caller may make invite links (ADR 0052)',
   'chat_lines_per_day()': 'a constant',

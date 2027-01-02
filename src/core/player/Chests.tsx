@@ -139,9 +139,12 @@ const ICONS: Record<NonNullable<Loot['icon']>, () => React.JSX.Element> = {
 export function ChestOpening({
   contents,
   onDone,
+  settle = false,
 }: {
   contents: ChestContents;
   onDone: () => void;
+  /** Bought with a press: the second of a double tap doesn’t shut it (`DialogPanel`). */
+  settle?: boolean;
 }) {
   return (
     <DialogPanel
@@ -150,6 +153,7 @@ export function ChestOpening({
       title={chestName(contents.kind)}
       go="Collect"
       onClose={onDone}
+      settle={settle}
     >
       <ChestArt kind={contents.kind} open />
       <ul className="dialog__rewards chestopen__loot" aria-label="Inside">

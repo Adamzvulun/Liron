@@ -1,4 +1,5 @@
 import { useRound } from '../../../core/ui/leaveRound.ts';
+import { guardPage, guardTap } from '../../../core/player/useDialogFocus.ts';
 import { useEffect, useMemo, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
@@ -68,6 +69,10 @@ export function Spell({ api }: { api: SubjectApi }) {
   const [saved, setSaved] = useState<'no' | 'yes' | 'failed'>('no');
   const [empty, setEmpty] = useState(false);
   useRound(!!round && index < round.length && (index > 0 || typed !== ''));
+  // An Enter still held after a check presses nothing on what it showed: not “Check”, not “Next”.
+  useEffect(() => {
+    if (shown) guardPage(true);
+  }, [shown]);
 
   useEffect(() => {
     let live = true;
@@ -150,6 +155,8 @@ export function Spell({ api }: { api: SubjectApi }) {
 
   const check = () => {
     if (!word || shown?.kind === 'done' || (shown === null && sound.deaf([word.audio]))) return;
+    // The second of a double tap on “Check” spends no try.
+    guardTap();
     const wrong = shown?.kind === 'wrong';
     if (isSpelledRight(word.arabic, typed)) setShown({ kind: 'done', tries: wrong ? 2 : 1 });
     else setShown(wrong ? { kind: 'done', tries: null } : { kind: 'wrong' });
@@ -226,6 +233,8 @@ export function Spell({ api }: { api: SubjectApi }) {
             autoComplete="off"
             readOnly={shown?.kind === 'done'}
             onChange={(e) => setTyped(e.target.value)}
+            // A held Enter checks once: its repeats submit nothing.
+            onKeyDown={(e) => e.key === 'Enter' && e.repeat && e.preventDefault()}
           />
           {shown?.kind !== 'done' && (
             <Button type="submit" disabled={!typed.trim() || deaf}>

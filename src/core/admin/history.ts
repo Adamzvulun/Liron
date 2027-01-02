@@ -45,6 +45,7 @@ function chestText(source: string, key: string): string {
   // The key is the day it was reached, then the days.
   if (source === 'streak') return `Reached a ${key.split(':')[1] ?? ''}-day streak`;
   if (source === 'milestone') return 'First milestone check';
+  if (source === 'market') return 'Bought a chest at the Market';
   return source;
 }
 

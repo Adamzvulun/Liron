@@ -25,7 +25,7 @@ Drafted on 2026-11-04. **Adam approved the draft and its Notice Board concept on
 - **Story data stays in each subject's content pack** (`questline.json`). The platform only shows status. It doesn't learn each subject's story.
 
 ## 3. Chests (#48)
-- **Sources:** each trial passed (one per chapter), streak days 7, 30 and 100, and the 3-contract day.
+- **Sources:** each trial passed (one per chapter), streak days 7, 30 and 100, the 3-contract day, and the Market, where one you buy opens at once (§4).
 - **Kinds:** wooden (contracts), brass (trials), and a jeweled chest for long streaks (days 7 brass, 30 and 100 jeweled). Better chests give better odds; they don't hold more things.
 - **Contents (built as drafted, as data in `content/core/chests.json`):**
 
@@ -50,6 +50,7 @@ Drafted on 2026-11-04. **Adam approved the draft and its Notice Board concept on
   | Streak shield | 120 | 2 days |
 
 - **As built (#49):** the stall is the Market building's screen, not a panel on the Notice Board. Each ware is shown as the thing itself (#1045), a dye as its cloth; what you can’t afford says how much more gold you need; what you own says "Yours".
+- **Chests to buy (#1898):** a second board under the wares, from `market_today()`’s `chests`: wooden, brass and jeweled, three a day, with each chest’s chances from `content/core/chests.json` ([ADR 0079](../decisions/0079-spending-safely-and-chests-to-buy.md)).
 - **Owning things:** a new `owned_items` table. The avatar then reads unlocks from the database, which `docs/game/avatar.md` already plans ("once E10 lets players earn items, unlocks should live in the database").
 - **Streak shield:** you can hold 2. On a missed day, one is used up and the streak survives. This changes the streak rule in ADR 0021, so it needs its own ADR.
 
