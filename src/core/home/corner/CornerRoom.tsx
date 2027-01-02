@@ -184,6 +184,7 @@ export function CornerRoom({
   panels = {},
   owned = [],
   samples,
+  traded,
   onHeld,
   onNotes,
   onTrophies,
@@ -229,6 +230,8 @@ export function CornerRoom({
   owned?: readonly string[];
   /** The keeper's samples among them, for Decorate to mark (#1249). */
   samples?: readonly string[];
+  /** Which owned items came by trade: they make no room cozier (#1947). */
+  traded?: readonly string[] | undefined;
   /** What the room has ever held, for its coziness; without it, none is shown. */
   onHeld?: () => Promise<string[]>;
   /** Friends' notes: any one puts mail in the letterbox. */
@@ -289,6 +292,7 @@ export function CornerRoom({
     extras ? undefined : onHeld,
     extras ? undefined : onNotes,
     extras ? undefined : onTrophies,
+    traded,
   );
   const { held, mail, saved } = extras ?? own;
   const [cozier, setCozier] = useState('');

@@ -218,6 +218,8 @@ export interface Profile {
   avatar: Look;
   /** Ids of the items the player owns (ADR 0033). */
   owned: string[];
+  /** Which of them came by trade: they add nothing to a room’s coziness (#1947). */
+  traded?: string[];
   /** Only while the keeper's samples are on (sampleGear.ts): what is shown but not theirs. */
   sample?: {
     gear: string[];
