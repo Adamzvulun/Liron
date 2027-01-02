@@ -305,13 +305,16 @@ describe('the database’s gold, gems and shields', () => {
                 const had = await wallet();
                 const mine = await owned();
                 const before = await everything();
-                const answer = await one<Contents & { left: number }>('public.buy_chest($1, $2)', [
-                  a.kind,
-                  key,
-                ]).catch((e: Error) => e.message);
+                const refused = await one('public.buy_chest($1, $2)', [a.kind, key]).then(
+                  () => null,
+                  (e: Error) => e.message,
+                );
+                const read = () =>
+                  one<(Contents & { left: number }) | null>('public.bought_chest($1)', [key]);
                 const today = perDay.get(day) ?? 0;
                 if (earlier) {
-                  expect(answer).toMatchObject({
+                  expect(refused).toBeNull();
+                  expect(await read()).toMatchObject({
                     ...earlier.contents,
                     already_open: true,
                     left: 3 - today,
@@ -328,17 +331,19 @@ describe('the database’s gold, gems and shields', () => {
                       had.gems < (price.gems ?? 0) && 'too few gems',
                     ].filter((w) => w !== false);
                 if (why.length) {
-                  expect(why).toContain(answer);
+                  expect(why).toContain(refused);
                   expect(await everything()).toEqual(before);
-                  reached.hit('chestLimit', answer === 'enough for today');
-                  reached.hit('chestPoor', answer !== 'enough for today');
+                  expect(await read()).toBeNull();
+                  reached.hit('chestLimit', refused === 'enough for today');
+                  reached.hit('chestPoor', refused !== 'enough for today');
                   return;
                 }
-                const got = answer as Contents & { left: number };
+                expect(refused).toBeNull();
+                const got = (await read()) as Contents & { left: number };
                 const { left, ...contents } = got;
                 delete contents.wallet;
                 expect(left).toBe(2 - today);
-                expect(got.already_open).toBe(false);
+                expect(got.already_open).toBe(true);
                 const [low, high] = drops.get(a.kind)?.gold ?? [0, 0];
                 expect(got.gold).toBeGreaterThanOrEqual(low);
                 expect(got.gold).toBeLessThanOrEqual(high);

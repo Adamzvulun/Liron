@@ -104,7 +104,7 @@ The Market also sells chests for gold or gems ([ADR 0079](../decisions/0079-spen
 
 - **Three a day** in all, whatever the kinds. No other chest is for sale.
 - What is inside follows the reward chests above, with the same chances. A bought chest counts for “Open 10 chests”.
-- Each try has a key. Sending it again gives the same answer and takes nothing.
+- Each try has a key. Sending it again takes nothing. The call that buys answers nothing; a second one reads what was in the chest (ADR 0079, rule 4).
 - **“Back” is the average for a player who owns everything and holds 2 shields,** the most a chest can pay in gold: gear and shields then turn into their price. A gold chest gives back less than it costs, also when its gems go into jeweled chests and their gold back into chests. A jeweled chest turns gems into gold. A test keeps this true (`supabase/tests/chests.random.test.ts`).
 
 ## A simulated player, 180 days

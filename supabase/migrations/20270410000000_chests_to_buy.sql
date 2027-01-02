@@ -61,8 +61,9 @@ end;
 $$;
 
 -- Buys a chest and opens it in one call. p_key is the browser's for this try: the same key again
--- answers the same and takes nothing.
-create function public.buy_chest(p_kind text, p_key uuid) returns jsonb
+-- takes nothing. It answers nothing on purpose (ADR 0079, rule 4): PostgREST lets a caller filter
+-- and cast an answer, and an error there rolls the purchase back. bought_chest() says what was in it.
+create function public.buy_chest(p_kind text, p_key uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
   uid uuid := auth.uid();
@@ -70,7 +71,6 @@ declare
   w public.wallets%rowtype;
   d public.chest_drops%rowtype;
   v_chest uuid;
-  v_got jsonb;
 begin
   if uid is null then
     raise exception 'not signed in' using errcode = '42501';
@@ -81,39 +81,58 @@ begin
   today := public.player_today();
   -- The wallet first (ADR 0079): the key, the day's count and the purse are read behind it.
   select * into w from public.wallets where user_id = uid for update;
-  select id into v_chest from public.chests
-    where user_id = uid and source = 'market' and source_key = p_key::text;
-  if v_chest is null then
-    select * into d from public.chest_drops
-      where kind = p_kind and coalesce(price_gold, price_gems) is not null;
-    if not found then
-      raise exception 'not for sale' using errcode = '22023';
-    end if;
-    if public.chests_left(uid, today) = 0 then
-      raise exception 'enough for today' using errcode = '22023';
-    end if;
-    -- A new player may have no wallet row yet.
-    if coalesce(w.gold, 0) < coalesce(d.price_gold, 0) then
-      raise exception 'too little gold' using errcode = '22023';
-    end if;
-    if coalesce(w.gems, 0) < coalesce(d.price_gems, 0) then
-      raise exception 'too few gems' using errcode = '22023';
-    end if;
-    update public.wallets set gold = gold - coalesce(d.price_gold, 0),
-      gems = gems - coalesce(d.price_gems, 0)
-      where user_id = uid;
-    -- The id, which seeds the roll, is made here: after the price, and never sent before.
-    insert into public.chests (user_id, kind, source, source_key, bought_on)
-      values (uid, d.kind, 'market', p_key::text, today)
-      returning id into v_chest;
+  if exists (select 1 from public.chests
+             where user_id = uid and source = 'market' and source_key = p_key::text) then
+    return;
   end if;
-  v_got := public.open_chest(v_chest);
-  select * into w from public.wallets where user_id = uid;
-  return v_got || jsonb_build_object(
-    'wallet', jsonb_build_object('gold', w.gold, 'gems', w.gems,
-                                 'streak_shields', w.streak_shields),
-    'left', public.chests_left(uid, today));
+  select * into d from public.chest_drops
+    where kind = p_kind and coalesce(price_gold, price_gems) is not null;
+  if not found then
+    raise exception 'not for sale' using errcode = '22023';
+  end if;
+  if public.chests_left(uid, today) = 0 then
+    raise exception 'enough for today' using errcode = '22023';
+  end if;
+  -- A new player may have no wallet row yet.
+  if coalesce(w.gold, 0) < coalesce(d.price_gold, 0) then
+    raise exception 'too little gold' using errcode = '22023';
+  end if;
+  if coalesce(w.gems, 0) < coalesce(d.price_gems, 0) then
+    raise exception 'too few gems' using errcode = '22023';
+  end if;
+  update public.wallets set gold = gold - coalesce(d.price_gold, 0),
+    gems = gems - coalesce(d.price_gems, 0)
+    where user_id = uid;
+  -- The id, which seeds the roll, is made here: after the price, and never sent before.
+  insert into public.chests (user_id, kind, source, source_key, bought_on)
+    values (uid, d.kind, 'market', p_key::text, today)
+    returning id into v_chest;
+  perform public.open_chest(v_chest);
 end;
 $$;
 revoke execute on function public.buy_chest(text, uuid) from public, anon;
 grant execute on function public.buy_chest(text, uuid) to authenticated;
+
+-- What was in the caller's bought chest with that key, as open_chest answers for an opened one,
+-- with the wallet now and how many are left today. Null for a key that bought nothing. It changes
+-- nothing.
+create function public.bought_chest(p_key uuid) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare
+  uid uuid := auth.uid();
+begin
+  if uid is null then
+    raise exception 'not signed in' using errcode = '42501';
+  end if;
+  return (
+    select c.contents || jsonb_build_object(
+        'already_open', true,
+        'wallet', jsonb_build_object('gold', w.gold, 'gems', w.gems,
+                                     'streak_shields', w.streak_shields),
+        'left', public.chests_left(uid, public.player_today()))
+      from public.chests c join public.wallets w on w.user_id = c.user_id
+      where c.user_id = uid and c.source = 'market' and c.source_key = p_key::text);
+end;
+$$;
+revoke execute on function public.bought_chest(uuid) from public, anon;
+grant execute on function public.bought_chest(uuid) to authenticated;
