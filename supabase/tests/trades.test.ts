@@ -32,7 +32,7 @@ interface Offer {
   id: string;
   from: string;
   to: string;
-  name: string;
+  name: string | null;
   give: string;
   want: string;
   at: string;
@@ -130,8 +130,15 @@ afterEach(() => db.exec('rollback'));
 
 describe('a trade', () => {
   it('a yes moves both things, each once, with the source trade', async () => {
-    const o = await offer(A, B, 'tarboosh', 'sunhat');
-    expect(o).toMatchObject({ from: A, to: B, name: 'Bo', give: 'tarboosh', want: 'sunhat' });
+    const made = offer(A, B, 'tarboosh', 'sunhat');
+    await expect(made).resolves.toMatchObject({
+      from: A,
+      to: B,
+      name: 'Bo',
+      give: 'tarboosh',
+      want: 'sunhat',
+    });
+    const o = await made;
     expect([o.state, o.why, o.whose]).toEqual(['open', null, null]);
     expect(Date.parse(o.until) - Date.parse(o.at)).toBe(7 * 86_400_000);
     expect(await list(B)).toEqual([{ ...o, name: 'Adam' }]);
@@ -298,6 +305,31 @@ describe('what can’t be traded', () => {
     await own(A, 'sunhat');
     expect(await refused(() => answer(B, o.id))).toBe('owned yours');
     expect(await refused(() => offer(A, B, 'tarboosh', 'tarboosh'))).toBe('gone theirs');
+  });
+
+  it('one who is a friend no longer reads no name, however the offer is asked for again', async () => {
+    const key = randomUUID();
+    const no = await offer(A, B, 'tarboosh', 'sunhat', key);
+    await answer(B, no.id, false);
+    const back = await offer(A, B, 'tarboosh', 'sunhat');
+    await withdraw(A, back.id);
+    await as(A, 'select remove_friend($1)', [B]);
+    await rows(`update profiles set display_name = 'Renamed' where id in ($1, $2)`, [A, B]);
+    expect((await answer(B, no.id, false)).name).toBeNull();
+    expect((await withdraw(A, back.id)).name).toBeNull();
+    expect((await offer(A, B, 'tarboosh', 'sunhat', key)).name).toBeNull();
+  });
+
+  it('no answer to yes or no, and no key: turned away, and the offer stays open', async () => {
+    const o = await offer(A, B, 'tarboosh', 'sunhat');
+    const before = await everything();
+    for (const call of [
+      () => as(B, 'select answer_trade($1, $2)', [o.id, null]),
+      () => as(A, 'select offer_trade($1, $2, $3, $4)', [B, 'tarboosh', 'sunhat', null]),
+    ])
+      await expect(call()).rejects.toMatchObject({ code: '22023' });
+    expect(await everything()).toBe(before);
+    expect((await list(A))[0].state).toBe('open');
   });
 
   it('a stranger, yourself, and a friend no longer', async () => {

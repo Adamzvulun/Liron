@@ -41,6 +41,38 @@ afterAll(() => {
 });
 
 describe('trades, any order', () => {
+  it('moves both things when two friends agree, which the cases below build on', async () => {
+    const { rows, owner, newPlayer } = game;
+    await owner('delete from auth.users');
+    const start = new Date('2027-01-02T12:00:00Z');
+    const a = await newPlayer(start, 'asked');
+    const b = await newPlayer(start, 'offers');
+    await owner(
+      `insert into owned_items (user_id, item_id, source)
+       values ($1, 'tarboosh', 'market'), ($2, 'sunhat', 'market')`,
+      [a, b],
+    );
+    await owner(
+      `insert into friendships (low, high, asked_by, accepted_at)
+       values (least($1::uuid, $2), greatest($1::uuid, $2), $1, now())`,
+      [a, b],
+    );
+    const made = rows<{ o: { id: string } }>('select offer_trade($1, $2, $3, $4) as o', [
+      a,
+      'sunhat',
+      'tarboosh',
+      randomUUID(),
+    ]);
+    await expect(made).resolves.toMatchObject([{ o: { state: 'open' } }]);
+    await rows(`select set_config('request.jwt.claim.sub', $1, false)`, [a]);
+    await expect(
+      rows('select answer_trade($1, true) as o', [(await made)[0].o.id]),
+    ).resolves.toMatchObject([{ o: { state: 'yes' } }]);
+    await expect(
+      owner('select user_id from owned_items where item_id = $1', ['sunhat']),
+    ).resolves.toEqual([{ user_id: a }]);
+  });
+
   it(
     'keeps every thing as it was in number, and never doubles a cozy',
     async () => {

@@ -70,12 +70,6 @@ beforeEach(async () => {
     [B, A],
   );
   await db.query(
-    `insert into trades (from_id, to_id, key, give, want)
-     values ($1, $2, gen_random_uuid(), 'tarboosh', 'sunhat'),
-            ($2, $1, gen_random_uuid(), 'vest', 'robe')`,
-    [B, A],
-  );
-  await db.query(
     `insert into homes (user_id, layout) select id, home_starter() from auth.users where id in ($1, $2)`,
     [B, C],
   );
@@ -107,6 +101,22 @@ describe('delete_my_account (#500)', () => {
     await as(B, 'select delete_my_account()');
     expect(await count('select 1 from bets where user_id = $1', [B])).toBe(0);
     expect(await count('select 1 from bets where user_id = $1', [C])).toBe(1);
+  });
+
+  it('removes a player’s trades, made or got, and no one else’s (#1947)', async () => {
+    await expect(
+      db.query(
+        `insert into trades (from_id, to_id, key, give, want)
+         values ($1, $2, gen_random_uuid(), 'tarboosh', 'sunhat'),
+                ($2, $1, gen_random_uuid(), 'vest', 'robe'),
+                ($3, $2, gen_random_uuid(), 'boots', 'cloak')`,
+        [B, A, C],
+      ),
+    ).resolves.toMatchObject({ affectedRows: 3 });
+    await as(B, 'select delete_my_account()');
+    expect(await count('select 1 from trades where $1 in (from_id, to_id)', [B])).toBe(0);
+    expect(await count('select 1 from trades')).toBe(1);
+    expect(await as(A, 'select my_trades()')).toMatchObject([{ from: C, to: A }]);
   });
 
   it('removes a player’s songbook and claims; their fixes and songs stay, anonymized', async () => {
@@ -189,8 +199,6 @@ describe('delete_my_account (#500)', () => {
     expect(await as(A, 'select my_notes()')).toEqual([]);
     expect(await as(A, 'select my_challenges()')).toEqual([]);
     expect(await as(A, 'select my_gifts()')).toEqual([]);
-    expect(await as(A, 'select my_trades()')).toEqual([]);
-    expect(await count('select 1 from trades')).toBe(0);
     expect(await as(A, 'select home_of($1)', [B])).toBeNull();
     // C is still a friend, and their room still opens.
     expect(await as(A, 'select home_of($1)', [C])).not.toBeNull();

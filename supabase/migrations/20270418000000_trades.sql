@@ -114,8 +114,10 @@ create function public.trade_json(t public.trades, uid uuid) returns jsonb
 language sql stable security definer set search_path = '' as $$
   select jsonb_build_object(
     'id', t.id, 'from', t.from_id, 'to', t.to_id,
+    -- No name once you are friends no longer: asking again mustn't tell a new one.
     'name', (select public.shown_name(p.display_name) from public.profiles p
-             where p.id = case when t.from_id = uid then t.to_id else t.from_id end),
+             where p.id = case when t.from_id = uid then t.to_id else t.from_id end
+               and public.are_friends(t.from_id, t.to_id)),
     'give', t.give, 'want', t.want, 'at', t.at, 'until', t.at + interval '7 days',
     'state', s.state,
     'why', b.why, 'whose', public.trade_whose(b.why, b.who, uid))
