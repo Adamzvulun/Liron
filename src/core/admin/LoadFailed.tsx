@@ -19,7 +19,8 @@ export function LoadFailed({ children, onRetry }: { children: string; onRetry?: 
         // Only when nothing has the place (the page, or a dialog around the box): Back from a
         // player has already put it on their name.
         if (!to?.isConnected || !document.activeElement?.contains(to)) return;
-        to.tabIndex = -1;
+        // A panel that is a Tab stop already stays one.
+        if (!to.hasAttribute('tabindex')) to.tabIndex = -1;
         to.focus({ preventScroll: true });
       });
     };

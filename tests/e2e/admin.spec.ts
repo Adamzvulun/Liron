@@ -150,10 +150,13 @@ test(
   { tag: '@phone' },
   async ({ page }) => {
     await listed(page, true);
+    // Enough to scroll, on a computer too; the first read fails.
+    const row = { at: '2027-03-05T10:00:00Z', action: 'accept', note: null, target_name: 'Dana' };
+    let failing = true;
     await page.route('**/rest/v1/rpc/admin_actions_list', (route) =>
-      route.fulfill({
-        json: [{ at: '2027-03-05T10:00:00Z', action: 'accept', note: null, target_name: 'Dana' }],
-      }),
+      route.fulfill(
+        failing ? { status: 500, json: {} } : { json: Array.from({ length: 100 }, () => row) },
+      ),
     );
     await page.goto('/');
     const button = page.getByRole('button', { name: 'Keeper’s room' });
@@ -188,8 +191,27 @@ test(
     const log = page.getByRole('tab', { name: 'Log' });
     await expect(log).toBeFocused();
     await expect(log).toHaveAttribute('aria-selected', 'true');
+    const panel = page.getByRole('tabpanel', { name: 'Log' });
+    const again = panel.getByRole('button', { name: 'Try again' });
+    await expect(again).toBeVisible();
+    failing = false;
+    await again.press('Enter');
     const entry = 'Accepted a request';
-    await expect(page.getByRole('tabpanel', { name: 'Log' }).getByText(entry)).toBeVisible();
+    await expect(panel.getByText(entry).first()).toBeVisible();
+    // Nothing in the log takes the focus, so the panel does, still after a retry: Tab, then scroll.
+    await expect(panel).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(log).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(panel).toBeFocused();
+    await page.keyboard.press('End');
+    await expect.poll(() => panel.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    const long = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(long.violations.map((v) => v.id)).toEqual([]);
+    await page.keyboard.press('Shift+Tab');
+    await expect(log).toBeFocused();
     await page.keyboard.press('ArrowLeft');
     await expect(page.getByRole('tab', { name: 'Tools' })).toBeFocused();
     const tools = page.getByRole('tabpanel', { name: 'Tools' });

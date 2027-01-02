@@ -111,6 +111,8 @@ function AdminTabs({ services }: { services?: ServicesSource }) {
           aria-labelledby={`admin-tab-${name}`}
           hidden={i !== at}
           className="admin__panel"
+          // The log holds nothing that takes the focus, so the keyboard scrolls it from here.
+          tabIndex={name === 'Log' ? 0 : undefined}
         >
           {name === 'Home' ? (
             <Home

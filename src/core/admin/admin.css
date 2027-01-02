@@ -409,6 +409,12 @@
   overflow-y: auto;
 }
 
+/* Inside the border, as the sheet would cut a ring outside it, with parchment between the two. */
+.admin__panel[tabindex='0']:focus-visible {
+  outline: var(--outline-ui);
+  outline-offset: -9px;
+}
+
 .admin__panel > * + * {
   margin-top: 16px;
 }
