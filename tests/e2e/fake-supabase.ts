@@ -181,6 +181,10 @@ export interface Extras {
     roofs?: Record<string, unknown>;
     /** Notes at the player's letterbox (task 8.1), as `my_notes` returns them. */
     notes?: Record<string, unknown>[];
+    /** Offers of trades, as `my_trades` returns them; without them there are no trades. */
+    trades?: Record<string, unknown>[];
+    /** What could be traded with a friend, as `trade_things` returns it. */
+    things?: Record<string, unknown>;
     /** The note the player left each friend today, by id; `leave_note` sets it. */
     left?: Record<string, string>;
   };
@@ -496,7 +500,7 @@ export async function fakeSupabase(
     }
     // The Fellowship's functions (task 3.1): a list that changes as the player acts.
     const fellowshipFn =
-      /^\/rest\/v1\/rpc\/(my_friend_code|new_friend_code|ask_friend|answer_friend|remove_friend|fellowship|fellowship_requests|fellowship_feed|record_round_score|send_challenge|answer_challenge|decline_challenge|my_challenges|fellowship_quest|fellowship_league|collect_league_reward|collect_fellowship_quest|give_item|my_gifts|home_of|leave_note|my_note_for|my_notes|my_song_fixes|my_records)$/.exec(
+      /^\/rest\/v1\/rpc\/(my_friend_code|new_friend_code|ask_friend|answer_friend|remove_friend|fellowship|fellowship_requests|fellowship_feed|record_round_score|send_challenge|answer_challenge|decline_challenge|my_challenges|fellowship_quest|fellowship_league|collect_league_reward|collect_fellowship_quest|give_item|my_gifts|home_of|leave_note|my_note_for|my_notes|my_song_fixes|my_records|my_trades|trade_things)$/.exec(
         url.pathname,
       )?.[1];
     if (fellowshipFn) {
@@ -593,6 +597,13 @@ export async function fakeSupabase(
           });
         case 'my_song_fixes':
           return route.fulfill({ json: [] });
+        case 'my_trades':
+          // A database without trades answers as for any unknown function.
+          return f.trades
+            ? route.fulfill({ json: f.trades })
+            : route.fulfill({ status: 404, json: { code: 'PGRST202', message: 'unknown' } });
+        case 'trade_things':
+          return route.fulfill({ json: f.things ?? { mine: [], theirs: [], left: 3 } });
         case 'my_gifts':
           return route.fulfill({ json: f.gifts ?? [] });
         case 'my_challenges':

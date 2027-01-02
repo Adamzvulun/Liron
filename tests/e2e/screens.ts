@@ -334,6 +334,33 @@ const CHALLENGED: Seed = {
   },
 };
 
+const offer = (n: number, mine: boolean, give: string, want: string) => ({
+  id: `00000000-0000-0000-0000-00000000070${n}`,
+  from: mine ? '00000000-0000-0000-0000-000000000001' : BASMA,
+  to: mine ? BASMA : '00000000-0000-0000-0000-000000000001',
+  name: 'Basma',
+  give,
+  want,
+  until: '2099-11-09T12:00:00Z',
+  state: 'open',
+  why: null,
+});
+const TRADING: Seed = {
+  owned: ['turban', 'robe', 'home-chair'],
+  fellowship: {
+    ...friends(),
+    trades: [offer(1, false, 'tarboosh', 'home-chair'), offer(2, true, 'turban', 'oud')],
+    things: {
+      mine: [
+        { id: 'turban', why: null },
+        { id: 'robe', why: 'worn' },
+        { id: 'home-chair', why: null },
+      ],
+      theirs: [{ id: 'oud' }, { id: 'tarboosh' }, { id: 'home-clock' }],
+      left: 2,
+    },
+  },
+};
 const guidePage =
   (id: string, title: string): Open =>
   async (page) => {
@@ -487,6 +514,18 @@ const table: [name: string, open: Open][] = [
   ['ledger-check', at('/house#ledger', /can you\?/, {}, 'Take the check')],
   ['fellowship', at('/house#fellowship', 'Notes in your letterbox', FRIEND)],
   ['fellowship-request', at('/house#fellowship', /long name/, ASKED)],
+  ['fellowship-trades', at('/house#fellowship', 'Offers waiting for you', TRADING)],
+  [
+    'fellowship-trade-picker',
+    at(
+      '/house#fellowship',
+      'Send the offer',
+      TRADING,
+      'Offer a trade with Basma',
+      'Scholar’s turban',
+      'Oud',
+    ),
+  ],
   ['fellowship-empty', at('/house#fellowship', /No friends here yet/, { fellowship: {} })],
   ['friend-house', at(`/house/visit/${BASMA}`, 'In this room', FRIEND)],
   [
