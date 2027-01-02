@@ -393,7 +393,8 @@ kbd {
   overscroll-behavior: contain;
   scroll-behavior: smooth;
   scrollbar-width: none;
-  mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
+  /* The fade starts under the first row: a window of one row keeps its letters whole. */
+  mask-image: linear-gradient(#000 max(var(--row), 100% - 14px), transparent);
 }
 
 /* Longer than its window (Keying says): room, so the last rows can still come to the top. A text
@@ -456,9 +457,9 @@ kbd {
       display: contents;
     }
 
-    /* A failed save of the last drill may arrive while you key: under the desk, not above it
-       (sideways, Sending may take the top row, below). */
-    .lesson__warning {
+    /* A warning outside the desk (a replay’s, or one the desk has no room for) goes under it,
+       not above it (sideways, Sending may take the top row, below). */
+    > .lesson > .lesson__warning {
       order: 1;
     }
 
@@ -656,7 +657,7 @@ kbd {
 /* A short phone: which turn it is, is out of sight while you key, still there to be read out, and
    the alert about a failed save is small. */
 @media (max-width: 640px) and (max-height: 620px), (max-height: 500px) {
-  /* Small enough to stand whole under the desk, so a failed save is seen. */
+  /* Small enough to be seen whole, under the desk or in it. */
   main.place-screen:has(.send__desk) .lesson__warning {
     padding: 2px 8px;
     font-size: var(--text-sm);
@@ -676,10 +677,95 @@ kbd {
   }
 }
 
-/* A failed save stands under the desk with its button (#1698). It may arrive while you key, so
-   nothing above the key gives way: upright, a short phone's key gets lower; sideways, where the key
-   is as tall as the words beside it, the text gives its second row. Not in Sending where the row is
-   wide enough: there the message stands in the top row (below) and the text keeps both. */
+/* A failed save may arrive while you key. So its room is inside the desk, above the key
+   (.send__notice, sized and filled by noticeSpot.ts): the desk holds its height, and the text window
+   gives up the room, so no key moves and nothing is covered (#1413). Empty, the spot takes none. */
+.send__notice {
+  display: none;
+
+  &[data-filled] {
+    display: block;
+  }
+}
+
+.lesson:has(> .send__desk) {
+  position: relative;
+}
+
+/* Small at every size, so one row or two of the text is all it takes. */
+main .lesson__warning.not-saved.not-saved--at {
+  box-sizing: border-box;
+  flex-wrap: nowrap;
+  padding: 2px 8px;
+  font-size: var(--text-sm);
+  line-height: 1.25;
+
+  > p {
+    flex-basis: 0;
+  }
+
+  > .btn {
+    flex: none;
+  }
+}
+
+main .send__desk:has(> .send__notice[data-filled]) .send__target {
+  flex: 0 1 auto !important; /* over the height the desk held */
+  height: auto !important;
+  min-height: var(--row) !important;
+}
+
+/* On a computer too, where only a column can take the row back. Sideways the desk is two columns
+   (below), and the text keeps to one row there. */
+@media not all and (max-height: 500px) and (orientation: landscape) {
+  main .send__desk:has(> .send__notice[data-filled]) {
+    display: flex;
+    flex-direction: column;
+
+    /* Only the text gives: a column would shrink the key too. */
+    > * {
+      flex-shrink: 0;
+    }
+
+    /* And it takes all that is left, so the key stands where it did, however high the message. */
+    .send__target {
+      flex-grow: 1 !important;
+      max-height: none !important;
+    }
+
+    /* As in the grid, a long reading must not widen the desk, and the key with it. */
+    .send__read-text {
+      contain: inline-size;
+    }
+
+    /* A radio reply can be one row, with none to give: “Key this” makes the rest of the room. */
+    .lesson__kicker {
+      display: none;
+    }
+  }
+}
+
+/* A computer’s wide gaps close up a little around it: a one-row text has little to give. */
+@media (min-width: 641px) and (min-height: 501px) {
+  .send__notice[data-filled] {
+    margin-block: -6px;
+  }
+}
+
+/* Large text: the words and the button take a line each. */
+@container (max-width: 11rem) {
+  main .lesson__warning.not-saved.not-saved--at {
+    flex-wrap: wrap;
+
+    > p {
+      flex-basis: 100%;
+    }
+  }
+}
+
+/* A message already up when the desk opens: upright, a short phone's key gets lower; sideways, the
+   text shows one row. Not in Sending where the row is wide enough: there the message stands in the
+   top row (below) and the text keeps both. */
 @media (max-width: 640px) and (max-height: 620px) and (orientation: portrait) {
   main.place-screen:has(.not-saved) .send__desk .send__key {
     flex-basis: calc(44px + 2rem);
@@ -691,11 +777,13 @@ kbd {
 @media (max-height: 500px) and (orientation: landscape) {
   main.place-screen:has(.not-saved) .send__desk .send__target {
     --rows: 1;
+    max-height: calc(var(--row) + 14px) !important; /* one row, over the height held */
   }
 
   @container send-row (min-width: 33rem) {
     main.place-screen:has(.not-saved) .lesson:not(.qso) > .send__desk .send__target {
       --rows: 2;
+      max-height: calc(2 * var(--row) + 18px) !important;
     }
   }
 }
@@ -727,7 +815,7 @@ kbd {
 
     /* Sending, where the row is wide enough: a failed save that arrives while you key stands in
        the top row, between the way back and the message icon, out of the flow, so nothing under it
-       moves (#1737). Elsewhere it stays under the desk: the Radio Room's words are in that row,
+       moves (#1737). Elsewhere it stays in the desk: the Radio Room's words are in that row,
        and large text wouldn't fit there. */
     /* Sending’s own width, 760px at most, is what the message has: 33rem of it keeps the words to
        two lines, which fit above the desk. A wider screen gives no more room. */
@@ -762,7 +850,7 @@ kbd {
   .send__desk {
     display: grid;
     grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
-    grid-template-rows: repeat(4, auto) 1fr;
+    grid-template-rows: repeat(5, auto) 1fr;
     gap: 0 16px;
 
     > * {
@@ -780,14 +868,14 @@ kbd {
     }
 
     > .send__key {
-      grid-area: 1 / 2 / span 5;
+      grid-area: 1 / 2 / span 6;
       height: 0; /* as tall as the words beside it, never taller */
       min-height: 100%;
       margin: 0;
     }
 
     .lesson__actions {
-      grid-row: 5;
+      grid-row: 6;
       align-self: end;
       margin-top: 4px;
     }

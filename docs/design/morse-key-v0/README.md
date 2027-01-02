@@ -39,7 +39,7 @@ What the tower reads is one line. Its end stays in sight and older letters leave
 - The reading, the strip and the window have fixed heights.
 - The wire's line has room for two lines whatever it says (four at large text). A very long name ends in "…".
 - At the second try in Far Station and the radio room, a long missed reading is cut to its start and “…” inside its quotes on a phone, so Done stays on the screen. All of it is still read out. On a computer it wraps.
-- The alert about a failed save goes under the desk (`order: 1`), small on a short screen so it is seen whole: the key's top stays, its foot gives. Sideways, in Sending where the row is wide enough, it stands in the top row, between the way back and the message icon, so nothing moves (#1737); elsewhere it stays under the desk and the text gives its second row.
+- A failed save is said inside the desk, between the timing strip and the key (sideways, in the left column above the buttons), small, and the text window gives it the room, so no key moves (#1413). “Key this” is out of sight meanwhile, except sideways. Sideways, in Sending where the row is wide enough, it stands in the top row, between the way back and the message icon (#1737). Where the window can’t make room, it goes under the desk instead: at very large text, and in the upright radio rooms at 320 px wide (and about 600) at normal text too, where on a 320 × 568 phone it is below the screen. A replay’s own warning, a turn with no line to copy and the wire keep it outside the desk.
 
 ## What gives, and where
 
