@@ -1098,7 +1098,8 @@ export async function fakeSupabase(
       return route.fulfill({ json: single ? profile : [profile] });
     }
     // “Download my data” asks for it (account.ts MY_TABLES).
-    if (url.pathname === '/rest/v1/pairs_days') return route.fulfill({ json: [] });
+    if (['/rest/v1/pairs_days', '/rest/v1/dice_throws'].includes(url.pathname))
+      return route.fulfill({ json: [] });
     if (url.pathname === '/rest/v1/wallets') {
       // supabase-js asks for a single object with this Accept header (maybeSingle).
       const wallet = {

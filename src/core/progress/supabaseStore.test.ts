@@ -375,7 +375,7 @@ describe('supabaseStore mapping', () => {
       },
     } as never);
     const seen = { closed: null, minutes: 16, goal: 15, roundsLeft: 9, down: -10 };
-    expect(await s.throwDice('k', 'over', 10)).toEqual({
+    await expect((async () => s.throwDice('k', 'over', 10))()).resolves.toEqual({
       ...row,
       wallet: { gold: 60, gems: 1, shields: 2 },
       table: seen,

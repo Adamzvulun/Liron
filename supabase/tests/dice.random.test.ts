@@ -64,11 +64,13 @@ describe.each(BETS)('throws on “%s” (#1963)', (bet, pays, p, throws) => {
           [id],
         );
         await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [id]);
-        await db.query(`select pg_temp.throws($1, $2, $3)`, [
-          id,
-          bet,
-          Math.min(1000, throws - i * 1000),
-        ]);
+        await expect(
+          db.query(`select pg_temp.throws($1, $2, $3)`, [
+            id,
+            bet,
+            Math.min(1000, throws - i * 1000),
+          ]),
+        ).resolves.toBeDefined();
       }
       const ways = (
         await db.query<{ n: number; paid: number }>(

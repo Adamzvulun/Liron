@@ -3166,6 +3166,8 @@ describe('the milestone check (#517)', () => {
 
 describe('the dice table’s rules (#1963)', () => {
   it('are the ones in content/core/dice.json', async () => {
+    const rules = db.query<{ r: unknown }>(`select public.dice_rules() as r`);
+    await expect(rules).resolves.toHaveProperty('rows.0.r.bets');
     const pack = JSON.parse(
       readFileSync(join(root, '..', 'content', 'core', 'dice.json'), 'utf8'),
     ) as { items: { id: string; type: string; data: Record<string, unknown> }[] };
@@ -3173,7 +3175,6 @@ describe('the dice table’s rules (#1963)', () => {
     const bets = Object.fromEntries(
       pack.items.filter((i) => i.type === 'dice-bet').map((i) => [i.id, i.data.pays]),
     );
-    const r = await db.query<{ r: unknown }>(`select public.dice_rules() as r`);
-    expect(r.rows[0]?.r).toEqual({ ...table, bets });
+    expect((await rules).rows[0]?.r).toEqual({ ...table, bets });
   });
 });
