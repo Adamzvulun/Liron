@@ -147,6 +147,10 @@ test('the finale: every checked miss uses one of the 3 tries, and the third ends
       page.getByText(`Try ${n} of 3.`, { exact: false }),
       `${n - 1} checked misses have used ${n - 1} tries`,
     ).toBeVisible();
+    if (n > 1)
+      await expect
+        .soft(page.getByText(`Try ${n} of 3.`, { exact: false }), 'the focus says which try')
+        .toBeFocused();
     await expect.poll(() => inkOn(pad), 'each try starts on a clean pad').toBe(0);
     await speck(pad);
     if (n === 1) {
