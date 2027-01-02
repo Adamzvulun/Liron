@@ -57,6 +57,18 @@ const written = ({ latin, hebrew }: GamePair) => (
   </span>
 );
 
+/** A spoken name, its Hebrew and its Arabic each marked as such (WCAG 3.1.2). */
+const say = (name: string) =>
+  name.split(/([\u0590-\u05ff][\u0590-\u05ff'’]*(?:\s+[\u0590-\u05ff'’]+)*)/).map((part, i) =>
+    i % 2 ? (
+      <bdi key={i} lang="he" dir="rtl">
+        {part}
+      </bdi>
+    ) : (
+      <ArabicText key={i} text={part} />
+    ),
+  );
+
 type Kind = 'words' | 'letters';
 
 /** What a pair’s cards show and say; its sound is the caller’s. */
@@ -76,7 +88,7 @@ function cards(kind: Kind, p: GamePair): Omit<Pair, 'play'> {
       kind === 'words' ? <FitWord>{softHyphens(meaning)}</FitWord> : <ArabicText text={meaning} />,
     // The card’s no-break space is for its lines; a name has none.
     meaningName: meaning.replaceAll('\u00a0', ' '),
-    say: (name) => <ArabicText text={name} />,
+    say,
   };
 }
 
@@ -116,6 +128,10 @@ export function arabicPairs(
       try {
         await sound(links(p.audio), stop);
       } catch (e) {
+        // A slow link outlasted the press, and an iPhone wants a fresh one. Nothing is wrong with
+        // the recording, so it ends here in silence, unmarked, and the next press plays it.
+        if (e instanceof DOMException && e.name === 'NotAllowedError')
+          return console.warn('pairs: the browser wants another press', e);
         // The next press asks for a new link.
         links.forget(p.audio);
         throw e;

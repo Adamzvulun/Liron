@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { createTable, STALL_MS } from '../../../core/pairs/table.ts';
 import { ArabicText, FitWord } from '../ArabicText.tsx';
 import { WORD_CHAPTERS } from '../core/coreWords.ts';
@@ -19,7 +20,8 @@ class Fake extends EventTarget {
   paused = true;
   ended = false;
   volume = 1;
-  static refuses = false;
+  /** The name of the error `play` is refused with, if it is. */
+  static refuses = '';
   src: string;
   constructor(src: string) {
     super();
@@ -27,7 +29,7 @@ class Fake extends EventTarget {
     heard.push(this);
   }
   play() {
-    if (Fake.refuses) return Promise.reject(new DOMException('no', 'NotSupportedError'));
+    if (Fake.refuses) return Promise.reject(new DOMException('no', Fake.refuses));
     this.paused = false;
     return Promise.resolve();
   }
@@ -58,7 +60,7 @@ async function settled(p: Promise<void>) {
 
 beforeEach(() => {
   heard = [];
-  Fake.refuses = false;
+  Fake.refuses = '';
   vi.useFakeTimers();
   vi.stubGlobal('Audio', Fake);
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -91,7 +93,7 @@ describe('an Arabic card’s sound (#1914)', () => {
     await settled(played);
     heard[0]?.dispatchEvent(new Event('error'));
     expect(await settled(played)).toBe('failed');
-    Fake.refuses = true;
+    Fake.refuses = 'NotSupportedError';
     expect(await settled(pairOf().play(new AbortController().signal))).toBe('failed');
   });
 
@@ -108,6 +110,26 @@ describe('an Arabic card’s sound (#1914)', () => {
     early.abort();
     expect(await settled(second)).toBe('ended');
     expect(heard).toHaveLength(1);
+  });
+
+  it('refused for a press too old is not broken: the link is kept and the next press plays', async () => {
+    Fake.refuses = 'NotAllowedError';
+    const a = api();
+    const pair = pairOf(a);
+    const table = createTable(
+      () => [pair],
+      () => Promise.resolve({ paid: 0 }),
+      () => 0.99,
+    );
+    const at = table.get().game.cards.findIndex((c) => c.sound);
+    table.press(at);
+    await vi.advanceTimersByTimeAsync(0);
+    expect([...table.get().mute]).toEqual([]);
+    Fake.refuses = '';
+    table.press(at);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(heard.at(-1)).toMatchObject({ src: 'signed:1', paused: false });
+    expect(a.mediaUrl).toHaveBeenCalledTimes(1);
   });
 
   it('that stalls is given up on by the table, and silenced', async () => {
@@ -155,10 +177,12 @@ describe('an Arabic card’s words (#1914)', () => {
     // Its Arabic is marked on the card, and the letter alone isn’t fitted.
     expect(pair?.meaning).toMatchObject({ type: ArabicText, props: { text: line } });
     expect(pair?.sign).toBe(word.arabic);
-    expect(pair?.say?.('Found ب.')).toMatchObject({
-      type: ArabicText,
-      props: { text: 'Found ب.' },
-    });
+  });
+
+  it('marks the Hebrew and the Arabic in a spoken name', () => {
+    const html = renderToStaticMarkup(pairOf().say?.('بَاب, bāb, בַּאבּ'));
+    expect(html).toMatch(/<bdi lang="ar" dir="rtl"[^>]*>بَاب<\/bdi>/);
+    expect(html).toContain('<bdi lang="he" dir="rtl">בַּאבּ</bdi>');
   });
 
   it('shows a sample of each game on the start card', () => {
