@@ -63,6 +63,22 @@ describe('makeBlanks', () => {
     expect(makeBlanks(SONG[0] as string, SONG, 0, rand, [0, 1, 2])).toBeNull();
   });
 
+  /** Which words are hidden, over several shuffles. */
+  const hidden = (line: string, reps: number) =>
+    [0.1, 0.5, 0.9].map((r) => makeBlanks(line, SONG, reps, () => r)?.map((b) => b.at));
+
+  it('never hides a word the line shows again, in any spelling', () => {
+    expect(hidden('ضوء قمر ضو', 0)).toEqual([[1], [1], [1]]);
+  });
+
+  it('still asks for one word when every word of the line comes twice', () => {
+    for (const ats of hidden('نور ليل نور ليل', 3)) expect(ats).toHaveLength(1);
+  });
+
+  it('hides a second word only when three are sung once', () => {
+    for (const ats of hidden('نور قمر نور بيت', 3)) expect(ats).toHaveLength(1);
+  });
+
   it('skips a song with too few different words', () => {
     expect(makeBlanks('بيت كبير', ['بيت كبير'], 0, rand)).toBeNull();
     expect(makeBlanks('و', SONG, 0, rand)).toBeNull(); // no word of 2 letters

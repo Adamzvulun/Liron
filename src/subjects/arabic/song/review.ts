@@ -118,9 +118,14 @@ export function makeBlanks(
     words.flatMap((w, at) => (key(w).length >= 2 && !doubt.includes(at) ? [at] : [])),
     rand,
   );
-  const want = reps >= TWO_BLANKS_AT && hidable.length >= 3 ? 2 : 1;
+  // A word sung twice in the line would show its own answer. A line with no other kind still asks.
+  const once = hidable.filter((at) => {
+    const mine = spellings(words[at] as string);
+    return words.every((w, i) => i === at || !spellings(w).some((k) => mine.includes(k)));
+  });
+  const want = reps >= TWO_BLANKS_AT && once.length >= 3 ? 2 : 1;
   const blanks: Blank[] = [];
-  for (const at of hidable.slice(0, want)) {
+  for (const at of (once.length ? once : hidable).slice(0, want)) {
     const answer = words[at] as string;
     const others = nearest(pool, likeness(answer), 3, rand);
     if (others.length < 3) return null;
