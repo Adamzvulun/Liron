@@ -62,8 +62,8 @@ export function besideSeat(
 
 /**
  * The squares beside a full seat, the one to wait on first (#1694): one nobody stands on; then, by
- * a seat for three, an end before the front, and behind it last (who is behind it is hardly seen,
- * who is in front hides the sitters); of equals, the nearest.
+ * a seat for three or a deep one, an end of the sitters’ row before the front, and behind it last
+ * (who is behind it is hardly seen, who is in front hides the sitters); of equals, the nearest.
  */
 export function toWaitOn<T extends { cell: Cell }>(
   stands: readonly T[],
@@ -72,9 +72,12 @@ export function toWaitOn<T extends { cell: Cell }>(
   far: (s: T) => number,
   taken: (c: Cell) => boolean,
 ): T[] {
-  // A seat for three lies along a row: its ends are on it, its front is the rows after.
-  const row = isFloor(p) ? p.at[1] : 0;
-  const rank = ([, y]: Cell) => (holds < 3 || y === row ? 0 : y > row ? 1 : 2);
+  // A seat for three lies along a row: its ends are on it, its front is the rows after. On a deep
+  // piece (`SPOT`) that is the row sat on, and the canopy bed hides who stands behind it.
+  const deep = SPOT[p.id]?.[1];
+  const row = isFloor(p) ? p.at[1] + Math.floor(deep ?? 0) : 0;
+  const along = holds >= 3 || deep !== undefined;
+  const rank = ([, y]: Cell) => (!along || y === row ? 0 : y > row ? 1 : 2);
   const cost = (s: T) => [Number(taken(s.cell)), rank(s.cell), far(s)] as const;
   return [...stands].sort((a, b) => {
     const [x, y] = [cost(a), cost(b)];
@@ -126,7 +129,17 @@ const HEIGHT: Readonly<Record<string, number>> = {
   'home-bench': 49,
   'home-cushion': 10,
   'home-window-seat': 49,
+  'home-canopy-bed': 65,
+  'home-divan': 42,
 };
+/** Where on its squares a seat is sat on (squares across, then from its back), if not the middle:
+ * the canopy bed on its near edge, clear of the roof; the divan on its long run, right of the short. */
+const SPOT: Readonly<Record<string, Cell>> = {
+  'home-canopy-bed': [2, 3.3],
+  'home-divan': [2.7, 0.85],
+};
+/** Of a wide seat that holds fewer than its three: the canopy bed is a bed. */
+const HOLDS: Readonly<Record<string, number>> = { 'home-canopy-bed': 2 };
 /** In the sitting art: how high its seat is over its feet, and how far behind them. */
 const SAT = 62;
 const BACK_OF_FEET = 13;
@@ -151,16 +164,18 @@ export function seatOn(
   // The bed is long: you sit on its side, facing into the room, clear of the footboard.
   const bed = d > w;
   const dir: Cell = turned ?? (bed ? [1, 0] : [0, 1]);
-  const [x, y] = floorPoint(p.at[0] + (bed ? w - 0.45 : w / 2), p.at[1] + (bed ? d * 0.6 : d / 2));
+  const [across, deep] = SPOT[p.id] ?? [bed ? w - 0.45 : w / 2, bed ? d * 0.6 : d / 2];
+  const [x, y] = floorPoint(p.at[0] + across, p.at[1] + deep);
   const front = dir[0] + dir[1] > 0;
   // Seen from the front the art's feet are before the body, to its mirrored side.
   const lean = front ? (dir[1] !== 0 ? -1 : 1) * BACK_OF_FEET * UNIT : 0;
   // One place along the seat, for who else sits on it: toward the viewer, then away. The bed
   // holds two, the second toward the headboard: a third would sit across the footboard’s post.
   const [ax, ay]: Cell = [Math.abs(dir[1]), Math.abs(dir[0])];
-  const apart = bed ? -0.9 : 0.9;
+  // The canopy bed’s goes that way too: to the other, the front post is drawn under the sitter.
+  const apart = bed || HOLDS[p.id] ? -0.9 : 0.9;
   const step: Pt = [(ax - ay) * HALF_W * apart, (ax + ay) * HALF_H * apart];
-  const holds = bed ? 2 : ax * w + ay * d > 1 ? 3 : 1;
+  const holds = HOLDS[p.id] ?? (bed ? 2 : ax * w + ay * d > 1 ? 3 : 1);
   const feet: Pt = [x + lean, y - (HEIGHT[p.id] ?? 48) + SAT * UNIT];
   return { id: p.id, feet, dir, step, holds };
 }

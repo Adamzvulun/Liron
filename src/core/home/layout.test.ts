@@ -18,10 +18,11 @@ import {
   ROOF_STARTER,
   type Layout,
   type PieceDef,
+  type Placed,
 } from './layout.ts';
 import items from '../../../content/core/items.json' with { type: 'json' };
 import { GRIDS } from './corner/grid.ts';
-import { BAD, EXTRA, GOOD, ROOF_BAD, ROOF_GOOD } from './layouts.fixture.ts';
+import { BAD, EXTRA, GOOD, GRAND, ROOF_BAD, ROOF_GOOD } from './layouts.fixture.ts';
 import { cellKey, findPath, reachable } from './path.ts';
 
 function must<T>(v: T | null | undefined, what: string): T {
@@ -30,7 +31,7 @@ function must<T>(v: T | null | undefined, what: string): T {
 }
 
 const owned = new Map<string, PieceDef>(
-  [...STARTER_PIECES, ...(EXTRA as unknown as PieceDef[])].map((d) => [d.id, d]),
+  [...STARTER_PIECES, ...(EXTRA as unknown as PieceDef[]), ...GRAND].map((d) => [d.id, d]),
 );
 
 describe('the starter room (the-home.md §3)', () => {
@@ -93,6 +94,41 @@ describe('checkLayout (the-home.md §6, R6)', () => {
       pieces: [...STARTER.pieces, ...many.map((d, i) => ({ id: d.id, slot: 10 + i }))],
     };
     expect(checkLayout(layout, lots, room)).toEqual({ why: 'too-many', place: 'wall' });
+  });
+
+  it('has the eight grand pieces at their sizes (#1908)', () => {
+    expect(Object.fromEntries(GRAND.map((g) => [g.id, [...g.size, g.does]]))).toEqual({
+      'home-fountain': [3, 3, 'look'],
+      'home-canopy-bed': [4, 4, 'sit'],
+      'home-divan': [5, 3, 'sit'],
+      'home-pearl-cabinet': [3, 1, 'look'],
+      'home-lamp-tree': [1, 1, 'light'],
+      'home-screen': [3, 1, 'look'],
+      'home-lemon-tree': [2, 2, 'look'],
+      'home-loom': [3, 1, 'look'],
+    });
+  });
+
+  it('has each grand piece’s name and line, and a friend’s where “your” would be wrong', () => {
+    expect(GRAND.map((g) => [g.name, g.line])).toEqual([
+      ['courtyard fountain', 'Cool water under your own roof.'],
+      ['canopy bed', 'Curtains, and a cloth of stars.'],
+      ['long divan', 'Room for a whole evening of friends.'],
+      ['pearl cabinet', 'Inlaid with mother-of-pearl.'],
+      ['lamp tree', 'Seven lamps of colored glass.'],
+      ['carved screen', 'Turned wood, as light as lace.'],
+      ['lemon tree', 'Fruit all year, in a tiled pot.'],
+      ['standing loom', 'A rug, half woven on it.'],
+    ]);
+    for (const g of GRAND) expect(g.visit ?? g.line).not.toMatch(/\byour\b/i);
+  });
+
+  it('refuses a grand piece nobody gave you', () => {
+    const mine = new Map(STARTER_PIECES.map((d) => [d.id, d]));
+    for (const g of GRAND) {
+      const pieces = [...STARTER.pieces, { id: g.id, at: [9, 7], facing: 'right' } as Placed];
+      expect(checkLayout({ ...STARTER, pieces }, mine)).toEqual({ why: 'unknown', id: g.id });
+    }
   });
 
   it('says every refusal in words', () => {
@@ -219,7 +255,7 @@ describe('byTheWindow (the-home.md §8)', () => {
 describe('the roof (task 8.4, §16)', () => {
   // On the roof, only furniture: the starter pieces stay in the house.
   const furniture = new Map<string, PieceDef>(
-    (EXTRA as unknown as PieceDef[]).map((d) => [d.id, d]),
+    [...(EXTRA as unknown as PieceDef[]), ...GRAND].map((d) => [d.id, d]),
   );
 
   it('is the house’s grid, caps and slots, with its own style and nothing on it', () => {
