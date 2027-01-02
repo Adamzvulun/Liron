@@ -7,9 +7,9 @@ import { BACK, BETS, diceWords, totalWords, TOTALS, WAYS, winnerOf } from './rul
 
 // The database’s rules are the file’s (supabase/tests/schema.test.ts), so these tie the screen to
 // both (#1964).
-const table = pack.items[0]?.data as { stakes: number[]; rounds: number; down: number };
+const table = pack.items?.[0]?.data as { stakes: number[]; rounds: number; down: number };
 const pays = Object.fromEntries(
-  pack.items.slice(1).map((i) => [i.id, (i.data as { pays: number }).pays]),
+  (pack.items?.slice(1) ?? []).map((i) => [i.id, (i.data as { pays: number }).pays]),
 );
 
 /** All 36 ways, counted one by one. */

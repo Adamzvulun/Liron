@@ -59,7 +59,7 @@ describe('the Arabic numbers (#1964)', () => {
     const numbers = arabicNumbers(
       api([], { words: { met: ['pcav:3990', 'pcav:3970', 'pcav:4751'] } }),
     );
-    expect(await numbers.met()).toEqual([1, 20]);
+    expect(await numbers?.met()).toEqual([1, 20]);
     expect(await arabicNumbers(api([])).met()).toEqual([]);
   });
 });

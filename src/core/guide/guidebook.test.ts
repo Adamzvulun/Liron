@@ -119,8 +119,8 @@ describe('the Guidebook', () => {
   });
 
   it('has a page for the dice table, with the table’s own numbers (#1964)', () => {
-    const table = dice.items[0]?.data as { rounds: number; down: number; stakes: number[] };
     expect(GUIDEBOOK.chapters.map((c) => c.id)).toContain('dice');
+    const table = dice.items[0]?.data as { rounds: number; down: number; stakes: number[] };
     const text = fill(whole('dice'));
     expect(text).toContain(
       `${table.stakes.slice(0, -1).join(', ')} or ${table.stakes.at(-1)} gold`,

@@ -45,6 +45,10 @@ it.each(['court', 'common'] as const)(
   },
 );
 
+it('has a place for the dice’s sign in the common room (#1964)', () => {
+  expect(() => signBox('common', 'dice', 1280, 720)).not.toThrow();
+});
+
 const signs = (place: keyof typeof ROOMS, width: number, height: number): Box[] =>
   width < 600 ? [] : ROOMS[place].map((name) => ({ name, ...signBox(place, name, width, height) }));
 

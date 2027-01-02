@@ -47,6 +47,11 @@ afterEach(() => {
 });
 
 describe('a round of dice (#1964)', () => {
+  it('starts at the bet', () => {
+    const api = { open: vi.fn(), throw: vi.fn(), show: vi.fn() };
+    expect(createRound(api)?.get().stage).toBe('bet');
+  });
+
   it('shows the purse less the stake and the same rounds until the cup is lifted', async () => {
     const { api, round } = await atTable(async () => won);
     round.press();

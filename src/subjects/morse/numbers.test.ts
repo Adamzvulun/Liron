@@ -11,7 +11,7 @@ const player = (play = vi.fn()) =>
 
 describe('numbers in Morse (#1964)', () => {
   it('has met a number once all its digits are met', async () => {
-    expect(await morseNumbers(api(null), player()).met()).toEqual([]);
+    expect(await morseNumbers(api(null), player())?.met()).toEqual([]);
     const first = KOCH.findIndex((c) => /[1-9]/.test(c));
     const digit = KOCH[first] ?? '';
     expect(await morseNumbers(api({ unlocked: first + 1 }), player()).met()).toEqual(
