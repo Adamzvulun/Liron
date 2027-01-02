@@ -70,10 +70,6 @@ beforeEach(async () => {
     [B, A],
   );
   await db.query(
-    `insert into pairs_days (user_id, day, key) values ($1, '2026-11-02', gen_random_uuid())`,
-    [B],
-  );
-  await db.query(
     `insert into homes (user_id, layout) select id, home_starter() from auth.users where id in ($1, $2)`,
     [B, C],
   );
@@ -82,6 +78,12 @@ afterEach(() => db.exec('rollback'));
 
 describe('delete_my_account (#500)', () => {
   it('removes the caller’s login and every row of theirs, and no one else’s', async () => {
+    await expect(
+      db.query(
+        `insert into pairs_days (user_id, day, key) values ($1, '2026-11-02', gen_random_uuid())`,
+        [B],
+      ),
+    ).resolves.toMatchObject({ affectedRows: 1 });
     await as(B, 'select delete_my_account()');
     expect(await count('select 1 from auth.users where id = $1', [B])).toBe(0);
     expect(await count('select 1 from auth.users where id in ($1, $2)', [A, C])).toBe(2);

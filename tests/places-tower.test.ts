@@ -82,6 +82,11 @@ it.each(ROOMS)('%s: both pictures box each thing and name each point', (place) =
   }
 });
 
+it('the ground floor has a place for the sign of Pairs (#1913)', () => {
+  for (const [width, height] of SCREENS)
+    expect(() => signBox('ground', 'pairs', width, height)).not.toThrow();
+});
+
 describe.each([...SIGNED, [1920, 1080] as const])(
   'what the signs of the Signal Tower cover at %i × %i',
   (width, height) => {

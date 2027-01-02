@@ -132,7 +132,7 @@ describe('supabaseStore errors', () => {
         return { data: { paid: 10, wallet }, error: null, status: 200 };
       },
     } as unknown as Db;
-    expect(await supabaseStore(client).finishPairs('k1')).toEqual({
+    await expect((async () => supabaseStore(client).finishPairs('k1'))()).resolves.toEqual({
       paid: 10,
       wallet: { gold: 30, gems: 1, shields: 2 },
     });

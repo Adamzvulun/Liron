@@ -162,6 +162,13 @@ describe('the database’s gold, gems and shields', () => {
     'pairsSecond',
   );
 
+  it('pays a game of Pairs in gold (#1913)', async () => {
+    await database.newPlayer(new Date('2027-01-01T12:00:00Z'), 'pairs');
+    await expect(
+      database.rows('select public.finish_pairs(gen_random_uuid()) as r'),
+    ).resolves.toMatchObject([{ r: { paid: PAIRS_GOLD } }]);
+  });
+
   it(
     'stay in range, a purchase costs its price, and refusals and repeats change nothing',
     async () => {

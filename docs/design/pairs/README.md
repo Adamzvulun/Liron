@@ -12,10 +12,10 @@ Pictures: [the sign, phone](1-sign-phone.jpg) and [computer](2-sign-computer.jpg
 |---|---|---|
 | Station point `pairs` | 960, 770 | 395, 1176 |
 | Cards (`floor.svg`), center and width | 960, 722; 200 | 408, 1124; 140 |
-| Phone's tap box, `BY_HAND.ground.taps.pairs` | | 338, 1092, 478, 1161 |
+| Phone's tap box, `BY_HAND.ground.taps.pairs` | | 356, 1092, 478, 1161 |
 
 - Signs in order: the gate when there is a trial, Lessons, Pairs, Instant Recognition. The cards are laid after the lamps, as `hall-cut` with `hall-spot` in it.
-- The point goes in `places.json` and in `S.update` of `art/tower_rooms.py`, which rewrites that file; `tests/places-tower.test.ts` lists the points.
+- Both points, `pairs` and `pairsCards`, are in `BY_HAND.ground.points` of `src/core/hall/layout.ts`, beside the tap box: the cards are laid in code, so no art script draws them. `tests/places-tower.test.ts` lists the points.
 - Icon, two cards, on the 24 box of `ICONS`, stroke 2.5, round joins: `M2.5 6h8v13h-8zM13.5 6h8v13h-8zM6.5 12.5h.01M17.5 11v3`.
 - Not open yet: the existing gray sign with the padlock, and the note "Pairs needs 4 letters. Learn 2 more in Lessons."
 

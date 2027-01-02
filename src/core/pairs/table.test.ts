@@ -44,6 +44,7 @@ afterEach(() => {
 describe('the table of Pairs (#1913)', () => {
   it('sounds one card at a time, and plays an open sound card again', () => {
     const { t, sounds } = table();
+    expect(t?.get().playing).toBe(null);
     t.press(0);
     t.press(0);
     expect(sounds.map((s) => s.stop.aborted)).toEqual([true, false]);

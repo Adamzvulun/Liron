@@ -36,7 +36,7 @@ export function Pairs({ intro, few, sample, pick, finish }: Props) {
           <div className="pairs__sample" aria-hidden="true">
             {[true, false].map((sound) => (
               <span key={String(sound)} className="is-open">
-                <Face pair={sample} sound={sound} state="open" playing={sound} writing={writing} />
+                <Face pair={sample} sound={sound} state="open" writing={writing} />
               </span>
             ))}
           </div>
@@ -134,7 +134,7 @@ interface FaceProps {
 }
 
 /** What a card shows. Every closed one is the same HTML. */
-function Face({ pair, sound, state, playing, writing, unheard }: FaceProps) {
+export function Face({ pair, sound, state, playing, writing, unheard }: FaceProps) {
   const face = useRef<HTMLSpanElement>(null);
   const up = state !== 'closed';
   const was = useRef(up);

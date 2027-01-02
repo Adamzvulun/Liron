@@ -118,7 +118,7 @@ describe('Pairs’ 10 gold (#1913, ADR 0079)', () => {
       await rows(`select * from review_log`),
     ];
     const before = await others();
-    expect(await finish(key(1))).toEqual(answer(PAIRS_GOLD, PAIRS_GOLD));
+    await expect(finish(key(1))).resolves.toEqual(answer(PAIRS_GOLD, PAIRS_GOLD));
     expect(await rows(`select day = player_today() as today, key from pairs_days`)).toEqual([
       { today: true, key: key(1) },
     ]);
