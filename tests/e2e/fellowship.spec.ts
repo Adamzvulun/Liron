@@ -124,17 +124,11 @@ test.describe('the Fellowship in Your House', () => {
   test('fits a 320-pixel screen', { tag: '@phone' }, async ({ page }) => {
     test.skip(test.info().project.name !== 'phone', 'sets its own phone size; one run is enough');
     await page.setViewportSize({ width: 320, height: 700 });
-    await signedIn(
-      page,
-      [],
-      [],
-      undefined,
-      [],
-      withFellowship({
-        friends: [friendCard(BASMA, 'Basma', { title: 'Keyer', ranks: ['morse:rank-listener'] })],
-        requests: [{ id: CHEN, name: 'Chen', look: {} }],
-      }),
-    );
+    const extras = withFellowship({
+      friends: [friendCard(BASMA, 'Basma', { title: 'Keyer', ranks: ['morse:rank-listener'] })],
+      requests: [{ id: CHEN, name: 'Chen', look: {} }],
+    });
+    await signedIn(page, [], [], undefined, [], extras);
     await page.goto('/house#fellowship');
     const panel = page.getByRole('region', { name: 'Fellowship' });
     await expect(panel.getByRole('heading', { name: 'Basma' })).toBeVisible();
@@ -180,6 +174,15 @@ test.describe('the Fellowship in Your House', () => {
     const said = panel.locator('.fellowship__said');
     await expect(said).toContainText('Sent.');
     await expect(said).toBeInViewport({ ratio: 1 });
+    // A refusal too, sent with Enter from the box, which keeps the focus.
+    extras.fellowship.refuse = { ask_friend: 'daily-limit' };
+    await input.fill('ABCD-EFGH');
+    await send.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+    await expect(said).not.toBeInViewport({ ratio: 1 });
+    await input.press('Enter');
+    await expect(said).toContainText('That’s enough for today');
+    await expect(said).toBeInViewport({ ratio: 1 });
+    await expect(input).toBeFocused();
   });
 });
 
