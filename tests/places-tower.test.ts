@@ -24,7 +24,7 @@ const LAMPS = Array.from(
 const ROOMS = ['ground', 'lamp'] as const;
 type RoomId = (typeof ROOMS)[number];
 const STATIONS = {
-  ground: ['lessons', 'instant', 'gate'], // `gate`: a trial's sign, only while one waits
+  ground: ['lessons', 'pairs', 'instant', 'gate'], // `gate`: a trial's sign, only while one waits
   lamp: ['codebook', 'sending', 'radio'],
 };
 const THINGS = {
@@ -80,6 +80,11 @@ it.each(ROOMS)('%s: both pictures box each thing and name each point', (place) =
     expect(Object.keys(boxes).sort()).toEqual([...boxed].sort());
     expect(Object.keys(stations).sort()).toEqual([...boxed, ...POINTS[place]].sort());
   }
+});
+
+it('the ground floor has a place for the sign of Pairs (#1913)', () => {
+  for (const [width, height] of SCREENS)
+    expect(() => signBox('ground', 'pairs', width, height)).not.toThrow();
 });
 
 describe.each([...SIGNED, [1920, 1080] as const])(

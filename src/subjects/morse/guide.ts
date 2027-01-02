@@ -12,6 +12,7 @@ const KEY: Partial<Record<string, string>> = {
   hall: 'hall',
   koch: 'lessons',
   recognition: 'recognition',
+  pairs: 'pairs',
   sending: 'sending',
   words: 'codebook',
   radio: 'radio',

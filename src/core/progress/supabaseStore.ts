@@ -225,6 +225,14 @@ export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): Progre
       if (!r) throw new Error("Couldn't read the chest you bought: nothing came back");
       return { ...toChest(r), id: r.id, left: r.left };
     },
+    async finishPairs(key) {
+      const r = await call<{
+        paid: number;
+        wallet: { gold: number; gems: number; streak_shields: number };
+      }>('finish_pairs', { p_key: key }, 'save your game of Pairs');
+      const { gold, gems, streak_shields } = r.wallet;
+      return { paid: r.paid, wallet: { gold, gems, shields: streak_shields } };
+    },
     async market() {
       return call<MarketStall>('market_today', {}, 'open the Market');
     },
