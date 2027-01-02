@@ -319,5 +319,32 @@ test(
     kufi.release();
     await expect(again).toHaveCount(0, { timeout: 35_000 });
     await expect(choice).toBeFocused();
+
+    // With a save on its way, “Save” can’t be pressed: the keyboard goes to the choice, and
+    // stays there when the save lands. Back on the tab on a new day, the profile is read again
+    // and still holds the old look, so the button is busy without being `disabled`.
+    kufi.fail();
+    // Opened “yesterday”: a clock set ahead instead would end the session.
+    await page.clock.setFixedTime(Date.now() - 24 * 60 * 60 * 1000);
+    await arrive();
+    let land = () => {};
+    const saving = new Promise<void>((done) => (land = done));
+    await page.route('**/rest/v1/profiles**', async (route) => {
+      // The look’s own save alone: the new day’s read sends the time zone here too.
+      if (route.request().postData()?.includes('"avatar"')) await saving;
+      await route.fallback();
+    });
+    await panel.locator('label', { hasText: 'Curls' }).click();
+    await panel.getByRole('button', { name: 'Save my look' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(panel.getByRole('button', { name: 'Saving…' })).toBeVisible();
+    await page.clock.setFixedTime(Date.now());
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(panel.getByRole('button', { name: 'Saving…' })).not.toHaveAttribute('disabled');
+    await tryByKeyboard(kufi);
+    await expect(choice).toBeFocused();
+    land();
+    await expect(said).toContainText('Saved.');
+    await expect(choice).toBeFocused();
   },
 );

@@ -427,16 +427,21 @@ test(
   { tag: '@phone' },
   async ({ playwright, launchOptions, baseURL, browserName }) => {
     test.skip(browserName !== 'chromium', 'the text size is a Chromium launch switch');
-    test.setTimeout(90_000);
-    // 130% and 150% of the usual 16px. From 175% the block no longer sticks on a phone.
+    // Its own browser and screen: the desktop project would only run the same work again.
+    test.skip(test.info().project.name !== 'phone', 'brings its own phone screen');
+    test.setTimeout(120_000);
+    // 130%, 150% and 200% of the usual 16px. At 200% on the small phone (the issue’s own case)
+    // the block no longer sticks.
     for (const [text, width, height] of [
       [21, 390, 844],
       [24, 390, 844],
       [24, 412, 915],
+      [32, 375, 667],
     ] as const) {
       const browser = await playwright.chromium.launch({
         ...launchOptions,
-        args: [...(launchOptions.args ?? []), `--blink-settings=defaultFontSize=${text}`],
+        // The first switch is every launch’s (tests/browser-switch.test.ts).
+        args: ['--disable-best-effort-tasks', `--blink-settings=defaultFontSize=${text}`],
       });
       const page = await browser.newPage({
         baseURL,
