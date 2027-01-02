@@ -312,6 +312,19 @@ test.describe('Pairs in the Caravanserai (#1914)', () => {
       met: ['alef', 'beh', 'teh', 'noon', 'yeh'].map((l) => `letter:${l}`),
     };
     await signedIn(page, [], [], state, rows);
+    // The courtyard’s sign: open when the deck’s request fails, else it names the beginner’s game.
+    const signSays = async (note: string) => {
+      await page.goto('/caravanserai');
+      await page.getByRole('tab', { name: 'Courtyard' }).click();
+      await expect(sign(page)).toContainText(note);
+    };
+    await page.route('**/rest/v1/content_items*', (route) => route.fulfill({ status: 500 }));
+    const refused = page.waitForResponse((r) => r.url().includes('/content_items'));
+    await signSays('Match words to their sounds');
+    await refused;
+    await expect(sign(page)).toBeEnabled();
+    await page.unroute('**/rest/v1/content_items*');
+    await signSays('Match words to their first letters');
     const mute = (items[1] as Item).audio;
     await page.route(`**/storage/v1/object/sign/private-media/${mute}**`, (route) =>
       route.request().method() === 'GET' ? route.abort() : route.fallback(),
@@ -344,6 +357,11 @@ test.describe('Pairs in the Caravanserai (#1914)', () => {
 
     await expect(page.getByText(`${turns} turns`)).toBeVisible();
     await expect(page.getByText(PAID)).toBeVisible();
+
+    // A new player: the same sign is locked, and says what it takes.
+    await signedIn(page, [], [], null, rows);
+    await signSays('Pairs needs 4 letters. Learn 4 more first.');
+    await expect(sign(page)).toHaveAccessibleName(/not open yet$/);
   });
 
   test(

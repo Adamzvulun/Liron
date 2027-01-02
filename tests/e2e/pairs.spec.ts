@@ -89,10 +89,14 @@ async function read(
 
 /** A press on a closed card, by pointer or by keyboard. */
 type Press = (card: Locator) => Promise<void>;
+/** A small phone turned on its side. */
+const SIDEWAYS = { width: 568, height: 320 };
 const click: Press = (c) => c.click();
 
 interface Hooks {
   press?: Press;
+  /** The last card of the game is about to be pressed. */
+  beforeLast?: () => Promise<void>;
   /** Whether “Show the sounds in writing” is on; it is unless said. */
   inWriting?: boolean;
   beforeSecond?: () => Promise<void>;
@@ -105,7 +109,7 @@ interface Hooks {
 /** Plays to the end as a player with a good memory does, and says how many turns it took. */
 async function play(
   page: Page,
-  { press = click, inWriting = true, beforeSecond, turned, opened }: Hooks = {},
+  { press = click, inWriting = true, beforeLast, beforeSecond, turned, opened }: Hooks = {},
 ) {
   const seen = new Map<number, Face>();
   const found = new Set<number>();
@@ -132,6 +136,7 @@ async function play(
     // Only its partner is left: the result may take the table’s place at once.
     if (found.size === PLACES.length - 2) {
       const last = PLACES.find((n) => n !== a && !found.has(n)) ?? 0;
+      await beforeLast?.();
       await press(card(page, last));
       await expect(done(page)).toBeVisible();
       return turns + 1;
@@ -438,32 +443,6 @@ test.describe('Pairs in the Signal Tower (#1913)', () => {
   });
 
   test(
-    'on a phone held sideways, the table and the result stand at the top of the page',
-    { tag: '@phone' },
-    async ({ page }) => {
-      test.skip(test.info().project.name !== 'phone', 'sets its own phone size; one run is enough');
-      test.setTimeout(90_000);
-      await page.setViewportSize({ width: 568, height: 320 });
-      await signedIn(page, [], [], SIX);
-      await page.clock.install();
-      await listenForMorse(page);
-      await page.goto('/signal-tower?open=pairs');
-      await pastDoubleTap(page);
-      // The start card is taller than the screen: the way to deal is a scroll down.
-      await deal(page).scrollIntoViewIfNeeded();
-      expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
-      await deal(page).click();
-      await expect(cards(page)).toHaveCount(12);
-      await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
-      await expect(wayBack(page)).toBeInViewport({ ratio: 1 });
-      await pastDoubleTap(page);
-      await play(page, { inWriting: false });
-      await expect(done(page)).toBeVisible();
-      await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
-    },
-  );
-
-  test(
     'on a 320 px phone, and at 200% text, twelve cards fit',
     { tag: '@phone' },
     async ({ page }) => {
@@ -475,8 +454,14 @@ test.describe('Pairs in the Signal Tower (#1913)', () => {
       await page.goto('/signal-tower?open=pairs');
       await writing(page).click();
       await pastDoubleTap(page);
+      // Held sideways, the start card is taller than the screen: the way to deal is a scroll down.
+      await page.setViewportSize(SIDEWAYS);
+      await deal(page).scrollIntoViewIfNeeded();
+      expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
       await deal(page).click();
       await expect(cards(page)).toHaveCount(12);
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+      await page.setViewportSize({ width: 320, height: 640 });
 
       const noSidewaysScroll = async () =>
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
@@ -510,9 +495,12 @@ test.describe('Pairs in the Signal Tower (#1913)', () => {
       await fits();
       await pastDoubleTap(page);
       // Every face on its card: letters, dots and dashes, found ones.
-      await play(page, { opened: fits });
+      // The last card is pressed with the phone sideways, for the result.
+      await play(page, { opened: fits, beforeLast: () => page.setViewportSize(SIDEWAYS) });
       await expect(done(page)).toBeVisible();
       await expect(page.getByText(PAID)).toBeVisible();
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+      await page.setViewportSize({ width: 320, height: 640 });
       await noSidewaysScroll();
     },
   );
