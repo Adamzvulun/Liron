@@ -556,7 +556,7 @@ function Copy({
         </div>
       ) : (
         <>
-          <div className="lesson__pad" aria-label="Letter keys">
+          <div className="lesson__pad" role="group" aria-label="Letter keys">
             {keys.map((c) => (
               <button
                 key={c}

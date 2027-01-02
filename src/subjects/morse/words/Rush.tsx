@@ -153,7 +153,7 @@ export function Rush({
         </div>
         <p className="lesson__keys">On a keyboard: type it · Enter to answer</p>
       </div>
-      <div className="lesson__pad" aria-label="Letter keys">
+      <div className="lesson__pad" role="group" aria-label="Letter keys">
         {keys.map((c) => (
           <button
             key={c}

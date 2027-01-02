@@ -113,7 +113,7 @@ export function HearTurn({
         <Button
           kind="plain"
           disabled={again || playing}
-          aria-label="AGN: hear it again"
+          aria-label="AGN again: hear it again"
           onClick={() => {
             setAgain(true);
             onAgain?.();
@@ -126,7 +126,7 @@ export function HearTurn({
         {qrs && (
           <Button
             kind="plain"
-            aria-label="QRS: ask them to send slower"
+            aria-label="QRS slower: ask them to send slower"
             onClick={() => {
               setPlaying(true);
               void run(qrs);

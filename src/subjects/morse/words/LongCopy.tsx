@@ -171,7 +171,16 @@ export function LongCopy({
     );
 
   return (
-    <>
+    <Ask
+      busy={busy}
+      message={line}
+      choices={choices}
+      onDone={(given) => {
+        setAnswers(given);
+        finish(answersScore(line.questions, given));
+      }}
+      onPick={() => setPicked(true)}
+    >
       {!again && !picked && (
         <Button
           kind="plain"
@@ -184,17 +193,7 @@ export function LongCopy({
           Hear it again, for half credit
         </Button>
       )}
-      <Ask
-        busy={busy}
-        message={line}
-        choices={choices}
-        onDone={(given) => {
-          setAnswers(given);
-          finish(answersScore(line.questions, given));
-        }}
-        onPick={() => setPicked(true)}
-      />
-      <div className="lesson__actions">{leaveButton}</div>
-    </>
+      {leaveButton}
+    </Ask>
   );
 }

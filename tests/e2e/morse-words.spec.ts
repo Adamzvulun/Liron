@@ -41,6 +41,7 @@ test('a short round: words play, you copy them, the round is saved', async ({ pa
     await expect(page.getByText(`Word ${i} of 3 · type what you heard`)).toBeVisible({
       timeout: 10_000,
     });
+    await expect.soft(page.getByRole('group', { name: 'Letter keys' })).toBeVisible();
     if (i === 1) await expect(page.getByTestId('copied')).toHaveText('A');
     else {
       // The way back asks and keeps the focus: typing and Enter still answer the word (#1416).
@@ -108,6 +109,7 @@ test('the callsign rush opens with a digit, and saves its score', async ({ page 
     ).toBeVisible({
       timeout: 10_000,
     });
+    await expect.soft(page.getByRole('group', { name: 'Letter keys' })).toBeVisible();
     // The keys don't move down when the first "you copied" line comes (#1413).
     if (i === 1) first = await keysTop();
     if (i === 2) {

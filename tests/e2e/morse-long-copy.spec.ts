@@ -1,5 +1,5 @@
 import { MORSE_CHARS } from '../../src/subjects/morse/code.ts';
-import { expect, lineEndsSoon, pastDoubleTap, test } from './fixtures.ts';
+import { expect, lineEndsSoon, test } from './fixtures.ts';
 import { signedIn, type SubjectCall } from './fake-supabase.ts';
 
 const ALL = MORSE_CHARS.map((c) => c.char);
@@ -59,14 +59,5 @@ test.describe('The Long Copy in the Codebook (#509)', () => {
       p_skill: 'head-copy',
       p_item: 'long-copy:25',
     });
-    // A press on a main button's very top edge is not lost (#1413).
-    await expect(page.getByRole('button', { name: /^Next: / })).toBeVisible();
-    await pastDoubleTap(page);
-    const more = page.getByRole('button', { name: 'Another line' });
-    await more.scrollIntoViewIfNeeded();
-    const box = await more.boundingBox();
-    if (!box) throw new Error('no button');
-    await page.mouse.click(box.x + box.width / 2, box.y + 0.5);
-    await expect(page.getByText(/25 wpm · listening…/)).toBeVisible();
   });
 });

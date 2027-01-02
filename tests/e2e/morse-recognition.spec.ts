@@ -22,6 +22,7 @@ test.describe('Instant Recognition in the Signal Tower (#32)', () => {
     const keys = page
       .getByRole('group', { name: 'Letter keys' })
       .or(page.getByLabel('Letter keys'));
+    await expect.soft(page.getByRole('group', { name: 'Letter keys' })).toBeVisible();
     // Two letters: the keys stay big (#1374).
     const two = await keys.getByRole('button', { name: 'K', exact: true }).boundingBox();
     expect(two?.height).toBeGreaterThanOrEqual(72);

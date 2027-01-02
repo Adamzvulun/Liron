@@ -120,6 +120,16 @@
   visibility: hidden;
 }
 
+/* The combo mark's line is there before the mark is, so no key moves when it comes (#1413). */
+.ir__stage > div:empty::after {
+  content: 'Combo ×1';
+  display: block;
+  margin-bottom: 12px;
+  font-size: var(--text-lg);
+  font-weight: 800;
+  visibility: hidden;
+}
+
 @media (max-width: 760px) {
   .ir__lamp {
     width: 120px;
@@ -158,18 +168,14 @@
       margin: 0;
     }
 
-    /* And the combo mark's line, before there is one. */
     .ir__stage > div:empty::after {
-      content: 'Combo ×1';
-      display: block;
-      font-weight: 800;
-      visibility: hidden;
+      margin: 0;
     }
   }
 }
 
 .ir__bars li {
-  grid-template-columns: 28px 1fr 76px;
+  grid-template-columns: 28px 1fr calc(76rem / 18); /* "missed" at any text size */
 }
 
 /* Windows high contrast (#998): the system's own colors, or what is on can't be seen. */

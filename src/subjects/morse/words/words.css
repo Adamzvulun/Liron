@@ -157,7 +157,23 @@
 }
 
 .words__last {
+  display: grid;
   container-type: inline-size;
+}
+
+/* A long result line stands unseen under the row, so the keys don’t move when the first comes (#1413).
+   shortcut: a call typed longer than any real one can still add a line; cap the box if that is seen. */
+.words__last > *,
+.words__last::before {
+  grid-area: 1 / 1;
+}
+
+.words__last::before {
+  content: 'KM5ABC: you copied KM5ABC · slower';
+  margin-top: 8px;
+  font-size: var(--text-lg);
+  font-weight: 800;
+  visibility: hidden;
 }
 
 /* The mark sits beside the line, where it never changes the row’s height. */
@@ -178,8 +194,7 @@
   margin-inline-start: var(--space-2);
 }
 
-/* Large text, too narrow for both: the mark has its own line, and its room is held, unseen,
-   after every result and before the first (with the line’s), so no result moves a key. */
+/* Large text, too narrow for both: the mark has its own line, and the held room has it too. */
 @container (width < 13.5rem) {
   .words__row {
     flex-direction: column;
@@ -190,21 +205,10 @@
     margin-inline-start: 0;
   }
 
-  .words__row > div:only-child::before {
-    content: 'K5K ✓ faster';
-  }
-
-  .words__row > div:only-child::before,
-  .words__row > div:empty::after {
-    display: block;
-    margin-top: 8px;
-    font-size: var(--text-lg);
-    font-weight: 800;
-    visibility: hidden;
-  }
-
-  .words__row > div:empty::after {
-    content: 'Combo ×1';
+  .words__last::before {
+    content: 'KM5ABC: you copied KM5ABC · slower\A Combo ×1';
+    padding-bottom: 8px;
+    white-space: pre-line;
   }
 }
 
