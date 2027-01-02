@@ -1,10 +1,10 @@
 // Random cases (#1090): the Long Copy's wrong answers, whoever is open and whatever is rolled.
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { check } from '../../../../tests/random.ts';
-import { seededRandom } from '../lesson/build.ts';
-import { OPERATORS } from '../qso/onAir.ts';
-import { buildLine } from './longCopy.ts';
+import { check } from './random.ts';
+import { seededRandom } from '../src/subjects/morse/lesson/build.ts';
+import { OPERATORS } from '../src/subjects/morse/qso/onAir.ts';
+import { buildLine } from '../src/subjects/morse/words/longCopy.ts';
 
 describe('the Long Copy’s wrong answers (#1856)', () => {
   it('are the other open operators first, the same ones in every question about them', async () => {

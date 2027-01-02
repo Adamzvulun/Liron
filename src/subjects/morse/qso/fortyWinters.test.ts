@@ -57,6 +57,22 @@ describe('Forty Winters, the Morse capstone', () => {
       }
   });
 
+  it('gives a word of the answer that the title or intro says to a wrong answer too', () => {
+    const words = (s: string) => s.toLowerCase().match(/[a-z]+/g) ?? [];
+    const plain = new Set(['the', 'its', 'her', 'you']);
+    const shown = new Set(words(`${FINALE_STORY.title} ${FINALE_STORY.intro}`));
+    for (const m of FINALE_MESSAGES)
+      for (const q of m.questions) {
+        const told = words(q.answer).filter((w) => w.length > 2 && !plain.has(w) && shown.has(w));
+        const wrong = q.wrong.flatMap(words);
+        if (told.length)
+          expect(
+            told.filter((w) => wrong.includes(w)),
+            `${m.id}: ${q.answer}`,
+          ).not.toEqual([]);
+      }
+  });
+
   it('offers wrong answers of one length with the answer, none of them in the message', () => {
     for (const m of FINALE_MESSAGES)
       for (const q of m.questions) {

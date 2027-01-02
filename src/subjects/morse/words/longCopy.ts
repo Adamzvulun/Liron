@@ -39,8 +39,8 @@ const pick = <T>(from: readonly T[], random: () => number) =>
 export function buildLine(
   open: readonly Operator[],
   random: () => number = Math.random,
-  /** Whose facts stand in as wrong answers first; the monthly check passes everyone (#1856). */
-  rivals: readonly Operator[] = open,
+  /** The monthly check: wrong answers drawn as in the months before (#1856). */
+  probe = false,
 ): LongLine {
   const op = pick(open, random);
   const facts: Record<Fact, string> = {
@@ -50,32 +50,36 @@ export function buildLine(
     wx: pick(LINES.weather, random),
     rig: pick(LINES.rigs, random),
   };
-  // Open operators stand in first, so knowing who is open rules none out; and the same three in
-  // every question, so one question’s choices don’t give away another’s.
+  const any = (from: readonly string[], f: Fact) =>
+    shuffle(
+      from.filter((v) => v !== facts[f]),
+      random,
+    ).slice(0, 3);
+  // In the drill, open operators stand in first, so knowing who is open rules none out; and the
+  // same three in every question, so one question’s choices don’t give away another’s.
   const others = [
     ...shuffle(
-      rivals.filter((o) => o !== op),
+      open.filter((o) => o !== op),
       random,
     ),
     ...shuffle(
-      OPERATORS.filter((o) => o !== op && !rivals.includes(o)),
+      OPERATORS.filter((o) => !open.includes(o)),
       random,
     ),
   ].slice(0, 3);
+  const who = (f: 'name' | 'qth' | 'call') =>
+    probe
+      ? any(
+          OPERATORS.map((o) => o[f]),
+          f,
+        )
+      : others.map((o) => o[f]);
   const wrong: Record<Fact, () => string[]> = {
-    name: () => others.map((o) => o.name),
-    qth: () => others.map((o) => o.qth),
-    call: () => others.map((o) => o.call),
-    wx: () =>
-      shuffle(
-        LINES.weather.filter((v) => v !== facts.wx),
-        random,
-      ).slice(0, 3),
-    rig: () =>
-      shuffle(
-        LINES.rigs.filter((v) => v !== facts.rig),
-        random,
-      ).slice(0, 3),
+    name: () => who('name'),
+    qth: () => who('qth'),
+    call: () => who('call'),
+    wx: () => any(LINES.weather, 'wx'),
+    rig: () => any(LINES.rigs, 'rig'),
   };
   const text = pick(LINES.templates, random).replace(/\{(\w+)\}/g, (_, k: Fact) => facts[k] ?? '');
   const questions = shuffle(FACTS, random)

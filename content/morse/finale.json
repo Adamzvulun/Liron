@@ -62,7 +62,7 @@
           {
             "ask": "What should you tell her?",
             "answer": "The tea is still warm",
-            "wrong": ["Her chair is still empty", "The door is still open"]
+            "wrong": ["The tea has gone cold", "The door is still open"]
           }
         ],
         "reply": "I WILL TELL HER = SHE IS HERE"
@@ -159,7 +159,7 @@
             "wrong": ["The seals", "The herons"]
           },
           {
-            "ask": "Where are they back?",
+            "ask": "Where are they now?",
             "answer": "On the pier",
             "wrong": ["On the slipway", "On the sea wall"]
           },

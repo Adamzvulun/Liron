@@ -31,18 +31,21 @@ describe('the Long Copy (#509)', () => {
     }
   });
 
-  it('draws the monthly check’s wrong answers from everyone, as the months before (#1856)', () => {
+  it('draws each question of the monthly check from everyone, as the months before (#1856)', () => {
     const open = OPERATORS.slice(0, 3);
-    const closed = new Set<string>();
-    for (let seed = 1; seed <= 200; seed++)
-      for (const q of buildLine(open, seededRandom(seed), OPERATORS).questions) {
-        expect(new Set([q.answer, ...q.wrong]).size).toBe(4);
-        for (const o of OPERATORS.slice(3)) if (q.wrong.includes(o.name)) closed.add(o.name);
-        // Two closed ones in one question: the drill’s rule never does that with 3 open.
-        if (OPERATORS.slice(3).filter((o) => q.wrong.includes(o.name)).length > 1)
-          closed.add('two');
-      }
-    expect(closed).toContain('two');
+    let apart = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      const { questions } = buildLine(open, seededRandom(seed), true);
+      const named = (field: 'name' | 'qth', ask: string) => {
+        const q = questions.find((x) => x.ask === ask);
+        const all = q && [q.answer, ...q.wrong];
+        return all && OPERATORS.filter((o) => all.includes(o[field])).map((o) => o.id);
+      };
+      const names = named('name', 'What’s the name?');
+      const towns = named('qth', 'Where is the station?');
+      if (names && towns && names.join() !== towns.join()) apart++;
+    }
+    expect(apart).toBeGreaterThan(0);
   });
 
   it('copies behind from 28 wpm', () => {
