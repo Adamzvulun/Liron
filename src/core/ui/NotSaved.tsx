@@ -2,32 +2,17 @@ import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from '
 import type { SaveStatus, SubjectApi } from '../subject.ts';
 import { holdTaps } from '../player/useDialogFocus.ts';
 import { Button } from './Button.tsx';
+import { claimed as anyClaim, subscribeClaims } from './savesClaim.ts';
 import { DialogPanel } from './Panel.tsx';
 import { moveFocus } from './screenFocus.ts';
 import './notSaved.css';
 
+// Each is drawn as a `lesson__warning`, below (tests/save-warnings.test.ts).
 const LINES = {
   kept: 'Not saved yet. It’s kept on this device, and Waymark tries again by itself.',
   open: 'Not saved yet. Keep this page open: Waymark tries again by itself.',
   sending: 'Not saved yet. It’s kept on this device, and Waymark is still sending it.',
   'sending-open': 'Not saved yet. Keep this page open: Waymark is still sending it.',
-};
-
-// Results that have a box of their own, after their buttons (NextStep.tsx): there a screen's says
-// nothing, so there is never a second one.
-let results = 0;
-const watching = new Set<() => void>();
-const count = (by: number) => {
-  results += by;
-  watching.forEach((tell) => tell());
-};
-export function claimSaves() {
-  count(1);
-  return () => count(-1);
-}
-const subscribe = (tell: () => void) => {
-  watching.add(tell);
-  return () => void watching.delete(tell);
 };
 
 /**
@@ -42,11 +27,7 @@ export function NotSaved({
   api: Pick<SubjectApi, 'watchSaves' | 'saveNow'>;
   result?: boolean;
 }) {
-  const claimed = useSyncExternalStore(
-    subscribe,
-    () => results > 0,
-    () => false,
-  );
+  const claimed = useSyncExternalStore(subscribeClaims, anyClaim, () => false);
   const [status, setStatus] = useState<SaveStatus>(null);
   // Only what was seen waiting is later said to be saved.
   const [waited, setWaited] = useState(false);
@@ -55,7 +36,7 @@ export function NotSaved({
     () =>
       api.watchSaves((now) => {
         setStatus(now);
-        if (now && now in LINES) setWaited(true);
+        if (now && now !== 'saved' && now !== 'newest') setWaited(true);
       }),
     [api],
   );
@@ -74,7 +55,7 @@ export function NotSaved({
 
   // After the buttons it may sit over what is under the bottom edge. Where its button comes with
   // it, a finger already on its way there presses nothing; on a box that was up, it takes nothing.
-  const waiting = status && status in LINES ? (status as keyof typeof LINES) : null;
+  const waiting = status === 'saved' || status === 'newest' ? null : status;
   const canSend = waiting === 'kept' || waiting === 'open';
   const box = useRef<HTMLDivElement>(null);
   const wasUp = useRef(false);
@@ -107,9 +88,7 @@ export function NotSaved({
       )}
       {/* Always there, so a screen reader says the text when it comes. */}
       <p
-        className={
-          saved ? `lesson__warning not-saved not-saved--done${late}` : 'visually-hidden'
-        }
+        className={saved ? `lesson__warning not-saved not-saved--done${late}` : 'visually-hidden'}
         role="status"
         ref={line}
       >

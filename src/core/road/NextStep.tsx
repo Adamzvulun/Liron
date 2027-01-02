@@ -22,7 +22,8 @@ import { RoadHereContext, useAfresh, type RoadHere, type RoadReading } from './r
 import { PlayAgainButtons } from './PlayAgainButtons.tsx';
 import { usePlayingAgain } from './replay.ts';
 import { Button } from '../ui/Button.tsx';
-import { claimSaves, NotSaved } from '../ui/NotSaved.tsx';
+import { NotSaved } from '../ui/NotSaved.tsx';
+import { claimSaves } from '../ui/savesClaim.ts';
 import { ContractPaid } from '../player/ContractPaid.tsx';
 import { leaveResult, paidLine } from '../player/paidContracts.ts';
 import { endOf, isCard, useBelow } from './useBelow.ts';

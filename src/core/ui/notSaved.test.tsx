@@ -3,7 +3,8 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { SaveStatus } from '../subject.ts';
-import { claimSaves, NotSaved } from './NotSaved.tsx';
+import { NotSaved } from './NotSaved.tsx';
+import { claimSaves } from './savesClaim.ts';
 
 const page = vi.hoisted(() => ({ status: null as string | null }));
 vi.mock('react', async (original) => ({
