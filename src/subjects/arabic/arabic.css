@@ -733,10 +733,23 @@
   flex-basis: 100%;
 }
 
-/* Before a take it holds nothing and takes no room, and still listens. Not once it has a height to
-   keep, set on it by the script (#1902). */
-.arabic__say-check:empty:not([style]) {
+/* Before a take it holds nothing and takes no room, and still listens. */
+.arabic__say-check:empty {
   position: absolute;
+}
+
+/* All under the recorder’s buttons: a row of its own, which the script keeps from getting shorter
+   (#1902). With nothing to show and no height kept it isn’t a box at all. */
+.arabic__under {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.arabic__under:not([style]):empty,
+.arabic__under:not([style]):has(> .arabic__say-check:only-child:empty) {
+  display: contents;
 }
 
 /* A new take is being made: the last answer keeps its room, unseen and unread (#1902). */

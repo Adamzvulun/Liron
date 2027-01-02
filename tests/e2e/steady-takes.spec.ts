@@ -201,7 +201,7 @@ async function everyScreen(page: Page, card: string, word: string) {
   for (const [width, height] of SCREENS) {
     await page.setViewportSize({ width, height });
     // A height kept at another width is let go.
-    await expect(page.locator('.arabic__say-check')).not.toHaveAttribute('style');
+    await expect(page.locator('.arabic__under')).not.toHaveAttribute('style');
     for (const [scrolled, top] of [
       ['at the bottom', 1e6],
       ['at the top', 0],
@@ -228,7 +228,7 @@ async function everyScreen(page: Page, card: string, word: string) {
   // A change of height alone, as when the address bar comes and goes, keeps it.
   await page.setViewportSize({ width: 412, height: 700 });
   await frames(page);
-  await expect(page.locator('.arabic__say-check')).toHaveAttribute('style', /min-height/);
+  await expect(page.locator('.arabic__under')).toHaveAttribute('style', /min-height/);
   return faults;
 }
 

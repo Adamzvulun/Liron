@@ -344,6 +344,16 @@ describe('a second take moves nothing (#1902)', () => {
     },
   );
 
+  // Under the kept room, the note about the microphone would be off a phone’s screen.
+  it.each(['denied', 'missing', 'failed'] as const)(
+    'says the recorder is %s above the room of the last answer',
+    (state) => {
+      const html = card(state);
+      expect(html.indexOf('role="alert"')).toBeGreaterThan(-1);
+      expect(html.indexOf('role="alert"')).toBeLessThan(html.indexOf('arabic__say-check'));
+    },
+  );
+
   it('gives Stop the room of the button it stands in for, under its own name', () => {
     expect(card('recording')).toContain('data-room="● Record yourself"');
     expect(card('recording')).toContain('<span>■ Stop</span></button>');

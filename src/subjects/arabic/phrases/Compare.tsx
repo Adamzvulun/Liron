@@ -64,6 +64,7 @@ export function Compare({
 }) {
   const rec = useRecorder();
   const said = useRef<HTMLDivElement>(null);
+  const under = useRef<HTMLDivElement>(null);
   /** This phrase's checked takes: a card is one phrase's. */
   const [takes, setTakes] = useState<Takes>(new Map());
   const replacing = rec.state === 'starting' || rec.state === 'recording';
@@ -80,15 +81,15 @@ export function Compare({
     const resize = () => {
       if (window.innerWidth === width) return;
       width = window.innerWidth;
-      said.current?.removeAttribute('style');
+      under.current?.removeAttribute('style');
     };
     window.addEventListener('resize', resize);
     return () => window.removeEventListener('resize', resize);
   }, []);
-  /** A press here may take words away for a moment: the box under the buttons gets no shorter. */
+  /** A press here may take words away for a moment: what is under the buttons gets no shorter. */
   const keepHeight = () => {
-    const height = said.current?.getBoundingClientRect().height;
-    if (said.current && height) said.current.style.minHeight = `${height}px`;
+    const height = under.current?.getBoundingClientRect().height;
+    if (under.current && height) under.current.style.minHeight = `${height}px`;
   };
   if (rec.state === 'unsupported')
     return (
@@ -130,46 +131,50 @@ export function Compare({
           </Button>
         </>
       )}
-      {check && savingRef && (
-        // Here before there is a take, so a screen reader is already listening.
-        // The lesson’s feedback around a word is live already: two would read the marks twice.
-        <div
-          // The last take’s answer is neither seen nor read while a new one is made.
-          className={`arabic__say-check${recording ? ' is-old' : ''}`}
-          aria-live={word ? undefined : 'polite'}
-          tabIndex={-1}
-          ref={said}
-        >
-          {rec.url && rec.blob && (
-            <SayCheck
-              key={rec.url}
-              audio={rec.blob}
-              target={target}
-              api={check}
-              card={said}
-              savingRef={savingRef}
-              replacingRef={replacingRef}
-              held={replacing}
-              tries={threeTries(takes)}
-              word={word}
-              onResult={(result) => {
-                setTakes((t) => noteTake(t, rec.url ?? '', result));
-                if (result.kind === 'heard') onChecked?.(result.verdict.understood);
-              }}
-            />
-          )}
-        </div>
-      )}
-      {(rec.state === 'denied' || rec.state === 'missing') && (
-        <p className="arabic__note" role="alert">
-          No microphone, so no recording: say it aloud and compare by ear.
-        </p>
-      )}
-      {rec.state === 'failed' && (
-        <p className="arabic__note" role="alert">
-          {MIC_FAILED}
-        </p>
-      )}
+      {/* All under the buttons. The kept height is on this, so the microphone’s note comes and
+          goes inside it, right under them. */}
+      <div className="arabic__under" ref={under}>
+        {(rec.state === 'denied' || rec.state === 'missing') && (
+          <p className="arabic__note" role="alert">
+            No microphone, so no recording: say it aloud and compare by ear.
+          </p>
+        )}
+        {rec.state === 'failed' && (
+          <p className="arabic__note" role="alert">
+            {MIC_FAILED}
+          </p>
+        )}
+        {check && savingRef && (
+          // Here before there is a take, so a screen reader is already listening.
+          // The lesson’s feedback around a word is live already: two would read the marks twice.
+          <div
+            // The last take’s answer is neither seen nor read while a new one is made.
+            className={`arabic__say-check${recording ? ' is-old' : ''}`}
+            aria-live={word ? undefined : 'polite'}
+            tabIndex={-1}
+            ref={said}
+          >
+            {rec.url && rec.blob && (
+              <SayCheck
+                key={rec.url}
+                audio={rec.blob}
+                target={target}
+                api={check}
+                card={said}
+                savingRef={savingRef}
+                replacingRef={replacingRef}
+                held={replacing}
+                tries={threeTries(takes)}
+                word={word}
+                onResult={(result) => {
+                  setTakes((t) => noteTake(t, rec.url ?? '', result));
+                  if (result.kind === 'heard') onChecked?.(result.verdict.understood);
+                }}
+              />
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
