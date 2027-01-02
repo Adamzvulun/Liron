@@ -3,7 +3,7 @@ import type { SaveStatus, SubjectApi } from '../subject.ts';
 import { Button } from './Button.tsx';
 import { DialogPanel } from './Panel.tsx';
 import { moveFocus } from './screenFocus.ts';
-import { leaveSpot, placeNotice, useNoticeSpot } from './noticeSpot.ts';
+import { leaveSpot, placeNotice, unstyle, useNoticeSpot } from './noticeSpot.ts';
 import './notSaved.css';
 
 /**
@@ -39,15 +39,24 @@ export function NotSaved({ api }: { api: SubjectApi }) {
   // On a desk with a spot for it, the message is laid over the spot at each draw.
   const warning = useRef<HTMLDivElement>(null);
   const spot = useNoticeSpot();
+  const placed = useRef<{ box: HTMLElement; spot: HTMLElement } | null>(null);
   useLayoutEffect(() => {
     const box = warning.current ?? (saved ? line.current : null);
+    const was = placed.current;
+    // The room is handed back only when the message or its desk goes (noticeSpot.ts).
+    if (was && (!box || was.spot !== spot)) leaveSpot(was.box, was.spot);
+    // “It’s saved now.” takes the warning’s place: the old box only loses its styles.
+    else if (was && was.box !== box) unstyle(was.box);
+    placed.current = box && spot ? { box, spot } : null;
     if (!box || !spot) return;
     const place = () => placeNotice(box, spot);
     place();
     // A new screen size fits anew, once the desk has let go of its height.
+    let frame = 0;
     const resized = () => {
       delete spot.dataset.tallest;
-      requestAnimationFrame(place);
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(place);
     };
     window.addEventListener('resize', resized);
     // What stands over the spot may change its height after this.
@@ -55,10 +64,17 @@ export function NotSaved({ api }: { api: SubjectApi }) {
     for (const el of spot.parentElement?.children ?? []) if (el !== spot) watch?.observe(el);
     return () => {
       window.removeEventListener('resize', resized);
+      cancelAnimationFrame(frame);
       watch?.disconnect();
-      leaveSpot(box, spot);
     };
   });
+  useLayoutEffect(
+    () => () => {
+      const was = placed.current;
+      if (was) leaveSpot(was.box, was.spot);
+    },
+    [],
+  );
   return (
     <>
       {(status === 'kept' || status === 'open') && (

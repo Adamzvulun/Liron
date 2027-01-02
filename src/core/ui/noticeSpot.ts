@@ -23,26 +23,32 @@ export const useNoticeSpot = () =>
     () => null,
   );
 
-/** Gives the room back and puts the message where the screen has it. */
-export function leaveSpot(box: HTMLElement | null, spot: HTMLElement) {
-  delete spot.dataset.filled;
-  spot.style.height = '';
-  box?.classList.remove('not-saved--at');
-  if (box)
-    Object.assign(box.style, {
-      position: '',
-      top: '',
-      left: '',
-      width: '',
-      minHeight: '',
-      margin: '',
-    });
+/** The message back where the screen has it, as the screen draws it. */
+export function unstyle(box: HTMLElement) {
+  box.classList.remove('not-saved--at');
+  Object.assign(box.style, {
+    position: '',
+    top: '',
+    left: '',
+    width: '',
+    minHeight: '',
+    margin: '',
+  });
 }
 
+/** Hands the room back: for a message or a desk that goes, never between two draws of the same. */
+export function leaveSpot(box: HTMLElement, spot: HTMLElement) {
+  delete spot.dataset.filled;
+  spot.style.height = '';
+  unstyle(box);
+}
+
+/** Lays the message over the spot. The spot stays filled while it is measured: emptied for one
+ *  layout, the text window grows, its scroll is pulled back and the letter in hand leaves it. */
 export function placeNotice(box: HTMLElement, spot: HTMLElement) {
-  leaveSpot(box, spot);
+  unstyle(box);
   // Where the screen’s own CSS already has it out of the flow (Sending’s top row), it stays there.
-  if (getComputedStyle(box).position === 'absolute') return;
+  if (getComputedStyle(box).position === 'absolute') return leaveSpot(box, spot);
   box.style.position = 'absolute';
   // With the message out of the flow, the desk holds its height (Keying): what comes moves no key.
   spot.dispatchEvent(new Event('notice'));

@@ -6,7 +6,7 @@ import type { SaveStatus, SubjectApi } from '../subject.ts';
 const kept = vi.hoisted(() => ({
   slots: [] as unknown[],
   next: 0,
-  effects: [] as (() => void)[],
+  effects: [] as (() => unknown)[],
 }));
 vi.mock('react', async (real) => {
   const slot = (first: unknown) => {
@@ -26,18 +26,23 @@ vi.mock('react', async (real) => {
     useLayoutEffect: (f: () => void) => void kept.effects.push(f),
   };
 });
-const desk = vi.hoisted(() => ({ spot: null as unknown, place: vi.fn() }));
-vi.mock('./noticeSpot.ts', () => ({
-  useNoticeSpot: () => desk.spot,
-  placeNotice: desk.place,
-  leaveSpot: () => {},
+const desk = vi.hoisted(() => ({
+  spot: null as unknown,
+  place: vi.fn(),
+  real: null as unknown as (box: HTMLElement, spot: HTMLElement) => void,
 }));
+vi.mock('./noticeSpot.ts', async (real) => {
+  const spots = await real<typeof import('./noticeSpot.ts')>();
+  desk.real = spots.placeNotice;
+  return { ...spots, useNoticeSpot: () => desk.spot, placeNotice: desk.place };
+});
 const { NotSaved } = await import('./NotSaved.tsx');
 
-function screen() {
+function screen(message: unknown = 'box') {
   kept.slots = [];
   let told: (status: SaveStatus) => void = () => {};
   const api = { watchSaves: (f: typeof told) => ((told = f), () => {}) } as unknown as SubjectApi;
+  let cleanups: (() => void)[] = [];
   const draw = () => {
     kept.next = 0;
     kept.effects = [];
@@ -47,8 +52,15 @@ function screen() {
       (s): s is { current: unknown } => !!s && typeof s === 'object' && 'current' in s,
     );
     const warning = refs[2];
-    if (warning && (kept.slots[0] === 'kept' || kept.slots[0] === 'open')) warning.current = 'box';
-    kept.effects.forEach((effect) => effect());
+    if (warning && (kept.slots[0] === 'kept' || kept.slots[0] === 'open'))
+      warning.current = message;
+    // As React does: the last draw’s cleanups, then this draw’s effects. Unmount’s own stays.
+    cleanups.forEach((cleanup) => cleanup());
+    cleanups = kept.effects
+      .slice(0, -1)
+      .map((effect) => effect())
+      .filter((c): c is () => void => typeof c === 'function');
+    kept.effects.at(-1)?.();
     return tree;
   };
   return { draw, told: (status: SaveStatus) => told(status) };
@@ -78,6 +90,37 @@ describe('a screen’s own spot for “Not saved yet” (#1413)', () => {
     const over = draw();
     expect(isValidElement(over)).toBe(true);
     expect((over as { type: unknown }).type).toBe((without as { type: unknown }).type);
+    vi.unstubAllGlobals();
+  });
+
+  it('a desk that goes leaves the message without its styles', () => {
+    vi.stubGlobal('window', new EventTarget());
+    vi.stubGlobal('getComputedStyle', (el: { style: object }) => el.style);
+    const rect = () => ({ top: 100, left: 10 });
+    const box = {
+      style: { position: '', width: '' },
+      classList: { add() {}, remove() {} },
+      offsetHeight: 60,
+      offsetParent: { clientTop: 0, clientLeft: 0, getBoundingClientRect: rect },
+    };
+    desk.spot = {
+      dataset: {},
+      style: {},
+      offsetWidth: 300,
+      dispatchEvent: () => true,
+      getBoundingClientRect: rect,
+      parentElement: { children: [], scrollHeight: 600, clientHeight: 600 },
+    };
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    desk.place.mockImplementation(desk.real);
+    const { draw, told } = screen(box);
+    draw();
+    told('kept');
+    draw();
+    expect([box.style.position, box.style.width]).toEqual(['absolute', '300px']);
+    desk.spot = null;
+    draw();
+    expect([box.style.position, box.style.width]).toEqual(['', '']);
     vi.unstubAllGlobals();
   });
 });

@@ -351,6 +351,14 @@ async function failsBeforeTheFirstPress(page: Page) {
   await expect(page.getByRole('alert')).toContainText('Not saved yet.');
   await page.waitForTimeout(300);
   expect.soft(await drillStands(page), 'before the first press').toEqual(before);
+  const seen = () =>
+    hidden({
+      ...desk(page),
+      'way back': page.getByRole('button', { name: '← Tower hall' }),
+      message: page.getByRole('alert'),
+      'Try again': button(page, 'Try again'),
+    });
+  expect.soft(await settled(page, seen), 'nothing covered').toEqual([]);
   await page.unroute('**/rest/v1/rpc/save_session_on');
 }
 
@@ -374,8 +382,14 @@ async function failsInTheSecondRow(page: Page) {
   await fail?.();
   await expect(page.getByRole('alert')).toContainText('Not saved yet.');
   const seen = () => hidden({ 'letter to key': letter(page) });
+  await page.waitForTimeout(600);
   expect.soft(await settled(page, seen), 'the letter in hand').toEqual([]);
+  // Nor does drawing the message again scroll it away: “Try again”, then “It’s saved now.”
   await page.unroute('**/rest/v1/rpc/save_session_on');
+  await button(page, 'Try again').dispatchEvent('click');
+  await expect(page.getByText('It’s saved now.')).toBeVisible();
+  await page.waitForTimeout(300);
+  expect.soft(await hidden({ 'letter to key': letter(page) }), 'once saved').toEqual([]);
 }
 
 test('a save that fails while you key says so in sight, doesn’t push the key, and Try again saves it', async ({
@@ -395,16 +409,12 @@ test('a save that fails while you key says so in sight, doesn’t push the key, 
     await page.setViewportSize({ width: 320, height: 640 });
     await failsInTheSecondRow(page);
   });
-  for (const [width, height] of [
-    [375, 667],
-    [320, 568],
-  ] as const) {
-    await test.step(`already up, then saved, and before a press, ${width}x${height}`, async () => {
-      await page.setViewportSize({ width, height });
-      await upThenSaved(page);
-      await failsBeforeTheFirstPress(page);
-    });
-  }
+  // The shortest and narrowest phone, where “It’s saved now.” was lowest beside the warning.
+  await test.step('already up, then saved, and before a press, 320x568', async () => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await upThenSaved(page);
+    await failsBeforeTheFirstPress(page);
+  });
 });
 
 test.describe('on a computer', () => {
