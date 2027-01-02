@@ -59,6 +59,7 @@ describe('readMyData', () => {
     expect(calls).toContain('review_log@1000');
     expect(calls).toContain('bets@0');
     expect(calls).toContain('trades@0');
+    expect(calls).toContain('merchant_swaps@0');
     expect(data.my_notes).toEqual([]);
   });
 

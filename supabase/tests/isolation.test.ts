@@ -56,6 +56,8 @@ const PLAYER_TABLES: Record<string, string> = {
   gifts: 'from_id',
   // A trade offer has two players (#1947); each reads the rows they're in, nothing else.
   trades: 'from_id',
+  // One swap a day with the merchant (#1949).
+  merchant_swaps: 'user_id',
   // One room per player (task 7.3); a friend reads it through home_of() only.
   homes: 'user_id',
   // A note has two players (task 8.1); the host reads theirs through my_notes() only.
@@ -262,6 +264,9 @@ const CALLABLE: Record<string, string> = {
   'my_trades()': 'offers the caller made or got, with current friends',
   'answer_trade(p_id uuid, p_yes boolean)': 'only an offer made to the caller; checked again',
   'withdraw_trade(p_id uuid)': 'only the caller’s own offer',
+  // The merchant (#1949).
+  'merchant_today()': 'the day’s three things, and the caller’s own things and swap',
+  'swap_item(p_give text, p_get text)': 'the caller’s own thing for one of the day’s; one a day',
   'my_records()': 'the caller’s own rows of five closed tables, and their own feed lines (#738)',
   'my_song_fixes()': 'the caller’s own song fixes (task 15.3a)',
   'set_song_nudge(p_video text, p_nudge numeric)':
@@ -362,6 +367,8 @@ async function seed(id: string) {
     `insert into gifts (from_id, to_id, item_id, price) values ($1, '${T}', 'cloak', 180)`,
     `insert into trades (from_id, to_id, key, give, want)
        values ($1, '${T}', gen_random_uuid(), 'tarboosh', 'sunhat')`,
+    `insert into merchant_swaps (user_id, day, gave, got, fee)
+       values ($1, '2026-11-02', 'tarboosh', 'sunhat', 10)`,
     `insert into homes (user_id, layout) values ($1, home_starter())`,
     `insert into home_notes (visitor_id, host_id, note) values ($1, '${T}', 'tea')`,
     `insert into songs (video_id, title) select 'AAAAAAAAAAA', 'x' where $1::uuid is not null on conflict do nothing`,

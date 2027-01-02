@@ -1082,3 +1082,216 @@ describe('trades (#1947)', () => {
     expect(await one('select count(*)::int from trades where from_id = $1', [a])).toBe(3);
   });
 });
+
+describe('the merchant (#1949)', () => {
+  const own = (uid: string, item: string) =>
+    rows(`insert into owned_items (user_id, item_id, source) values ($1, $2, 'market')`, [
+      uid,
+      item,
+    ]);
+  const holders = async (uid: string) =>
+    (
+      await rows<{ item_id: string }>(
+        'select item_id from owned_items where user_id = $1 order by item_id',
+        [uid],
+      )
+    ).map((r) => r.item_id);
+  const gold = (uid: string) => one('select gold from wallets where user_id = $1', [uid]);
+  const purse = (uid: string, n: number) =>
+    rows('update wallets set gold = $2 where user_id = $1', [uid, n]);
+  /** Stops a swap with both things moved and nothing committed. */
+  const moved = `insert on owned_items for each row when (new.source = 'trade')`;
+  const swap = (give: string, get: string): [string, unknown[]] => [
+    'select swap_item($1, $2)',
+    [give, get],
+  ];
+
+  /**
+   * A player with two things of one of his prices, both free to go, and his thing of that price:
+   * the cheapest of his three, or the cheapest of `kind`.
+   */
+  async function stall(kind?: string) {
+    const uid = await player();
+    const day = await today(uid);
+    const [his] = await rows<{ id: string; price: number; kind: string; fee: number }>(
+      `select i.id, i.price, i.kind, merchant_fee(i.price) as fee
+       from unnest(merchant_stock($1)) s(id) join items i using (id)
+       order by i.kind is distinct from $2, i.price`,
+      [day, kind ?? null],
+    );
+    const mine = async (like: string) =>
+      (
+        await rows<{ id: string }>(
+          `select id from items where price = $1 and milestone is null and merchant_kind(kind)
+             and id <> all (merchant_stock($2)) and id like $3 order by id`,
+          [his.price, day, like],
+        )
+      ).map((r) => r.id);
+    const [give, other] = await mine('%');
+    await own(uid, give);
+    await own(uid, other);
+    await purse(uid, 1000);
+    return { uid, day, give, other, get: his.id, fee: his.fee, price: his.price, mine };
+  }
+
+  it('two tabs: one swap a day, and the same pair again takes nothing', async () => {
+    const t = await stall();
+    const r = await paused(
+      'owned_items',
+      moved,
+      await as(t.uid),
+      swap(t.give, t.get),
+      await as(t.uid),
+      swap(t.other, t.get),
+    );
+    expect(r).toEqual({ waited: true, answers: ['ok', 'swap refused: one-a-day'] });
+    expect(await holders(t.uid)).toEqual([t.get, t.other].sort());
+    expect(await gold(t.uid)).toBe(1000 - t.fee);
+
+    const u = await stall();
+    const same = await overlap(await as(u.uid), swap(u.give, u.get), await as(u.uid));
+    expect(same).toEqual({ waited: true, answer: 'ok' });
+    expect(await gold(u.uid)).toBe(1000 - u.fee);
+  });
+
+  it('beside buy_item with gold for one of them: the other is refused', async () => {
+    const t = await stall();
+    const [ware] = await rows<{ id: string; price: number }>(
+      `select i.id, i.price from unnest(market_stock($1)) s(id) join items i using (id)
+       where i.kind <> 'functional' and i.id <> all ($2) order by i.price, i.id limit 1`,
+      [t.day, [t.give, t.other]],
+    );
+    await purse(t.uid, ware.price + t.fee - 1);
+    const r = await paused(
+      'owned_items',
+      moved,
+      await as(t.uid),
+      swap(t.give, t.get),
+      await as(t.uid),
+      ['select buy_item($1)', [ware.id]],
+    );
+    expect(r).toEqual({ waited: true, answers: ['ok', 'too little gold'] });
+    expect(await holders(t.uid)).toEqual([t.get, t.other].sort());
+    expect(await gold(t.uid)).toBe(ware.price - 1);
+  });
+
+  it('beside a save that places the thing: one of them is refused', async () => {
+    // A piece of furniture of that price to give, whatever he brings.
+    const furnished = async () => {
+      const t = await stall();
+      const [give] = await t.mine('home-%');
+      if (!(await holders(t.uid)).includes(give)) await own(t.uid, give);
+      const layout = await one(
+        `select jsonb_set(home_starter(), '{pieces}', (home_starter() -> 'pieces') ||
+           jsonb_build_array(jsonb_build_object(
+             'id', $1::text, 'at', '[1,7]'::jsonb, 'facing', 'right')))`,
+        [give],
+      );
+      const save: [string, unknown[]] = ['select save_home($1)', [layout]];
+      return { ...t, give, save };
+    };
+    const first = await furnished();
+    const r = await paused(
+      'owned_items',
+      moved,
+      await as(first.uid),
+      swap(first.give, first.get),
+      await as(first.uid),
+      first.save,
+    );
+    expect(r).toEqual({ waited: true, answers: ['ok', 'home refused'] });
+    expect(await rows('select 1 from homes where user_id = $1', [first.uid])).toEqual([]);
+
+    const second = await furnished();
+    const placed = await paused(
+      'homes',
+      `insert on homes for each row`,
+      await as(second.uid),
+      second.save,
+      await as(second.uid),
+      swap(second.give, second.get),
+    );
+    expect(placed).toEqual({ waited: true, answers: ['ok', 'swap refused: placed'] });
+    expect(await holders(second.uid)).toContain(second.give);
+    expect(await gold(second.uid)).toBe(1000);
+  });
+
+  it('beside open_chest that would draw his thing: had once', async () => {
+    const t = await stall('gear');
+    await rows(
+      `insert into owned_items (user_id, item_id, source)
+       select $1, id, 'chest' from items
+       where chest_item(milestone, kind) and id <> $2 on conflict do nothing`,
+      [t.uid, t.get],
+    );
+    await rows(`update chest_drops set gear_chance = 1, shield_chance = 0`);
+    const chest = await one(
+      `insert into chests (user_id, kind, source, source_key)
+       values ($1, 'wooden', 'trial', 'swap') returning id`,
+      [t.uid],
+    );
+    const r = await paused(
+      'owned_items',
+      moved,
+      await as(t.uid),
+      swap(t.give, t.get),
+      await as(t.uid),
+      ['select open_chest($1)', [chest]],
+    );
+    // All that is left to draw after the swap is what was given to him.
+    expect(r).toEqual({ waited: true, answers: ['ok', 'ok'] });
+    expect(await holders(t.uid)).toContain(t.give);
+    expect((await holders(t.uid)).filter((i) => i === t.get)).toEqual([t.get]);
+  });
+
+  it('beside a friend’s yes for the same thing: it goes once', async () => {
+    for (const swapFirst of [true, false]) {
+      const t = await stall();
+      const friend = await player();
+      await rows(
+        `insert into friendships (low, high, asked_by, accepted_at)
+         values (least($1::uuid, $2), greatest($1::uuid, $2), $1, now())`,
+        [t.uid, friend],
+      );
+      // The friend offers a third thing of that price for the one the player might hand him.
+      const [want] = await t
+        .mine('%')
+        .then((all) => all.filter((i) => ![t.give, t.other].includes(i)));
+      await own(friend, want);
+      const client = await as(friend);
+      const { rows: offered } = await client.query(
+        `select offer_trade($1, $2, $3, $4)->>'id' as id`,
+        [t.uid, want, t.give, randomUUID()],
+      );
+      const yes: [string, unknown[]] = ['select answer_trade($1, true)', [offered[0].id]];
+      const [first, second] = swapFirst ? [swap(t.give, t.get), yes] : [yes, swap(t.give, t.get)];
+      const r = await paused('owned_items', moved, await as(t.uid), first, await as(t.uid), second);
+      expect(r).toEqual({
+        waited: true,
+        answers: ['ok', swapFirst ? 'trade refused: gone' : 'swap refused: gone'],
+      });
+      expect(await holders(t.uid)).toEqual([swapFirst ? t.get : want, t.other].sort());
+      expect(await holders(friend)).toEqual([swapFirst ? want : t.give]);
+      expect(await gold(t.uid)).toBe(swapFirst ? 1000 - t.fee : 1000);
+    }
+  });
+
+  it('a gift of his thing landing first: refused, nothing taken', async () => {
+    const t = await stall();
+    // give_item takes only the giver’s wallet: its insert alone, from a connection of its own.
+    const giver = await connect(url());
+    open.push(giver);
+    const r = await overlap(
+      giver,
+      [
+        `insert into owned_items (user_id, item_id, source) values ($1, $2, 'gift')`,
+        [t.uid, t.get],
+      ],
+      await as(t.uid),
+      swap(t.give, t.get),
+    );
+    expect(r).toEqual({ waited: true, answer: 'swap refused: owned' });
+    expect(await holders(t.uid)).toContain(t.give);
+    expect(await gold(t.uid)).toBe(1000);
+  });
+});

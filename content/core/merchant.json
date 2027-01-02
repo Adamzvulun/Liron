@@ -1,0 +1,13 @@
+{
+  "subject": "core",
+  "source": "waymark",
+  "license": "Our own (written for Waymark)",
+  "items": [
+    {
+      "id": "merchant",
+      "subject": "core",
+      "type": "merchant",
+      "data": { "fees": { "60": 10, "180": 30, "450": 75 } }
+    }
+  ]
+}
