@@ -17,3 +17,20 @@ p.not-saved.not-saved--done {
   border-color: transparent;
   color: var(--cream-soft);
 }
+
+/* On a result (NextStep.tsx) it stands after everything there is to press, so it moves none of it,
+   and waits at the bottom edge of the screen until the page is scrolled to it (#1887). */
+.not-saved.not-saved--late {
+  position: sticky;
+  bottom: var(--space-2);
+  z-index: 1;
+  align-self: stretch;
+  grid-column: 1 / -1;
+  margin-top: var(--space-3);
+  background: var(--board);
+}
+
+/* The keyboard's focus scrolls clear of it (WCAG 2.4.11). */
+html:has(.not-saved--late) {
+  scroll-padding-bottom: 11rem;
+}
