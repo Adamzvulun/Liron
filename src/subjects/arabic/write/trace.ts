@@ -40,7 +40,7 @@ export type Ink = Grid & { strokes?: Point[][] };
 
 /** What is wrong with the ink. */
 export type Miss =
-  'small' | 'place' | 'other' | 'no-dots' | 'extra-dots' | 'dots' | 'missing' | 'shape' | 'extra';
+  'small' | 'place' | 'other' | 'no-dots' | 'extra-dots' | 'dots' | 'shape' | 'extra';
 
 export interface Verdict {
   passed: boolean;
@@ -132,7 +132,7 @@ const NAME_NEAR = 2.6;
 /** The most ink is stretched to fit a name. */
 const NAME_STRETCH = 1.7;
 const NAME_STRAY = 0.33;
-/** With more than this share of the letter far from any ink, part of it is missing. */
+/** With more than this share of a name far from any ink, it must cover NAME_COVER, not NAME_ROUGH. */
 const GONE = 0.05;
 /** How many rivals get the close look. */
 const LOOKS = 6;
@@ -438,7 +438,7 @@ interface Fit {
 function compare(letter: Shape, ink: Shape, mode: Mode, everyPart = false): Fit {
   const L = LIMITS[mode];
   const { size } = letter;
-  if (!ink.line.length) return { cost: CAP * 2, miss: 'missing' };
+  if (!ink.line.length) return { cost: CAP * 2, miss: 'shape' };
   const [a, b, tx, ty, k] = lineUp(letter, ink, mode, false).move;
   const mine = box(ink.line);
   const home = mode === 'trace' ? mine : box(letter.line);
@@ -493,7 +493,7 @@ function compare(letter: Shape, ink: Shape, mode: Mode, everyPart = false): Fit 
   let from = 0;
   const near = (v: number) => v <= L.reach;
   // `everyPart`: half of each part, a dot as much as the body.
-  // “Missing” is said only of a real stretch with no ink anywhere near it.
+  // A real stretch with no ink anywhere near it.
   const gone = share(covered, (v) => v > L.reach * 2) > GONE;
   const short =
     share(covered, near) < (letter.long ? (gone ? NAME_COVER : NAME_ROUGH) : L.cover) ||
@@ -506,7 +506,7 @@ function compare(letter: Shape, ink: Shape, mode: Mode, everyPart = false): Fit 
     share(inkGap, (v) => v > strayReach) > (letter.long ? NAME_STRAY : L.stray) ||
     // A patch, not lines; unless it stays on the letter, as a letter colored in does.
     (ink.area > FILL * Math.max(12, letter.line.length / 2 / ((a + b) / 2)) && spilled() > SPILL);
-  return { cost, miss: short ? (gone ? 'missing' : 'shape') : over ? 'extra' : undefined };
+  return { cost, miss: short ? 'shape' : over ? 'extra' : undefined };
 }
 
 interface Dot {
@@ -733,7 +733,7 @@ export function judgeInk(letter: Grid, ink: Ink, mode: Mode, rivals: Rival[] = [
   const all = [...ink.cells].flatMap((on, i) =>
     on ? [i % ink.size, Math.floor(i / ink.size)] : [],
   );
-  if (!all.length) return { passed: false, miss: 'missing' };
+  if (!all.length) return { passed: false, miss: 'shape' };
   const inked = box(all);
   if (Math.max(inked.w, inked.h) < SPECK) return { passed: false, miss: 'small' };
 
@@ -851,7 +851,6 @@ export function missText(v: Verdict, kind: 'letter' | 'name' = 'letter') {
     'no-dots': 'Don’t forget the dots.',
     'extra-dots': 'There’s a dot too many.',
     dots: 'Check the dots: how many, and where they sit.',
-    missing: `Some of the ${kind} is missing.`,
     shape: `Not quite the shape yet. Look at the ${kind} and try again.`,
     extra: `Too much ink outside the ${kind}.`,
   };

@@ -259,7 +259,7 @@ test(
         await write(page, pad, ALIF, finger);
         await expect
           .soft(feedback.locator('.arabic__bad'), 'alif for ب')
-          .toHaveText(/another|different|other letter|looks like|shape|missing|isn.t (a |the )?b/i);
+          .toHaveText(/another|different|other letter|looks like|shape|isn.t (a |the )?b/i);
         await clear.click();
         await expect(feedback).toHaveCount(0);
         await write(page, pad, at(BOAT, 0.65, 95, 100), finger);
@@ -304,7 +304,7 @@ test('the finale: another name fails, then the stranger’s written small and of
   const nods = page.getByText('The stranger nods.', { exact: false });
   await write(page, pad, at(RANA, 0.65, 220, 220), false);
   await expect(page.locator('.arabic__feedback .arabic__bad')).toHaveText(
-    'The stranger tilts their head. That isn’t quite their name. Some of the name is missing.',
+    'The stranger tilts their head. That isn’t quite their name. Not quite the shape yet. Look at the name and try again.',
   );
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByText('Try 2 of 3', { exact: false })).toBeVisible();

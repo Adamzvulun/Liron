@@ -227,16 +227,26 @@ describe('writing by hand (#41, #1848)', () => {
     expect(passed).toEqual([]);
   });
 
-  it('says a part is missing when what was traced lies on the guide', () => {
+  it('fails a part traced on the guide', () => {
     const top = (linesOf('ا')[0] as [number, number][]).filter((p) => p[1] < boxOf('ا').y);
-    expect(judge('ا', ink(top), 'trace')).toMatchObject({ miss: 'missing' });
+    expect(judge('ا', ink(top), 'trace')).toMatchObject({ miss: 'shape' });
     const [body, ...dots] = linesOf('ب');
     const short = (body as [number, number][]).filter(
       (p) => p[0] > boxOf('ب').x - boxOf('ب').w / 4,
     );
     expect(judge('ب', ink([...short, ...dots.flat()]), 'trace')).toMatchObject({
-      miss: 'missing',
+      miss: 'shape',
     });
+  });
+
+  // The check can’t tell a part left out from a small or odd shape (#1848).
+  it('never says a part is missing, of a small whole letter or of half a one', () => {
+    const half = (linesOf('ا')[0] as [number, number][]).filter((p) => p[1] < boxOf('ا').y);
+    const small = draw('م', { ...fromMemory(13), size: 0.55 });
+    for (const verdict of [judge('م', small), judge('ا', ink(half), 'trace')]) {
+      expect(verdict).toMatchObject({ passed: false });
+      expect(missText(verdict)).toBe('Not quite the shape yet. Look at the letter and try again.');
+    }
   });
 
   it('says what is wrong', () => {
@@ -251,7 +261,7 @@ describe('writing by hand (#41, #1848)', () => {
     expect(judge('ب', draw('ب', { size: 0.6 }), 'trace')).toMatchObject({ miss: 'place' });
     // A line is not a name with its dots forgotten.
     const line = ink(stroke(160, 60, 165, 260));
-    expect(judge('رامي', line, 'free', NAMES)).toMatchObject({ miss: 'missing' });
+    expect(judge('رامي', line, 'free', NAMES)).toMatchObject({ miss: 'shape' });
     const [body] = linesOf('س');
     const some = (body as [number, number][]).filter((p) => p[0] > boxOf('س').x);
     expect(judge('س', ink(some), 'trace')).toMatchObject({ passed: false });
@@ -551,8 +561,7 @@ describe('writing by hand (#41, #1848)', () => {
     expect(judgeInk(letter('هدى'), other, 'free').passed).toBe(false);
   });
 
-  // “Missing” is said only of a part with no ink near it.
-  it('doesn’t call a whole letter’s odd shape missing', () => {
+  it('fails a whole letter of an odd shape', () => {
     // ل whole, its hook run out far to the left.
     const odd = [
       ...stroke(205, 55, 205, 240),
