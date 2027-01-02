@@ -48,26 +48,30 @@ function WareArt({
   look,
   home,
   onLost,
-  lazy,
 }: {
   ware: Ware;
   look: Look;
   home: Home;
   onLost: () => void;
-  lazy?: boolean;
 }) {
+  // A rare thing stands bare, so it needs no room (#1910).
+  if (ware.kind === 'treasure')
+    return (
+      <WarePicture
+        id={ware.id}
+        home={STARTER}
+        onLost={onLost}
+        lazy
+        bare
+        className="market__room market__bare"
+      />
+    );
   if (forHome(ware))
     // Waits for your room, so your walls aren't swapped in over the starting ones.
     return home === undefined ? (
       <span className="market__room" />
     ) : (
-      <WarePicture
-        id={ware.id}
-        home={home ?? STARTER}
-        onLost={onLost}
-        lazy={lazy}
-        className="market__room"
-      />
+      <WarePicture id={ware.id} home={home ?? STARTER} onLost={onLost} className="market__room" />
     );
   if (ware.kind === 'functional') {
     return (
@@ -320,17 +324,23 @@ export function Market({
     .filter((w) => !forHome(w) && w.kind !== 'functional' && w.kind !== 'color')
     .map((w) => w.id);
   const undrawn = useShapes(worn) ? worn.filter((id) => !shapes.ready([id])) : [];
-  // What a line says about the pictures of your house; nothing when all is well.
-  const ofHome = (gone: boolean) =>
-    gone ? UNDRAWN_HOME : home !== null ? '' : reading ? READING_HOME : UNREAD_HOME;
-  const room = waresAtHome ? ofHome(lost) : '';
+  // What the line says about the pictures of your house; nothing when all is well.
+  const room = !waresAtHome
+    ? ''
+    : lost
+      ? UNDRAWN_HOME
+      : home !== null
+        ? ''
+        : reading
+          ? READING_HOME
+          : UNREAD_HOME;
   const says = !undrawn.length
     ? room
     : room && !lost
       ? `${UNDRAWN} ${room}`
       : `${UNDRAWN} Check your connection.`;
-  // The rare things’ own line, not saying of your room what the wares’ already says.
-  const rareSays = rare.length && (rareLost || !waresAtHome) ? ofHome(rareLost) : '';
+  // The rare things’ own line. They stand bare: an unread room is nothing to them.
+  const rareSays = rare.length && rareLost ? UNDRAWN_HOME : '';
   // The first ware a line is about: where the keyboard goes when the line does.
   const about = undrawn[0] ?? stall?.wares.find(forHome)?.id;
   const pressedAgainRef = useLineOver(says, about, wares, move);
@@ -345,7 +355,6 @@ export function Market({
     rarePressedAgainRef.current = true;
     setRareLost(false);
     setRareDrawn((n) => n + 1);
-    reread();
   };
   const load = useCallback(() => onLoad().then((ok) => setFailed(!ok)), [onLoad]);
   // By hand, so it shows; the reads that come by themselves change nothing until they answer.
@@ -477,14 +486,7 @@ export function Market({
     const affordable = gold !== null ? gold >= w.price : w.affordable;
     return (
       <li key={w.id} className="market__ware">
-        <WareArt
-          key={go}
-          ware={w}
-          look={look}
-          home={home}
-          onLost={onLost}
-          lazy={w.kind === 'treasure'}
-        />
+        <WareArt key={go} ware={w} look={look} home={home} onLost={onLost} />
         <div className="market__words">
           <span className="market__name">{wareName(w)}</span>
           {/* Once bought, where to find it, in the note’s place: the board has no line to spare. */}

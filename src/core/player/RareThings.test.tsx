@@ -244,6 +244,7 @@ describe('the board', () => {
       home: { wallpaper: 'plaster', floor: 'planks' } as never,
       onLost: () => {},
       lazy: true,
+      bare: true,
     }));
     const attached = (tree: ReactElement) => {
       (tree.props as { ref: { current: object } }).ref.current = {};
@@ -253,9 +254,14 @@ describe('the board', () => {
     see(false);
     expect(asked()).toBe(0);
     see(true);
-    expect(asked()).toBeGreaterThanOrEqual(3);
+    // The piece alone: no walls or floor behind it, and the picture is its own size.
+    const shown = renderToStaticMarkup(draw(attached));
+    expect(asked()).toBe(1);
+    expect(shown).not.toMatch(/floor-planks|walls-plaster/);
+    const [, x, y, w, h2] = /viewBox="(\S+) (\S+) (\S+) (\S+)"/.exec(shown) ?? [];
+    expect(shown).toContain(`x="${x}" y="${y}" width="${w}" height="${h2}"`);
 
-    // On the Market only the rare things wait: the day’s wares are at the top.
+    // On the Market only the rare things stand bare and wait: the day’s wares are as they were.
     const tree = mount(Market, () =>
       market({
         day: 'd',
@@ -263,12 +269,16 @@ describe('the board', () => {
         rare: RARE,
       }),
     )();
-    const waits = (rare: boolean) =>
-      find(tree, (p) => !!p.onLost && (p.ware?.kind === 'treasure') === rare).map(
-        (e) => e.props.lazy,
-      );
-    expect(waits(true)).toEqual(Array(8).fill(true));
-    expect(waits(false)).toEqual([false]);
+    const drawnAs = (rare: boolean) =>
+      find(tree, (p) => !!p.onLost && (p.ware?.kind === 'treasure') === rare).map((e) => {
+        const art = (e.type as (p: Props) => ReactElement<{ lazy?: boolean; bare?: boolean }>)(
+          e.props,
+        );
+        return [art.props?.lazy ?? false, art.props?.bare ?? false];
+      });
+    expect(drawnAs(true)).toEqual(Array(8).fill([true, true]));
+    // The day’s chair still waits for your room.
+    expect(drawnAs(false)).toEqual([[false, false]]);
   });
 });
 

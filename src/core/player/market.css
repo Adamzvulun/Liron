@@ -424,17 +424,42 @@
   margin-top: var(--space-4);
 }
 
-/* The grand pieces need a bigger picture than a phone’s wares get, to be told apart. A narrow
-   board keeps its own sizes (the container queries). */
-@media (min-width: 360px) and (max-width: 399px) {
+/* The grand pieces stand bare on the board, as large as its column (#1910). */
+.market__room.market__bare {
+  border: 0;
+  background: none;
+}
+
+@media (max-width: 899px) {
+  .rare__things .market__room {
+    height: 80px;
+  }
+
+  @container (max-width: 14em) {
+    .rare__things .market__room {
+      height: 56px;
+    }
+  }
+}
+
+@media (min-width: 360px) and (max-width: 899px) {
   @container (min-width: 14.01em) {
     .rare__things .market__ware {
-      grid-template-columns: 64px minmax(0, 1fr) auto;
+      grid-template-columns: 80px minmax(0, 1fr) auto;
+      column-gap: var(--space-2);
+    }
+
+    /* Small, so what is missing doesn’t widen the price’s column at the words’ cost. */
+    .rare__things .market__short {
+      font-size: var(--text-sm);
+    }
+
+    .rare__things .market__buy {
+      padding-inline: var(--space-2);
     }
 
     .rare__things .market__room {
-      width: 64px;
-      height: 48px;
+      width: 80px;
     }
   }
 }
@@ -444,6 +469,12 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
     grid-template-rows: none;
     grid-auto-rows: 116px auto auto 1fr;
+  }
+
+  /* As wide as the column allows, so the long divan is as large as it was approved. */
+  .rare__things .market__room {
+    width: min(100%, 176px);
+    height: 104px;
   }
 
   .rare__things .market__ware:nth-child(4n + 1) {
@@ -513,6 +544,11 @@
     height: 144px;
   }
 
+  .rare__things .market__room {
+    width: min(100%, 256px);
+    height: 156px;
+  }
+
   .market__buy {
     min-height: 56px;
   }
@@ -541,6 +577,11 @@
   .market__room {
     width: 224px;
     height: 168px;
+  }
+
+  .rare__things .market__room {
+    width: min(100%, 288px);
+    height: 184px;
   }
 }
 

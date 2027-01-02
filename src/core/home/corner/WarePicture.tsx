@@ -51,6 +51,7 @@ export function WarePicture({
   onIn,
   onLost,
   lazy = false,
+  bare = false,
 }: {
   id: string;
   /** Your walls and floor. */
@@ -64,6 +65,8 @@ export function WarePicture({
   onLost: () => void;
   /** Its files are asked for only when it comes near the screen. */
   lazy?: boolean;
+  /** The piece alone, filling the picture: no walls, floor or shadow. For a piece, not a style. */
+  bare?: boolean;
 }) {
   const clip = useId();
   // The ref is told of each arrival at once, also when several land before the next draw.
@@ -108,18 +111,21 @@ export function WarePicture({
       : [col + def.size[0] + 1, row - 1];
   const [fx, fy] = floorPoint(beside[0] + 0.5, beside[1] + 0.5);
   const [cx, cy] = floorPoint(0, 0);
-  const view: Box = piece
-    ? around(
-        look ? FAR : NEAR,
-        [piece.box[0], piece.box[0] + piece.box[2], ...(look ? [fx + PERSON[2]] : [])],
-        [piece.box[1], piece.box[1] + piece.box[3], ...(look ? [fy + PERSON[1], fy] : [])],
-      )
-    : // A wallpaper or floor: the whole room large, else the back corner.
-      look
-      ? ROOM_BOX
-      : around(440, [cx], [cy + (style?.part === 'floor' ? 40 : -80)]);
+  const alone = bare ? piece : undefined;
+  const view: Box = alone
+    ? (alone.box as Box)
+    : piece
+      ? around(
+          look ? FAR : NEAR,
+          [piece.box[0], piece.box[0] + piece.box[2], ...(look ? [fx + PERSON[2]] : [])],
+          [piece.box[1], piece.box[1] + piece.box[3], ...(look ? [fy + PERSON[1], fy] : [])],
+        )
+      : // A wallpaper or floor: the whole room large, else the back corner.
+        look
+        ? ROOM_BOX
+        : around(440, [cx], [cy + (style?.part === 'floor' ? 40 : -80)]);
   const [boxX, boxY, boxW, boxH] = ROOM_BOX;
-  const hrefs = [scene.floor, scene.walls, ...(piece ? [piece.href] : [])];
+  const hrefs = alone ? [alone.href] : [scene.floor, scene.walls, ...(piece ? [piece.href] : [])];
   const all = hrefs.every((href) => here.includes(href));
   const picture = (href: string, x: number, y: number, width: number, height: number) => (
     <image
@@ -141,14 +147,23 @@ export function WarePicture({
     <svg ref={svg} className={className} viewBox={view.join(' ')} aria-hidden="true">
       {/* Nothing until it is whole: a piece never stands in the dark. */}
       <g visibility={all ? undefined : 'hidden'}>
-        {picture(scene.floor, boxX, boxY, boxW, boxH)}
-        {picture(scene.walls, boxX, boxY, boxW, boxH)}
-        {piece?.shadow && (
+        {!alone && (
           <>
-            <clipPath id={clip}>
-              <polygon points={FLOOR_OUTLINE} />
-            </clipPath>
-            <path d={piece.shadow} clipPath={`url(#${clip})`} fill="#2a1810" fillOpacity={0.22} />
+            {picture(scene.floor, boxX, boxY, boxW, boxH)}
+            {picture(scene.walls, boxX, boxY, boxW, boxH)}
+            {piece?.shadow && (
+              <>
+                <clipPath id={clip}>
+                  <polygon points={FLOOR_OUTLINE} />
+                </clipPath>
+                <path
+                  d={piece.shadow}
+                  clipPath={`url(#${clip})`}
+                  fill="#2a1810"
+                  fillOpacity={0.22}
+                />
+              </>
+            )}
           </>
         )}
         {piece && drawn(piece)}
