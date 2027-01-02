@@ -161,95 +161,80 @@ test.describe('Spell it (#519)', () => {
   });
 });
 
-// #1921 mended the held key only: two presses of a hurried hand still spent both tries (#1945).
-test.describe('Spell it, a key pressed twice on “Check” (#1945)', () => {
-  /** A round’s first word. */
-  async function open(page: Page) {
-    await signedIn(page, [], [], ALL_MET, ROWS);
-    await page.goto('/caravanserai?open=write');
-    await page.getByRole('button', { name: 'Spell it' }).click();
-    await expect(page.getByText('Spell it · word 1 of 8')).toBeVisible();
-    return {
-      box: page.getByRole('textbox', { name: 'Your spelling, in Arabic' }),
-      check: page.getByRole('button', { name: 'Check' }),
-      /** The word asked for now. */
-      word: async () => {
-        const heading = (await page.getByRole('heading', { level: 2 }).textContent()) ?? '';
-        return arabicOf(heading.replace(/^Spell “|”$/g, ''));
-      },
-    };
-  }
-
-  /** One try is spent, what it says stays, and a later press of its own is the second. */
-  async function oneTrySpent(page: Page, key: 'Enter' | 'Space') {
-    const help = page.getByText('Not quite. Here is the spelling, letter by letter.');
-    await expect(help, `${key} twice: the help stays`).toBeVisible();
-    await expect(page.getByLabel('The right spelling')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Check' })).toBeVisible();
-    await pastDoubleTap(page);
-    await page.keyboard.press(key);
-    await expect(page.getByText('Not this time. Here it is.')).toBeVisible();
-  }
-
-  test('Enter in the box: a quick fix is taken, and Enter twice spends one try', async ({
-    page,
-  }) => {
-    const { box, word } = await open(page);
-    // A quick player: a letter too many, Enter, rubbed out, Enter again at once.
-    await box.fill(`${await word()}ك`);
-    await box.press('Enter');
-    await page.keyboard.press('Backspace');
-    await page.keyboard.press('Enter');
-    await expect(page.getByText('Right this time.')).toBeVisible();
-    await pastDoubleTap(page);
-    await page.getByRole('button', { name: 'Next' }).click();
-
-    await expect(page.getByText('Spell it · word 2 of 8')).toBeVisible();
-    await box.fill('ككك');
-    await box.press('Enter');
-    await page.waitForTimeout(120);
-    await page.keyboard.press('Enter');
-    await oneTrySpent(page, 'Enter');
-  });
-
-  test('Enter twice on a right answer presses no “Next”', async ({ page }) => {
-    const { box, word } = await open(page);
-    await box.fill(await word());
-    await box.press('Enter');
-    await page.waitForTimeout(120);
-    await page.keyboard.press('Enter');
-    await expect(page.getByText('Right!')).toBeVisible();
-    await expect(page.getByText('Spell it · word 1 of 8')).toBeVisible();
-    // A press of its own goes on.
-    await pastDoubleTap(page);
-    await page.keyboard.press('Enter');
-    await expect(page.getByText('Spell it · word 2 of 8')).toBeVisible();
-  });
-
-  test('Space twice on “Check” spends one try', async ({ page }) => {
-    const { box, check } = await open(page);
-    await box.fill('ككك');
-    await check.press('Space');
-    await page.waitForTimeout(120);
-    await page.keyboard.press('Space');
-    await oneTrySpent(page, 'Space');
-  });
-});
-
-// From the choice by keyboard, the place fell to the page itself (#1945, from #1412).
-test('the slate’s choice, taken by Enter, leaves the keyboard in what it opens', async ({
+// #1921 mended the held key only: two presses of a hurried hand still spent both tries. And from
+// the choice by keyboard, the place fell to the page itself (#1945, from #1412).
+test('Spell it by keyboard: the choice keeps its place, and a key pressed twice spends one try (#1945)', async ({
   page,
 }) => {
   await signedIn(page, [], [], ALL_MET, ROWS);
   for (const [choice, lesson, shows] of [
-    ['Spell it', 'Spell it', 'Spell it · word 1 of 8'],
     ['Trace the letters', 'The slate', 'trace it'],
+    ['Spell it', 'Spell it', 'Spell it · word 1 of 8'],
   ] as const) {
     await page.goto('/caravanserai?open=write');
     await page.getByRole('button', { name: choice }).press('Enter');
     await expect(page.getByText(shows)).toBeVisible();
     await goesOnIn(page, page.getByRole('region', { name: lesson }), `“${choice}”`);
   }
+
+  const box = page.getByRole('textbox', { name: 'Your spelling, in Arabic' });
+  const check = page.getByRole('button', { name: 'Check' });
+  const next = page.getByRole('button', { name: 'Next' });
+  /** The word asked for now. */
+  const word = async () => {
+    const heading = (await page.getByRole('heading', { level: 2 }).textContent()) ?? '';
+    return arabicOf(heading.replace(/^Spell “|”$/g, ''));
+  };
+  const onWord = (n: number) => expect(page.getByText(`Spell it · word ${n} of 8`)).toBeVisible();
+  /** One try is spent, what it says stays, and a later press of its own is the second. */
+  const oneTrySpent = async (key: 'Enter' | 'Space') => {
+    const help = page.getByText('Not quite. Here is the spelling, letter by letter.');
+    await expect(help, `${key} twice: the help stays`).toBeVisible();
+    await expect(page.getByLabel('The right spelling')).toBeVisible();
+    await expect(check).toBeVisible();
+    await pastDoubleTap(page);
+    await page.keyboard.press(key);
+    await expect(page.getByText('Not this time. Here it is.')).toBeVisible();
+    await pastDoubleTap(page);
+    await next.click();
+  };
+
+  // Word 1, a quick player: a letter too many, Enter, rubbed out, Enter again at once.
+  await box.fill(`${await word()}ك`);
+  await box.press('Enter');
+  await page.keyboard.press('Backspace');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Right this time.')).toBeVisible();
+  await pastDoubleTap(page);
+  await next.click();
+
+  // Word 2: Enter twice in the box.
+  await onWord(2);
+  await box.fill('ككك');
+  await box.press('Enter');
+  await page.waitForTimeout(120);
+  await page.keyboard.press('Enter');
+  await oneTrySpent('Enter');
+
+  // Word 3: Space twice on “Check”.
+  await onWord(3);
+  await box.fill('ككك');
+  await check.press('Space');
+  await page.waitForTimeout(120);
+  await page.keyboard.press('Space');
+  await oneTrySpent('Space');
+
+  // Word 4, right: Enter twice presses no “Next”, and a press of its own goes on.
+  await onWord(4);
+  await box.fill(await word());
+  await box.press('Enter');
+  await page.waitForTimeout(120);
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Right!')).toBeVisible();
+  await onWord(4);
+  await pastDoubleTap(page);
+  await page.keyboard.press('Enter');
+  await onWord(5);
 });
 
 // A double press on the last “Next” also took the road’s button that comes up under it (#1412).
