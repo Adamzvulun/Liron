@@ -68,9 +68,34 @@ export const FLOOR_OUTLINE = points([
 
 const DEFS = new Map([...STARTER_PIECES, ...FURNITURE_PIECES].map((d) => [d.id, d]));
 
+interface Picture {
+  file: string;
+  /** From the piece's anchor, in stage units. */
+  box: number[];
+}
+/**
+ * A piece's moving parts, all for the way `room`. `views.room` shows them at rest; to move them,
+ * lay them on `bare`, the piece without them.
+ */
+export interface Moving {
+  bare: Picture;
+  /** What stands in front of a planet with sin a < 0: lay those, then this, then the others. */
+  over?: Picture;
+  /**
+   * `box` is from the planet's own point, which is (cx + rx·cos a, cy + ry·sin a) from the
+   * anchor, `ring` being [cx, cy, rx, ry] and the screen's y down. `rest` is `a` in degrees.
+   */
+  planets?: (Picture & { ring: number[]; rest: number })[];
+  /**
+   * One file, `size` big, with a frame for each step of a round, the first at the station. A
+   * frame is the part of the file from `from`, as big as its `box`, laid at `box`.
+   */
+  train?: { file: string; size: number[]; frames: { from: number[]; box: number[] }[] };
+}
 // What _make.py writes for a piece: each way it faces (and, as `way.state`, in each state).
 interface PieceListing {
-  views: Record<string, { file: string; box: number[]; shadow?: number[][] }>;
+  views: Record<string, Picture & { shadow?: number[][] }>;
+  moving?: Moving;
 }
 const pieceLists = import.meta.glob<PieceListing>('../../../assets/corner/pieces/*.json', {
   eager: true,

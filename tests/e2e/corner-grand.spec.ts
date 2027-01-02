@@ -1,21 +1,31 @@
 import type { Page } from '@playwright/test';
-import { floorPoint } from '../../src/core/home/corner/grid.ts';
-import type { Layout, Placed } from '../../src/core/home/layout.ts';
+import { floorPoint, GRIDS } from '../../src/core/home/corner/grid.ts';
+import {
+  checkLayout,
+  ROOF_STARTER,
+  ROOMS,
+  type Layout,
+  type Placed,
+} from '../../src/core/home/layout.ts';
 import type { Cell } from '../../src/core/home/path.ts';
 import {
   aMoment,
   at,
   BARE,
   button,
+  DEFS,
   diamonds,
+  keyTo,
   lift,
   linesSaid,
   piece,
   pointOn,
+  press,
   said,
   saves,
   scene,
   stands,
+  tabTo,
   tapCell,
 } from './decorating.ts';
 import { expect, test } from './fixtures.ts';
@@ -176,5 +186,127 @@ test('in a friend’s house: their fountain, divan and lamp tree stand there and
   });
   await sitting(page, [9, 8], [5, 3]);
   await expect.poll(news).toContain('You sit down on the long divan.');
+  expect(sent).toEqual([]);
+});
+
+// The rare things (#1957): for now each only stands there and says its line.
+const RARE = [
+  'home-sky-clock',
+  'home-railway',
+  'home-shadow-theater',
+  'home-gramophone',
+  'home-telegraph',
+  'home-telescope',
+  'home-moonflower',
+  'home-songbird',
+];
+
+const def = (id: string) => {
+  const found = DEFS.get(id);
+  if (!found) throw new Error(`${id} is not in content/core/home.json`);
+  return found;
+};
+
+/** Left to right from row `top`, a free square between, by the sizes content/core/home.json has. */
+function setOut(ids: string[], top = 2): Placed[] {
+  let [col, row, deep] = [2, top, 0];
+  return ids.map((id) => {
+    const [w, d] = def(id).size;
+    if (col + w > GRIDS.home.cols) [col, row, deep] = [2, row + deep + 1, 0];
+    const placed = at(id, col, row);
+    col += w + 1;
+    deep = Math.max(deep, d);
+    return placed;
+  });
+}
+
+test('the rare things stand in the house, each says its line, and one is set down, moved and stored, by finger and by keys (#1957)', async ({
+  page,
+  isMobile,
+}) => {
+  test.setTimeout(90_000);
+  await page.emulateMedia({ reducedMotion: 'reduce' }); // no walks to wait out
+  const fetched: string[] = [];
+  page.on('request', (r) => fetched.push(new URL(r.url()).pathname));
+  const before = plus(...setOut(RARE));
+  expect(checkLayout(before, DEFS)).toBeNull();
+  await open(page, before, { owned: RARE });
+  for (const id of RARE) {
+    await press(page, isMobile, await pointOn(page, isMobile, before, id));
+    await expect(page.locator('.corner__said')).toHaveText(def(id).line);
+  }
+  // Their plain pictures alone: the playing, lit and moving ones aren’t needed yet.
+  const theirs = fetched.filter((path) => RARE.some((id) => path.includes(`/${id}.`)));
+  expect(theirs.length).toBeGreaterThan(0);
+  expect(theirs.filter((path) => !/\/home-[a-z-]+\.room-[\w-]+\.avif$/.test(path))).toEqual([]);
+
+  // The biggest one, to a free part of the floor.
+  const area = (id: string) => def(id).size[0] * def(id).size[1];
+  const big = [...RARE].sort((a, b) => area(b) - area(a))[0] as string;
+  const { name } = def(big);
+  const was = (await piece(page, big).getAttribute('x')) ?? '';
+  await decorate(page);
+  await lift(page, isMobile, before, big);
+  await tapCell(page, isMobile, [9, 11]);
+  await expect(said(page, `Set down the ${name}.`)).toBeVisible();
+  await button(page, 'Done').click();
+  await expect(button(page, 'Decorate')).toBeVisible();
+  await page.reload();
+  await expect(piece(page, big)).not.toHaveAttribute('x', was);
+  await expect(scene(page).locator('image[data-piece]')).toHaveCount(before.pieces.length);
+
+  await decorate(page);
+  await lift(page, isMobile, before, big);
+  await button(page, `Store the ${name}`).click();
+  await expect(said(page, `Stored the ${name} in the tray.`)).toBeVisible();
+  await aMoment(page);
+  await tabTo(page, button(page, `Pick up the ${name}`));
+  await page.keyboard.press('Enter');
+  await keyTo(page, [9, 11]);
+  await page.keyboard.press('Enter');
+  await expect(said(page, `Set down the ${name}.`)).toBeVisible();
+  await expect(piece(page, big)).toBeVisible();
+  await aMoment(page);
+  await keyTo(page, [9, 11]);
+  await page.keyboard.press('Enter');
+  await tabTo(page, button(page, `Store the ${name}`));
+  await page.keyboard.press('Enter');
+  await expect(said(page, `Stored the ${name} in the tray.`)).toBeVisible();
+  await button(page, 'Done').click();
+  await expect(button(page, 'Decorate')).toBeVisible();
+  await page.reload();
+  await expect(scene(page).locator('image[data-piece]')).toHaveCount(before.pieces.length - 1);
+  await expect(piece(page, big)).toHaveCount(0);
+});
+
+test('in a friend’s house and on their roof the rare things stand and say their lines (#1957)', async ({
+  page,
+  isMobile,
+}) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const house = plus(...setOut(RARE.slice(0, 4)));
+  const roof = { ...ROOF_STARTER, pieces: [...ROOF_STARTER.pieces, ...setOut(RARE.slice(4), 5)] };
+  expect(checkLayout(house, DEFS)).toBeNull();
+  expect(checkLayout(roof, DEFS, ROOMS.roof)).toBeNull();
+  const sent = saves(page);
+  await signedIn(page, [], [], null, [], {
+    fellowship: {
+      friends: [friendCard(BASMA, 'Basma')],
+      homes: { [BASMA]: house },
+      roofs: { [BASMA]: roof },
+    },
+  });
+  await page.goto(`/house/visit/${BASMA}?view=corner`);
+  const saysEach = async (layout: Layout, ids: string[]) => {
+    await furnished(page, layout);
+    for (const id of ids) {
+      await press(page, isMobile, await pointOn(page, isMobile, layout, id));
+      await expect(page.locator('.corner__said')).toHaveText(def(id).visit ?? def(id).line);
+    }
+  };
+  await saysEach(house, RARE.slice(0, 4));
+  await button(page, 'Up to their roof').click();
+  await expect(scene(page)).toHaveAttribute('data-room', 'roof');
+  await saysEach(roof, RARE.slice(4));
   expect(sent).toEqual([]);
 });

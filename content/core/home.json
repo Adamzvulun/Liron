@@ -540,6 +540,103 @@
       }
     },
     {
+      "id": "home-sky-clock",
+      "subject": "core",
+      "type": "home-furniture",
+      "data": {
+        "name": "brass sky clock",
+        "place": "floor",
+        "size": [3, 3],
+        "does": "look",
+        "line": "Its planets turn with the real hours."
+      }
+    },
+    {
+      "id": "home-railway",
+      "subject": "core",
+      "type": "home-furniture",
+      "data": {
+        "name": "little railway",
+        "place": "floor",
+        "size": [4, 3],
+        "does": "look",
+        "line": "Touch it, and the train goes round."
+      }
+    },
+    {
+      "id": "home-shadow-theater",
+      "subject": "core",
+      "type": "home-furniture",
+      "data": {
+        "name": "shadow theater",
+        "place": "floor",
+        "size": [3, 1],
+        "does": "look",
+        "line": "After sunset it lights up and plays."
+      }
+    },
+    {
+      "id": "home-gramophone",
+      "subject": "core",
+      "type": "home-furniture",
+      "data": {
+        "name": "gramophone",
+        "place": "floor",
+        "size": [1, 1],
+        "does": "look",
+        "line": "Plays the songs you have learned."
+      }
+    },
+    {
+      "id": "home-telegraph",
+      "subject": "core",
+      "type": "home-furniture",
+      "data": {
+        "name": "telegraph table",
+        "place": "floor",
+        "size": [2, 1],
+        "does": "look",
+        "line": "Taps a friend’s name when they visit.",
+        "visit": "Taps a friend’s name when a visitor comes."
+      }
+    },
+    {
+      "id": "home-telescope",
+      "subject": "core",
+      "type": "home-furniture",
+      "data": {
+        "name": "telescope",
+        "place": "floor",
+        "size": [2, 2],
+        "does": "look",
+        "line": "Shows tonight’s real moon."
+      }
+    },
+    {
+      "id": "home-moonflower",
+      "subject": "core",
+      "type": "home-furniture",
+      "data": {
+        "name": "moonflower",
+        "place": "floor",
+        "size": [1, 1],
+        "does": "look",
+        "line": "Opens after sunset, closes at dawn."
+      }
+    },
+    {
+      "id": "home-songbird",
+      "subject": "core",
+      "type": "home-furniture",
+      "data": {
+        "name": "clockwork songbird",
+        "place": "floor",
+        "size": [1, 1],
+        "does": "look",
+        "line": "Touch it, and it sings."
+      }
+    },
+    {
       "id": "wallpaper-sea-wash",
       "subject": "core",
       "type": "home-style",
