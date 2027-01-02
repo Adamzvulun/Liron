@@ -247,6 +247,47 @@ button.road__next:focus-visible {
   margin: 0;
 }
 
+/* “Next:” and finished steps that came after the result had stood a while (useBelow.ts): under
+   everything there is to press. */
+.road-late {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  align-self: stretch;
+}
+
+.road-late > :first-child {
+  margin-top: var(--space-3);
+}
+
+/* A result with a way on (NextStep.tsx) has no scroll anchoring. A screen that gets shorter under
+   a scrolled page (the last question, then the result) leaves Chromium anchored at its new end:
+   what came late then brought the page down by its own height, and “Next:” under the finger.
+   Only the page’s own scroller counts, so the rule is on `body`. */
+body:has(.road-mark) {
+  overflow-anchor: none;
+}
+
+/* Under the Koch result's two cards it stands on the painted room, so it brings its own board. */
+.lesson__result > .road-late:has(*) {
+  grid-column: 1 / -1;
+  justify-self: center;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-small);
+  background: var(--board);
+  color: var(--cream);
+}
+
+/* The Koch run's review stands under its score, with letters to tap: the contract's line has its
+   place from the start, so it pushes none of them when it comes. */
+.lesson__score.is-koch > p[role='status']:empty {
+  position: static;
+  width: auto;
+  height: auto;
+  min-height: 1lh;
+  margin: var(--space-3) 0 0;
+}
+
 /* What was missed on a replay's end card (ReplayEnd): full width in a centered one. */
 .lesson__missed {
   align-self: stretch;
