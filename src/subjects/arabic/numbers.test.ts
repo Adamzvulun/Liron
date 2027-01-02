@@ -62,4 +62,38 @@ describe('the Arabic numbers (#1964)', () => {
     expect(await numbers.met()).toEqual([1, 20]);
     expect(await arabicNumbers(api([])).met()).toEqual([]);
   });
+
+  it('counts the coffee corner’s phrases as met too (#1962)', async () => {
+    const numbers = arabicNumbers(
+      api([], { words: { met: ['pcav:3970'] }, phrasesMet: ['pcav:3970', 'pcav:3975'] }),
+    );
+    expect(await numbers.met()).toEqual([1, 5]);
+  });
+
+  it('says what to learn, and what opens the counting set first (#1962)', async () => {
+    const lacks = (state: unknown) => arabicNumbers(api([], state)).lacks?.(5);
+    expect(await lacks(null)).toEqual({
+      need: 'In Arabic, 5 numbers.',
+      have: 'You have met none yet. One to ten are under “Counting”, at the coffee corner. It opens once you pass “At the door” and “Please and thanks”.',
+      href: '/caravanserai',
+      go: 'To the Caravanserai',
+      started: false,
+    });
+    expect((await lacks({ phraseSet: 2 }))?.have).toMatch(/once you pass “Please and thanks”\.$/);
+    const open = await lacks({ phraseSet: 3, words: { met: ['pcav:3970', 'pcav:3971'] } });
+    expect(open).toMatchObject({
+      have: 'You have met 2. One to ten are under “Counting”, at the coffee corner.',
+      started: true,
+    });
+  });
+
+  it('spells the word in Latin letters where the deck does (#1962)', async () => {
+    const heard = (pronunciation: string) => ({
+      ...item('pcav:3975'),
+      data: { arabic: 'خمسة', pronunciation },
+    });
+    const card = async (p: string) => (await arabicNumbers(api([heard(p) as Item])).cards([5]))[0];
+    expect((await card('xamse [f.]'))?.latin).toMatch(/^[a-z]/);
+    expect(await card('خمسة')).not.toHaveProperty('latin');
+  });
 });

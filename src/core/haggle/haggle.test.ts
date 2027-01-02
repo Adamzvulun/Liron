@@ -18,7 +18,8 @@ import {
   keepChoices,
   NOT_OPEN,
   nextPrice,
-  openHaggle,
+  findSpeakers,
+  pressHaggle,
   OWNED,
   pickPrices,
   readChoices,
@@ -27,10 +28,8 @@ import {
   underWay,
   UNDONE,
   UNREAD,
-  UNSAID,
   type HaggleCounter,
   type Round,
-  type Speaker,
 } from './haggle.ts';
 import { reportError } from '../errorReport.ts';
 
@@ -117,21 +116,14 @@ describe('the five prices', () => {
 });
 
 describe('as Haggle is pressed', () => {
-  it('reads the stall afresh and finds who can say five', async () => {
-    const at = counter();
-    const got = await openHaggle(
-      at,
-      [teller('arabic', [1, 2]), teller('morse', [1, 2, 11, 12, 21])],
-      'robe',
-    );
+  it('reads the stall afresh and opens over the ware as it is now', async () => {
+    const at = counter({ stall: vi.fn(async () => stall({ price: 450 })) });
+    expect(await pressHaggle(at, 'robe')).toMatchObject({
+      kind: 'open',
+      ware: { id: 'robe', price: 450 },
+      rules: { need: 3 },
+    });
     expect(at.stall).toHaveBeenCalledTimes(1);
-    expect(got).toMatchObject({ kind: 'ready', ware: { id: 'robe' } });
-    expect(got.kind === 'ready' && got.able.map((s) => s.teller.id)).toEqual(['morse']);
-  });
-
-  it('says what to learn when nobody has five', async () => {
-    const tellers = [teller('arabic', [1, 2, 3, 4]), teller('morse', [])];
-    expect(await openHaggle(counter(), tellers, 'robe')).toEqual({ kind: 'short', learn: tellers });
   });
 
   it.each([
@@ -141,22 +133,62 @@ describe('as Haggle is pressed', () => {
     ['the ware has left', stall({ id: 'tarboosh' }), WARE_GONE],
     ['the ware is owned', stall({ owned: true }), OWNED],
   ])('refuses when %s', async (_, seen, says) => {
-    const got = await openHaggle(counter({ stall: async () => seen }), [], 'robe');
+    const got = await pressHaggle(counter({ stall: async () => seen }), 'robe');
     expect(got).toEqual({ kind: 'refused', text: says });
   });
+});
 
-  it('goes on with the language that loads, and says so when neither can', async () => {
-    const broken: NumberTeller = {
-      id: 'arabic',
-      name: 'Arabic',
-      load: () => Promise.reject(new Error('offline')),
+describe('who can say the prices', () => {
+  const lacking = (id: string, met: number[], started: boolean): NumberTeller => ({
+    id,
+    name: id,
+    load: async () => ({
+      met: async () => met,
+      cards: async () => [],
+      lacks: async (count) => ({
+        need: `${id} ${count}`,
+        have: '',
+        href: `/${id}`,
+        go: '',
+        started,
+      }),
+    }),
+  });
+  const broken: NumberTeller = {
+    id: 'arabic',
+    name: 'Arabic',
+    load: () => Promise.reject(new Error('offline')),
+  };
+
+  it('is a subject with five met, no price past three figures', async () => {
+    const got = await findSpeakers(
+      [teller('arabic', [1, 2]), teller('morse', [1, 2, 11, 12, 21, 1000])],
+      5,
+    );
+    expect(got.kind === 'ready' && got.able.map((s) => [s.teller.id, s.met])).toEqual([
+      ['morse', [1, 2, 11, 12, 21]],
+    ]);
+    expect((await findSpeakers([teller('arabic', [1, 2, 3, 4, 1000])], 5)).kind).toBe('short');
+  });
+
+  it('else says what each subject the player has begun lacks, or all of them', async () => {
+    const learn = async (...t: NumberTeller[]) => {
+      const got = await findSpeakers(t, 5);
+      return got.kind === 'short' ? got.learn.map((l) => l.need) : got.kind;
     };
-    const ok = await openHaggle(counter(), [broken, teller('morse', [1, 2, 3, 4, 5])], 'robe');
+    expect(await learn(lacking('arabic', [1], true), lacking('morse', [], false))).toEqual([
+      'arabic 5',
+    ]);
+    expect(await learn(lacking('arabic', [], false), lacking('morse', [], false))).toEqual([
+      'arabic 5',
+      'morse 5',
+    ]);
+  });
+
+  it('goes on with the one that loads, and fails when none has enough', async () => {
+    const ok = await findSpeakers([broken, teller('morse', [1, 2, 3, 4, 5])], 5);
     expect(ok.kind).toBe('ready');
-    expect(await openHaggle(counter(), [broken, teller('morse', [1])], 'robe')).toEqual({
-      kind: 'refused',
-      text: UNSAID,
-    });
+    expect((await findSpeakers([broken, teller('morse', [1])], 5)).kind).toBe('failed');
   });
 });
 
@@ -186,9 +218,8 @@ describe('the round', () => {
 
   it('saves nothing before the end', async () => {
     const at = counter();
-    const got = await openHaggle(at, [teller('arabic', [1, 2, 3, 4, 5])], 'robe');
-    if (got.kind !== 'ready') throw new Error(got.kind);
-    const round = await dealRound(got.able[0] as Speaker, got.ware, rules);
+    await pressHaggle(at, 'robe');
+    const round = await deal();
     answer(round, String(round.prices[0]?.n));
     expect(at.finish).not.toHaveBeenCalled();
   });
@@ -284,6 +315,22 @@ describe('the sound', () => {
     voice.stop();
     expect(signals[1]?.aborted).toBe(true);
     expect(await Promise.all([first, second])).toEqual([true, true]);
+  });
+
+  it('tells the screen as a price begins and ends', async () => {
+    const heard: string[] = [];
+    await createVoice().say(
+      card(1, async (_, started) => started?.()),
+      (on) => heard.push(on),
+    );
+    expect(heard).toEqual(['sounds', 'over']);
+  });
+
+  it('doesn’t write a price a browser only held back for a tap', async () => {
+    const held = card(1, () =>
+      Promise.reject(Object.assign(new Error('tap first'), { name: 'NotAllowedError' })),
+    );
+    expect(await createVoice().say(held)).toBe(true);
   });
 
   it('says when a price can’t be played', async () => {

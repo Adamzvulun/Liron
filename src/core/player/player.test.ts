@@ -3,7 +3,7 @@ import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
 import { memoryStore, Unreachable, type ProgressStore } from '../progress/store.ts';
 import { subjectApi } from '../progress/subjectApi.ts';
 import { supabaseStore } from '../progress/supabaseStore.ts';
-import { createPlayer, PRICE_CHANGED } from './player.ts';
+import { createPlayer, priceChanged } from './player.ts';
 import { reportError } from '../errorReport.ts';
 
 vi.mock('../errorReport.ts', () => ({ reportError: vi.fn() }));
@@ -1007,7 +1007,7 @@ describe('a haggled price (#1962)', () => {
       throw new Error('Couldn’t buy it: price changed');
     });
     newStall();
-    expect(await player.buy('robe')).toBe(PRICE_CHANGED);
+    expect(await player.buy('robe')).toBe(priceChanged(180));
     expect(store.buyItem).toHaveBeenCalledWith('robe', 144);
     expect(shown('robe')).not.toHaveProperty('now');
   });

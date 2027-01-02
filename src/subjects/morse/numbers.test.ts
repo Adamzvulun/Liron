@@ -34,4 +34,19 @@ describe('numbers in Morse (#1964)', () => {
     leaving.abort();
     expect(stop).toHaveBeenCalled();
   });
+
+  it('says the next digit and its lesson, from the tower’s own order (#1962)', async () => {
+    const lacks = (state: unknown) => morseNumbers(api(state), player()).lacks?.(5);
+    expect(await lacks(null)).toEqual({
+      need: 'In Morse, 2 digits.',
+      have: 'You know none yet. The 5 comes in Lesson 23, and the 9 in Lesson 26.',
+      href: '/signal-tower',
+      go: 'To the Signal Tower',
+      started: false,
+    });
+    expect(await lacks({ unlocked: KOCH.indexOf('5') + 1 })).toMatchObject({
+      have: 'You know the 5. The 9 comes in Lesson 26.',
+      started: true,
+    });
+  });
 });

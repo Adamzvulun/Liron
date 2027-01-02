@@ -76,8 +76,9 @@ export const inTime = <T>(asked: Promise<T>) =>
     new Promise<'late'>((late) => setTimeout(late, ANSWER_WAIT_MS, 'late' as const)),
   ]);
 
-/** What the Market says when a ware costs more than was shown (#1961). */
-export const PRICE_CHANGED = 'The price has gone up since you saw it. Nothing was taken.';
+/** What the Market says when a ware costs more than was shown (#1961): the full price. */
+export const priceChanged = (price: number) =>
+  `Nothing was bought: the price is ${price.toLocaleString('en-US')} gold again.`;
 
 /** What the chest board says of a try with no answer: its key is kept, so it is paid once. */
 export const CHEST_UNANSWERED = 'No answer came. Press again for your chest: it won’t cost twice.';
@@ -288,8 +289,8 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
           ? 'You already have this.'
           : /not for sale today/.test(m)
             ? WARE_GONE
-            : /price changed/.test(m)
-              ? PRICE_CHANGED
+            : /price changed/.test(m) && ware
+              ? priceChanged(ware.price)
               : null;
       if (why) {
         // The purse or the stall moved elsewhere: show them as they are (#1418).

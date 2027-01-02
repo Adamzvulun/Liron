@@ -1116,13 +1116,14 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                     </PlaceWait>
                   }
                 >
-                  <NumberTellers value={tellers}>
+                  <NumberTellers value={tellers.filter((t) => !isOff(on, t.id))}>
                     <Market
                       stall={state.market}
                       look={state.profile.avatar}
                       gold={state.wallet?.gold ?? null}
                       onLoad={player.loadMarket}
                       onBuy={buy}
+                      haggle={player.haggle}
                       onRoom={readRoom}
                       giving={giving}
                       gems={state.wallet?.gems ?? null}

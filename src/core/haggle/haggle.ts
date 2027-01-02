@@ -1,10 +1,11 @@
 // Haggle at the Market (#1962), apart from its screen: the merchant says prices, the player types
 // them, and the database records the day's one haggle (#1961). Nothing is saved before the end.
-import type { NumberCard, NumberTeller, SubjectNumbers } from '../numbers.ts';
+import type { NumberCard, NumberLack, NumberTeller, SubjectNumbers } from '../numbers.ts';
 import { inTime } from '../player/player.ts';
 import {
   Unreachable,
   WARE_GONE,
+  type Haggle,
   type Haggled,
   type MarketStall,
   type Ware,
@@ -19,13 +20,27 @@ export interface HaggleCounter {
 }
 
 export const UNREAD = 'The stall couldn’t be read. Check your connection.';
-export const HAGGLED = 'You’ve already haggled today.';
+export const HAGGLED = 'You already haggled today, on another tab or device.';
 export const NOT_OPEN = 'Haggling isn’t open right now.';
 export const OWNED = 'You already have this.';
-export const UNSAID = 'His prices couldn’t be loaded. Check your connection.';
-export const UNANSWERED = 'No answer came. Ask again: your haggle won’t count twice.';
+export const UNSAID = 'The merchant’s prices couldn’t be read. Check your connection.';
+export const UNANSWERED =
+  'No answer came, so the price isn’t settled yet. Check your connection and ask again. This haggle still counts only once.';
 export const SIGNED_OUT = 'You’re signed out. Sign in, then haggle again.';
 export const UNDONE = 'The Market couldn’t do that. Try again in a moment.';
+
+export type Pressed =
+  { kind: 'open'; ware: Ware; rules: Haggle } | { kind: 'refused'; text: string };
+
+/** As Haggle is pressed: the stall afresh, and whether this ware can still be haggled over. */
+export async function pressHaggle(counter: HaggleCounter, item: string): Promise<Pressed> {
+  const stall = await inTime(counter.stall());
+  if (!stall || stall === 'late') return { kind: 'refused', text: UNREAD };
+  const why = refusal(stall, item);
+  if (why) return { kind: 'refused', text: why };
+  const ware = stall.wares.find((w) => w.id === item) as Ware;
+  return { kind: 'open', ware, rules: stall.haggle as Haggle };
+}
 
 /** Why this ware can't be haggled over, by the stall as it is now; null if it can. */
 export function refusal(stall: MarketStall, item: string): string | null {
@@ -57,32 +72,33 @@ export interface Speaker {
   met: readonly number[];
 }
 
-export type Opening =
-  /** `able` has at least one. */
-  | { kind: 'ready'; stall: MarketStall; ware: Ware; able: Speaker[] }
-  /** Too few numbers met in any: what to learn first, and where. */
-  | { kind: 'short'; learn: readonly NumberTeller[] }
-  | { kind: 'refused'; text: string };
+/** The field takes three figures. */
+const MOST = 999;
 
-/** As Haggle is pressed: the stall afresh, then who can say enough prices. */
-export async function openHaggle(
-  counter: HaggleCounter,
+export type Speakers =
+  /** `able` has at least one. */
+  | { kind: 'ready'; able: Speaker[] }
+  /** Too few numbers met in any: what each subject says to learn. */
+  | { kind: 'short'; learn: NumberLack[] }
+  | { kind: 'failed' };
+
+/** Who can say `count` different prices. */
+export async function findSpeakers(
   tellers: readonly NumberTeller[],
-  item: string,
-): Promise<Opening> {
-  const stall = await inTime(counter.stall());
-  if (!stall || stall === 'late') return { kind: 'refused', text: UNREAD };
-  const why = refusal(stall, item);
-  if (why) return { kind: 'refused', text: why };
-  const count = stall.haggle?.prices ?? 0;
+  count: number,
+): Promise<Speakers> {
   let failed = false;
   const loaded = await Promise.all(
-    tellers.map(async (teller): Promise<Speaker | null> => {
+    tellers.map(async (teller) => {
       try {
         const got = await inTime(
-          teller.load().then(async (numbers) => ({ numbers, met: await numbers.met() })),
+          teller.load().then(async (numbers) => {
+            const met = (await numbers.met()).filter((n) => n <= MOST);
+            const lack = met.length < count ? await numbers.lacks?.(count) : undefined;
+            return { teller, numbers, met, lack };
+          }),
         );
-        if (got !== 'late') return { teller, ...got };
+        if (got !== 'late') return got;
         console.warn('haggle: numbers took too long', teller.id);
       } catch (e) {
         console.warn('haggle: numbers not read', teller.id, e);
@@ -91,11 +107,14 @@ export async function openHaggle(
       return null;
     }),
   );
-  const able = loaded.filter((s): s is Speaker => !!s && s.met.length >= count);
-  const ware = stall.wares.find((w) => w.id === item) as Ware;
-  if (able.length) return { kind: 'ready', stall, ware, able };
+  const able = loaded.flatMap((s) => (s && s.met.length >= count ? [s] : []));
+  if (able.length) return { kind: 'ready', able };
   // A language that couldn't be read may be the one that has enough.
-  return failed ? { kind: 'refused', text: UNSAID } : { kind: 'short', learn: tellers };
+  if (failed) return { kind: 'failed' };
+  const lacks = loaded.flatMap((s) => s?.lack ?? []);
+  // Only what the player learns, if they have begun any.
+  const begun = lacks.filter((l) => l.started);
+  return { kind: 'short', learn: begun.length ? begun : lacks };
 }
 
 export interface Round {
@@ -199,17 +218,26 @@ export function createVoice() {
   const stop = () => playing?.abort();
   return {
     stop,
-    /** Says a price; false when it couldn't be played, so the screen writes it instead. */
-    async say(price: NumberCard): Promise<boolean> {
+    /**
+     * Says a price, telling `heard` as it begins and ends; false when it couldn't be played, so
+     * the screen writes it instead.
+     */
+    async say(price: NumberCard, heard?: (on: 'sounds' | 'over') => void): Promise<boolean> {
       stop();
       const mine = (playing = new AbortController());
+      const tell = (on: 'sounds' | 'over') => {
+        if (!mine.signal.aborted) heard?.(on);
+      };
       try {
-        await price.play(mine.signal);
+        await price.play(mine.signal, () => tell('sounds'));
       } catch (e) {
         if (mine.signal.aborted) return true;
         console.warn('haggle: a price couldn’t be played', e);
-        return false;
+        tell('over');
+        // A browser that wants a tap first: “Hear again” is one. Writing it would give it away.
+        return (e as Error).name === 'NotAllowedError';
       }
+      tell('over');
       return true;
     },
   };

@@ -42,6 +42,8 @@ import { parseLayout, STARTER, type RoomId } from '../home/layout.ts';
 import { GiftOffer, type Giving } from '../fellowship/GiftOffer.tsx';
 import { DyeCloth, WareThing } from './WareThing.tsx';
 import './market.css';
+import type { HaggleCounter } from '../haggle/haggle.ts';
+import { useHaggle } from '../haggle/useHaggle.tsx';
 
 /** The ware as a thing: the piece of gear, a dyed cloth, the shield, or the furniture in a room. */
 function WareArt({
@@ -178,6 +180,7 @@ export function Market({
   giving,
   gems = null,
   chests,
+  haggle: counter,
 }: {
   stall: MarketStall | null;
   look: Look;
@@ -190,6 +193,8 @@ export function Market({
   /** Gifts for friends (task 3.5); absent for a player with no friend. */
   giving?: Giving | null;
   gems?: number | null;
+  /** Haggle (#1962); no way to it without one, or on a database from before. */
+  haggle?: HaggleCounter;
   /** Buying chests (#1898); the board shows when the database sells them. */
   chests?: {
     tries: Readonly<Record<string, string>>;
@@ -217,6 +222,7 @@ export function Market({
       .find(Boolean);
   const guard = useTapGuard(!!stall);
   const { move } = guard;
+  const haggle = useHaggle(counter, stall, move, (id, text) => setSaid({ id, text, ok: false }));
   // The newest press to buy: an older one that fails late says nothing (#1418).
   const tries = useRef(0);
   // What came of a gift, for when its ware has left the stall.
@@ -449,6 +455,8 @@ export function Market({
       </PlaceWait>
     );
   }
+  if (haggle.ware)
+    return haggle.screen(<WareArt ware={haggle.ware} look={look} home={home} onLost={() => {}} />);
   const buy = async (w: Ware, pointer: boolean) => {
     const mine = ++tries.current;
     setBuying(w.id);
@@ -496,7 +504,7 @@ export function Market({
             {said?.id === w.id && said.ok && w.kind !== 'functional' ? whereIs(w) : wareNote(w)}
           </span>
         </div>
-        <div className="market__price" data-price={w.id} tabIndex={-1}>
+        <div className="market__price" data-price={w.id} data-ware={w.id} tabIndex={-1}>
           {w.owned ? (
             <span className="market__owned">
               {w.kind === 'functional' ? 'You hold 2' : 'Yours'}
@@ -516,6 +524,7 @@ export function Market({
           {!w.owned && !affordable && gold !== null && (
             <span className="market__short">{gp(price - gold)} more gold</span>
           )}
+          {haggle.under(w)}
         </div>
         <div className="market__more">
           <span className="market__said" role="status">
@@ -577,7 +586,7 @@ export function Market({
   return (
     <>
       <Panel title="Today’s wares" className="market" aside={purse}>
-        <p className="panel__note">Five wares a day. Gold only, earned by learning.</p>
+        <p className="panel__note">Five wares a day. Gold only, earned by learning.{haggle.note}</p>
         <p ref={goneLine} className="market__said" role="status" tabIndex={-1}>
           {gone}
         </p>
