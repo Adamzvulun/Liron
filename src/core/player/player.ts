@@ -58,7 +58,7 @@ export interface PlayerState {
   achievements: MyAchievements | null;
 }
 
-const ANSWER_WAIT_MS = 10_000;
+export const ANSWER_WAIT_MS = 10_000;
 /** `asked`’s answer, or 'late' when none comes: a dead connection may never give one. */
 export const inTime = <T>(asked: Promise<T>) =>
   Promise.race([
