@@ -54,6 +54,8 @@ const PLAYER_TABLES: Record<string, string> = {
   league_rewards: 'user_id',
   // A gift has two players; the receiver reads theirs through my_gifts() only.
   gifts: 'from_id',
+  // A trade offer has two players (#1947); each reads the rows they're in, nothing else.
+  trades: 'from_id',
   // One room per player (task 7.3); a friend reads it through home_of() only.
   homes: 'user_id',
   // A note has two players (task 8.1); the host reads theirs through my_notes() only.
@@ -252,6 +254,14 @@ const CALLABLE: Record<string, string> = {
     'a friend only, one of today’s gear or colors, in the giver’s gold; 3 a day',
   'my_gifts()': 'gifts to the caller from current friends: who, what, the day',
   'gifts_per_day()': 'a constant',
+  // Trades (#1947).
+  'trade_things(p_friend uuid)':
+    'a friend only: what the caller could offer, and what the friend could let go now',
+  'offer_trade(p_friend uuid, p_give text, p_want text, p_key uuid)':
+    'a friend only, the caller’s thing for theirs; one key offers once, 3 a day',
+  'my_trades()': 'offers the caller made or got, with current friends',
+  'answer_trade(p_id uuid, p_yes boolean)': 'only an offer made to the caller; checked again',
+  'withdraw_trade(p_id uuid)': 'only the caller’s own offer',
   'my_records()': 'the caller’s own rows of five closed tables, and their own feed lines (#738)',
   'my_song_fixes()': 'the caller’s own song fixes (task 15.3a)',
   'set_song_nudge(p_video text, p_nudge numeric)':
@@ -350,6 +360,8 @@ async function seed(id: string) {
        values ($1, '2026-11-02', 'inn-talk', 40)`,
     `insert into league_rewards (user_id, week, place, gold) values ($1, '2026-11-02', 1, 30)`,
     `insert into gifts (from_id, to_id, item_id, price) values ($1, '${T}', 'cloak', 180)`,
+    `insert into trades (from_id, to_id, key, give, want)
+       values ($1, '${T}', gen_random_uuid(), 'tarboosh', 'sunhat')`,
     `insert into homes (user_id, layout) values ($1, home_starter())`,
     `insert into home_notes (visitor_id, host_id, note) values ($1, '${T}', 'tea')`,
     `insert into songs (video_id, title) select 'AAAAAAAAAAA', 'x' where $1::uuid is not null on conflict do nothing`,
