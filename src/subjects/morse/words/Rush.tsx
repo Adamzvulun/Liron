@@ -18,6 +18,7 @@ import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
 import { Status } from './Status.tsx';
 import { lessonNow } from '../../../core/pause.ts';
+import { takenOn } from '../../../core/fellowship/challenges.ts';
 
 // The callsign rush (#156): a made-up callsign plays at the rush's speed, with standard spacing.
 // Type it and press Enter: right makes the next one 2 wpm faster, a miss 2 wpm slower.
@@ -55,6 +56,9 @@ export function Rush({
     () => globalThis.navigator?.userActivation?.hasBeenActive === false,
   );
   const started = useRef(0);
+  // The score this rush is up against, when it was taken on in the Arena (#1414).
+  const [against] = useState(takenOn);
+  const toBeat = !flash && against?.kind === 'rush' ? against : null;
 
   useEffect(() => {
     started.current = lessonNow();
@@ -159,7 +163,12 @@ export function Rush({
         </div>
         {/* The keys under this row don’t move when a result or the mark comes (words.css). */}
         <div className="words__last">
-          <div className="words__row">
+          <div className={toBeat ? 'words__row words__row--held' : 'words__row'}>
+            {toBeat && (
+              <p className="words__flash">
+                To beat: {toBeat.theirs}, set by <span>{toBeat.name}</span>
+              </p>
+            )}
             {flash && (
               <p className={`words__flash ${rushRight(flash) ? 'is-right' : 'is-wrong'}`}>
                 {rushRight(flash)

@@ -222,6 +222,17 @@
   align-items: baseline;
 }
 
+/* The score to beat takes only the room already held, however long the name: no key moves. */
+.words__row--held {
+  contain: size;
+  overflow: hidden;
+
+  /* A long name starts on the first line and is cut, instead of all dropping out of sight. */
+  span {
+    word-break: break-all;
+  }
+}
+
 /* The word round’s mark and the rush’s: the same space above, none below. */
 .lesson__copy .combo-mark {
   margin: 8px 0 0;

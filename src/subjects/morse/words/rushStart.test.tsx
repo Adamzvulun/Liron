@@ -4,6 +4,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { Rush } from './Rush.tsx';
 import { parseProgress } from '../lesson/progress.ts';
 
+const taken = vi.hoisted(() => ({ now: null as null | object }));
+vi.mock('../../../core/fellowship/challenges.ts', () => ({ takenOn: () => taken.now }));
 const sound = vi.hoisted(() => ({
   unlock: vi.fn(() => Promise.resolve()),
   press: undefined as undefined | (() => void),
@@ -29,6 +31,7 @@ const rush = (hasBeenActive: boolean) => {
 afterEach(() => {
   vi.unstubAllGlobals();
   sound.press = undefined;
+  taken.now = null;
 });
 
 it('with no press on the page yet, offers to play the call, and its button wakes the sound', () => {
@@ -41,4 +44,11 @@ it('after a press, only says to listen', () => {
   const html = rush(true);
   expect(html).not.toContain('Play the call');
   expect(html).toContain('Listen to the whole call…');
+});
+
+it('says the score to beat of a rush taken on, not of a word round', () => {
+  taken.now = { kind: 'rush', name: 'Basma', theirs: 534 };
+  expect(rush(true)).toContain('To beat: 534, set by <span>Basma</span>');
+  taken.now = { kind: 'words', name: 'Basma', theirs: 534 };
+  expect(rush(true)).not.toContain('To beat');
 });
