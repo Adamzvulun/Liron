@@ -12,7 +12,7 @@ import { ADAM, besideKeeperInHall, playMorse, startArabic, who, WORDS } from './
 import { morseSeed, MORSE_ROAD } from '../../src/subjects/morse/road.ts';
 
 // A round finished without a connection is kept on the device and reaches the server once, when
-// it can (#1698): by itself, by “Try again”, or at the next visit, for its own account only.
+// it can (#1698): by itself, by “Save now”, or at the next visit, for its own account only.
 
 const UNSAVED = 'Not saved yet. It’s kept on this device, and Waymark tries again by itself.';
 const KEEP_OPEN = 'Not saved yet. Keep this page open: Waymark tries again by itself.';
@@ -29,7 +29,7 @@ test.describe.configure({ timeout: 75_000 });
 const failed = (page: Page) => page.getByRole('alert').filter({ hasText: /saved/ });
 const unsaved = (page: Page, text = UNSAVED) => page.getByRole('alert').filter({ hasText: text });
 const saved = (page: Page) => page.getByRole('status').filter({ hasText: SAVED });
-const tryAgain = (page: Page) => page.getByRole('button', { name: 'Try again', exact: true });
+const tryAgain = (page: Page) => page.getByRole('button', { name: 'Save now', exact: true });
 
 /** A page as the player's device has it: signed in, talking to the test's one database. */
 async function visit(page: Page, server: LateServer, me?: { id: string; name: string }) {
@@ -212,7 +212,7 @@ async function showsNoAlarm(page: Page) {
   await expect(page.getByText(/Not saved yet|couldn’t be saved/)).toHaveCount(0);
 }
 
-test('with the page open: it says so, “Try again” and the connection save it, once', async ({
+test('with the page open: it says so, “Save now” and the connection save it, once', async ({
   page,
 }) => {
   // The tightest screen the message and its button must fit.

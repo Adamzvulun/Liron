@@ -8,12 +8,20 @@ import type { SaveStatus } from '../subject.ts';
 import { NotSaved } from './NotSaved.tsx';
 import { claimSaves } from './savesClaim.ts';
 
-const page = vi.hoisted(() => ({ status: null as string | null }));
+const page = vi.hoisted(() => ({
+  status: null as string | null,
+  wasUp: false,
+  holdTaps: vi.fn(),
+}));
+vi.mock('../player/useDialogFocus.ts', () => ({ holdTaps: page.holdTaps }));
 vi.mock('react', async (original) => ({
   ...(await original<typeof import('react')>()),
   // The first state is the status.
   useState: (first: unknown) => [first === null ? page.status : first, () => {}],
   useSyncExternalStore: (_: unknown, now: () => unknown) => now(),
+  useEffect: (run: () => unknown) => void run(),
+  // Refs that start false: whether the box was already up is the one that is read.
+  useRef: (first: unknown) => ({ current: first === false ? page.wasUp : first }),
 }));
 
 const api = { watchSaves: () => () => {}, saveNow: async () => {} };
@@ -31,8 +39,24 @@ describe('the box for a save that waits', () => {
     expect(box(status)).not.toContain('<button');
   });
 
-  it('one that failed has its button', () => {
+  it('one that failed has its button, which a result names apart from “Try again”', () => {
     expect(box('kept')).toContain('Try again');
+    expect(box('kept', true)).toContain('Save now');
+    expect(box('kept', true)).not.toContain('Try again');
+  });
+
+  // A finger on its way to what the box now covers must not send (#1887).
+  it.each([
+    ['a result’s box comes with its button: presses on it are held', 'kept', true, false, 1],
+    ['the button comes on a box that was up: nothing is held', 'kept', true, true, 0],
+    ['no button: nothing is held', 'sending', true, false, 0],
+    ['a screen’s own box covers nothing: nothing is held', 'kept', false, false, 0],
+  ] as const)('%s', (_, status, result, wasUp, held) => {
+    page.holdTaps.mockClear();
+    page.wasUp = wasUp;
+    box(status, result);
+    expect(page.holdTaps).toHaveBeenCalledTimes(held);
+    page.wasUp = false;
   });
 
   it('a result’s box is the only one: a screen’s says nothing beside it', () => {

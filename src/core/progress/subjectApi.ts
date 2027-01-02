@@ -210,8 +210,10 @@ export function subjectApi<State extends object>(
   let open = 0;
   /** Saves on their way that nothing on the device would bring back. */
   let bare = 0;
-  /** Those of them a load no longer waits for (`saveState`). */
-  let unheld = 0;
+  // Those of them a load no longer waits for: a change that isn't kept, by its mark, and minutes,
+  // which have none.
+  const givenUp = new Set<string>();
+  let lateMinutes = 0;
   // A page left behind can save nothing, so a reload costs it nothing.
   // Every change to what is unsaved calls `changed`, which tells the other tabs.
   const tellOtherTabs = holdReloadWhile(
@@ -618,12 +620,12 @@ export function subjectApi<State extends object>(
     ]);
     clearTimeout(timer);
     // What the queue doesn't hold can only be read once it has arrived.
-    if (bare > unheld) await all;
+    if (bare > givenUp.size + lateMinutes) await all;
     sync();
     const kept = queue.findLast((e) => e.state !== undefined);
     if (kept) {
       if (hold && mine === door) {
-        on = grown(kept.on ?? [], kept.id);
+        on = [...givenUp].reduce(grown, grown(kept.on ?? [], kept.id));
         readDoor = mine;
       }
       return structuredClone(kept.state) as State;
@@ -632,7 +634,7 @@ export function subjectApi<State extends object>(
     const late = behind;
     const now = await store.loadState(id);
     if (hold && mine === door) {
-      on = [now.mark];
+      on = [...givenUp].reduce<Marks>(grown, [now.mark]);
       // Only a door's first reading: after it, the screen may still show what that one gave.
       if (late && readDoor !== mine) {
         behind = false;
@@ -674,7 +676,16 @@ export function subjectApi<State extends object>(
       // Held and checked like a save: a step played again sends its minutes this way.
       if (whole <= 0) return;
       bare++;
-      const sent = sending(() => store.record(id, 0, whole)).finally(() => bare--);
+      let late = false;
+      const giveUp = setTimeout(() => {
+        late = true;
+        lateMinutes++;
+      }, SLOW_MS);
+      const sent = sending(() => store.record(id, 0, whole)).finally(() => {
+        clearTimeout(giveUp);
+        bare--;
+        if (late) lateMinutes--;
+      });
       onAward(await settle(sent));
     },
     saveSession(report) {
@@ -701,18 +712,17 @@ export function subjectApi<State extends object>(
       const stop = timed(entry);
       // A change that isn't kept holds a load back only so long: one that never answers would
       // otherwise stop every later try, the start test's too (#1907).
-      let unread = !entry;
-      const readable = () => {
-        if (unread) unheld++;
-        unread = false;
-      };
-      const giveUp = entry ? undefined : setTimeout(readable, SLOW_MS);
+      const giveUp = entry ? undefined : setTimeout(() => givenUp.add(save), SLOW_MS);
+      // What waited before this send: a round saved after it isn't older than this change.
+      const older = new Set(queue);
       const sent = sending(() => store.saveState(id, state, { on: marks, id: save })).then(
         (said) => {
           if (entry) remove(entry);
           // A change that isn't kept still replaces the whole state: nothing older may follow it.
           else if (said.stateKept)
-            queue.filter((e) => !e.flying && e.state !== undefined).forEach(dropState);
+            queue
+              .filter((e) => older.has(e) && !e.flying && e.state !== undefined)
+              .forEach(dropState);
           if (answered(save, entry, said)) throw new MovedOnError();
         },
         (e: unknown) => {
@@ -726,7 +736,7 @@ export function subjectApi<State extends object>(
           clearTimeout(giveUp);
           if (!entry) {
             bare--;
-            if (!unread) unheld--;
+            givenUp.delete(save);
           }
         }),
       );

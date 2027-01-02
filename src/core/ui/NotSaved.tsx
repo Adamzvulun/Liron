@@ -81,7 +81,8 @@ export function NotSaved({
                 void api.saveNow().finally(() => setTrying(false));
               }}
             >
-              Try again
+              {/* “Try again” on a result is the round’s or trial’s own (#1887). */}
+              {result ? 'Save now' : 'Try again'}
             </Button>
           )}
         </div>

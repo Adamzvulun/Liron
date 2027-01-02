@@ -17,7 +17,8 @@ const SAVED = 'It’s saved now.';
 test.describe.configure({ timeout: 75_000 });
 
 const alarm = (page: Page) => page.getByRole('alert').filter({ hasText: NOT_SAVED });
-const tryAgain = (page: Page) => page.getByRole('button', { name: 'Try again', exact: true });
+// A result’s own box says “Save now”: “Try again” there is the round’s or trial’s.
+const saveNow = (page: Page) => page.getByRole('button', { name: 'Save now', exact: true });
 const next = (page: Page) => page.getByRole('button', { name: /^Next: / });
 
 type Said = Record<'unsaved' | 'saved', { came: number; most: number }>;
@@ -59,7 +60,7 @@ async function buttons(page: Page, on: 'screen' | 'page') {
 
 /**
  * From a result whose save is out: the way on by 5 s, not a word by 9 s, and by about 15 s one box
- * that says `words`, offers no “Try again” (there is nothing it could do) and moves no button.
+ * that says `words`, offers no “Save now” (there is nothing it could do) and moves no button.
  */
 async function saysItWaits(page: Page, words: RegExp) {
   await expect(page.getByText(NOT_SAVED)).toHaveCount(0);
@@ -73,7 +74,7 @@ async function saysItWaits(page: Page, words: RegExp) {
   await page.clock.runFor(8000);
   await expect(alarm(page), 'said by about 15 s').toHaveText(words, { timeout: 2000 });
   await expect(page.getByText(NOT_SAVED)).toHaveCount(1);
-  await expect(tryAgain(page)).toHaveCount(0);
+  await expect(saveNow(page)).toHaveCount(0);
   expect(await buttons(page, 'screen'), 'no button moved as it came').toEqual(before);
   await next(page).click({ trial: true }); // nothing lies over it
   return placed;
@@ -162,6 +163,23 @@ test('Arabic, small screen: with the save out the way on is there, and leaving l
   await saysItWaits(page, KEPT);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 
+  // Its place is below the fold here, so it waits at the bottom edge until scrolled to.
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  await expect(alarm(page)).toBeInViewport({ ratio: 1 });
+  // The keyboard’s focus comes out from under it (WCAG 2.4.11): “Next:” is put right there first.
+  await page.getByRole('button', { name: 'Practice again' }).focus();
+  await next(page).evaluate((el) =>
+    scrollBy({ top: el.getBoundingClientRect().bottom - innerHeight, behavior: 'instant' }),
+  );
+  await page.keyboard.press('Tab');
+  await expect(next(page)).toBeFocused();
+  const under = async () => {
+    const [button, box] = [await next(page).boundingBox(), await alarm(page).boundingBox()];
+    if (!button || !box) throw new Error('not on the page');
+    return button.y >= box.y && button.y + button.height <= box.y + box.height + 12;
+  };
+  await expect.poll(under, '“Next:” wholly under the box').toBe(false);
+
   // Back to the hall and to the same table: it goes on from the round just played.
   await page.getByRole('button', { name: '← Caravanserai' }).click();
   await expect(async () => {
@@ -209,7 +227,7 @@ test('a save never answered, then a reload with the connection back: applied exa
   );
 });
 
-test('a slow save says nothing, a failed one says it once, and a hung one that fails offers “Try again”', async ({
+test('a slow save says nothing, a failed one says it once, and a hung one that fails offers “Save now”', async ({
   page,
 }) => {
   const server = lateServer();
@@ -229,7 +247,7 @@ test('a slow save says nothing, a failed one says it once, and a hung one that f
   const savedNow = page.getByRole('status').filter({ hasText: SAVED });
   const withButton = async () => {
     await expect(alarm(page)).toHaveText(KEPT);
-    await expect(tryAgain(page)).toHaveCount(1);
+    await expect(saveNow(page)).toHaveCount(1);
     await expect(page.getByText(NOT_SAVED)).toHaveCount(1);
   };
 
@@ -243,14 +261,14 @@ test('a slow save says nothing, a failed one says it once, and a hung one that f
     expect((await said(page)).unsaved.came).toBe(0);
   });
 
-  await test.step('failed outright: today’s words and button, still once 20 s on', async () => {
+  await test.step('failed outright: today’s words, and “Save now”, still once 20 s on', async () => {
     server.refuseSaves = true;
     await round();
     await withButton();
     await page.clock.runFor(20_000);
     await withButton();
     server.refuseSaves = false;
-    await tryAgain(page).click();
+    await saveNow(page).click();
     await expect(savedNow).toBeVisible();
     expect(server.applied).toHaveLength(2);
   });
@@ -261,10 +279,10 @@ test('a slow save says nothing, a failed one says it once, and a hung one that f
     await saysItWaits(page, KEPT);
     server.refuseSaves = true;
     server.answer();
-    await expect(tryAgain(page)).toBeVisible();
+    await expect(saveNow(page)).toBeVisible();
     await withButton();
     server.refuseSaves = false;
-    await tryAgain(page).click();
+    await saveNow(page).click();
     await expect(savedNow).toBeVisible();
     await expect(page.getByText(NOT_SAVED)).toHaveCount(0);
     expect(server.applied).toHaveLength(3);
@@ -283,7 +301,7 @@ test('a slow save says nothing, a failed one says it once, and a hung one that f
     await page.clock.runFor(17_000);
     await expect(alarm(page)).toHaveText(KEEP_OPEN, { timeout: 2000 });
     await expect(page.getByText(/kept on this device/)).toHaveCount(0);
-    await expect(tryAgain(page)).toHaveCount(0);
+    await expect(saveNow(page)).toHaveCount(0);
     server.answer();
     await expect(savedNow).toBeVisible();
     await expect(page.getByText(NOT_SAVED)).toHaveCount(0);

@@ -233,7 +233,16 @@ export function NextStep({
   }, [arrived]);
   // The one box for a save that waits, after the result’s buttons (NotSaved.tsx, #1887).
   const saves = playing ? undefined : here?.saves;
-  useLayoutEffect(() => (saves ? claimSaves() : undefined), [saves]);
+  useLayoutEffect(() => {
+    if (!saves) return;
+    const release = claimSaves();
+    return () => {
+      release();
+      // The next screen may have a box of its own where this result had none, so the button under
+      // the finger differs: the second of a double tap presses nothing there.
+      guardTap();
+    };
+  }, [saves]);
   const end = useBelow(mark, () => false);
   // A step played again finishes nothing and goes nowhere on the road.
   if (playing) return <PlayAgainButtons />;
