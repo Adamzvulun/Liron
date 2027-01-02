@@ -279,6 +279,26 @@ describe('placing a bet', () => {
     expect(state().betTry).not.toBeNull();
   });
 
+  it('drops a read still out when the board is left, and shows the bet placed after a return', async () => {
+    let release = () => {};
+    let held = true;
+    const player = createPlayer({
+      ...memoryStore(),
+      myBet: () =>
+        held ? new Promise((done) => (release = () => done(offer))) : Promise.resolve(offer),
+      placeBet: async () => placed(),
+    });
+    const read = player.loadBet();
+    player.leaveBet();
+    release();
+    await read;
+    expect(player.getSnapshot().bet).toBeNull();
+    held = false;
+    await player.loadBet();
+    await player.placeBet();
+    expect(player.getSnapshot().bet?.bet?.state).toBe('on');
+  });
+
   it('has no card when the database says it has no such function', async () => {
     const rpc = async () => ({
       data: null,
