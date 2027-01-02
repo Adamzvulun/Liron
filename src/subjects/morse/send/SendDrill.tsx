@@ -318,11 +318,16 @@ export function Keying({
   const pad = useRef<HTMLButtonElement>(null);
   const words = useRef<HTMLParagraphElement>(null);
   const held = useRef(false);
+  // The one place that measures the desk, and always without a failed save’s room (.send__notice).
   const hold = useCallback(() => {
     // Not on the wire, whose words above can grow.
     const desk = pad.current?.parentElement;
     if (onEdge || held.current || !desk) return;
     held.current = true;
+    const room = desk.querySelector<HTMLElement>(':scope > .send__notice[data-filled]');
+    const text = words.current;
+    const scrolled = text?.scrollTop ?? 0;
+    room?.removeAttribute('data-filled');
     // Sideways the key is as tall as the words beside it, so there the desk is what holds.
     const beside = getComputedStyle(desk).display === 'grid';
     // The desk too, upright: a failed save that arrives takes its room from the text (send.css).
@@ -337,6 +342,15 @@ export function Keying({
         minHeight: height,
         maxHeight: height,
       });
+    if (!room) return;
+    room.dataset.filled = '';
+    // The taller window pulled its scroll back: as it was, and the letter in hand in sight.
+    const here = text?.querySelector<HTMLElement>('.is-current');
+    if (!text || !here) return;
+    const show = (top: number) => text.scrollTo({ top, behavior: 'instant' });
+    show(scrolled);
+    const below = here.offsetTop + here.offsetHeight - text.clientHeight;
+    if (here.offsetTop < text.scrollTop || below > text.scrollTop) show(here.offsetTop);
   }, [onEdge]);
   // A failed save asks the desk to hold before it takes any room (noticeSpot), pressed or not.
   const spot = useCallback(

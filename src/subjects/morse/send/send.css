@@ -726,6 +726,12 @@ main .send__desk:has(> .send__notice[data-filled]) .send__target {
       flex-shrink: 0;
     }
 
+    /* And it takes all that is left, so the key stands where it did, however high the message. */
+    .send__target {
+      flex-grow: 1 !important;
+      max-height: none !important;
+    }
+
     /* A radio reply can be one row, with none to give: “Key this” makes the rest of the room. */
     .lesson__kicker {
       display: none;

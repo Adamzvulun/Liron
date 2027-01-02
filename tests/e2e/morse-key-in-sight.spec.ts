@@ -306,6 +306,23 @@ const drillStands = async (page: Page) => ({
   done: await done(page).boundingBox(),
 });
 
+/** The browser’s bars come and go, or the window is dragged: the desk fits anew, and the same. */
+async function resizedAndBack(page: Page) {
+  const size = page.viewportSize() ?? { width: 0, height: 0 };
+  const stands = async () => ({
+    ...(await drillStands(page)),
+    text: await page.locator('.send__target').boundingBox(),
+  });
+  const before = await stands();
+  await page.setViewportSize({ ...size, height: size.height - 40 });
+  await page.waitForTimeout(300);
+  await page.setViewportSize(size);
+  await page.waitForTimeout(300);
+  expect.soft(await stands(), 'resized and back').toEqual(before);
+  const seen = () => hidden({ 'letter to key': letter(page) });
+  expect.soft(await settled(page, seen), 'the letter in hand, resized').toEqual([]);
+}
+
 /** A drill keyed, its save held back or refused, and the next one on the table. */
 async function nextDrill(page: Page, save: Parameters<Page['route']>[1]) {
   await page.goto('/signal-tower?open=sending');
@@ -359,6 +376,7 @@ async function failsBeforeTheFirstPress(page: Page) {
       'Try again': button(page, 'Try again'),
     });
   expect.soft(await settled(page, seen), 'nothing covered').toEqual([]);
+  await resizedAndBack(page);
   await page.unroute('**/rest/v1/rpc/save_session_on');
 }
 
@@ -425,6 +443,7 @@ test.describe('on a computer', () => {
   }) => {
     await signedIn(page, [], [], beginner);
     await failsWhileYouKey(page);
+    await resizedAndBack(page);
   });
 });
 

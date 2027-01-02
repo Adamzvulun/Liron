@@ -53,8 +53,10 @@ export function NotSaved({ api }: { api: SubjectApi }) {
     place();
     // A new screen size fits anew, once the desk has let go of its height.
     let frame = 0;
+    const width = window.innerWidth;
     const resized = () => {
-      delete spot.dataset.tallest;
+      // Only a new width wraps the words anew: a phone’s bars coming and going keep the room.
+      if (window.innerWidth !== width) delete spot.dataset.tallest;
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(place);
     };
