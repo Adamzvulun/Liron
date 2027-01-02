@@ -1,4 +1,4 @@
-import { expect, roundOver, test } from './fixtures.ts';
+import { expect, pastDoubleTap, roundOver, test } from './fixtures.ts';
 import { listenForMorse, signedIn, type SubjectCall } from './fake-supabase.ts';
 import { hiddenKeys } from './phone-keys.ts';
 
@@ -69,6 +69,8 @@ test.describe('Instant Recognition in the Signal Tower (#32)', () => {
     // The road (the-road.md §6): this first round was a step, so its title and its line of the
     // tale are shown, and the first button leads to the road's next step, at its own door.
     await expect(page.getByText('Before the Lamp Fades')).toBeVisible();
+    // “Next:” may only now have come into place, which holds a press back (#1412).
+    await pastDoubleTap(page);
     await page.getByRole('button', { name: 'Next: Hear your first two sounds, K and M' }).click();
     await expect(page.getByRole('heading', { name: 'Hear K and M' })).toBeVisible();
   });

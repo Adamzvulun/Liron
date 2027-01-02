@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { Button } from '../../../core/ui/Button.tsx';
+import { Status } from './Status.tsx';
 import { speedOf, type MorseProgress } from '../lesson/progress.ts';
 import { MorsePlayer } from '../player.ts';
 import { choicesFor } from '../qso/fortyWinters.ts';
@@ -132,9 +133,12 @@ export function LongCopy({
   if (behind) {
     return (
       <div className="lesson__card wood-board lesson__copy">
-        <p className="lesson__kicker" aria-live="polite">
-          The Long Copy · {speed.charWpm} wpm, once · {playing ? 'copy one word behind' : 'finish'}
-        </p>
+        <Status
+          live="polite"
+          start={`The Long Copy · ${speed.charWpm} wpm, once · `}
+          ends={['copy one word behind', 'finish']}
+          now={playing ? 'copy one word behind' : 'finish'}
+        />
         <label className="words__behind">
           Your copy, word by word
           <input

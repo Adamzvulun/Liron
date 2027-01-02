@@ -151,6 +151,28 @@
   font-size: var(--text-xl);
 }
 
+/* The status line's two endings stand unseen under the one shown, so nothing below moves as it
+   changes (#1413). */
+.words__status {
+  display: grid;
+}
+
+.words__status > span,
+.words__status::before,
+.words__status::after {
+  grid-area: 1 / 1;
+}
+
+.words__status::before {
+  content: attr(data-one);
+  visibility: hidden;
+}
+
+.words__status::after {
+  content: attr(data-other);
+  visibility: hidden;
+}
+
 .lesson__card .words__flash {
   margin: 8px 0 0;
   font-weight: 800;

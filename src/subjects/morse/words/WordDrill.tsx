@@ -59,6 +59,7 @@ import { ReplayEnd } from '../../../core/road/ReplayEnd.tsx';
 import { ChallengeOffer } from '../../../core/fellowship/ChallengeOffer.tsx';
 import type { ScoredRound } from '../../../core/fellowship/challenges.ts';
 import { Button } from '../../../core/ui/Button.tsx';
+import { Status } from './Status.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { BookIcon } from '../../../core/player/icons.tsx';
 import { lessonNow } from '../../../core/pause.ts';
@@ -372,6 +373,8 @@ export function WordDrill({
 
 type Step = 'listening' | 'typing' | 'answered';
 
+const ENDS = [' · listening…', ' · type what you heard'] as const;
+
 function Copy({
   round,
   onDone,
@@ -500,12 +503,12 @@ function Copy({
   return (
     <div className="lesson__run">
       <div className="lesson__card wood-board lesson__copy">
-        <p className="lesson__kicker">
-          {watch && 'The Night Watch · '}
-          Word {n + 1} of {words.length}
-          {step === 'listening' && ' · listening…'}
-          {step === 'typing' && ' · type what you heard'}
-        </p>
+        {/* Once answered, the keys are gone: no room to hold. */}
+        <Status
+          start={`${watch ? 'The Night Watch · ' : ''}Word ${n + 1} of ${words.length}`}
+          ends={answered ? undefined : ENDS}
+          now={step === 'answered' ? '' : ENDS[step === 'listening' ? 0 : 1]}
+        />
         {/* On the page before the verdict, so it and a combo are announced. */}
         <div aria-live="polite">
           {answered && (

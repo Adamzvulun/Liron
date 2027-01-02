@@ -194,7 +194,8 @@ test.describe('the Codebook with every letter, on the smallest phone', () => {
         page.evaluate(
           ([line, mark]) => {
             const top = () =>
-              (document.querySelector('.lesson__pad') as Element).getBoundingClientRect().top;
+              (document.querySelector('.lesson__pad') as Element).getBoundingClientRect().top +
+              scrollY;
             const flash = document.querySelector('.words__flash') as Element;
             const live = document.querySelector('.words__row [aria-live]') as Element;
             const said = flash.textContent;
@@ -215,6 +216,32 @@ test.describe('the Codebook with every letter, on the smallest phone', () => {
         await page.evaluate(() => document.fonts.ready);
         return tag;
       };
+
+      // The line over the keys takes the same room while a call plays and while you type it: its two
+      // endings differ in length, so the keys would move twice a call (#1413).
+      const playingMoved = () =>
+        page.evaluate(() => {
+          const kicker = document.querySelector('.lesson__copy .lesson__kicker') as Element;
+          const line = kicker.querySelector('span') ?? kicker;
+          const top = () =>
+            (document.querySelector('.lesson__pad') as Element).getBoundingClientRect().top +
+            scrollY;
+          const said = line.textContent ?? '';
+          const before = top();
+          line.textContent = said.replace('type the call', 'listening…');
+          const by = top() - before;
+          line.textContent = said;
+          return by;
+        });
+      for (const width of [384, 390, 402]) {
+        await page.setViewportSize({ width, height: 844 });
+        expect.soft(await playingMoved(), `while a call plays, at ${width}`).toBe(0);
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      const doubled = await textSize('225%');
+      expect.soft(await playingMoved(), 'while a call plays, large text').toBe(0);
+      await doubled.evaluate((el) => (el as Element).remove());
+      await page.setViewportSize({ width: 320, height: 568 });
 
       // The first result line, at 200% text (root 225%).
       const large = await textSize('225%');
