@@ -393,7 +393,8 @@ kbd {
   overscroll-behavior: contain;
   scroll-behavior: smooth;
   scrollbar-width: none;
-  mask-image: linear-gradient(#000 calc(100% - 14px), transparent);
+  /* The fade starts under the first row: a window of one row keeps its letters whole. */
+  mask-image: linear-gradient(#000 max(var(--row), 100% - 14px), transparent);
 }
 
 /* Longer than its window (Keying says): room, so the last rows can still come to the top. A text
