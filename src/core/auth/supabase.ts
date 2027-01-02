@@ -23,9 +23,9 @@ export const waitingLink =
 // Read as the page opens: auth-js clears the fragment once the sign-in service has answered, which
 // can come before the app's first screen (#1780).
 /**
- * The token of the emailed link that opened the page and wants a password; '' for none. auth-js
- * leaves the link in the browser's history, so its entry is marked: met again (Back, then a
- * reload) once a password is set, it asks no more.
+ * The token of the emailed link that opened the page and wants a password; '' for none. A link
+ * whose check failed stays in the address (`linkFetch`), so its entry is marked: reloaded once a
+ * password is set, it asks no more.
  */
 export const openedByLink = ((): string => {
   const hash = globalThis.window?.location.hash ?? '';
@@ -58,6 +58,26 @@ function later<T>(load: () => Promise<T>, failed?: (e: unknown) => void): () => 
     }));
 }
 
+/**
+ * `pageFetch` for sign-in. Once the service has said whose the address's token is, the link is
+ * written over in its own history entry (#1894). auth-js's `location.hash = ''` would keep that
+ * entry and add one; with the empty `#` already there it does neither. A check that fails leaves
+ * the link, which works once, for a reload.
+ */
+const linkFetch: typeof fetch = async (input, init) => {
+  const answer = await pageFetch(input, init);
+  if (answer.ok && init?.method === 'GET' && String(input).endsWith('/auth/v1/user')) {
+    const { hash, href } = window.location;
+    const token = new URLSearchParams(hash.slice(1)).get('access_token');
+    if (token && new Headers(init.headers).get('Authorization') === `Bearer ${token}`) {
+      // Read first: an answer that breaks off throws here, and the link stays.
+      await answer.clone().json();
+      window.history.replaceState(window.history.state, '', `${href.split('#')[0]}#`);
+    }
+  }
+  return answer;
+};
+
 const storagePart = loadAgain(() => import('@supabase/storage-js'));
 
 // What `createClient` of @supabase/supabase-js does with its parts (ADR 0072). Read its
@@ -77,7 +97,7 @@ function connect({ url, publishableKey: key }: SupabaseConfig): Db {
     detectSessionInUrl: true,
     skipAutoInitialize: waitingLink !== '',
     flowType: 'implicit',
-    fetch: pageFetch,
+    fetch: linkFetch,
   });
 
   /** The player's token, renewed first if it has run out; the key when signed out. */
