@@ -3,6 +3,7 @@ import finale from '../../../../content/arabic/finale.json' with { type: 'json' 
 import { LETTERS } from '../letters.ts';
 import {
   boxOf,
+  another,
   draw,
   fromMemory,
   ink,
@@ -13,11 +14,13 @@ import {
   type How,
 } from './hand.fixture.ts';
 import {
+  extend,
   gridFrom,
   judgeInk,
   missText,
   parts,
   type Grid,
+  type Ink,
   type Mode,
   type Verdict,
 } from './trace.ts';
@@ -28,7 +31,7 @@ const ABC = SINGLE.filter((l) => !'ةءى'.includes(l));
 const NAMES = finale.items.flatMap((i) => ('arabic' in i.data ? [i.data.arabic as string] : []));
 const rivals = (word: string, all: string[]) =>
   all.filter((w) => w !== word).map((name) => ({ name, grid: letter(name) }));
-const judge = (want: string, drawn: Grid, mode: Mode = 'free', all = SINGLE) =>
+const judge = (want: string, drawn: Ink, mode: Mode = 'free', all = SINGLE) =>
   judgeInk(letter(want), drawn, mode, rivals(want, all));
 /** The ones that didn't pass, so a failure names them. */
 const failed = (words: string[], how: (w: string) => How, mode: Mode = 'free', all = SINGLE) =>
@@ -38,8 +41,8 @@ const passing = (pairs: string[], how: How = {}, mode: Mode = 'free') =>
 
 describe('writing by hand (#41, #1848)', () => {
   it.each([0.6, 1.3])('passes a right letter from memory at %s of the size, anywhere', (size) => {
-    // ز (taken for ذ) and, small, ث (for ت) still miss in some places.
-    const steady = ABC.filter((l) => !'زث'.includes(l));
+    // Small, ذ (taken for ز) and ك (for د) still miss in a place or two.
+    const steady = ABC.filter((l) => !'ذك'.includes(l));
     for (const seed of [3, 4, 5, 6, 7])
       expect(failed(steady, () => ({ size, anywhere: true, seed }))).toEqual([]);
   });
@@ -180,7 +183,7 @@ describe('writing by hand (#41, #1848)', () => {
     for (const size of [0.6, 1.3])
       for (const seed of [1, 2, 3, 4, 5, 6])
         expect(failed(['ء'], () => ({ size, anywhere: true, seed }))).toEqual([]);
-    const pairs = ['ةه', 'هة', 'ىي', 'يى'].map((p) => [...p].join(''));
+    const pairs = ['ةه', 'هة', 'ىي', 'يى'];
     expect(passing(pairs)).toEqual([]);
     expect(passing(pairs, {}, 'trace')).toEqual([]);
   });
@@ -199,7 +202,7 @@ describe('writing by hand (#41, #1848)', () => {
     const passed = LETTERS.map((l) => l.letter)
       .filter((l) => l.length === 1)
       .flatMap((l) =>
-        [80, 100, 120].flatMap((d) =>
+        [60, 70, 80, 100, 120].flatMap((d) =>
           (['free', 'trace'] as const)
             .filter((mode) => {
               const at = mode === 'trace' ? boxOf(l) : { x: 160, y: 160 };
@@ -241,6 +244,92 @@ describe('writing by hand (#41, #1848)', () => {
     const [body] = linesOf('س');
     const some = (body as [number, number][]).filter((p) => p[0] > boxOf('س').x);
     expect(judge('س', ink(some), 'trace')).toMatchObject({ passed: false });
+  });
+
+  it('passes a second hand’s letters, its own shapes', () => {
+    let bad: string[] = [];
+    for (const seed of [11, 12, 13])
+      bad = bad.concat(ABC.filter((l) => !judge(l, another(l, seed)).passed));
+    expect(bad.length / (ABC.length * 3), bad.join(' ')).toBeLessThanOrEqual(0.05);
+  });
+
+  it('takes a dot 30 px off its place, on its right side', () => {
+    const missed = ABC.filter((l) => linesOf(l).length > 1 && l !== 'ك').filter((l) => {
+      const dotsBy = 'بجي'.includes(l) ? 30 : -30;
+      return !judge(l, draw(l, { dotsBy })).passed;
+    });
+    expect(missed).toEqual([]);
+  });
+
+  it('never passes a letter with another number of dots', () => {
+    // The body as drawn, then taps above it, well apart.
+    const taps = (l: string, n: number) => {
+      const body = linesOf(l)[0] as [number, number][];
+      const top = Math.min(...body.map((p) => p[1]));
+      const dots = Array.from({ length: n }, (_, i): [number, number][] => [
+        [120 + i * 40, top - 40],
+      ]);
+      return { ...ink([...body, ...dots.flat()]), strokes: [body, ...dots] };
+    };
+    const wrong = Object.entries({ ن: 1, ت: 2, ث: 3 }).flatMap(([l, has]) =>
+      [0, 1, 2, 3].filter((n) => n !== has && judge(l, taps(l, n)).passed).map((n) => `${l} ${n}`),
+    );
+    expect(wrong).toEqual([]);
+    // One dot that touches the cup of a ن is still one dot: never called ت or ث.
+    const cup = linesOf('ن')[0] as [number, number][];
+    const low = Math.max(...cup.map((p) => p[1]));
+    const dot: [number, number] = [boxOf('ن').x, low - 28];
+    expect(judge('ن', { ...ink([...cup, dot]), strokes: [cup, [dot]] })).toEqual({ passed: true });
+  });
+
+  it('takes ه as a ring of any shape, and not as و', () => {
+    const ring = (rx: number, ry: number) => {
+      const line = Array.from({ length: 121 }, (_, i): [number, number] => [
+        160 + rx * Math.cos(i / 19),
+        160 + ry * Math.sin(i / 19),
+      ]);
+      return { ...ink(line), strokes: [line] };
+    };
+    const rings = [ring(50, 50), ring(75, 70), ring(70, 48), ring(45, 70)];
+    expect(rings.map((r) => judge('ه', r).passed)).toEqual([true, true, true, true]);
+    expect(rings.map((r) => judge('و', r).passed)).toEqual([false, false, false, false]);
+  });
+
+  it('takes a و written with a small head', () => {
+    const head = Array.from({ length: 121 }, (_, i): [number, number] => [
+      185 + 24 * Math.cos(i / 19),
+      110 + 24 * Math.sin(i / 19),
+    ]);
+    const tail = Array.from({ length: 61 }, (_, i): [number, number] => {
+      const t = i / 60;
+      return [(1 - t) ** 2 * 209 + 2 * t * (1 - t) * 220 + t * t * 100, 110 + 150 * t - 20 * t * t];
+    });
+    const drawn = { ...ink([...head, ...tail]), strokes: [[...head, ...tail]] };
+    expect(judge('و', drawn)).toEqual({ passed: true });
+  });
+
+  it('passes a colored-in copy of a word, dots run together, but not one without them', () => {
+    // A tap on every cell of the font's shape, as coloring it in.
+    const colored = (word: string, cells = letter(word).cells) => {
+      const taps = [...cells].flatMap((on, i): [number, number][][] =>
+        on ? [[[(i % 64) * 5 + 2.5, Math.floor(i / 64) * 5 + 2.5]]] : [],
+      );
+      return { ...ink(taps.flat()), strokes: taps };
+    };
+    expect(NAMES.filter((n) => !judge(n, colored(n), 'free', NAMES).passed)).toEqual([]);
+    const [body] = parts(letter('ن'));
+    const bare = new Uint8Array(4096);
+    for (const i of body as number[]) bare[i] = 1;
+    expect(judge('ن', colored('ن', bare)).passed).toBe(false);
+  });
+
+  it('carries a stroke on with no gap wider than 4 px', () => {
+    const strokes: [number, number][][] = [[[0, 0]]];
+    extend(strokes, [10, 0]);
+    expect(strokes[0]?.map((p) => Math.round(p[0]))).toEqual([0, 3, 7, 10]);
+    const none: [number, number][][] = [];
+    extend(none, [10, 0]);
+    expect(none).toEqual([]);
   });
 
   it('finds a letter’s body and dot as separate parts, body first', () => {

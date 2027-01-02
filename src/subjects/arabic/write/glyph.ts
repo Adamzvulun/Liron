@@ -47,7 +47,11 @@ export function glyphGrid(letter: string) {
   const g = c.getContext('2d');
   if (!g) return null;
   const scale = drawGlyph(g, letter, '#000');
-  const grid = { ...gridFrom(g.getImageData(0, 0, PAD, PAD).data, PAD, PAD, GRID), scale };
+  const grid = {
+    ...gridFrom(g.getImageData(0, 0, PAD, PAD).data, PAD, PAD, GRID),
+    scale,
+    word: letter,
+  };
   // Only once its font is in: a stand-in font's shape must not be kept.
   if (document.fonts.check(FONT, letter)) grids.set(letter, grid);
   return grid;

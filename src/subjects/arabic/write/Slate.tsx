@@ -6,7 +6,7 @@ import { lettersUpTo, LESSONS, LETTERS, type Letter } from '../letters.ts';
 import { metIds, parseProgress, type ArabicProgress } from '../progress.ts';
 import { seeded } from '../lesson/questions.ts';
 import { isSecondTap } from '../doubleTap.ts';
-import { gridFrom, judgeInk, missText, type Verdict } from './trace.ts';
+import { extend, gridFrom, judgeInk, missText, type Ink, type Verdict } from './trace.ts';
 import { drawGlyph, FONT, GRID, glyphGrid, PAD, prepareShapes, rivalsOf } from './glyph.ts';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { comboBonus } from '../../../core/progress/combo.ts';
@@ -247,7 +247,7 @@ export function Pad({
   letter: string;
   guide: boolean;
   score: Verdict | null;
-  onCheck: (ink: ReturnType<typeof gridFrom>) => void;
+  onCheck: (ink: Ink) => void;
   onClear: () => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -259,8 +259,10 @@ export function Pad({
     y: number;
     held: { x: number; y: number } | null;
     /** A touch’s: the ink before it, for a pen to bring back. */
-    before: { ink: ImageData; inked: boolean } | null;
+    before: { ink: ImageData; inked: boolean; strokes: number } | null;
   } | null>(null);
+  /** Each stroke’s points: the check tells a dot from the body by them. */
+  const strokes = useRef<[number, number][][]>([]);
   const recolored = useRef(false);
   const [inked, setInked] = useState(false);
   // Either change redraws the pad at once; the second is for a theme changed inside high contrast.
@@ -347,9 +349,13 @@ export function Pad({
     g.moveTo(from.x, from.y);
     g.lineTo(to.x, to.y);
     g.stroke();
+    // Held in the pad: past its edge nothing is drawn.
+    const kept = (v: number) => Math.min(PAD, Math.max(0, v));
+    extend(strokes.current, [kept(to.x), kept(to.y)]);
     paint();
   };
   const dot = (p: { x: number; y: number }) => {
+    strokes.current.push([[p.x, p.y]]);
     // A line of no length paints nothing, round caps or not: a hair's length is the dot (#1323).
     stroke(p, { x: p.x + 0.01, y: p.y });
     setInked(true);
@@ -380,11 +386,14 @@ export function Pad({
           const g = ink().getContext('2d');
           if (palm) {
             g?.putImageData(palm.ink, 0, 0);
+            strokes.current.length = palm.strokes;
             setInked(palm.inked);
             paint();
           }
           const before =
-            e.pointerType === 'touch' && g ? { ink: g.getImageData(0, 0, PAD, PAD), inked } : null;
+            e.pointerType === 'touch' && g
+              ? { ink: g.getImageData(0, 0, PAD, PAD), inked, strokes: strokes.current.length }
+              : null;
           e.currentTarget.setPointerCapture(e.pointerId);
           const p = at(e);
           // A double tap on “Next” lands here: no dot, unless it moves off and is a stroke.
@@ -398,6 +407,7 @@ export function Pad({
           if (from.held) {
             if (Math.hypot(e.clientX - from.held.x, e.clientY - from.held.y) < WOBBLE) return;
             from.held = null;
+            strokes.current.push([[from.x, from.y]]);
             setInked(true);
           }
           const p = at(e);
@@ -415,6 +425,7 @@ export function Pad({
             // Ends a stroke still held, so a pen can’t bring back what was cleared.
             drawing.current = null;
             ink().getContext('2d')?.clearRect(0, 0, PAD, PAD);
+            strokes.current = [];
             setInked(false);
             onClear();
             paint();
@@ -427,7 +438,8 @@ export function Pad({
             disabled={!inked}
             onClick={() => {
               const g = ink().getContext('2d');
-              if (g) onCheck(gridFrom(g.getImageData(0, 0, PAD, PAD).data, PAD, PAD, GRID));
+              const read = g?.getImageData(0, 0, PAD, PAD).data;
+              if (read) onCheck({ ...gridFrom(read, PAD, PAD, GRID), strokes: strokes.current });
             }}
           >
             Check

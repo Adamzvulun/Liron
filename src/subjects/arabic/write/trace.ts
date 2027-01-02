@@ -1,10 +1,10 @@
 // Writing by hand (#41, #1848): a rough check of a drawn letter against the font's own shape.
-// No handwriting AI and no stroke order. Both are thinned to the lines down their middle, so the
-// pen's width and the font's bold don't count, and distances are compared both ways: how much of
-// the letter has ink near it, and how much of the ink is near the letter. From memory the ink is
-// first moved, resized and slanted onto the letter; tracing allows only a little of that. The
-// dots count by where they stand to the body. The other letters are tried the same way, and one
-// that clearly fits better fails the ink, which is what lets the limits be generous.
+// No handwriting AI and no stroke order. Dots and body are judged apart: the pad's strokes say
+// which ink is a dot, dots count by number and side (never by their exact place), and only bodies
+// are compared by shape. Bodies are thinned to the lines down their middle, so the pen's width
+// doesn't count. From memory the ink is first moved, resized and slanted onto the letter; tracing
+// allows only a little of that. The other letters with the same dots are tried the same way, and
+// one that clearly fits better fails the ink.
 
 /** A square grid of on/off cells, row by row. */
 export interface Grid {
@@ -12,9 +12,29 @@ export interface Grid {
   cells: Uint8Array;
   /** How big its font was against a single letter's: a long name is drawn smaller. */
   scale?: number;
+  /** A font's shape: the letter or word it is. */
+  word?: string;
 }
 
 export type Mode = 'trace' | 'free';
+
+type Point = [number, number];
+
+/** Carries the last stroke on to `to`, a point every 4 px: a fast move leaves no gap. */
+export function extend(strokes: Point[][], to: Point) {
+  const last = strokes.at(-1);
+  const from = last?.at(-1);
+  if (!last || !from) return;
+  const steps = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1]) / 4);
+  for (let i = 1; i <= steps; i++)
+    last.push([
+      from[0] + ((to[0] - from[0]) * i) / steps,
+      from[1] + ((to[1] - from[1]) * i) / steps,
+    ]);
+}
+
+/** What the pad read: the grid, and each stroke's points in the pad's pixels. */
+export type Ink = Grid & { strokes?: Point[][] };
 
 /** What is wrong with the ink. */
 export type Miss =
@@ -38,31 +58,49 @@ export interface Rival {
 const LIMITS = {
   // Near enough: a point of one line counts when the other line is this close.
   free: { reach: 3.5, cover: 0.8, stray: 0.22, shift: 12, scale: [0.6, 2.3], slant: 0.22 },
-  trace: { reach: 3.8, cover: 0.8, stray: 0.22, shift: 6, scale: [0.82, 1.25], slant: 0.1 },
+  trace: { reach: 3.8, cover: 0.85, stray: 0.22, shift: 6, scale: [0.82, 1.25], slant: 0.1 },
 } as const;
-/** A part apart from the rest with fewer cells than this is a dot (or ك's inner stroke). */
+/** A part of the font's shape with fewer cells than this is a dot (or ك's inner stroke). */
 const DOT_CELLS = 110;
-/** The pen's width, and a font dot's. */
+/** The pen's width on the grid, and on the pad in pixels. */
 const PEN = 5;
-const DOT = 6;
-/** How far a dot may sit from its place. */
-const DOT_REACH = 6.5;
-/** Share of each dot's line that needs ink. */
-const DOT_COVER = 0.6;
-/** Ink farther than this from the body's line is a dot's (or stray). */
-const OFF_BODY = 4;
+const PEN_PX = 22;
+/** Dots: how many, and where: a above or inside, h above only, j inside or below, b below. */
+const DOTS: Record<string, [number, 'a' | 'h' | 'j' | 'b']> = {
+  ب: [1, 'b'],
+  ت: [2, 'a'],
+  ث: [3, 'a'],
+  ج: [1, 'j'],
+  خ: [1, 'h'],
+  ذ: [1, 'a'],
+  ز: [1, 'a'],
+  ش: [3, 'a'],
+  ض: [1, 'a'],
+  ظ: [1, 'a'],
+  غ: [1, 'a'],
+  ف: [1, 'a'],
+  ق: [2, 'a'],
+  ن: [1, 'a'],
+  ي: [2, 'b'],
+  ة: [2, 'a'],
+};
+/** Letters with a small mark of their own: only a tap is a dot in them. */
+const SMALL_MARKS = 'كء';
+/** A stroke no bigger than this, in pixels, is a tap or a small wiggle. */
+const TAP = 22;
+/** Dots drawn as a dash or a caret are no wider than this, and flat. */
+const DASH = 75;
+/** Three dots in one stroke are no wider than this. */
+const CARET = 55;
+/** More strokes than this is a shape colored in: its connected parts are read instead. */
+const STROKES = 12;
 /** Ink smaller than this, both ways, is a speck. */
 const SPECK = 11;
 /**
- * Another shape wins when its cost is lower than the asked one's by this much. At 0.05 right letters
- * were vetoed by a look-alike a hair closer; from memory on fresh draws, 0.05 passed 94% of them and
- * 0.15 passes 95 to 96%; 0.2 let a clean traced ز pass as ذ.
- * Can still pass wrongly (drawn, as asked): د as ر, ر as د, ز as ذ, ذ as ز, ذ as ا, خ as ع, ت as ث,
- * ض as ر or ش, ل as ر. docs/game/arabic-script-lessons.md lists what else the check lets by.
- * shortcut: ه drawn as a plain circle passes only small or a little wide; large or tall it reads as
- * و. Teach a round ه as a second shape if players write it so.
+ * Another shape wins when its cost is lower than the asked one's by this much: where two bodies
+ * are close by hand (ر د و, ز ذ), the letter asked for wins.
  */
-const MARGIN = 0.15;
+const MARGIN = 0.2;
 /** The most ink cells for each cell of line: more is a filled patch, not a line. */
 const FILL = 10;
 /** Ink this wide was colored in, not written: about twice the pen. */
@@ -74,12 +112,16 @@ const SPILL = 0.2;
 /** The price of stretching or slanting the ink to fit, so the same shape isn't bent into another. */
 const BEND = 2;
 const CAP = 9;
-/**
- * A name: its letters are small and many, so less of it may be missing, and less ink may be off
- * it, than of one letter. Two names differ by one letter (سامي, رامي).
- */
-const NAME_COVER = 0.9;
-const NAME_STRAY = 0.14;
+// Names have their own limits. Less of one has to be covered than of one letter; more than this
+// leaves room for half a name stretched over the whole.
+const NAME_COVER = 0.75;
+/** What a name doesn't account for counts this much against it, so the nearest name wins. */
+const NAME_LEFT = 3;
+/** Another name this close takes the ink, even one that wouldn't pass on its own. */
+const NAME_NEAR = 2.6;
+/** The most ink is stretched to fit a name. */
+const NAME_STRETCH = 1.7;
+const NAME_STRAY = 0.33;
 /** How many rivals get the close look. */
 const LOOKS = 6;
 
@@ -216,67 +258,55 @@ interface Shape {
   size: number;
   /** Cells on, before thinning. */
   area: number;
-  /** The middle lines, as x, y pairs: all (with each pair's cell), the body (its largest part),
-   * and each other part. */
-  line: number[] & { at: number[] };
-  body: number[];
-  marks: number[][];
-  markCells: number[];
+  /** The middle lines, as x, y pairs. */
+  line: number[];
   toLine: Float32Array;
   toCells: Float32Array;
   /** The cells of each part, largest first. */
   found: number[][];
-  /** A name: its letters are small and many, so less of it may be missing. */
+  /** How many of `line`'s points each part gave. */
+  counts: number[];
+  /** A name: its letters are small and many. */
   long: boolean;
-  /** A part with fewer cells than this is a dot. */
-  dotCells: number;
-  toMarks: Float32Array | null;
-  toBody: Float32Array;
 }
 
 const shapes = new WeakMap<Grid, Shape>();
 
 /** Thins a grid and keeps the result, ahead of the first Check. */
-export const prepare = (g: Grid) => void shapeOf(g);
+export const prepare = (g: Grid) => shapesFor(g.word ?? '', g).forEach(shapeOf);
 
+/** The shape of a grid. A font's letter with dots (`dotted`) keeps its body alone. */
 function shapeOf(g: Grid): Shape {
   const kept = shapes.get(g);
   if (kept) return kept;
   const { size } = g;
   const thinned = thin(g).cells;
-  const found = parts(g);
-  const where: number[] = [];
-  const lines = found.map((part) => {
+  const all = parts(g);
+  const dotted = [...(g.word ?? '')].some((c) => DOTS[c]);
+  const dotCells = DOT_CELLS * (g.scale ?? 1) ** 2;
+  const found = dotted ? all.filter((part, i) => i === 0 || part.length >= dotCells) : all;
+  const counts: number[] = [];
+  const line = found.flatMap((part) => {
     let on = part.filter((i) => thinned[i]);
-    // Thinning can eat a small square dot whole: its middle stands for it.
+    // Thinning can eat a small square whole: its middle stands for it.
     if (!on.length) on = [part.sort((a, b) => a - b)[Math.floor(part.length / 2)] as number];
-    where.push(...on);
+    counts.push(on.length);
     return on.flatMap((i) => [i % size, Math.floor(i / size)]);
   });
-  // A name has several big parts (its letters): all of them are body. The small ones are dots.
-  const dotCells = DOT_CELLS * (g.scale ?? 1) ** 2;
-  const big = found.map((part, i) => i === 0 || part.length >= dotCells);
-  const body = lines.filter((_, i) => big[i]).flat();
-  const marks = lines.filter((_, i) => !big[i]);
-  const line = Object.assign(lines.flat(), { at: where });
+  const cells = found.flat();
   const shape = {
     cells: g.cells,
     size,
-    area: g.cells.reduce((a, b) => a + b, 0),
+    area: cells.length,
     line,
-    body,
-    marks,
     found,
+    counts,
     long: (g.scale ?? 1) < 1,
-    dotCells,
-    toMarks: marks.length ? distances(marks.flat(), size) : null,
-    markCells: found.filter((_, i) => !big[i]).flat(),
     toLine: distances(line, size),
     toCells: distances(
-      found.flat().flatMap((i) => [i % size, Math.floor(i / size)]),
+      cells.flatMap((i) => [i % size, Math.floor(i / size)]),
       size,
     ),
-    toBody: distances(body, size),
   };
   shapes.set(g, shape);
   return shape;
@@ -334,7 +364,9 @@ function lineUp(letter: Shape, ink: Shape, mode: Mode, rough: boolean) {
       BEND * (Math.abs(Math.log(a / b)) + Math.abs(k))
     );
   };
-  const [lo, hi] = L.scale;
+  const [lo, most] = L.scale;
+  // A name stretched further is half a name filling the whole of it.
+  const hi = letter.long ? Math.min(most, NAME_STRETCH) : most;
   const fits = ([a, b, tx, ty, k]: Move) =>
     a >= lo &&
     a <= hi &&
@@ -354,14 +386,6 @@ function lineUp(letter: Shape, ink: Shape, mode: Mode, rough: boolean) {
     starts.push([even, even, 0, 0, 0]);
     if (Math.min(mine.w, mine.h, theirs.w, theirs.h) > 6)
       starts.push([clamp(theirs.w / mine.w), clamp(theirs.h / mine.h), 0, 0, 0]);
-    // A missing or extra dot changes the ink's box: also start body on body.
-    const [main = []] = ink.found;
-    const b = box(main.flatMap((i) => [i % size, Math.floor(i / size)]));
-    const t = box(letter.body);
-    const s = clamp(Math.max(t.w, t.h) / Math.max(1, b.w, b.h));
-    const tx = t.x - theirs.x - s * (b.x - mine.x);
-    const ty = t.y - theirs.y - s * (b.y - mine.y);
-    starts.push([s, s, tx, ty, 0]);
   }
   // From each of the best starts: one descent alone can settle on a poor fit nearby.
   const tried = starts
@@ -396,16 +420,15 @@ function lineUp(letter: Shape, ink: Shape, mode: Mode, rough: boolean) {
 }
 
 interface Fit {
-  /** How far apart the two are, dots and body counted apart: less is a better fit. */
+  /** How far apart the two bodies are: less is a better fit. */
   cost: number;
   miss?: Miss;
-  /** The lines themselves fit, whatever the dots do. */
-  body: boolean;
 }
 
-function compare(letter: Shape, ink: Shape, mode: Mode): Fit {
+function compare(letter: Shape, ink: Shape, mode: Mode, everyPart = false): Fit {
   const L = LIMITS[mode];
   const { size } = letter;
+  if (!ink.line.length) return { cost: CAP * 2, miss: 'missing' };
   const [a, b, tx, ty, k] = lineUp(letter, ink, mode, false).move;
   const mine = box(ink.line);
   const home = mode === 'trace' ? mine : box(letter.line);
@@ -417,113 +440,38 @@ function compare(letter: Shape, ink: Shape, mode: Mode): Fit {
     }
     return out;
   };
-  // Distances from the letter's points to these points of ink.
-  const gaps = (from: number[], to: number[]) => {
-    const out: number[] = [];
-    for (let i = 0; i < from.length; i += 2) {
-      let d = (CAP * 2) ** 2;
-      for (let j = 0; j < to.length; j += 2) {
-        const dx = (from[i] as number) - (to[j] as number);
-        const dy = (from[i + 1] as number) - (to[j + 1] as number);
-        d = Math.min(d, dx * dx + dy * dy);
-      }
-      out.push(Math.sqrt(d));
-    }
-    return out;
-  };
-  const share = (d: number[], test: (v: number) => boolean) =>
-    d.length ? d.filter(test).length / d.length : 0;
-  const mean = (d: number[]) =>
-    d.length ? d.reduce((s, v) => s + Math.min(CAP, v), 0) / d.length : CAP;
-
-  const all = moved(ink.line);
   const inside = (i: number) => [i % size, Math.floor(i / size)];
-  const { toMarks } = letter;
-  // Written small, the pen is big against the letter: a dot has to stand further off to be seen.
-  const reach = DOT_REACH * Math.max(1, (a + b) / 2);
-  const nearMark = (x: number, y: number) => !!toMarks && at(toMarks, size, x, y) <= reach;
-  const pairs = (p: number[], test: (x: number, y: number) => boolean) => {
-    for (let i = 0; i < p.length; i += 2)
-      if (!test(p[i] as number, p[i + 1] as number)) return false;
-    return true;
+  const all = moved(ink.line);
+  // A small loop fills with the pen and thins to a stub: ink over the spot counts too.
+  const inkOver = (x: number, y: number) => {
+    const dy = (y - home.y - ty) / b;
+    const back = (x - home.x - tx - k * dy) / a + mine.x;
+    return (at(ink.toCells, size, back, dy + mine.y) * (a + b)) / 2;
   };
-  // The ink's dots are its small parts apart from the largest. A dot that touches the body is no
-  // part of its own: then the ink nearer a dot than the body stands for it.
-  const small = ink.found
-    .slice(1)
-    .map((part) => ({ part, points: moved(part.flatMap(inside)) }))
-    .filter(({ part }) => part.length * Math.min(1, a * b) < letter.dotCells);
-  const apart = new Set(small.flatMap(({ part }) => part));
-  const touching: number[] = [];
-  const onBody: number[] = [];
-  const dotInk: number[] = [];
-  for (let i = 0; i < all.length; i += 2) {
-    const [x, y] = [all[i] as number, all[i + 1] as number];
-    if (apart.has(ink.line.at[i / 2] as number)) dotInk.push(x, y);
-    else if (
-      toMarks
-        ? at(toMarks, size, x, y) < at(letter.toBody, size, x, y)
-        : at(letter.toBody, size, x, y) > OFF_BODY
-    )
-      touching.push(x, y);
-    else onBody.push(x, y);
+  // From each of the letter's points to the ink's nearest.
+  const covered: number[] = [];
+  let gap = 0;
+  for (let i = 0; i < letter.line.length; i += 2) {
+    const [x, y] = [letter.line[i] as number, letter.line[i + 1] as number];
+    let d = (CAP * 2) ** 2;
+    for (let j = 0; j < all.length; j += 2) {
+      const dx = x - (all[j] as number);
+      const dy = y - (all[j + 1] as number);
+      d = Math.min(d, dx * dx + dy * dy);
+    }
+    gap += Math.min(CAP, Math.sqrt(d));
+    covered.push(Math.min(Math.sqrt(d), inkOver(x, y) + 2));
   }
-  const off = dotInk.length ? dotInk : touching;
-  const marks = letter.marks.flat();
-  const markGap = (p: number[]) => {
-    const out: number[] = [];
-    for (let i = 0; i < p.length; i += 2)
-      out.push(toMarks ? at(toMarks, size, p[i] as number, p[i + 1] as number) : CAP);
-    return out;
-  };
-  const near = (p: number[]) => {
-    const out: number[] = [];
-    for (let i = 0; i < p.length; i += 2)
-      out.push(at(letter.toLine, size, p[i] as number, p[i + 1] as number));
-    return out;
-  };
-
-  // A small loop fills with the pen and thins to a stub, and a dot that touches the body has no
-  // line of its own: ink over the spot counts too.
-  const inkOver = (p: number[], i: number) => {
-    const dy = ((p[i * 2 + 1] as number) - home.y - ty) / b;
-    const x = ((p[i * 2] as number) - home.x - tx - k * dy) / a + mine.x;
-    return (at(ink.toCells, size, x, dy + mine.y) * (a + b)) / 2;
-  };
-  const bodyGap = gaps(letter.body, all);
-  const covered = bodyGap.map((d, i) => Math.min(d, inkOver(letter.body, i) + 2));
-  const inkGap = near(all);
-  // Fewer dots apart than the letter has: one of them may touch the body.
-  const merged = small.length < letter.marks.length;
-  const dotGaps = letter.marks.map((m) =>
-    merged
-      ? gaps(m, [...dotInk, ...touching]).map((d, i) => (inkOver(m, i) < 1.5 ? 0 : d))
-      : gaps(m, dotInk),
-  );
-  // How wide and tall the dots are together, less the width of one: two lie flat, three stack.
-  let spread = 0;
-  if (marks.length && dotInk.length) {
-    const drawn = box(moved(small.flatMap(({ part }) => part).flatMap(inside)));
-    const asked = box(letter.markCells.flatMap(inside));
-    // How wide this ink is: a letter colored in is far wider than the pen.
-    const wide = Math.max(PEN, penWidth(ink));
-    spread =
-      (Math.abs(Math.max(0, drawn.w - wide * a) - Math.max(0, asked.w - DOT)) +
-        Math.abs(Math.max(0, drawn.h - wide * b) - Math.max(0, asked.h - DOT))) /
-      4;
-  }
-  const dotsCost = marks.length ? (mean(dotGaps.flat()) + mean(markGap(off))) / 2 + spread : 0;
+  const inkGap: number[] = [];
+  for (let i = 0; i < all.length; i += 2)
+    inkGap.push(at(letter.toLine, size, all[i] as number, all[i + 1] as number));
+  const share = (d: number[], test: (v: number) => boolean) => d.filter(test).length / d.length;
   const cost =
-    (mean(bodyGap) + mean(near(marks.length && onBody.length ? onBody : all))) / 2 +
-    dotsCost * 0.6 +
-    BEND * (Math.abs(Math.log(a / b)) + Math.abs(k)) * 0.6;
+    (gap / covered.length + inkGap.reduce((s, v) => s + Math.min(CAP, v), 0) / inkGap.length) / 2 +
+    BEND * (Math.abs(Math.log(a / b)) + Math.abs(k)) * 0.6 +
+    // Names differ by whole letters: ink a name can't account for counts against it.
+    (letter.long ? NAME_LEFT * share(inkGap, (v) => v > L.reach) : 0);
 
-  // A small part apart that lies neither by a dot nor along the body is a dot too many.
-  const extraDot = small.some(
-    ({ points }) =>
-      !pairs(points, (x, y) => at(letter.toBody, size, x, y) <= 2) &&
-      pairs(points, (x, y) => !nearMark(x, y)),
-  );
   // The share of the ink's cells well off the letter's own shape.
   const spilled = () => {
     const p = moved(ink.found.flat().flatMap(inside));
@@ -532,8 +480,13 @@ function compare(letter: Shape, ink: Shape, mode: Mode): Fit {
       if (at(letter.toCells, size, p[i] as number, p[i + 1] as number) > 3) out++;
     return (out * 2) / p.length;
   };
-  const dotless = dotGaps.some((d) => share(d, (v) => v <= reach) < DOT_COVER);
-  const short = share(covered, (v) => v <= L.reach) < (letter.long ? NAME_COVER : L.cover);
+  let from = 0;
+  const near = (v: number) => v <= L.reach;
+  // `everyPart`: half of each part, a dot as much as the body.
+  const short =
+    share(covered, near) < (letter.long ? NAME_COVER : L.cover) ||
+    (everyPart &&
+      !letter.counts.every((n) => share(covered.slice(from, (from += n)), near) >= 0.5));
   // Ink stretched past twice its size has its errors stretched with it (a small ء).
   const strayReach = L.reach * Math.max(1, (a + b) / 4);
   const over =
@@ -541,68 +494,235 @@ function compare(letter: Shape, ink: Shape, mode: Mode): Fit {
     share(inkGap, (v) => v > strayReach) > (letter.long ? NAME_STRAY : L.stray) ||
     // A patch, not lines; unless it stays on the letter, as a letter colored in does.
     (ink.area > FILL * Math.max(12, letter.line.length / 2 / ((a + b) / 2)) && spilled() > SPILL);
-  // Dots are the thing to say when some are misplaced, or the rest is right.
-  const miss: Miss | undefined =
-    dotless && (off.length || (!short && !over))
-      ? off.length
-        ? 'dots'
-        : 'no-dots'
-      : extraDot
-        ? 'extra-dots'
-        : short
-          ? 'missing'
-          : over
-            ? 'extra'
-            : undefined;
-  return { cost, miss, body: !short && !over };
+  return { cost, miss: short ? 'missing' : over ? 'extra' : undefined };
+}
+
+interface Dot {
+  /** How many dots this ink can be: a tap is one, a dash two or three. */
+  min: number;
+  max: number;
+  side: 'above' | 'inside' | 'below';
+}
+
+/** The ink's dots, and its body: the ink without them. */
+function split(ink: Ink, tapsOnly: boolean): { body: Grid; dots: Dot[] } {
+  const { size } = ink;
+  const px = 320 / size;
+  const own = ink.strokes;
+  const colored = !own || own.length > STROKES;
+  const strokes: Point[][] = colored
+    ? parts(ink).map((part) =>
+        part.map((i) => [((i % size) + 0.5) * px, (Math.floor(i / size) + 0.5) * px]),
+      )
+    : own;
+  // A part's cells reach half a pen past its middle line on each side.
+  const rim = colored ? PEN_PX : 0;
+  const boxes = strokes.map((s) => {
+    const b = box(s.flat());
+    return { x: b.x, y: b.y, w: Math.max(0, b.w - rim), h: Math.max(0, b.h - rim) };
+  });
+  const whole = box(strokes.flat(2));
+  const most = Math.max(whole.w, whole.h) - rim;
+  const long = (i: number) => Math.max(boxes[i]?.w ?? 0, boxes[i]?.h ?? 0);
+  const main = boxes.reduce((best, _, i) => (long(i) > long(best) ? i : best), 0);
+  // A dash is nearly level; three dots in one stroke are a caret, both its ends low. The head of
+  // a small غ or ع is neither.
+  const joined = (i: number) => {
+    const { w, h } = boxes[i] as { w: number; h: number };
+    if (w > DASH || w > most * 0.4 || h > w * 1.1) return false;
+    if (h <= w * (colored ? 0.8 : 0.5)) return true;
+    // A caret is small and open, unlike a loop whose ends meet.
+    const stroke = strokes[i] as Point[];
+    const [from, to] = [stroke[0] as Point, stroke.at(-1) as Point];
+    const top = Math.min(...stroke.map((p) => p[1]));
+    const path = stroke.reduce((n, [x, y], i) => {
+      const [u, v] = stroke[i - 1] ?? [x, y];
+      return n + Math.hypot(x - u, y - v);
+    }, 0);
+    return (
+      w <= CARET &&
+      path <= (w + h) * 2 &&
+      Math.abs(to[0] - from[0]) >= w * 0.6 &&
+      [from, to].every(([, y]) => y - top > h * 0.6)
+    );
+  };
+  const isDot = boxes.map(
+    (_, i) => i !== main && (long(i) <= (tapsOnly ? TAP / 2 : TAP) || (!tapsOnly && joined(i))),
+  );
+  const rest = strokes.filter((_, i) => !isDot[i]).flat();
+  const mid = box(rest.flat()).y;
+  const found: (Dot & { x: number; y: number })[] = [];
+  boxes.forEach((b, i) => {
+    if (!isDot[i]) return;
+    // A second tap on the same dot is the same dot.
+    if (found.some((d) => Math.hypot(d.x - b.x, d.y - b.y) < PEN_PX / 2)) return;
+    // By nearly all of the body over or under the dot: a stray point doesn't turn it inside.
+    const column = rest.filter(([x]) => Math.abs(x - b.x) <= 24).map((p) => p[1]);
+    const ys = column.length ? column : [mid];
+    const under = ys.filter((y) => y > b.y).length / ys.length;
+    const side = under >= 0.8 ? 'above' : under <= 0.2 ? 'below' : 'inside';
+    const m = long(i);
+    const [min, max] = m <= 12 ? [1, 1] : m <= 30 ? [1, 2] : [2, 3];
+    found.push({ x: b.x, y: b.y, min, max, side });
+  });
+  if (!found.length) return { body: ink, dots: [] };
+  const dotPoints = strokes.filter((_, i) => isDot[i]).flat();
+  const near = (p: Point[], x: number, y: number) =>
+    p.some(([u, v]) => Math.hypot(u - x, v - y) <= PEN_PX / 2 + px / 2);
+  const cells = ink.cells.map((on, i) => {
+    const [x, y] = [((i % size) + 0.5) * px, (Math.floor(i / size) + 0.5) * px];
+    return on && (near(rest, x, y) || !near(dotPoints, x, y)) ? 1 : 0;
+  });
+  return { body: { size, cells }, dots: found };
+}
+
+/** Whether these dots are the ones `word` has: as many, on the right side. */
+function dotsFit(word: string, dots: Dot[]): 'yes' | 'none' | 'many' | 'no' {
+  const asked = [...word].flatMap((c) => (DOTS[c] ? [DOTS[c]] : []));
+  const total = asked.reduce((n, [count]) => n + count, 0);
+  if (!dots.length) return total ? 'none' : 'yes';
+  if (!total || dots.reduce((n, d) => n + d.min, 0) > total) return 'many';
+  if (dots.reduce((n, d) => n + d.max, 0) < total) return 'no';
+  const [only] = asked;
+  if (asked.length === 1 && only) {
+    const sides = { a: ['above', 'inside'], h: ['above'], j: ['inside', 'below'], b: ['below'] };
+    return dots.every((d) => sides[only[1]].includes(d.side)) ? 'yes' : 'no';
+  }
+  // A name: as many below as it has below, the rest above.
+  const below = asked.reduce((n, [count, side]) => n + (side === 'b' ? count : 0), 0);
+  // A dot inside a curve counts for either.
+  const low = dots.filter((d) => d.side === 'below');
+  const open = dots.filter((d) => d.side !== 'above');
+  return low.reduce((n, d) => n + d.min, 0) <= below && open.reduce((n, d) => n + d.max, 0) >= below
+    ? 'yes'
+    : 'no';
+}
+
+/**
+ * Other ways a hand writes a letter, as lines on the 64-cell grid: ه as a ring, round, wide or
+ * tall; و with a small head.
+ */
+const ring = (rx: number, ry: number, cx = 32, cy = 32): Point[] =>
+  Array.from({ length: 121 }, (_, i) => [
+    cx + rx * Math.cos((i / 60) * Math.PI),
+    cy + ry * Math.sin((i / 60) * Math.PI),
+  ]);
+const ALSO: Record<string, Point[][]> = {
+  ه: [ring(13, 13), ring(17, 12), ring(11, 16)],
+  و: [
+    [
+      ...ring(5, 5, 37, 22),
+      ...Array.from({ length: 61 }, (_, i): Point => {
+        const t = i / 60;
+        // From the head's right side down and away to the left.
+        return [(1 - t) ** 2 * 42 + 2 * t * (1 - t) * 44 + t * t * 20, 22 + 30 * t - 4 * t * t];
+      }),
+    ],
+  ],
+};
+const also = new Map<string, Grid[]>();
+function shapesFor(word: string, grid: Grid): Grid[] {
+  let kept = also.get(word);
+  if (!kept) {
+    kept = (ALSO[word] ?? []).map((line) => {
+      const cells = Uint8Array.from({ length: 64 * 64 }, (_, i) => {
+        const [x, y] = [i % 64, Math.floor(i / 64)];
+        return line.some(([u, v]) => Math.hypot(u - x, v - y) <= PEN / 2) ? 1 : 0;
+      });
+      return { size: 64, cells, word };
+    });
+    also.set(word, kept);
+  }
+  return [grid, ...kept];
 }
 
 /** Judges the ink as `letter`, and against the shapes it could be taken for. */
-export function judgeInk(letter: Grid, ink: Grid, mode: Mode, rivals: Rival[] = []): Verdict {
-  const want = shapeOf(letter);
-  const drawn = shapeOf(ink);
+const wholes = new WeakMap<Grid, Grid>();
+/** A font's shape with its dots left on. */
+function wholeOf(g: Grid) {
+  let kept = wholes.get(g);
+  if (!kept) wholes.set(g, (kept = { size: g.size, cells: g.cells, scale: g.scale }));
+  return kept;
+}
 
-  const inked = box(drawn.found.flat().flatMap((i) => [i % ink.size, Math.floor(i / ink.size)]));
-  if (!want.line.length || !drawn.line.length) return { passed: false, miss: 'missing' };
+export function judgeInk(letter: Grid, ink: Ink, mode: Mode, rivals: Rival[] = []): Verdict {
+  const word = letter.word ?? '';
+  const all = [...ink.cells].flatMap((on, i) =>
+    on ? [i % ink.size, Math.floor(i / ink.size)] : [],
+  );
+  if (!all.length) return { passed: false, miss: 'missing' };
+  const inked = box(all);
   if (Math.max(inked.w, inked.h) < SPECK) return { passed: false, miss: 'small' };
-  const own = compare(want, drawn, mode);
-  // The letter with its dots left out is that, not another letter that has none.
-  if (own.miss === 'no-dots' && own.body) return { passed: false, miss: 'no-dots' };
-  // Another shape that passes, and clearly fits better than the asked one.
-  let like: string | undefined;
-  // A right letter gives way only to a clearly better fit; a wrong one is named by the best.
-  let low = own.miss ? Infinity : own.cost - MARGIN;
-  const dotted = drawn.found.length > 1;
-  // A letter colored in is a copy of its shape, with its dots run into it: nothing to compare.
-  if (!own.miss && penWidth(drawn) > COLORED) return { passed: true };
-  // A rough line-up of every rival, then a close look at the few that lie nearest.
+
+  // Colored in, it copies the letter, dots and all, and they may have run together: compared whole.
+  if ((ink.strokes?.length ?? 0) > STROKES) {
+    const drawn = shapeOf(ink);
+    const copy = shapeOf(wholeOf(letter));
+    if (drawn.found.length <= copy.found.length && !compare(copy, drawn, mode, true).miss)
+      return { passed: true };
+  }
+
+  const splits = new Map<boolean, ReturnType<typeof split>>();
+  const read = (name: string) => {
+    const chars = [...name];
+    const tapsOnly = chars.some((c) => SMALL_MARKS.includes(c)) && !chars.some((c) => DOTS[c]);
+    let kept = splits.get(tapsOnly);
+    if (!kept) splits.set(tapsOnly, (kept = split(ink, tapsOnly)));
+    return { ...kept, fit: dotsFit(name, kept.dots) };
+  };
+  /** The best of a word's shapes against this body: one that passes before one that doesn't. */
+  const best = (name: string, grid: Grid, body: Grid, as = mode) =>
+    shapesFor(name, grid)
+      .map((g) => compare(shapeOf(g), shapeOf(body), as))
+      .sort((x, y) => +!!x.miss - +!!y.miss || x.cost - y.cost)[0] as Fit;
+
+  const mine = read(word);
+  const own = best(word, letter, mine.body);
+  const dotMiss: Miss =
+    mine.fit === 'none' ? 'no-dots' : mine.fit === 'many' ? 'extra-dots' : 'dots';
+  // The right body with the wrong dots is that, not another letter.
+  if (!own.miss && mine.fit !== 'yes') return { passed: false, miss: dotMiss };
+  // A letter colored in is a copy of its shape: nothing to compare.
+  if (!own.miss && penWidth(shapeOf(mine.body)) > COLORED) return { passed: true };
+
+  // Only a letter with these very dots can be what was written instead. A rough line-up of each,
+  // then a close look at the few that lie nearest.
   const nearest = rivals
-    .map((r) => ({ r, shape: shapeOf(r.grid) }))
-    // A dot can't be read out of a stroke that touches: only a dot drawn apart makes a dotless
-    // letter look like a dotted one.
-    .filter(({ shape }) =>
-      dotted ? shape.marks.length || !want.marks.length : want.marks.length || !shape.marks.length,
-    )
-    .map((x) => ({ ...x, rough: lineUp(x.shape, drawn, mode, true).cost }))
+    .map((r) => ({ r, read: read(r.name) }))
+    .filter((x) => x.read.fit === 'yes' && shapeOf(x.read.body).line.length)
+    .map((x) => ({
+      ...x,
+      rough: Math.min(
+        ...shapesFor(x.r.name, x.r.grid).map(
+          (g) => lineUp(shapeOf(g), shapeOf(x.read.body), mode, true).cost,
+        ),
+      ),
+    }))
     .sort((x, y) => x.rough - y.rough)
     .slice(0, LOOKS);
-  for (const { r, shape } of nearest) {
-    const other = compare(shape, drawn, mode);
-    if (!other.miss && other.cost < low) [like, low] = [r.name, other.cost];
+  let like: string | undefined;
+  // Of two names the nearest wins: they differ by whole letters.
+  let low = own.miss ? Infinity : own.cost - (shapeOf(letter).long ? 0 : MARGIN);
+  for (const { r, read: theirs } of nearest) {
+    const other = best(r.name, r.grid, theirs.body);
+    // A name close enough takes the ink, even one that wouldn't pass on its own.
+    const close = !other.miss || (shapeOf(letter).long && other.cost < NAME_NEAR);
+    if (close && other.cost < low) [like, low] = [r.name, other.cost];
   }
   if (like !== undefined) return { passed: false, miss: 'other', like };
   if (!own.miss) return { passed: true };
   // The right shape, drawn beside the guide or at another size. Ink that lies on the guide is
   // neither: lined up freely, a part of a letter would stretch to fit the whole.
   const astray = () => {
+    const want = shapeOf(letter);
+    const { line } = shapeOf(mine.body);
     let out = 0;
-    for (let i = 0; i < drawn.line.length; i += 2) {
-      const [x, y] = [drawn.line[i] as number, drawn.line[i + 1] as number];
-      if (at(want.toLine, want.size, x, y) > LIMITS.trace.reach) out++;
-    }
-    return (out * 2) / drawn.line.length > LIMITS.trace.stray;
+    for (let i = 0; i < line.length; i += 2)
+      if (at(want.toLine, want.size, line[i] as number, line[i + 1] as number) > LIMITS.trace.reach)
+        out++;
+    return (out * 2) / line.length > LIMITS.trace.stray;
   };
-  if (mode === 'trace' && astray() && !compare(want, drawn, 'free').miss)
+  if (mode === 'trace' && astray() && !best(word, letter, mine.body, 'free').miss)
     return { passed: false, miss: 'place' };
   return { passed: false, miss: own.miss };
 }
