@@ -346,7 +346,9 @@ test.describe('the Fellowship in Your House', () => {
       await answered('You have a new code. The old one no longer works.');
 
       // Hana has just asked you: your request makes you friends at once, and her card comes in
-      // above the answer.
+      // above the answer. With scroll anchoring off, as in a browser without it, nothing but the
+      // second scroll keeps the answer in sight.
+      await page.addStyleTag({ content: '* { overflow-anchor: none !important }' });
       const input = panel.getByLabel('Add a friend');
       await input.fill('ABCD-EFGH');
       extras.fellowship.friends?.push(friendCard(`${BASMA.slice(0, -1)}9`, 'Hana'));

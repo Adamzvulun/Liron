@@ -366,13 +366,11 @@ function Friends({
     // The status never moves in the page, only on screen (`order`): a screen reader watches one
     // element, and the list holds friends alone.
     <div className="fellowship__friends">
-      <ul
-        className="panel__rows"
-        role={none ? 'presentation' : undefined}
-        aria-label={none ? undefined : 'Your friends'}
-      >
-        {cards}
-      </ul>
+      {!none && (
+        <ul className="panel__rows" aria-label="Your friends">
+          {cards}
+        </ul>
+      )}
       {none && (
         <p className="fellowship__note">
           No friends here yet. Give a friend your code below, or type theirs. Once they accept, they
