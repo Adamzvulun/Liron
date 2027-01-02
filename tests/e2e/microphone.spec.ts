@@ -319,6 +319,8 @@ test('Shadowing: after a good take, a failed one is never what “You” plays',
   await breakRecordings(page);
   await pastDoubleTap(page);
   await failedTake(page);
+  // The notice came by itself: a press just then is held back (#1943).
+  await pastDoubleTap(page);
   // Not offered at all, or still the take that counted.
   if (await listenBack(page).count()) {
     await listenBack(page).getByRole('button', { name: '▶ You' }).click();
