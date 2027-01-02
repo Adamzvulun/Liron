@@ -147,6 +147,8 @@ test('a script that stays missing reloads the page once, then says so (#990)', a
   await page.goto('/signal-tower');
   await expect.poll(() => loads).toBe(2);
   await expect(page.getByRole('alert')).toContainText('This place couldn’t open');
+  // The page the server sends names the same files: this is no new version (#1686).
+  await expect(page.getByText(/new version/)).toHaveCount(0);
   // Its own Reload button is the only way on now: the page doesn't go round again.
   await page.waitForTimeout(1000);
   expect(loads).toBe(2);

@@ -5,11 +5,30 @@ import { guardTap } from './player/useDialogFocus.ts';
 import { PlacePicture } from './places/PlacePicture.tsx';
 import { BackLink } from './ui/BackLink.tsx';
 import { Button } from './ui/Button.tsx';
+import { PlaceWait } from './ui/PlaceWait.tsx';
 import { Reload } from './ui/Reload.tsx';
-import { reloadIfStale } from './staleTab.ts';
+import { filesMissing, reloadOrAsk } from './staleTab.ts';
 
 // Outside the component: an inline ref would take focus back on every redraw of the app.
 const takeFocus = (heading: HTMLElement | null) => heading?.focus();
+
+// A screen whose file didn't load: no word of failure while the page reloads itself, or while it
+// asks whether there is a new version (#1686).
+type Version = 'asking' | 'new' | undefined;
+
+const versionAt = (error: unknown): Version => (filesMissing(error) ? 'asking' : undefined);
+
+const waiting = (
+  <PlaceWait of="code" className="place__loading">
+    Opening the doors…
+  </PlaceWait>
+);
+
+function ask(boundary: Component<object, { version?: Version }>, error: Error) {
+  void reloadOrAsk(error).then((isNew) =>
+    boundary.setState({ version: isNew ? 'new' : undefined }),
+  );
+}
 
 /**
  * If a screen throws while drawing, show a way back instead of a blank page (2026-11-04 QA
@@ -24,35 +43,74 @@ export class ErrorBoundary extends Component<
     /** Inside a dialog that has its own way out and holds the focus: the words alone. */
     within?: boolean;
   },
-  { failed: boolean; unfetched?: boolean }
+  { failed: boolean; unfetched?: boolean; version?: Version }
 > {
-  state: { failed: boolean; unfetched?: boolean } = { failed: false };
+  state: { failed: boolean; unfetched?: boolean; version?: Version } = { failed: false };
 
   static getDerivedStateFromError(error: Error) {
-    // Online, a file that didn’t come is as any crash: a tab left open across a release, say.
-    return { failed: true, unfetched: notLoaded.has(error) && !navigator.onLine };
+    return {
+      failed: true,
+      unfetched: notLoaded.has(error) && !navigator.onLine,
+      version: versionAt(error),
+    };
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('Waymark screen failed', error, info.componentStack);
     reportError(error);
-    reloadIfStale(error);
+    if (this.state.version) ask(this, error);
+  }
+
+  /** In place of the screen: a page of its own, or inside the dialog that holds it. */
+  private instead(inside: ReactNode, role?: 'alert') {
+    if (this.props.within) return <div role={role}>{inside}</div>;
+    return (
+      <main className="place-screen" data-ground="cobble" role={role}>
+        {this.props.inApp && <BackLink href="/">← Back to the square</BackLink>}
+        <PlacePicture place="gate" />
+        {inside}
+      </main>
+    );
+  }
+
+  private title(words: string) {
+    return (
+      <h1
+        className="place-screen__title wood-board"
+        tabIndex={-1}
+        ref={this.props.within ? undefined : takeFocus}
+      >
+        {words}
+      </h1>
+    );
   }
 
   render() {
     if (!this.state.failed) return this.props.children;
+    if (this.state.version === 'asking') return this.instead(waiting);
+    if (this.state.version === 'new')
+      return this.instead(
+        <>
+          {this.title('Waymark has a new version')}
+          <p className="place-screen__soon wood-board">
+            Reload to carry on.{' '}
+            <Reload
+              anyway
+              warning={
+                this.props.inApp
+                  ? undefined
+                  : 'Your progress isn’t all saved yet. Reloading would lose it.'
+              }
+            />
+          </p>
+        </>,
+        'alert',
+      );
     // Offline, a page’s code can’t arrive: the app is whole, so it goes back and asks again (#1414).
     if (this.state.unfetched && this.props.inApp) {
-      const { within } = this.props;
-      const words = (
+      return this.instead(
         <>
-          <h1
-            className="place-screen__title wood-board"
-            tabIndex={-1}
-            ref={within ? undefined : takeFocus}
-          >
-            This page didn’t load
-          </h1>
+          {this.title('This page didn’t load')}
           <p className="place-screen__soon wood-board">
             Check your connection, then try again.{' '}
             <Button
@@ -70,15 +128,8 @@ export class ErrorBoundary extends Component<
               Try again
             </Button>
           </p>
-        </>
-      );
-      if (within) return <div role="alert">{words}</div>;
-      return (
-        <main className="place-screen" data-ground="cobble" role="alert">
-          <BackLink href="/">← Back to the square</BackLink>
-          <PlacePicture place="gate" />
-          {words}
-        </main>
+        </>,
+        'alert',
       );
     }
     return (
@@ -114,31 +165,43 @@ export class ErrorBoundary extends Component<
 export class PlaceBoundary extends Component<
   /** `back` where the place has no screen of its own around it: the card brings the way back. */
   { children: ReactNode; what?: string; back?: boolean },
-  { failed: boolean }
+  { failed: boolean; version?: Version }
 > {
-  state = { failed: false };
+  state: { failed: boolean; version?: Version } = { failed: false };
 
-  static getDerivedStateFromError() {
-    return { failed: true };
+  static getDerivedStateFromError(error: Error) {
+    return { failed: true, version: versionAt(error) };
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error('Waymark place failed', error, info.componentStack);
     reportError(error);
-    reloadIfStale(error);
+    if (this.state.version) ask(this, error);
   }
 
   render() {
     if (!this.state.failed) return this.props.children;
-    const card = (
-      <p
-        className={this.props.back ? 'place-screen__soon wood-board' : 'place__loading'}
-        role="alert"
-      >
-        {this.props.what ?? 'This place'} couldn’t open.{' '}
-        <Reload anyway calm="Your saved progress is safe." />
-      </p>
-    );
+    const { version } = this.state;
+    const card =
+      version === 'asking' ? (
+        waiting
+      ) : (
+        <p
+          className={this.props.back ? 'place-screen__soon wood-board' : 'place__loading'}
+          role="alert"
+        >
+          {version === 'new' ? (
+            <>
+              Waymark has a new version. <Reload anyway />
+            </>
+          ) : (
+            <>
+              {this.props.what ?? 'This place'} couldn’t open.{' '}
+              <Reload anyway calm="Your saved progress is safe." />
+            </>
+          )}
+        </p>
+      );
     if (!this.props.back) return card;
     return (
       <main className="place-screen" data-ground="cobble">
