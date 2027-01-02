@@ -10,6 +10,7 @@ import { lessonNow } from '../../../core/pause.ts';
 import { ArabicKeys } from '../chat/LineInput.tsx';
 import { useShowNewest } from '../chat/useShowNewest.ts';
 import { seeded } from '../lesson/questions.ts';
+import { focusStation } from '../../../core/ui/screenFocus.ts';
 import { useAudio } from '../lesson/useAudio.ts';
 import { SoundNotice } from '../lesson/Sound.tsx';
 import { useSound } from '../lesson/useSound.ts';
@@ -73,6 +74,10 @@ export function Spell({ api }: { api: SubjectApi }) {
   useEffect(() => {
     if (shown) guardPage(true);
   }, [shown]);
+
+  // “Next” goes with its word: the keyboard goes on from the new title, or the end card. Not from
+  // the box, whose keyboard would pop up on a phone (#1412).
+  useEffect(() => (index ? focusStation() : undefined), [index]);
 
   useEffect(() => {
     let live = true;

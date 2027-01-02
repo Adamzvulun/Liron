@@ -173,3 +173,20 @@ describe('usePlayer, a paused lesson (#1555)', () => {
     expect(ended).toHaveBeenCalledWith('played');
   });
 });
+
+describe('usePlayer, your take beside the speaker (#1412)', () => {
+  it('holds your take unheard until the speaker sounds, then starts it where the speaker did', async () => {
+    const { player } = useHook();
+    void player.play('a.mp3', 0.75, undefined, { url: 'blob:take', from: 2 });
+    await tick();
+    const [speaker, you] = audios as (Fake & Partial<HTMLAudioElement>)[];
+    // Both are asked to play at once, while the press still counts.
+    you?.sound();
+    await tick();
+    expect(you).toMatchObject({ muted: true, loop: true });
+    speaker?.sound();
+    await tick();
+    expect(you).toMatchObject({ muted: false, loop: false, currentTime: 2 });
+    expect(speaker?.currentTime).toBeUndefined();
+  });
+});

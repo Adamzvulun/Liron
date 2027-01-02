@@ -70,9 +70,12 @@ test('shadow two sentences, listen back, judge them: saved, and a take goes to G
     }
     // The next take is at full speed.
     await expect(page.getByRole('button', { name: '● Shadow at full speed' })).toBeVisible();
-    await judge.getByRole('button', { name: i === 0 ? 'In step' : 'Lost' }).click();
+    await judge.getByRole('button', { name: i === 0 ? 'In step' : 'Lost' }).press('Enter');
+    // The keyboard goes on from the next line, or from the end card (#1412).
+    if (i === 0) await expect(page.getByRole('button', { name: /^▶ Hear it/ })).toBeFocused();
   }
   await expect(page.getByText('Shadowing · done')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'The echo well' })).toBeFocused();
   await expect(page.getByText('+6 XP')).toBeVisible();
 
   await expect.poll(() => calls.some((c) => c.rpc === 'save_subject_state')).toBe(true);
@@ -99,6 +102,7 @@ function standInSpeaker() {
   HTMLMediaElement.prototype.play = function (this: HTMLMediaElement) {
     const mine = this.src.startsWith('blob:');
     w.played.push(mine ? 'you' : `speaker at ${this.playbackRate}`);
+    if (mine) w.you = this;
     if (!mine && w.speaker === 'broken')
       return Promise.reject(new DOMException('no', 'NotSupportedError'));
     if (!mine && w.speaker === 'slow')
@@ -114,6 +118,7 @@ interface Speaker {
   speaker?: 'broken' | 'slow';
   sound?: () => void;
   end: () => void;
+  you?: HTMLMediaElement;
 }
 const played = (page: Page) => page.evaluate(() => (window as unknown as Speaker).played);
 
@@ -187,4 +192,54 @@ test('a recording that can’t play is said, is no take, and Try again keeps the
   await pastDoubleTap(page);
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect.poll(() => played(page)).toEqual(['speaker at 0.75']);
+});
+
+test('“Together” starts your take where the speaker came in, however late it did', async ({
+  page,
+}) => {
+  await page.addInitScript(standInSpeaker);
+  await signedIn(page, [], [], { words: { chapter: 3 } }, ROWS);
+  await page.goto('/caravanserai?open=echo');
+  await page.getByRole('button', { name: 'Shadow sentences' }).click();
+  const speaker = (what: 'sound' | 'end') =>
+    page.evaluate((w) => (window as unknown as Speaker)[w]?.(), what);
+  const you = () =>
+    page.evaluate(() => {
+      const a = (window as unknown as Speaker).you;
+      return a && { muted: a.muted, at: a.currentTime };
+    });
+  await page.evaluate(() => ((window as unknown as Speaker).speaker = 'slow'));
+  await page.getByRole('button', { name: /^● Shadow at/ }).click();
+  await expect(page.getByText('Recording: waiting for the speaker…')).toBeVisible();
+  // A second and a half of the take goes by before the speaker sounds.
+  await page.waitForTimeout(1500);
+  await speaker('sound');
+  await page.waitForTimeout(1500);
+  await speaker('end');
+
+  // The speaker is slow again: your own voice waits for it, unheard.
+  await pastDoubleTap(page);
+  await page.getByRole('button', { name: '▶ Together' }).click();
+  await expect.poll(you).toMatchObject({ muted: true });
+  await speaker('sound');
+  await expect.poll(you).toMatchObject({ muted: false });
+  const at = (await you())?.at ?? 0;
+  expect(at).toBeGreaterThan(1.4);
+  expect(at).toBeLessThan(2.4);
+
+  // By itself your take is whole.
+  await speaker('end');
+  await pastDoubleTap(page);
+  await page.getByRole('button', { name: '▶ You' }).click();
+  await expect.poll(async () => (await you())?.at ?? 9).toBeLessThan(1);
+
+  // A held Enter judges once: on the next line it presses nothing (#1412).
+  await pastDoubleTap(page);
+  await page.getByRole('button', { name: 'In step' }).focus();
+  await page.evaluate(() => ((window as unknown as Speaker).played = []));
+  for (let i = 0; i < 4; i++) await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(page.getByRole('button', { name: /^▶ Hear it/ })).toBeFocused();
+  await pastDoubleTap(page); // a play starts after an await
+  expect(await played(page)).toEqual([]);
 });
