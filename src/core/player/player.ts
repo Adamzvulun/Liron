@@ -230,8 +230,9 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       const shop = state.market.chests;
       next.market = {
         ...state.market,
-        // How many are left goes with the purse: an older answer’s count is old too.
-        ...(w && shop && c.left !== undefined && { chests: { ...shop, left: c.left } }),
+        // Buying only lowers how many are left, so the smaller count is the newer one.
+        ...(shop &&
+          c.left !== undefined && { chests: { ...shop, left: Math.min(shop.left, c.left) } }),
         wares: state.market.wares.map((x) => ({
           ...x,
           owned: x.owned || x.id === item || (x.kind === 'functional' && !!w && w.shields >= 2),

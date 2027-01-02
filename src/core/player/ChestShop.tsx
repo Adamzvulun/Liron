@@ -87,8 +87,6 @@ export function ChestShop({
   };
   const collect = () => {
     collected.current = bought?.kind;
-    // A tap right after “Collect” buys nothing.
-    guard.move();
     onCollect();
   };
   return (
@@ -98,7 +96,7 @@ export function ChestShop({
           A chest opens as you buy it.{' '}
           {shop.left > 0
             ? `${shop.left} of ${CHESTS_A_DAY} left today.`
-            : `None left today. ${CHESTS_A_DAY} more come tomorrow.`}
+            : `None left today. You get ${CHESTS_A_DAY} more tomorrow.`}
         </p>
         <ul className="chestshop__list" ref={list} {...guard.list}>
           {shop.kinds.map(({ kind, gold: goldPrice, gems: gemPrice }) => {

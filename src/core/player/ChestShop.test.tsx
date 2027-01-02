@@ -67,7 +67,7 @@ describe('the chest board', () => {
     expect(market()).not.toContain('chest');
   });
 
-  it('takes no tap right after something moved, such as closing a chest; keys work', () => {
+  it('takes no tap right after something moved; keys work', () => {
     const at = { moved: { current: 1000 }, seen: { current: -Infinity } };
     const tap = (timeStamp: number, detail = 1) =>
       ignoredTap({ detail, timeStamp, target: null }, at);
@@ -187,6 +187,29 @@ describe('buying a chest', () => {
     await wooden;
     expect(state().market?.chests?.left).toBe(1);
     expect(state().bought).toHaveLength(2);
+  });
+
+  it('counts the chest though a ware pressed after it was answered first', async () => {
+    const base = memoryStore();
+    let answer: (c: BoughtChest) => void = () => {};
+    const player = createPlayer(
+      {
+        ...base,
+        market: async () => ({ day: 'd', wares: [], chests: { left: 3, kinds: KINDS } }),
+        buyChest: () => new Promise<BoughtChest>((res) => (answer = res)),
+        buyItem: async () => ({ gold: 105, gems: 3, shields: 1 }),
+      },
+      () => 'UTC',
+    );
+    await player.load();
+    await player.loadMarket();
+    const chestBuy = player.buyChest('wooden');
+    await player.buy('tarboosh');
+    answer(chest());
+    await chestBuy;
+    expect(player.getSnapshot().market?.chests?.left).toBe(2);
+    // The ware’s purse is the newer one, and stands.
+    expect(player.getSnapshot().wallet?.gold).toBe(105);
   });
 
   it.each([
