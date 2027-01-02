@@ -1,4 +1,5 @@
 import { ACHIEVEMENTS } from '../achievements/achievements.ts';
+import { PAIRS_GOLD } from '../progress/economy.ts';
 import { NAMES } from './players.ts';
 
 /** admin_player_history(). */
@@ -16,7 +17,7 @@ export type PlayerHistory = {
 };
 export type HistoryEvent = {
   day: string;
-  kind: 'chest' | 'achievement' | 'keeper';
+  kind: 'chest' | 'pairs' | 'achievement' | 'keeper';
   what: string;
   key: string | null;
 };
@@ -67,6 +68,7 @@ function giftText(note: string): string {
 
 export function eventText({ kind, what, key }: HistoryEvent): string {
   if (kind === 'chest') return chestText(what, key ?? '');
+  if (kind === 'pairs') return `Finished Pairs, +${PAIRS_GOLD} gold`;
   if (kind === 'achievement')
     return `Earned the achievement “${ACHIEVEMENTS.find((a) => a.id === what)?.name ?? what}”`;
   if (what === 'gift') return giftText(key ?? '');
