@@ -53,6 +53,8 @@ export interface Verdict {
 export interface Rival {
   name: string;
   grid: Grid;
+  /** The asked name with a letter missing: no name of its own. */
+  short?: boolean;
 }
 
 // All distances are in cells of the 64-cell grid (5 pixels of the pad each). Set by measuring
@@ -123,7 +125,7 @@ const CAP = 9;
 // Names have their own limits. Less of one has to be covered than of one letter; more than this
 // leaves room for half a name stretched over the whole.
 const NAME_COVER = 0.75;
-/** A name from memory strays further: this much will do where no stretch of it is left out. */
+/** A name from memory strays further: this much will do, unless GONE of it has no ink near. */
 const NAME_ROUGH = 0.65;
 /** What a name doesn't account for counts this much against it, so the nearest name wins. */
 const NAME_LEFT = 3;
@@ -134,6 +136,11 @@ const NAME_STRETCH = 1.7;
 const NAME_STRAY = 0.33;
 /** With more than this share of a name far from any ink, it must cover NAME_COVER, not NAME_ROUGH. */
 const GONE = 0.05;
+/**
+ * A name with a letter missing takes the ink where its lines lie this many times nearer to the ink
+ * than the whole name's do. Set on the tests' hand: a right name seldom gets that far (#1930).
+ */
+const SHORT_NEARER = 1.1;
 /** How many rivals get the close look. */
 const LOOKS = 6;
 
@@ -433,12 +440,14 @@ interface Fit {
   /** How far apart the two bodies are: less is a better fit. */
   cost: number;
   miss?: Miss;
+  /** How far the shape's lines lie from the ink, on average. */
+  apart: number;
 }
 
 function compare(letter: Shape, ink: Shape, mode: Mode, everyPart = false): Fit {
   const L = LIMITS[mode];
   const { size } = letter;
-  if (!ink.line.length) return { cost: CAP * 2, miss: 'shape' };
+  if (!ink.line.length) return { cost: CAP * 2, apart: CAP, miss: 'shape' };
   const [a, b, tx, ty, k] = lineUp(letter, ink, mode, false).move;
   const mine = box(ink.line);
   const home = mode === 'trace' ? mine : box(letter.line);
@@ -506,7 +515,8 @@ function compare(letter: Shape, ink: Shape, mode: Mode, everyPart = false): Fit 
     share(inkGap, (v) => v > strayReach) > (letter.long ? NAME_STRAY : L.stray) ||
     // A patch, not lines; unless it stays on the letter, as a letter colored in does.
     (ink.area > FILL * Math.max(12, letter.line.length / 2 / ((a + b) / 2)) && spilled() > SPILL);
-  return { cost, miss: short ? 'shape' : over ? 'extra' : undefined };
+  const apart = covered.reduce((s, v) => s + Math.min(CAP, v), 0) / covered.length;
+  return { cost, apart, miss: short ? 'shape' : over ? 'extra' : undefined };
 }
 
 interface Dot {
@@ -631,6 +641,27 @@ function split(ink: Ink, tapsOnly: boolean, stubs = false): { body: Grid; dots: 
   });
   return { body: { size, cells }, dots: found };
 }
+
+/**
+ * A name with one letter left out, each way. Only letters without dots: ink missing a dotted one
+ * is short of dots, and fails on them.
+ */
+export function shortened(name: string) {
+  const chars = [...name];
+  const without = (i: number) => chars.filter((_, j) => j !== i).join('');
+  return chars.flatMap((c, i) => (DOTS[c] ? [] : [without(i)]));
+}
+
+/** A name's rivals: the other names, and itself with a letter left out (#1930). */
+export const nameRivals = (
+  name: string,
+  names: readonly string[],
+  gridOf: (word: string) => Grid | null,
+): Rival[] =>
+  [...names.filter((n) => n !== name), ...shortened(name)].flatMap((word) => {
+    const grid = gridOf(word);
+    return grid ? [{ name: word, grid, short: !names.includes(word) }] : [];
+  });
 
 /** Whether these dots are the ones `word` has: as many, on the right side. */
 function dotsFit(word: string, dots: Dot[]): 'yes' | 'none' | 'many' | 'no' {
@@ -780,8 +811,8 @@ export function judgeInk(letter: Grid, ink: Ink, mode: Mode, rivals: Rival[] = [
   // ك's mark stands apart: where the ink has it, a letter without one isn't what was written.
   const pieces = (g: Grid) => shapeOf(g).found.length;
   const marks = own.miss || shapeOf(letter).long ? 1 : Math.min(pieces(letter), pieces(mine.body));
-  const nearest = rivals
-    .filter((r) => pieces(r.grid) >= marks)
+  const closest = rivals
+    .filter((r) => !r.short && pieces(r.grid) >= marks)
     .map((r) => ({ r, read: read(r.name) }))
     .filter((x) => x.read.fit === 'yes' && shapeOf(x.read.body).line.length)
     // Only its nearest shape gets the close look: each close look costs a Check time.
@@ -792,19 +823,31 @@ export function judgeInk(letter: Grid, ink: Ink, mode: Mode, rivals: Rival[] = [
     )
     .sort((x, y) => x.rough - y.rough)
     .slice(0, LOOKS);
-  let like: string | undefined;
+  // The name with a letter missing is looked at closely every time, and only ink that would pass:
+  // ink that fails anyway keeps its own message.
+  const cut = own.miss
+    ? []
+    : rivals
+        .filter((r) => r.short)
+        .map((r) => ({ r, read: read(r.name), g: r.grid }))
+        .filter((x) => x.read.fit === 'yes');
+  let like: Rival | undefined;
   // Of two names the nearest wins: they differ by whole letters.
   let low = Infinity;
   /** How much better a rival has to fit than the letter asked. */
   const lead = shapeOf(letter).long ? 0 : MARGIN;
-  for (const { r, read: theirs, g } of nearest) {
+  for (const { r, read: theirs, g } of [...closest, ...cut]) {
     const other = compare(shapeOf(g), shapeOf(theirs.body), mode);
     // A name close enough takes the ink, even one that wouldn't pass on its own.
     const close = !other.miss || (shapeOf(letter).long && other.cost < NAME_NEAR);
-    const wins = own.miss || other.cost < own.cost - lead;
-    if (close && wins && other.cost < low) [like, low] = [r.name, other.cost];
+    // A name with a letter missing has to explain the ink clearly better, not just cost less.
+    const wins =
+      (own.miss || other.cost < own.cost - lead) &&
+      (!r.short || own.apart > SHORT_NEARER * other.apart);
+    if (close && wins && other.cost < low) [like, low] = [r, other.cost];
   }
-  if (like !== undefined) return { passed: false, miss: 'other', like };
+  if (like?.short) return { passed: false, miss: 'shape' };
+  if (like) return { passed: false, miss: 'other', like: like.name };
   if (!own.miss) return { passed: true };
   // The right shape, drawn beside the guide or at another size. Ink that lies on the guide is
   // neither: lined up freely, a part of a letter would stretch to fit the whole.

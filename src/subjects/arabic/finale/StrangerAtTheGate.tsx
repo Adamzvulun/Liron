@@ -15,8 +15,14 @@ import { LineInput } from '../chat/LineInput.tsx';
 import { FitWord } from '../ArabicText.tsx';
 import { lineInHebrew, MAX_LINES, typesHebrew } from '../chat/innChat.ts';
 import { Pad } from '../write/Slate.tsx';
-import { glyphGrid, prepareShapes, rivalsOf } from '../write/glyph.ts';
-import { judgeInk, missText, type Verdict as InkVerdict } from '../write/trace.ts';
+import { glyphGrid, prepareShapes } from '../write/glyph.ts';
+import {
+  judgeInk,
+  missText,
+  nameRivals,
+  shortened,
+  type Verdict as InkVerdict,
+} from '../write/trace.ts';
 import {
   FINALE_STORY,
   finaleOpen,
@@ -369,7 +375,10 @@ function NameSlate({
   onDone: (ok: boolean) => void;
 }) {
   const [score, setScore] = useState<InkVerdict | null>(null);
-  useEffect(() => prepareShapes(STRANGERS.map((s) => s.arabic)), []);
+  useEffect(
+    () => prepareShapes([...STRANGERS.map((s) => s.arabic), ...shortened(stranger.arabic)]),
+    [stranger],
+  );
   return (
     <div className="lesson__card wood-board arabic__slate">
       <p className="lesson__kicker">The slate · part 2 of 3</p>
@@ -388,7 +397,7 @@ function NameSlate({
           const shape = glyphGrid(stranger.arabic);
           if (!shape) return;
           const names = STRANGERS.map((s) => s.arabic);
-          setScore(judgeInk(shape, ink, 'free', rivalsOf(stranger.arabic, names)));
+          setScore(judgeInk(shape, ink, 'free', nameRivals(stranger.arabic, names, glyphGrid)));
         }}
         onClear={() => setScore(null)}
       />

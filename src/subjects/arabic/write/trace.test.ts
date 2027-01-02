@@ -12,12 +12,14 @@ import {
   traced,
   linesOf,
   type How,
+  seeded,
 } from './hand.fixture.ts';
 import {
   extend,
   gridFrom,
   judgeInk,
   missText,
+  nameRivals,
   parts,
   type Grid,
   type Ink,
@@ -29,8 +31,11 @@ const SINGLE = LETTERS.map((l) => l.letter).filter((l) => l.length === 1 && l !=
 /** The 28 of the alphabet (ة ء ى are extras). */
 const ABC = SINGLE.filter((l) => !'ةءى'.includes(l));
 const NAMES = finale.items.flatMap((i) => ('arabic' in i.data ? [i.data.arabic as string] : []));
+/** As the app gives them: a finale name also gets itself with a letter left out. */
 const rivals = (word: string, all: string[]) =>
-  all.filter((w) => w !== word).map((name) => ({ name, grid: letter(name) }));
+  all === NAMES
+    ? nameRivals(word, NAMES, letter)
+    : all.filter((w) => w !== word).map((name) => ({ name, grid: letter(name) }));
 const judge = (want: string, drawn: Ink, mode: Mode = 'free', all = SINGLE) =>
   judgeInk(letter(want), drawn, mode, rivals(want, all));
 /** The ones that didn't pass, so a failure names them. */
@@ -183,6 +188,70 @@ describe('writing by hand (#41, #1848)', () => {
       NAMES.filter((o) => o !== n && judge(o, g, 'free', NAMES).passed).map((o) => `${n} as ${o}`),
     );
     expect(taken).toEqual([]);
+  });
+
+  // The hand of the measuring: 65 to 120% of the size, anywhere, slanted and shaken.
+  const unsteady = (word: string, size: number, seed: number): Ink => {
+    const R = seeded(seed);
+    const [wide, tall] = [0.9 + R() * 0.2, 0.9 + R() * 0.2];
+    const [slant, wobble] = [(R() * 2 - 1) * 10, 2 + R() * 3];
+    return draw(word, { size, wide, tall, slant, wobble, jitter: 8, anywhere: true, seed });
+  };
+  const SIZES = [0.65, 0.8, 1, 1.2];
+  const judged = (name: string, drawn: Ink) =>
+    judgeInk(letter(name), drawn, 'free', nameRivals(name, NAMES, letter));
+
+  it('fails a finale name with any one letter left out, and calls it no other name (#1930)', () => {
+    const verdicts = NAMES.flatMap((name) =>
+      [...name].flatMap((gone, i) => {
+        const cut = [...name].filter((_, j) => j !== i).join('');
+        return SIZES.map((size) => {
+          const seed = 11 * 977 + (name.codePointAt(0) as number) + i;
+          const v = judged(name, unsteady(cut, size, seed));
+          return { what: `${name} without ${gone} at ${size}`, v };
+        });
+      }),
+    );
+    // One of the 120 fits the whole name better than its own: a final ى left off, mid-sized.
+    expect(verdicts.filter((x) => x.v.passed).map((x) => x.what)).toEqual([
+      'سلمى without ى at 0.8',
+    ]);
+    // A shortened writing is no name, so it is never “another one”.
+    const named = verdicts.flatMap((x) => (x.v.like ? [x.v.like] : []));
+    expect(named.filter((n) => !NAMES.includes(n))).toEqual([]);
+    const without = judged('سامي', draw('سمي'));
+    expect(without).toEqual({ passed: false, miss: 'shape' });
+    expect(missText(without, 'name')).toBe(
+      'Not quite the shape yet. Look at the name and try again.',
+    );
+  });
+
+  it('still passes every right finale name from that hand (#1930)', () => {
+    const missed = NAMES.flatMap((name) =>
+      SIZES.flatMap((size) =>
+        [21, 22, 23, 24]
+          .map((s) => s * 977 + (name.codePointAt(0) as number))
+          .filter((seed) => !judged(name, unsteady(name, size, seed)).passed)
+          .map((seed) => `${name} ${size} ${seed}`),
+      ),
+    );
+    expect(missed).toEqual([]);
+  });
+
+  // A stretch with no ink near it asks for more of the rest: no whole letter, so no rival has it.
+  it('fails a finale name with a stretch of it missing', () => {
+    const cut = (name: string, from: number, width: number) => {
+      const { x0, w } = boxOf(name);
+      const [a, b] = [x0 + from * w, x0 + (from + width) * w];
+      return ink(
+        linesOf(name)
+          .flat()
+          .filter(([x]) => x < a || x > b),
+      );
+    };
+    expect(judged('لينا', cut('لينا', 0, 0.2)).passed).toBe(false);
+    expect(judged('سامي', cut('سامي', 0.3, 0.15)).passed).toBe(false);
+    expect(judged('نور', cut('نور', 0.4, 0.3)).passed).toBe(false);
   });
 
   it('passes ة ء ى by hand, and none of them as its neighbor', () => {

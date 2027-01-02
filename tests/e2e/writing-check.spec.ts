@@ -295,7 +295,7 @@ test(
   },
 );
 
-test('the finale: another name fails, then the stranger’s written small and off center passes (#1848)', async ({
+test('the finale: another name and one with a letter left out fail, then the stranger’s written small and off center passes (#1848)', async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -323,6 +323,13 @@ test('the finale: another name fails, then the stranger’s written small and of
   );
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByText('Try 2 of 3', { exact: false })).toBeVisible();
+  // نور with its ر left out: the other strokes and the dot as they were (#1930).
+  await write(page, pad, at([NUR[0] as Stroke, NUR[2] as Stroke], 0.9, 160, 160), false);
+  await expect(page.locator('.arabic__feedback .arabic__bad')).toHaveText(
+    'The stranger tilts their head. That isn’t quite their name. Not quite the shape yet. Look at the name and try again.',
+  );
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('Try 3 of 3', { exact: false })).toBeVisible();
   await write(page, pad, at(NUR, 0.65, 105, 85), false);
   await expect(nods).toBeVisible();
   await expect(page.getByRole('button', { name: 'Write it in the book' })).toBeVisible();
