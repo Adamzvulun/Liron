@@ -91,11 +91,13 @@ describe('delete_my_account (#500)', () => {
   });
 
   it('removes a player’s bets, and no one else’s (#1911)', async () => {
-    await db.query(
-      `insert into bets (user_id, key, goal_minutes, first_day)
-       select id, gen_random_uuid(), 15, current_date from auth.users where id in ($1, $2)`,
-      [B, C],
-    );
+    await expect(
+      db.query(
+        `insert into bets (user_id, key, goal_minutes, first_day)
+         select id, gen_random_uuid(), 15, current_date from auth.users where id in ($1, $2)`,
+        [B, C],
+      ),
+    ).resolves.toMatchObject({ affectedRows: 2 });
     await as(B, 'select delete_my_account()');
     expect(await count('select 1 from bets where user_id = $1', [B])).toBe(0);
     expect(await count('select 1 from bets where user_id = $1', [C])).toBe(1);

@@ -38,7 +38,7 @@ $$;
 revoke execute on function public.bet_days(uuid, date, integer) from public, anon, authenticated;
 
 -- The first day of a bet placed on `today`: after every day from today on that is already done.
--- That is today or tomorrow, and later only after the player’s time zone moved their day back.
+-- That is today or tomorrow: set_time_zone() never moves a player’s day back.
 create function public.bet_first_day(uid uuid, today date, goal integer) returns date
 language sql stable set search_path = '' as $$
   select coalesce(max(day) + 1, today) from public.daily_activity

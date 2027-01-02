@@ -115,7 +115,7 @@ You put down **50 gold** that you'll reach your daily goal **seven days running*
 - **One bet at a time.** The next can be placed when the last is won or lost.
 - **Won:** paid once, by the save that completes the seventh day.
 - **Lost:** as soon as one of the seven days is over without its minutes. The 50 gold stays spent.
-- **Your day** is the one above. A day skipped by a change of time zone is a day missed. A day that comes back by one is counted once: it pays no second time and is in no second bet.
+- **Your day** is the one above. A day skipped by a change of time zone is a day missed. A change of time zone never moves your day back.
 - A round kept offline and saved on a later day counts for the later day, as it does for the daily goal.
 
 ## A simulated player, 180 days

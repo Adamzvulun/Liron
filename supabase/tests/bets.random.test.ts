@@ -70,7 +70,9 @@ describe('what a bet pays (#1911)', () => {
             );
             await db.query(`update profiles set daily_goal_minutes = $2 where id = $1`, [uid, bet]);
             await db.query(`select set_config('request.jwt.claim.sub', $1, false)`, [uid]);
-            await db.query(`select place_bet($1)`, [uid]);
+            await expect(db.query(`select place_bet($1)`, [uid])).resolves.toMatchObject({
+              rows: [{ place_bet: { bet: { state: 'on', goal: bet } } }],
+            });
             const minutes = week.map((d) => (d.short ? Math.max(0, bet - d.short) : bet + d.over));
             const due = minutes.every((m) => m >= bet) ? 75 : 0;
             won[due ? 'yes' : 'no']++;

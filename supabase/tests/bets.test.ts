@@ -283,7 +283,8 @@ describe('a bet on yourself (#1911)', () => {
     expect((await save(15)).bet_paid).toBe(0);
   });
 
-  it('a day that comes back by travel pays nothing twice and is in no second bet', async () => {
+  // Only the database’s owner can move a day back: set_time_zone refuses to.
+  it('a day moved back by the database’s owner pays nothing twice and is in no second bet', async () => {
     await purse(1000);
     await zone('Etc/GMT-12');
     await place(1);
@@ -303,17 +304,19 @@ describe('a bet on yourself (#1911)', () => {
     expect(after).toBe(true);
   });
 
-  it('only the newest bet can still be won', async () => {
+  // Written as the database’s owner: a lost bet’s days can’t be filled in through the app.
+  it('only the newest bet can still be won, even with an older one’s days all written in', async () => {
     await purse(1000);
-    await zone('Etc/GMT+12');
     await place(1);
     await night();
     await place(2); // the first is lost
-    // The clock goes back a day, so the first bet’s day is today again.
-    await zone('Etc/GMT-12');
-    await night(-1);
-    expect(await rows(`select 1 from bets where paid_at is not null`)).toHaveLength(0);
+    await db.query(
+      `insert into daily_activity (user_id, day, minutes)
+       select user_id, first_day + n, 15 from bets, generate_series(0, 6) n where key = $1`,
+      [key(1)],
+    );
     expect((await check()).bet_paid).toBe(0);
+    expect(await rows(`select 1 from bets where paid_at is not null`)).toHaveLength(0);
   });
 
   it('is in the keeper’s player history when placed and when paid', async () => {
