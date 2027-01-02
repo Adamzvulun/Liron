@@ -21,7 +21,7 @@ import {
   type ShadowLine,
 } from './shadow.ts';
 import { usePlayer, type Mine } from './usePlayer.ts';
-import { guardPage, guardTap } from '../../../core/player/useDialogFocus.ts';
+import { guardPage, guardTap, holdTaps } from '../../../core/player/useDialogFocus.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { focusStation, isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
 import { Button } from '../../../core/ui/Button.tsx';
@@ -191,19 +191,34 @@ function ShadowCard({
   }, [index]);
   /** True when the speaker was heard; with `mine`, your take plays beside it. */
   const hear = async (speed: number, mine?: Mine, sounded?: () => void) => {
+    // The notice goes at this press and the card moves up: a second tap mustn't press what comes
+    // under it, such as “What would they hear?”, which sends the take (#1943).
+    if (broken) guardTap();
     // Unsaid as a new try starts, so a second failure is a new notice and is read out.
     setBroken(false);
     const what = { speed, mine };
+    // When it comes or goes by itself, it moves the buttons under a finger (#1943). Shadow keeps
+    // it off the screen until its play is over.
+    let up = false;
+    let unseen = !!sounded;
+    const say = (failed: boolean) => {
+      if (!unseen && failed !== up) holdTaps(card.current);
+      up = failed;
+      setBroken(failed && what);
+    };
     const news = {
       start: () => {
-        setBroken(false);
+        say(false);
         setSounding(true);
         sounded?.();
       },
-      stall: () => setBroken(what),
+      stall: () => say(true),
     };
     const how = await player.play(line.audio, speed, news, mine);
-    if (how !== 'stopped') setBroken(how === 'failed' && what);
+    if (how !== 'stopped') {
+      if (unseen) unseen = up = false;
+      say(how === 'failed');
+    }
     return how === 'played';
   };
   const mic = rec.state !== 'unsupported' && rec.state !== 'denied';
@@ -274,8 +289,10 @@ function ShadowCard({
             <Button
               kind="plain"
               onClick={() => {
-                // This button goes: the keyboard goes to the card’s play button.
+                // This button goes: the keyboard goes to the card’s play button, which a held or
+                // doubled Enter mustn't press (#1943).
                 toPlay();
+                guardPage();
                 void hear(broken.speed, broken.mine);
               }}
             >
