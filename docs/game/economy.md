@@ -34,7 +34,7 @@ The level is computed from XP, never stored (ADR 0017), so retuning the curve mo
 - **Daily chest:** 20 gold (below).
 - **Daily contracts:** 10 to 20 gold each, about 45 a day for all 3 (below). After a road's finale its master contracts pay 30 to 40, about 80 a day.
 - **Pairs:** 10 gold for the first finished game of the day (below).
-- Spent in the Market (#49, see below).
+- Spent in the Market (#49, see below), or put on [a bet on yourself](#a-bet-on-yourself).
 
 ## Gems (rare)
 - **1 gem at every 5th level** (5, 10, 15, …). Early on that's about one a week.
@@ -114,20 +114,31 @@ The Market also sells chests for gold or gems ([ADR 0079](../decisions/0079-spen
 - Each try has a key. Sending it again takes nothing. The call that buys answers nothing; a second one reads what was in the chest (ADR 0079, rule 4).
 - **“Back” is the average for a player who owns everything and holds 2 shields,** the most a chest can pay in gold: gear and shields then turn into their price. A gold chest gives back less than it costs, also when its gems go into jeweled chests and their gold back into chests. A jeweled chest turns gems into gold. A test keeps this true (`supabase/tests/chests.random.test.ts`).
 
+## A bet on yourself
+You put down **50 gold** that you'll reach your daily goal **seven days running**. If you do, **75** comes back ([ADR 0079](../decisions/0079-spending-safely-and-chests-to-buy.md), #1911).
+
+- **The days** start today if today's goal isn't reached yet, otherwise tomorrow. A day already done is never one of the seven.
+- **A day counts** when its minutes reach the daily goal you had when you placed the bet. Changing your goal afterwards makes it neither easier nor harder. A shield keeps a streak, not a bet: the day needs its minutes.
+- **One bet at a time.** The next can be placed when the last is won or lost.
+- **Won:** paid once, by the save that completes the seventh day.
+- **Lost:** as soon as one of the seven days is over without its minutes. The 50 gold stays spent.
+- **Your day** is the one above. A day skipped by a change of time zone is a day missed. A change of time zone never moves your day back.
+- A round kept offline and saved on a later day counts for the later day, as it does for the daily goal.
+
 ## A simulated player, 180 days
-Measured on 2027-01-02 in the real SQL (5 players, averaged). To run it again, about 2 minutes: `SIM=1 npx vitest run supabase/tests/simulated-player` (never part of `npm test` or the weekly run). Each day: 15 minutes and 150 XP in three sessions across both stories, the board’s contracts (the 25-minute one can’t be met), every earned chest opened, one game of Pairs, and every ware they can afford bought. “With chests” also buys up to 3 chests a day with what is left: jeweled first, then brass, then wooden. Trials, ranks, finales and world trips aren’t played, so there are no trial chests and no master contracts. “Gold in” is everything received, also what bought chests gave back.
+Measured on 2027-01-02 in the real SQL (5 players, averaged). To run it again, about 2 minutes: `SIM=1 npx vitest run supabase/tests/simulated-player` (never part of `npm test` or the weekly run). Each day: 15 minutes and 150 XP in three sessions across both stories, the board’s contracts (the 25-minute one can’t be met), every earned chest opened, a bet on yourself whenever none is on, one game of Pairs, and every ware they can afford bought. “With chests” also buys up to 3 chests a day with what is left: jeweled first, then brass, then wooden. Trials, ranks, finales and world trips aren’t played, so there are no trial chests and no master contracts. “Gold in” is everything received, also what bought chests gave back.
 
 | Month | Without: gold in a day | Gems in a day | With chests: gold in a day | Gems in a day | Gold spent a day | Not yet owned at its end, without / with |
 |---|---|---|---|---|---|---|
-| 1 | 200 | 0.77 | 341 | 1.39 | 325 | 9 (2304 gold) / 1 (342 gold) |
-| 2 | 201 | 0.40 | 719 | 1.45 | 482 | 1 (60 gold) / 0 |
-| 3 | 211 | 0.33 | 670 | 1.40 | 491 | 0 / 0 |
-| 4 | 223 | 0.54 | 695 | 1.85 | 473 | 0 / 0 |
-| 5 | 211 | 0.33 | 688 | 1.41 | 488 | 0 / 0 |
-| 6 | 213 | 0.19 | 717 | 1.29 | 494 | 0 / 0 |
+| 1 | 211 | 0.77 | 366 | 1.54 | 342 | 9 (2232 gold) / 2 (432 gold) |
+| 2 | 211 | 0.40 | 740 | 1.52 | 494 | 0 (48 gold) / 0 |
+| 3 | 221 | 0.33 | 677 | 1.39 | 498 | 0 / 0 |
+| 4 | 233 | 0.54 | 696 | 1.84 | 481 | 0 / 0 |
+| 5 | 223 | 0.33 | 714 | 1.50 | 493 | 0 / 0 |
+| 6 | 223 | 0.19 | 727 | 1.28 | 500 | 0 / 0 |
 
-- **Owns everything** (every item but the shield and what only a rank or a finale gives): day 55 to 72 without bought chests, day 30 to 33 with them. The counts and their gold are averages.
-- **Gold left on day 180:** about 30,500 without, 32,300 with. At this pace bought chests don’t drain gold: three a day take little more than they give back once jeweled chests turn spare gems into gold.
+- **Owns everything** (every item but the shield and what only a rank or a finale gives): day 55 to 72 without bought chests, day 29 to 32 with them. The counts and their gold are averages.
+- **Gold left on day 180:** about 31,100 without, 33,300 with. At this pace bought chests don’t drain gold: three a day take little more than they give back once jeweled chests turn spare gems into gold.
 
 ## Coming later (not dropped)
 Achievements pay gems since #177 ([ADR 0035](../decisions/0035-ranks-and-achievements.md)). What's still to come is in [LATER.md](../process/LATER.md).
