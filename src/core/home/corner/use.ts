@@ -103,7 +103,7 @@ const TURNED: Readonly<Record<string, Cell>> = {
 export function seatOn(
   p: Placed,
   def: PieceDef,
-): { id: string; feet: Pt; dir: Cell; step: Pt } | null {
+): { id: string; feet: Pt; dir: Cell; step: Pt; holds: number } | null {
   if (def.does !== 'sit' || !isFloor(p)) return null;
   // A saved turn with no picture is drawn facing the room, so it is sat on that way.
   const turned = def.turns?.some((t) => t === p.facing) ? TURNED[p.facing] : undefined;
@@ -115,9 +115,12 @@ export function seatOn(
   const front = dir[0] + dir[1] > 0;
   // Seen from the front the art's feet are before the body, to its mirrored side.
   const lean = front ? (dir[1] !== 0 ? -1 : 1) * BACK_OF_FEET * UNIT : 0;
-  // One place along the seat, for who else sits on it: toward the viewer, then away.
+  // One place along the seat, for who else sits on it: toward the viewer, then away. The bed
+  // holds two, the second toward the headboard: a third would sit across the footboard’s post.
   const [ax, ay]: Cell = [Math.abs(dir[1]), Math.abs(dir[0])];
-  const apart = ax * w + ay * d > 1 ? 0.6 : 0.35;
+  const apart = bed ? -0.9 : 0.9;
   const step: Pt = [(ax - ay) * HALF_W * apart, (ax + ay) * HALF_H * apart];
-  return { id: p.id, feet: [x + lean, y - (HEIGHT[p.id] ?? 48) + SAT * UNIT], dir, step };
+  const holds = bed ? 2 : ax * w + ay * d > 1 ? 3 : 1;
+  const feet: Pt = [x + lean, y - (HEIGHT[p.id] ?? 48) + SAT * UNIT];
+  return { id: p.id, feet, dir, step, holds };
 }

@@ -342,11 +342,14 @@ export function CornerRoom({
   const seat = useRef<Sat>(null);
   const [seated, setSeated] = useState<Sat>(null);
   const [places] = useState<Places>(() => new Map());
+  /** Sits you on `on`, or gets you up; false when the seat has all it holds. */
   const sit = (on: Sat) => {
     if (!on) places.delete('');
-    const mine = on && { ...on, feet: sitAt(places, '', on) };
+    const feet = on && sitAt(places, '', on);
+    const mine = on && feet ? { ...on, feet } : null;
     seat.current = mine;
     setSeated(mine);
+    return !!mine;
   };
   // What to do when the walk ends.
   const then = useRef<(() => void) | null>(null);
@@ -598,9 +601,10 @@ export function CornerRoom({
     const act = () => {
       const on = seatOn(p, def);
       if (on) {
-        turned.current = on.dir;
         // Said or not as it was when you sat: marks go before the piece does.
-        sit({ ...on, unsaid: samples?.includes(p.id) });
+        if (!sit({ ...on, unsaid: samples?.includes(p.id) }))
+          return tell(`The ${def.name} is taken.`);
+        turned.current = on.dir;
         show();
         hear(`You sit down on the ${def.name}.`);
       } else if (def.does === 'light') {
