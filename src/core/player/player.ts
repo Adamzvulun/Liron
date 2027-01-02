@@ -22,6 +22,7 @@ import {
   Unreachable,
   MARKET_UNREACHED,
   WARE_GONE,
+  type PairsPaid,
 } from '../progress/store.ts';
 import { reportError } from '../errorReport.ts';
 import { plaques, type MyAchievements } from '../achievements/achievements.ts';
@@ -67,7 +68,7 @@ export interface PlayerState {
   achievements: MyAchievements | null;
 }
 
-const ANSWER_WAIT_MS = 10_000;
+export const ANSWER_WAIT_MS = 10_000;
 /** `asked`’s answer, or 'late' when none comes: a dead connection may never give one. */
 export const inTime = <T>(asked: Promise<T>) =>
   Promise.race([
@@ -412,6 +413,21 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       }
     },
     loadContracts,
+    /**
+     * Reports a finished game of Pairs (#1913). The purse follows what the database says; a
+     * failure changes nothing and is the caller’s to show.
+     */
+    async finishPairs(key: string): Promise<PairsPaid> {
+      const ticket = ++purseTicket;
+      const r = await store.finishPairs(key);
+      const { gold, gems, shields } = r.wallet;
+      if (newerPurse(ticket, gold))
+        set({
+          ...(state.wallet && { wallet: { ...state.wallet, gold, gems } }),
+          ...(state.today && { today: { ...state.today, shields } }),
+        });
+      return r;
+    },
     /**
      * Opens a chest: the database rolls and pays it. The purse, shields and wardrobe follow,
      * and the chest leaves the shelf. Returns what it held, or null if it couldn't be opened.

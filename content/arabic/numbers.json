@@ -1,0 +1,53 @@
+{
+  "subject": "arabic",
+  "source": "waymark",
+  "license": "Our own (which deck id is which number; the words and recordings are the Lingualism deck’s, private, ADR 0011)",
+  "items": [
+    {
+      "id": "numbers",
+      "subject": "arabic",
+      "type": "number-words",
+      "data": {
+        "words": [
+          [1, "pcav:3970"],
+          [2, "pcav:3971"],
+          [3, "pcav:3973"],
+          [4, "pcav:3974"],
+          [5, "pcav:3975"],
+          [6, "pcav:3976"],
+          [7, "pcav:3977"],
+          [8, "pcav:3978"],
+          [9, "pcav:3979"],
+          [10, "pcav:3980"],
+          [11, "pcav:3981"],
+          [12, "pcav:3982"],
+          [13, "pcav:3983"],
+          [14, "pcav:3984"],
+          [15, "pcav:3985"],
+          [16, "pcav:3986"],
+          [17, "pcav:3987"],
+          [18, "pcav:3988"],
+          [19, "pcav:3989"],
+          [20, "pcav:3990"],
+          [30, "pcav:3994"],
+          [40, "pcav:3995"],
+          [50, "pcav:3996"],
+          [60, "pcav:3997"],
+          [70, "pcav:3998"],
+          [80, "pcav:3999"],
+          [90, "pcav:4000"],
+          [100, "pcav:4001"],
+          [200, "pcav:4002"],
+          [300, "pcav:4003"],
+          [400, "pcav:4004"],
+          [500, "pcav:4005"],
+          [600, "pcav:4006"],
+          [700, "pcav:4007"],
+          [800, "pcav:4008"],
+          [900, "pcav:4009"],
+          [1000, "pcav:4010"]
+        ]
+      }
+    }
+  ]
+}

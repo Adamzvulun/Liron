@@ -40,6 +40,7 @@ import { Hud, QuestTracker } from './player/Hud.tsx';
 import { SquareNext } from './player/SquareNext.tsx';
 import { isOff, roadsOn, roundsOff, useStoriesOn } from './player/stories.ts';
 import { FollowContext } from './hall/follow.ts';
+import { NumberTellers } from './numbers.ts';
 import { LevelUp } from './player/LevelUp.tsx';
 import { createPlayer, usePlayer, type Player } from './player/player.ts';
 import {
@@ -313,11 +314,19 @@ const apis = new Map(
               wire ?? undefined,
               sendChoice,
               player.tellContracts,
+              player.finishPairs,
             ),
           ] as const,
       )
     : [],
 );
+
+/** The subjects that say numbers, for the screens that hear them (#1964). */
+const tellers = subjects.flatMap((s) => {
+  const { numbers } = s;
+  const api = apis.get(s.id);
+  return numbers && api ? [{ id: s.id, name: s.teaches, load: () => numbers(api) }] : [];
+});
 
 /** The guilds whose road moved since the square was last shown (task 4.6). */
 const stepsDone = stepWatcher();
@@ -1024,7 +1033,9 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                               : null
                         }
                       >
-                        <Hall api={api} />
+                        <NumberTellers value={tellers}>
+                          <Hall api={api} />
+                        </NumberTellers>
                       </FollowContext>
                     </LookContext.Provider>
                   </RoadFactsContext.Provider>
@@ -1105,24 +1116,26 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                     </PlaceWait>
                   }
                 >
-                  <Market
-                    stall={state.market}
-                    look={state.profile.avatar}
-                    gold={state.wallet?.gold ?? null}
-                    onLoad={player.loadMarket}
-                    onBuy={buy}
-                    onRoom={readRoom}
-                    giving={giving}
-                    gems={state.wallet?.gems ?? null}
-                    chests={{
-                      tries: state.chestTries,
-                      buying: state.chestBuying,
-                      bought: state.bought[0],
-                      covered: wanting.celebration,
-                      onBuy: buyChest,
-                      onCollect: player.collectChest,
-                    }}
-                  />
+                  <NumberTellers value={tellers}>
+                    <Market
+                      stall={state.market}
+                      look={state.profile.avatar}
+                      gold={state.wallet?.gold ?? null}
+                      onLoad={player.loadMarket}
+                      onBuy={buy}
+                      onRoom={readRoom}
+                      giving={giving}
+                      gems={state.wallet?.gems ?? null}
+                      chests={{
+                        tries: state.chestTries,
+                        buying: state.chestBuying,
+                        bought: state.bought[0],
+                        covered: wanting.celebration,
+                        onBuy: buyChest,
+                        onCollect: player.collectChest,
+                      }}
+                    />
+                  </NumberTellers>
                 </Suspense>
               )}
             </PlaceBoundary>

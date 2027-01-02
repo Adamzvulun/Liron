@@ -69,7 +69,7 @@ export const GUIDE_SAID = [
   'intro:decorate',
   // First-visit cards (#411): the platform's places, then each hall's.
   ...['board', 'market', 'house', 'arena'].map((p) => `card:${p}`),
-  ...['hall', 'lessons', 'recognition', 'sending', 'codebook', 'radio'].map(
+  ...['hall', 'lessons', 'pairs', 'recognition', 'sending', 'codebook', 'radio'].map(
     (k) => `card:morse:${k}`,
   ),
   ...['hall', 'scribe', 'slate', 'innkeeper', 'fountain', 'well', 'storyteller', 'coffee'].map(
@@ -101,8 +101,8 @@ export interface Extras {
    */
   bet?: { bet?: FakeBet | null };
   /**
-   * `place_bet`, `buy_item`, `give_item`, `buy_chest` or `bought_chest`: done the first time, but the answer
-   * never arrives.
+   * `place_bet`, `buy_item`, `give_item`, `buy_chest`, `bought_chest` or `finish_pairs`: done the
+   * first time, but the answer never arrives.
    */
   lose?: string[];
   /**
@@ -358,6 +358,8 @@ export async function fakeSupabase(
   const gemsHeld = () => extras.gems ?? WALLET.gems;
   // The chest each key bought: the same key again answers with it and takes nothing.
   const chestByKey = new Map<string, { id: string; kind: string }>();
+  // The game of Pairs that was paid today (#1913): its key says 10 again, any other says 0.
+  let pairsPaid: string | undefined;
   // The keys that placed a bet: the same one again takes nothing.
   const betKeys = new Set<string>();
   const myBet = (b: NonNullable<Extras['bet']>) => ({
@@ -926,6 +928,24 @@ export async function fakeSupabase(
           : null,
       });
     }
+    if (url.pathname === '/rest/v1/rpc/finish_pairs') {
+      const { p_key } = route.request().postDataJSON() as { p_key?: string };
+      // No such function, as PostgREST answers a call without a key.
+      if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(p_key ?? '')) {
+        return route.fulfill({ status: 404, json: { code: 'PGRST202', message: 'no function' } });
+      }
+      if (!pairsPaid) {
+        pairsPaid = p_key;
+        spent -= 10; // Gold earned: every wallet read here is the start's less what was spent.
+      }
+      if (loses('finish_pairs')) return route.abort('connectionreset');
+      return route.fulfill({
+        json: {
+          paid: pairsPaid === p_key ? 10 : 0,
+          wallet: { gold: board().gold, gems: gemsHeld(), streak_shields: shieldsHeld() },
+        },
+      });
+    }
     if (url.pathname === '/rest/v1/owned_items') {
       return route.fulfill({
         json: [...(extras.owned ?? []), ...bought.filter((b) => b !== 'streak-shield')].map(
@@ -1171,6 +1191,8 @@ export async function fakeSupabase(
       };
       return route.fulfill({ json: single ? profile : [profile] });
     }
+    // “Download my data” asks for it (account.ts MY_TABLES).
+    if (url.pathname === '/rest/v1/pairs_days') return route.fulfill({ json: [] });
     if (url.pathname === '/rest/v1/wallets') {
       // supabase-js asks for a single object with this Accept header (maybeSingle).
       const wallet = {
