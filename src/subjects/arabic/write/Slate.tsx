@@ -201,7 +201,7 @@ export function Slate({ api }: { api: SubjectApi }) {
             onClear={() => setScore(null)}
           />
           {score && (
-            <div className="arabic__feedback" aria-live="polite">
+            <div className="arabic__feedback" aria-live="polite" data-held>
               <p className={score.passed ? 'arabic__good' : 'arabic__bad'}>
                 {score.passed ? (
                   'Good shape!'
@@ -249,7 +249,8 @@ export function Pad({
   guide: boolean;
   score: Verdict | null;
   onCheck: (ink: Ink) => void;
-  onClear: () => void;
+  /** The slate’s, to take the verdict back. Without it, a judged try has no “Clear” (#1916). */
+  onClear?: () => void;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const inkRef = useRef<HTMLCanvasElement | null>(null);
@@ -419,21 +420,24 @@ export function Pad({
         onPointerCancel={lift}
         onLostPointerCapture={lift}
       />
-      <div className="lesson__actions">
-        <Button
-          kind="plain"
-          onClick={() => {
-            // Ends a stroke still held, so a pen can’t bring back what was cleared.
-            drawing.current = null;
-            ink().getContext('2d')?.clearRect(0, 0, PAD, PAD);
-            strokes.current = [];
-            setInked(false);
-            onClear();
-            paint();
-          }}
-        >
-          Clear
-        </Button>
+      {/* “Check” goes with the verdict and what is left slides under the finger: held (#1916). */}
+      <div className="lesson__actions" data-held>
+        {(!score || onClear) && (
+          <Button
+            kind="plain"
+            onClick={() => {
+              // Ends a stroke still held, so a pen can’t bring back what was cleared.
+              drawing.current = null;
+              ink().getContext('2d')?.clearRect(0, 0, PAD, PAD);
+              strokes.current = [];
+              setInked(false);
+              onClear?.();
+              paint();
+            }}
+          >
+            Clear
+          </Button>
+        )}
         {!score && (
           <Button
             disabled={!inked}
