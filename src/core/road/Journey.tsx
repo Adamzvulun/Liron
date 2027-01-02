@@ -1,6 +1,7 @@
 // A hall's road as a screen of its own (#1532, docs/design/journey.md): the chapters, each step
 // done, where you stand and the next three. It is a station of the hall (useStation); a step
 // played again (replay.ts) is one more history entry on top of it, so Back returns here.
+import { dropBackStep } from '../ui/backStep.ts';
 import {
   useCallback,
   useEffect,
@@ -194,7 +195,8 @@ function Loaded({
     // Pressed twice before the first lands, it would leave the hall's journey too.
     if (leaving.current || !replayed()) return;
     leaving.current = true;
-    window.history.back();
+    // An entry a round holds open goes first.
+    dropBackStep(() => window.history.back());
   }, []);
   const restart = useCallback(() => {
     guardTap();

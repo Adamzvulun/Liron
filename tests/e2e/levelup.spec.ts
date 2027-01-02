@@ -96,3 +96,17 @@ test('Back to Your House under a level-up: focus stays in the dialog', async ({ 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(title).toBeFocused();
 });
+
+test('Back under a level-up: Continue leaves the focus on the sign of the station left', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await page.clock.install();
+  await signedIn(page);
+  await page.goto('/signal-tower?run=short');
+  const dialog = await roundThatLevelsUp(page);
+  await page.goBack();
+  await expect(page.getByRole('tablist', { name: 'Rooms', includeHidden: true })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Continue' }).click();
+  await expect(page.getByRole('button', { name: /^Instant Recognition/ })).toBeFocused();
+});

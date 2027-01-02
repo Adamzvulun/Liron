@@ -8,7 +8,7 @@ import * as z from 'zod/mini';
 import pack from '../../../../content/morse/finale.json' with { type: 'json' };
 import type { SubjectApi } from '../../../core/subject.ts';
 import type { MorseProgress } from '../lesson/progress.ts';
-import { wpmFor, type Decoded } from '../send/decoder.ts';
+import { fastEnough, shownWpm, type Decoded } from '../send/decoder.ts';
 import { KEYER_DIT_MS } from '../ranks.ts';
 import { keyedRight } from './farStation.ts';
 
@@ -80,9 +80,8 @@ export function finaleResult(
 ): FinaleResult {
   const understood = m.questions.filter((q, i) => answers[i] === q.answer).length;
   const read = keyedRight(m.reply, decoded.text);
-  // Judged on the speed as shown, so a shown 15 never fails (#1623).
-  const wpm = Math.round(wpmFor(decoded.ditMs));
-  const fast = wpm >= Math.round(wpmFor(REPLY_DIT_MS));
+  const wpm = shownWpm(decoded.ditMs);
+  const fast = fastEnough(decoded.ditMs, REPLY_DIT_MS);
   return {
     understood,
     read,

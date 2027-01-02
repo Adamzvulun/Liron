@@ -14,13 +14,16 @@ test('after a no nothing goes by itself; the button sends the one recording, and
   const choice = { send_recordings: null as boolean | null };
   await signedIn(page, [], [], null, GREETINGS, { recordings: choice });
   // Our function, faked: it answers whatever the test says.
-  const sent: { auth: string | null; type: string | null }[] = [];
+  const sent: { auth: string | null; type: string | null; take: string }[] = [];
   let answer: { status: number; json: object } = { status: 429, json: { error: 'others-first' } };
   await page.route('**/api/understood', (route) => {
     const r = route.request();
+    const body = r.postDataBuffer()?.toString('latin1') ?? '';
     sent.push({
       auth: r.headers()['authorization'] ?? null,
       type: r.headers()['content-type'] ?? null,
+      // The recording as sent, less the form’s boundary, which is new each time.
+      take: body.replaceAll(body.slice(0, body.indexOf('\r\n')), ''),
     });
     return route.fulfill(answer);
   });
@@ -42,7 +45,7 @@ test('after a no nothing goes by itself; the button sends the one recording, and
   await ask.click();
   await expect(
     page.getByText(
-      'Others are practicing too, and today’s last checks go to them first. Compare by ear for now, and try again later.',
+      'Others are practicing too, and the last checks go to them first. Compare by ear for now, and try again later.',
     ),
   ).toBeVisible();
   expect(sent).toHaveLength(1);
@@ -78,7 +81,57 @@ test('after a no nothing goes by itself; the button sends the one recording, and
   expect(sent).toHaveLength(2);
   await ask.click();
   await expect(
-    page.getByText('Today’s checks are used up for everyone. Compare by ear; more tomorrow.'),
+    page.getByText(
+      'The checks everyone shares are used up for now. They come back little by little. Compare by ear, and try again in a while.',
+    ),
   ).toBeVisible();
   expect(sent).toHaveLength(3);
+
+  // A refused “Check again” keeps the focus, and a key still held presses it no second time (#1828).
+  const again = page.getByRole('button', { name: 'Check again' });
+  await pastDoubleTap(page);
+  await again.focus();
+  await page.keyboard.down('Enter');
+  await expect.poll(() => sent.length).toBe(4);
+  await expect(again).toBeFocused();
+  await page.keyboard.down('Enter'); // held: a repeat
+  await page.keyboard.up('Enter');
+  await pastDoubleTap(page); // time for a second send to arrive
+  expect(sent).toHaveLength(4);
+
+  // Nor does a double tap: the second is made in the page, on the same spot, as the refusal shows.
+  await again.scrollIntoViewIfNeeded();
+  const at = await again.boundingBox();
+  if (!at) throw new Error('no button');
+  await again.evaluate(
+    (button, [x, y]) => {
+      let listening = false;
+      new MutationObserver((_, watch) => {
+        if (button.textContent !== 'Check again') listening = true;
+        else if (listening) {
+          watch.disconnect();
+          document.body.dataset.tappedAgain = 'yes';
+          button.dispatchEvent(
+            new MouseEvent('click', { bubbles: true, detail: 1, clientX: x, clientY: y }),
+          );
+        }
+      }).observe(document.body, { childList: true, subtree: true, characterData: true });
+    },
+    [at.x + at.width / 2, at.y + at.height / 2] as const,
+  );
+  await again.click();
+  await expect(page.locator('body')).toHaveAttribute('data-tapped-again', 'yes');
+  await pastDoubleTap(page);
+  expect(sent).toHaveLength(5);
+
+  // Checks come back: one press sends the same recording, and the keyboard keeps its place.
+  const second = (await page.locator('.arabic__phrase-ar').textContent()) ?? '';
+  answer = { status: 200, json: { text: second, left: 1 } };
+  await again.focus();
+  await page.keyboard.press('Enter');
+  await expect(understood(page)).toBeVisible();
+  await expect(again).toHaveCount(0);
+  await expect(page.locator('.arabic__say-check :focus')).toHaveCount(1);
+  expect(sent).toHaveLength(6);
+  expect(sent[5]?.take).toBe(sent[2]?.take);
 });

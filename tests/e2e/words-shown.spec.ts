@@ -206,12 +206,13 @@ test.describe(() => {
       if (n < 15) await expect(page.getByText(`Say it · ${n + 1} of 15`)).toBeVisible();
     }
     await expect(page.getByText('Coffee corner · done')).toBeVisible();
-    await expect(page.getByText('1 of 2 phrases were understood.')).toBeVisible();
+    await expect(page.getByText('Groq understood 1 of the 2 phrases it checked.')).toBeVisible();
   });
 
   test('a silent take sends nothing and says so, by itself and by the small button, and a spoken one is heard', async ({
     page,
   }) => {
+    test.slow(); // a dozen takes
     const choice = { send_recordings: null as boolean | null };
     const check = await corner(page, choice, 'مرحبا');
     await voice(page);
@@ -236,6 +237,16 @@ test.describe(() => {
     await expect(ask(page)).toBeVisible();
     await pastDoubleTap(page);
     expect(check.count).toBe(0);
+    // While a new take is being made the button sends nothing: the old take is as good as gone.
+    await button(page, '● Record again').click();
+    await expect(button(page, '■ Stop')).toBeVisible();
+    await pastDoubleTap(page);
+    await ask(page).click({ force: true }); // it says it is busy, which a plain click waits out
+    await pastDoubleTap(page);
+    expect(check.count).toBe(0);
+    await button(page, '■ Stop').click();
+    await expect(ask(page)).toBeVisible();
+    await pastDoubleTap(page);
     const release = await held(page);
     await ask(page).focus();
     await page.keyboard.press('Enter');
@@ -271,6 +282,77 @@ test.describe(() => {
     await expect(marks(page)).toHaveCount(0);
     await pastDoubleTap(page);
     expect(check.count).toBe(2);
+
+    // Three takes missed, one after another: going on is suggested, and not before.
+    await hush(page, false);
+    check.says = 'شكرا';
+    const tries = page.getByText('That’s three tries. Go on, and come back to it later.');
+    for (let n = 3; n <= 5; n++) {
+      await again(page);
+      await expect.poll(() => check.count).toBe(n);
+      await expect(notQuite(page)).toBeVisible();
+      await pastDoubleTap(page); // time for this take’s own answer to be on the card
+      await expect(tries).toHaveCount(n < 5 ? 0 : 1);
+    }
+
+    // Offline: said at once, with no read of the choice and nothing sent.
+    let reads = 0;
+    page.on('request', (r) => {
+      if (r.method() === 'GET' && r.url().includes('send_recordings')) reads++;
+    });
+    const offline = page.getByText('You’re offline, so nothing was checked. Compare by ear.');
+    const retry = button(page, 'Check again');
+    await page.context().setOffline(true);
+    await again(page);
+    await expect(offline).toBeVisible();
+    await expect(marks(page)).toHaveCount(0);
+    await pastDoubleTap(page);
+    // Pressed still offline: the line answers, each time, and nothing claims to listen.
+    const still = page.getByText('Still offline, so nothing was checked. Compare by ear.');
+    const stillPressed = async () => {
+      await page.evaluate(() => {
+        delete document.body.dataset.listened;
+        delete document.body.dataset.blinked;
+        // The card only: the notes it writes on the body mustn’t wake it again.
+        const card = document.querySelector('.arabic__say-check') as HTMLElement;
+        new MutationObserver(() => {
+          if (card.textContent.includes('Listening')) document.body.dataset.listened = 'yes';
+          if (card.querySelector('.arabic__note--was')) document.body.dataset.blinked = 'yes';
+        }).observe(card, { childList: true, subtree: true, attributes: true, characterData: true });
+      });
+      await page.keyboard.press('Enter');
+      await expect(page.locator('body')).toHaveAttribute('data-blinked');
+      await expect(still).toBeVisible();
+      await expect(retry).toBeFocused();
+      await expect(page.locator('body')).not.toHaveAttribute('data-listened');
+      await pastDoubleTap(page);
+    };
+    await retry.focus();
+    await stillPressed();
+    await stillPressed();
+    expect([reads, check.count]).toEqual([0, 5]);
+
+    // Back online the same press checks that take, and the focus stays on the card.
+    await page.context().setOffline(false);
+    check.says = null;
+    await page.keyboard.press('Enter');
+    await expect(marks(page)).toBeVisible();
+    await expect(page.locator('.arabic__say-check')).toBeFocused();
+    expect([reads, check.count]).toEqual([1, 6]);
+
+    // The same where the send itself couldn’t leave, after a no.
+    choice.send_recordings = false;
+    await again(page);
+    await expect(ask(page)).toBeVisible();
+    await page.context().setOffline(true);
+    await page.route('**/api/understood', (route) => route.abort(), { times: 1 });
+    await pastDoubleTap(page);
+    await ask(page).click();
+    await expect(offline).toBeVisible();
+    await pastDoubleTap(page);
+    await retry.focus();
+    await stillPressed();
+    expect(check.count).toBe(6);
   });
 });
 

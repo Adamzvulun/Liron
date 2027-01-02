@@ -3,6 +3,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type MouseEvent,
   type ReactNode,
   type SyntheticEvent,
 } from 'react';
@@ -31,7 +32,7 @@ import {
   type SlotId,
 } from './looks.ts';
 import { lookSave, setLookLost } from './lostLook.ts';
-import { shapes, shapesOf, useShapes } from './shapes.ts';
+import { shapes, shapesOf, useShapes, useTryAgain } from './shapes.ts';
 import './wardrobe.css';
 
 type Part = 'build' | 'skin' | 'face' | 'hair' | 'hairColour' | 'beard';
@@ -133,7 +134,8 @@ export function Wardrobe({
   // A piece whose file didn’t come is said, not silently left off the mirror (#1418). The line goes
   // as it comes, at a try of the player’s or one of `useShapes`’s own.
   const needs = shapesOf(look);
-  const lost = useShapes(needs) && !shapes.ready(needs);
+  useShapes(needs);
+  const lost = shapes.missing(needs);
   useEffect(() => inSight(line.current), [lost]);
   // And stays in sight when the phone turns or the window is resized. By width alone: a phone's
   // own bars change the height while you scroll, which mustn't pull you back.
@@ -158,12 +160,31 @@ export function Wardrobe({
     };
   }, []);
   const again = useRef<HTMLButtonElement>(null);
-  const actions = useRef<HTMLDivElement>(null);
-  const tryAgain = async () => {
-    await shapes.load(needs);
-    // The button goes with the line: the focus it had goes to Save.
-    if (shapes.ready(needs) && document.activeElement === again.current)
-      actions.current?.querySelector('button')?.focus();
+  const whole = useRef<HTMLDivElement>(null);
+  const [trying, retry] = useTryAgain(needs);
+  const tryAgain = async (e: MouseEvent) => {
+    const keyboard = e.detail === 0;
+    // How far everything around the choices is scrolled: it tells whether you scrolled meanwhile.
+    const from: [Element, number][] = [];
+    const checked = keyboard ? whole.current?.querySelector('input:checked') : null;
+    for (let el = checked ?? null; el; el = el.parentElement) from.push([el, el.scrollTop]);
+    await retry();
+    // The button goes with the line. A keyboard still on it goes to Save, or with nothing to save
+    // to the first choice under it; a mouse or a finger had no place to lose.
+    if (!keyboard || !shapes.ready(needs) || document.activeElement !== again.current) return;
+    const next = whole.current?.querySelector<HTMLElement>(
+      '.wardrobe__actions button:first-child:enabled, input:checked',
+    );
+    next?.focus({ preventScroll: true });
+    // The shorter “Trying again…” line can pull the very bottom up by itself: that isn’t yours.
+    // (A fieldset can report less height than it shows.)
+    const stayed = from.every(
+      ([el, top]) =>
+        Math.abs(el.scrollTop - Math.min(top, Math.max(0, el.scrollHeight - el.clientHeight))) < 2,
+    );
+    // The choice itself, not its tile: its scroll-margin clears the mirror (wardrobe.css).
+    // A frame on, when the line and its button are gone and nothing moves any more.
+    if (stayed && next) requestAnimationFrame(() => next.scrollIntoView({ block: 'nearest' }));
   };
   const presses = useRef(0);
   const save = async () => {
@@ -184,7 +205,7 @@ export function Wardrobe({
   };
 
   return (
-    <div className="wardrobe">
+    <div className="wardrobe" ref={whole}>
       <div className="wardrobe__side">
         <div className="wardrobe__mirror">
           <div className="wardrobe__room" aria-hidden="true" />
@@ -192,7 +213,7 @@ export function Wardrobe({
           <p className="wardrobe__name">{name || 'Traveler'}</p>
         </div>
 
-        <div className="wardrobe__actions" ref={actions}>
+        <div className="wardrobe__actions">
           <Button
             busy={status === 'saving'}
             disabled={!changed && status !== 'late' && status !== 'failed'}
@@ -205,7 +226,9 @@ export function Wardrobe({
           </Button>
           <p ref={line} className="wardrobe__status" role="status">
             {lost &&
-              'Part of this look couldn’t be loaded, so the mirror doesn’t show it. Check your connection. '}
+              (trying
+                ? 'Trying again… '
+                : 'Part of this look couldn’t be loaded, so the mirror doesn’t show it. Check your connection. ')}
             {status === 'leaving' &&
               changed &&
               'Your new look isn’t saved. Press Save my look to keep it, or go back again to leave without it.'}
@@ -217,7 +240,7 @@ export function Wardrobe({
             {status === 'failed' && 'Couldn’t save your look. Try again.'}
           </p>
           {lost && (
-            <Button ref={again} kind="plain" onClick={() => void tryAgain()}>
+            <Button ref={again} kind="plain" busy={trying} onClick={(e) => void tryAgain(e)}>
               Try again
             </Button>
           )}

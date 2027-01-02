@@ -497,6 +497,8 @@ test('the answers take only a press begun once the question has come to rest', a
     await page.clock.runFor(600); // past a double tap
     await page.getByRole('button', { name: '● Record again' }).click();
     await page.clock.runFor(600);
+    // Real time, which the page’s clock doesn’t hold: a shorter take has no sound in it (#1793).
+    await new Promise((go) => setTimeout(go, 500));
     await stop.click();
     await expect(question(page)).toBeVisible();
     await expect(yes(page)).toBeDisabled();

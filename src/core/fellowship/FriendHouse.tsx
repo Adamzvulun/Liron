@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Look } from '../avatar/looks.ts';
 import { PlaceScreen } from '../city/PlaceScreen.tsx';
+import { guardTap } from '../player/useDialogFocus.ts';
 import { Button } from '../ui/Button.tsx';
 import { coziness } from '../home/cozy.ts';
 import {
@@ -127,11 +128,23 @@ export function FriendHouse({
       : '';
   const news = useNews(
     card && host
-      ? [{ id: card.id, name: card.name, room: host.room, words: company.replace(/\.$/, ' now.') }]
+      ? [
+          {
+            id: card.id,
+            name: card.name,
+            // With no stairs here their climbs change nothing you can be told: said once (#1387).
+            room: theirRoof ? host.room : 'home',
+            words: company.replace(/\.$/, ' now.'),
+          },
+        ]
       : [],
   );
   const stairs = where === 'roof' ? 'Down to their room' : 'Up to their roof';
-  const climb = () => setWhere(where === 'roof' ? 'home' : 'roof');
+  const climb = () => {
+    // WebKit's second tap counts as a first one (#981): it mustn't press the stairs back.
+    guardTap();
+    setWhere(where === 'roof' ? 'home' : 'roof');
+  };
   if (card && look && byWindow) {
     const them = { id: card.id, name: card.name, look: card.look, host: true };
     // Not home, they stand by their window: never up on the roof.

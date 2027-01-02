@@ -1,3 +1,4 @@
+import { useRound } from '../../../core/ui/leaveRound.ts';
 import { useEffect, useRef, useState } from 'react';
 import type { Db } from '../../../core/auth/db.ts';
 import { FitWord } from '../ArabicText.tsx';
@@ -102,15 +103,25 @@ async function loadCards(db: Db, api: SubjectApi): Promise<{ cards: Card[]; wait
 
 const SING_PROBLEM: Record<string, string> = {
   'others-first':
-    'Others are practicing too, and today’s last checks go to them first. Go on without it, and try again later.',
-  'site-limit': 'The listening is used up for everyone today.',
+    'Others are practicing too, and the last checks go to them first. Go on without a check, and try again later.',
+  'site-limit':
+    'The listening everyone shares is used up for now. It comes back little by little. Go on without it, and try again in a while.',
   busy: 'The listening is busy. Try again in a moment.',
   'too-big': 'That was too long. Sing just this line.',
   'not-set-up': 'The listening isn’t set up here yet.',
   'signed-out': 'Singing checks need a signed-in account.',
-  'not-allowed': 'Singing checks need a signed-in account.',
+  'not-allowed': 'Singing checks aren’t open to your account. You can go on without them.',
   resting: 'The singing check is resting for now. You can go on without it.',
 };
+
+/** A problem's own words, or the words given. */
+export function SingNote({ note }: { note: string }) {
+  return (
+    <p className="song__small" role="status">
+      {SING_PROBLEM[note] ?? note}
+    </p>
+  );
+}
 
 /** Sing the line back (#785): one recording goes to Groq like "Say it"; heard or not, no score. */
 function SingCheck({ api, line }: { api: SubjectApi; line: string }) {
@@ -140,7 +151,9 @@ function SingCheck({ api, line }: { api: SubjectApi; line: string }) {
         setBusy(false);
         reset();
         const problem = e instanceof SpeechError ? e.problem : 'failed';
-        setNote(SING_PROBLEM[problem] ?? 'The listening didn’t work just now. Try again later.');
+        setNote(
+          SING_PROBLEM[problem] ? problem : 'The listening didn’t work just now. Try again later.',
+        );
       },
     );
     return () => {
@@ -179,9 +192,7 @@ function SingCheck({ api, line }: { api: SubjectApi; line: string }) {
           {MIC_FAILED}
         </p>
       )}
-      <p className="song__small" role="status">
-        {note}
-      </p>
+      <SingNote note={note} />
     </div>
   );
 }
@@ -220,6 +231,7 @@ function CardView({
   const [done, setDone] = useState<Tries[]>([]);
   const [wrong, setWrong] = useState<string[]>([]);
   const blank = card.blanks[done.length];
+  useRound(done.length > 0 || wrong.length > 0);
   const choicesEl = useRef<HTMLDivElement>(null);
 
   // A disabled wrong choice would drop focus: it moves to the first one left.
@@ -467,6 +479,8 @@ export function SongReview({ api, db, onClose }: { api: SubjectApi; db: Db; onCl
 
   const card = Array.isArray(cards) ? cards[all.length] : undefined;
   const right = all.filter(sungBack).length;
+  // The review saves only after its last line.
+  useRound(!!card && all.length > 0);
   return (
     <section className="lesson arabic song" aria-label="Sing it back">
       <div className="lesson__card wood-board">

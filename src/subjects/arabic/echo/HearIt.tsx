@@ -1,3 +1,4 @@
+import { useRound } from '../../../core/ui/leaveRound.ts';
 import { useEffect, useRef, useState } from 'react';
 import type { Item } from '../../../core/content/schema.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
@@ -169,6 +170,7 @@ function HearQuestion({
   const { line, words, choices, bank } = card;
   const [picked, setPicked] = useState<string | null>(null);
   const [placed, setPlaced] = useState<number[]>([]);
+  useRound(index > 0 || picked !== null || placed.length > 0);
   const [broken, setBroken] = useState(false);
   /** It has started to sound once: until then a meaning picked would be a guess. */
   const [heard, setHeard] = useState(false);

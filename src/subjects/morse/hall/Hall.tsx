@@ -15,7 +15,7 @@ import {
   unlockedChars,
   type MorseProgress,
 } from '../lesson/progress.ts';
-import { HALL_DOOR, localDay, opensAt } from '../../../core/road/road.ts';
+import { HALL_DOOR, inSentence, localDay, opensAt } from '../../../core/road/road.ts';
 import { RoadLine } from '../../../core/road/RoadLine.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { MORSE_ROAD, morseRoad } from '../road.ts';
@@ -30,6 +30,7 @@ import { HOME, roomOf, type RoomId } from './rooms.ts';
 import { SpeedDial } from './SpeedDial.tsx';
 import { morseStory } from './storyId.ts';
 import { StartOver } from '../../../core/hall/StartOver.tsx';
+import { shownWpm } from '../send/decoder.ts';
 import './hall.css';
 
 // Inside the Signal Tower (#1005, ADR 0070): two rooms in the halls' shared frame. The ground
@@ -214,7 +215,7 @@ export function Hall({
           ? [
               sign(
                 'gate',
-                `Face ${trial.trial.name}`,
+                `Face ${inSentence(trial.trial.name)}`,
                 `Trial · Chapter ${trial.number} · open the gate`,
                 'trial',
               ),
@@ -269,7 +270,7 @@ export function Hall({
           lampOpen(progress, MORSE_CHARS.length) && !lampPassed(progress)
             ? 'Trial · The Lamp Signal'
             : progress.sending.drills
-              ? `Your fist: ${Math.round(1200 / (progress.sending.ditMs ?? 100))} wpm`
+              ? `Your fist: ${shownWpm(progress.sending.ditMs ?? 100)} wpm`
               : 'Key letters with the straight key',
           'sending',
         ),

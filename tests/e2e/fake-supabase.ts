@@ -222,7 +222,7 @@ export const CONTRACTS = [
   {
     id: 'morse-run-90',
     subject: 'morse',
-    text: 'Pass a Koch run at 90%',
+    text: 'Copy a run of letters at 90%',
     kind: 'run-90',
     target: 1,
     gold: 20,

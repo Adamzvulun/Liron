@@ -32,6 +32,10 @@
   overflow-wrap: anywhere;
 }
 
+.words__answers li + li {
+  margin-top: var(--space-2);
+}
+
 .words__verdict {
   margin: 4px 0 0;
   font-weight: 700;

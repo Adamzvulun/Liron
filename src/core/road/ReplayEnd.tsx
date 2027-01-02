@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { Children, useEffect, useRef, type ReactNode } from 'react';
 import { isLost, moveFocus } from '../ui/screenFocus.ts';
 import { PlayAgainButtons } from './PlayAgainButtons.tsx';
 import { replayLine } from './replay.ts';
@@ -38,7 +38,8 @@ export function ReplayEnd({
       <p className={`lesson__pct${share >= 0.9 ? ' is-good' : ''}`}>{score}</p>
       {detail && <p className="lesson__kicker">{detail}</p>}
       <p>{line ?? replayLine(kind, share)}</p>
-      {children && <div className="lesson__missed">{children}</div>}
+      {/* Not `children &&`: two conditions that are both false are still a list. */}
+      {Children.toArray(children).length > 0 && <div className="lesson__missed">{children}</div>}
       <div className="lesson__actions">
         <PlayAgainButtons />
       </div>

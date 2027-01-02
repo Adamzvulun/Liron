@@ -1,6 +1,14 @@
 import type { Page } from '@playwright/test';
 import { expect, test, pastDoubleTap } from './fixtures.ts';
-import { FAKE_SUPABASE_URL, pathWord, signedIn, type SubjectCall } from './fake-supabase.ts';
+import { doublePress } from './second-tap.ts';
+import {
+  FAKE_SUPABASE_URL,
+  pathWord,
+  signedIn,
+  type SaveSessionArgs,
+  type SubjectCall,
+} from './fake-supabase.ts';
+import { movesNoButton } from './contract-paid.ts';
 import { ECHO_POOL } from '../../src/subjects/arabic/words.ts';
 import { MAX_TYPED, tipId } from '../../src/subjects/arabic/chat/innChat.ts';
 
@@ -243,6 +251,7 @@ test.describe('Sit and talk at the inn (E17)', () => {
     const tip = { said: 'نعم أريد قهوة', better: 'آه بدّي قهوة', why: 'نعم and أريد are formal.' };
     const id = tipId(tip.better);
     const calls: SubjectCall[] = [];
+    const next = { said: 'أنا ذاهب', better: 'أنا رايح', why: 'ذاهب is formal.' };
     const coffee = pathWord(2, 'قهوة', 'the deck’s English');
     const gloss = ECHO_POOL.words.get(coffee.item_id)?.gloss ?? '';
     // Twelve regulars passed, so the table lists “Everyone else” above the Coach’s button.
@@ -253,30 +262,57 @@ test.describe('Sit and talk at the inn (E17)', () => {
       calls,
       {
         ...GUEST,
-        chat: { name: 'Adam', told: {}, chats: 1, tips: [{ ...tip, id }] },
+        chat: {
+          name: 'Adam',
+          told: {},
+          chats: 1,
+          tips: [
+            { ...tip, id },
+            { ...next, id: tipId(next.better) },
+          ],
+        },
         words: { ...words, cards: [], trials: Array.from({ length: 12 }, (_, i) => i + 2) },
       },
       [coffee],
     );
     await page.route('**/rest/v1/review_cards*', (route) =>
-      route.fulfill({ json: [{ item_id: id, due: '2026-01-01T00:00:00Z' }] }),
+      route.fulfill({
+        json: [id, tipId(next.better)].map((item_id) => ({ item_id, due: '2026-01-01T00:00:00Z' })),
+      }),
     );
     await page.goto('/caravanserai?open=chat');
     // The pick card’s two buttons have room between them (#997).
     const above = await page.getByRole('button', { name: /Everyone else/ }).boundingBox();
     const below = await page.getByRole('button', { name: /The Coach’s phrases/ }).boundingBox();
     expect((below?.y ?? 0) - ((above?.y ?? 0) + (above?.height ?? 0))).toBeGreaterThanOrEqual(8);
-    await page.getByRole('button', { name: 'The Coach’s phrases · 1' }).click();
+    // One graded of two is not saved yet: the way back asks, and a second press leaves (#1416).
+    await page.getByRole('button', { name: 'The Coach’s phrases · 2' }).click();
+    await page.getByRole('button', { name: 'Show' }).click();
+    await page.getByRole('button', { name: 'I had it' }).click();
+    const back = page.getByRole('button', { name: '← Caravanserai' });
+    await pastDoubleTap(page);
+    await back.click();
+    await expect(page.getByText(/go back again to leave/i)).toBeVisible();
+    await pastDoubleTap(page);
+    await back.click();
+    await expect(page.getByRole('tablist', { name: 'Rooms' })).toBeVisible();
+    await page.goto('/caravanserai?open=chat');
+    await page.getByRole('button', { name: 'The Coach’s phrases · 2' }).click();
     await expect(page.getByText('نعم أريد قهوة')).toBeVisible();
     await expect(page.getByText('آه بدّي قهوة')).toHaveCount(0);
     await page.getByRole('button', { name: 'Show' }).click();
     await expect(page.getByText('آه بدّي قهوة')).toBeVisible();
     await expect(page.locator('.arabic__bubble-glosses')).toHaveText(`قهوة ${gloss}`);
     await page.getByRole('button', { name: 'I had it' }).click();
-    await expect(page.getByText('1 of 1 said the Palestinian way.')).toBeVisible();
+    await page.getByRole('button', { name: 'Show' }).click();
+    await page.getByRole('button', { name: 'I had it' }).click();
+    await expect(page.getByText('2 of 2 said the Palestinian way.')).toBeVisible();
     await expect
       .poll(() => calls.filter((c) => c.rpc === 'record_review').map((c) => c.args))
-      .toEqual([expect.objectContaining({ p_item: id, p_rating: 3 })]);
+      .toEqual([
+        expect.objectContaining({ p_item: id, p_rating: 3 }),
+        expect.objectContaining({ p_item: tipId(next.better), p_rating: 3 }),
+      ]);
     await page.getByRole('button', { name: 'Back to the table' }).click();
     await expect(page.getByRole('button', { name: /The Coach’s phrases/ })).toHaveCount(0);
   });
@@ -520,6 +556,10 @@ test.describe('Sit and talk at the inn (E17)', () => {
     await expect(page.locator('.arabic__chat-lines')).toBeFocused();
     await expect(page.getByLabel('Your line, in Arabic')).toBeVisible();
     await expect(page.getByText('1 of 8', { exact: false })).toBeVisible();
+    // Online again, a chat left halfway is lost: the way back asks first (#1416).
+    await pastDoubleTap(page);
+    await page.getByRole('button', { name: '← Caravanserai' }).click();
+    await expect(page.getByText(/go back again to leave/i)).toBeVisible();
   });
 
   test('a late reply to a chat you left keeps the new one’s pending save (#1412)', async ({
@@ -591,7 +631,7 @@ test.describe('Sit and talk at the inn (E17)', () => {
     await expect.poll(() => calls.filter((c) => c.rpc === 'save_subject_state').length).toBe(1);
   });
 
-  test('type in Hebrew letters: they read it in Arabic, and the choice is kept', async ({
+  test('type in Hebrew letters and leave after one line: the choice is kept, a paid contract said', async ({
     page,
   }) => {
     const asked: InnAsk[] = [];
@@ -604,9 +644,30 @@ test.describe('Sit and talk at the inn (E17)', () => {
       ...GUEST,
       chat: { name: 'Adam', told: {}, chats: 0, hebrew: false },
     });
+    // One line, left at once, earns no XP and no minute, so the database answers with no award.
+    // A contract paid by that save is still this result’s to say (#1414, 99).
+    await page.route('**/rest/v1/rpc/save_session_on', (route) => {
+      const sent = route.request().postDataJSON() as SaveSessionArgs;
+      expect(sent.p_xp).toBe(0);
+      calls.push({ rpc: 'save_subject_state', args: { p_state: sent.p_state } });
+      return route.fulfill({
+        json: {
+          duplicate: false,
+          award: null,
+          contracts_paid: ['habit-sessions'],
+          state_kept: true,
+          save_id: sent.p_session,
+        },
+      });
+    });
     await page.goto('/caravanserai?open=chat');
     await page.getByRole('button', { name: /Salim the carter/ }).click();
     await expect(page.getByText('أهلا! كيفك؟')).toBeVisible();
+    // A line typed and not sent would go too: the way back asks (#1416).
+    await page.getByLabel('Your line, in Arabic').fill('منيح');
+    await pastDoubleTap(page);
+    await page.getByRole('button', { name: '← Caravanserai' }).click();
+    await expect(page.getByText(/go back again to leave/i)).toBeVisible();
 
     await page.getByRole('button', { name: 'Hebrew letters' }).click();
     await expect(page.getByRole('group', { name: 'Arabic keyboard' })).toHaveCount(0);
@@ -622,6 +683,9 @@ test.describe('Sit and talk at the inn (E17)', () => {
       p_state: { chat: { hebrew: boolean } };
     };
     expect(saved.p_state.chat.hebrew).toBe(true);
+    const paid = page.getByText('Daily contract done: +10 gold.');
+    await expect(paid).toBeVisible();
+    await movesNoButton(paid);
   });
   test.describe('Hear it (ADR 0064)', () => {
     // A tiny silent WAV: 44 header bytes and 8 samples.
@@ -640,18 +704,15 @@ test.describe('Sit and talk at the inn (E17)', () => {
     wav.writeUInt32LE(16, 40);
 
     /** Sits with Salim, the voice switched on: a greeting, then a later line. */
-    async function sit(page: Page) {
+    async function sit(page: Page, voice: { body: Buffer; contentType: string }) {
       const later = 'منيح! وإنت شو بتشتغل؟';
       const voices: { regular: number; text: string }[] = [];
-      await page.addInitScript(() => {
-        HTMLMediaElement.prototype.play = () => Promise.resolve();
-      });
       await page.route('**/api/services', (route) =>
         route.fulfill({ json: { say: true, talk: true, radio: true, voice: true } }),
       );
       await page.route('**/api/voice', (route) => {
         voices.push(route.request().postDataJSON() as { regular: number; text: string });
-        return route.fulfill({ body: wav, contentType: 'audio/wav' });
+        return route.fulfill(voice);
       });
       await page.route('**/api/partner', (route) => {
         const ask = route.request().postDataJSON() as InnAsk;
@@ -676,15 +737,67 @@ test.describe('Sit and talk at the inn (E17)', () => {
     test('a later line is sent to be said once; a line with your name is never sent', async ({
       page,
     }) => {
-      const voices = await sit(page);
+      // First a web page where the sound should be, under a sound’s own label (#1671).
+      const answer = { body: Buffer.from('<!doctype html>'), contentType: 'audio/wav' };
+      const voices = await sit(page, answer);
       await expect(hear(page)).toHaveCount(1); // not on the greeting
-      await hear(page).click();
-      await expect.poll(() => voices.length).toBe(1);
+      // Enough lines that the newest can be scrolled right out of the log.
+      for (const n of [2, 3]) {
+        await page.getByLabel('Your line, in Arabic').fill('منيح');
+        await page.getByRole('button', { name: 'Say it' }).click();
+        await expect(hear(page)).toHaveCount(n);
+      }
+      const cant = page.getByText('Salim the carter can’t speak just now.');
+      // Under the newest line, at the log’s end: the note is brought up into it, whole.
+      await hear(page).last().click();
+      await expect(cant).toBeInViewport({ ratio: 1 });
+      await expect(hear(page).last()).toHaveText('Hear it');
+      await expect(hear(page).last()).toBeFocused();
       expect(voices[0]).toEqual({ regular: 2, text: 'منيح! وإنت شو بتشتغل؟' });
-      await expect(hear(page)).toBeEnabled();
-      await hear(page).click();
+
+      // It wasn’t kept: the next press asks anew. While that loads nothing moves, so a double
+      // tap’s second lands on no line. The next failure brings the note back into the log, unless
+      // the line was scrolled away from.
+      const newest = hear(page).last();
+      const log = page.locator('.arabic__chat-lines');
+      const hebrew = page.locator('.arabic__bubble-he');
+      const touch = test.info().project.name === 'phone';
+      let release = () => {};
+      let held = new Promise<void>((done) => (release = done));
+      await page.route('**/api/voice', async (route) => {
+        await held;
+        await route.fallback();
+      });
+      const at = await newest.boundingBox();
+      await pastDoubleTap(page);
+      await doublePress(page, newest, touch);
+      await expect(newest).toHaveText('…');
+      expect(await newest.boundingBox()).toMatchObject({ y: at?.y });
+      await expect(hebrew).toHaveCount(0);
+      await log.evaluate((el) => (el.scrollTop -= 40));
+      release();
+      await expect(newest).toHaveText('Hear it');
+      await expect(cant).toBeInViewport({ ratio: 1 });
+
+      held = new Promise<void>((done) => (release = done));
+      await newest.click();
+      await expect(newest).toHaveText('…');
+      await log.evaluate((el) => (el.scrollTop = 0));
+      release();
+      await expect(newest).toHaveText('Hear it');
+      expect(await log.evaluate((el) => el.scrollTop)).toBe(0);
+
+      // A good answer takes the note away at once, under a double tap too.
+      answer.body = wav;
+      await pastDoubleTap(page);
+      await doublePress(page, newest, touch);
+      await expect(cant).toHaveCount(0);
+      await expect(hebrew).toHaveCount(0);
+      expect(voices).toHaveLength(4);
+      await expect(hear(page).last()).toBeEnabled();
+      await hear(page).last().click();
       await page.waitForTimeout(200);
-      expect(voices).toHaveLength(1);
+      expect(voices).toHaveLength(4);
 
       // Their next line holds your name: no button for it.
       await page.route('**/api/partner', (route) =>
@@ -693,7 +806,7 @@ test.describe('Sit and talk at the inn (E17)', () => {
       await page.getByLabel('Your line, in Arabic').fill('تمام');
       await page.getByRole('button', { name: 'Say it' }).click();
       await expect(page.getByText('شو أخبارك يا آدم؟')).toBeVisible();
-      await expect(hear(page)).toHaveCount(1);
+      await expect(hear(page)).toHaveCount(3);
     });
   });
 

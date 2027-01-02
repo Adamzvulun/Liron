@@ -103,8 +103,8 @@ Code: `src/subjects/arabic/`. Each step below is the design above, made real.
   - **Slate:** tracing and writing the letters you've met.
   - **Coffee corner:** phrases (#80, #82, #85).
 - **"The Long Road In", chapter I** (#43, `content/arabic/questline.json`, `questline.ts`):
-  - The road has a milestone per lesson. Each passed lesson lights one, and its story beat shows in the story panel.
-  - When all 8 are lit, the gate opens on **the Painted Sign** (`lesson/Trial.tsx`). You read 30 words from every letter, and 90% passes.
+  - The road has a milestone per lesson. Each passed lesson lights one, and its story beat shows in the story panel. The courtyard doesn’t count or light a lesson a player was placed past until the Painted Sign is read (#1672).
+  - Once every lesson is passed or was placed past, the gate opens on **the Painted Sign** (`lesson/Trial.tsx`). You read 30 words from every letter, and 90% passes.
   - A player placed past every letter (#1550) finds it in Your journey instead of at the gate ([core words §4](arabic-core-words.md)).
   - Passing pays +50 XP and makes you ضيف (Guest) at the rank button. Before that you're غريب (Stranger).
   - The chapter covers all 8 lessons, not 1–3 as section 6 first said: one milestone per lesson reads better on the road.
@@ -140,5 +140,5 @@ For someone who already reads some Arabic; the twin of [Morse’s](morse-lessons
 - **Words, only when every letter passed: up to 3 rounds of 10,** 9 to pass. Listening, reading and recalling in turn, words drawn evenly from the word chapters asked about. First chapters 1–10; passed, then 11–40, and then 41–80 (passed) or 11–20 (failed); failed, then 1–3, and then 4–6 or 1. The highest start is word chapter 81. The card between the parts offers **Stop here**: word chapter 1. A round the deck has nothing to ask for ends the test at what was passed (`reached`).
 - **“I don’t know”** is in every question and counts as not right. No question shows whether it was right.
 - **A recording that can’t play** may be skipped (#1373); the round is judged on what was answered, at 7 in 8 or 9 in 10. At most half of a round is asked by ear, so no round needs asking again.
-- **The end** names the lesson, or the word chapter and its title, and says that skipped trials wait in Your journey when any were skipped. **Start here** places them (`place`); **Start earlier** offers the places the test can end at before theirs, and the very beginning.
-- **Nothing is saved or sent before that:** no reviews, ratings, XP, minutes or events. Arabic is read again just before the save, and a player who has begun meanwhile is left as they are. A save that fails is dropped (`saveState(…, { keep: false })`), so it says so and can be tried again.
+- **The end** names the lesson, or the word chapter (under the hall’s number for it, #1672) and the title of its words, and says that skipped trials wait in Your journey when any were skipped. **Start here** places them (`place`); **Start earlier** offers the places the test can end at before theirs, and the very beginning.
+- **Nothing is saved or sent before that:** no reviews, ratings, XP, minutes or events. Arabic is read again just before the save, and a player who has begun meanwhile is left as they are. A save that fails is dropped (`saveState(…, { keep: false })`), so it says so and can be tried again. It fails at once offline, and a read or a save unanswered after 15 s counts as failed; if that save lands late, the next try finds it and saves nothing.

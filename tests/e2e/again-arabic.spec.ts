@@ -556,8 +556,13 @@ test.describe('a step played again (#1533)', () => {
       await begin(page, kind);
       await playOn(page, kind.turn, true, endBack(page), { screens: 2 });
       // A reload shows the journey too (docs/design/journey.md, “The way in and back”).
-      if (leave === 'back') await page.goBack();
-      else await page.reload();
+      if (leave === 'back') {
+        // A round under way asks first, played again or not (#1416).
+        await page.goBack();
+        await expect(page.getByText(/go back again to leave/i)).toBeVisible();
+        await pastDoubleTap(page);
+        await page.goBack();
+      } else await page.reload();
       await backAt(page, row);
     }
     onlyMinutes(writes);

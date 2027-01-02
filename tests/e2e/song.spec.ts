@@ -1,7 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
-import { onChromium } from './engine.ts';
+import { onChromium, safari } from './engine.ts';
 import { ground, ratio } from './contrast.ts';
 import { expect, test, fadesDone, pastDoubleTap, watchTimers } from './fixtures.ts';
+import type { Page } from '@playwright/test';
 import { lessonWord, signedIn, type Extras, type SaveSessionArgs } from './fake-supabase.ts';
 import { openStation } from './inn.ts';
 import { cantKeep } from './cant-keep.ts';
@@ -313,6 +314,26 @@ test(
 
     // A bad fix shows the server's words; a good one is kept and can be undone.
     await panel.getByRole('button', { name: 'Fix this word' }).click();
+    // On the narrowest phone, with the longest word there is, all of the panel stays inside it.
+    const size = page.viewportSize() ?? { width: 1280, height: 720 };
+    await page.setViewportSize({ width: 320, height: 667 });
+    expect(
+      await panel.evaluate((el) => {
+        const word = el.querySelector('.song__panel-ar') as Element;
+        const was = word.textContent;
+        word.textContent = 'م'.repeat(30);
+        const { left, right } = el.getBoundingClientRect();
+        const out = [...el.querySelectorAll('*')]
+          .filter((c) => {
+            const r = c.getBoundingClientRect();
+            return r.left < left || r.right > right;
+          })
+          .map((c) => c.tagName);
+        word.textContent = was;
+        return out;
+      }),
+    ).toEqual([]);
+    await page.setViewportSize(size);
     await panel.getByLabel('The word as you hear it').fill('x');
     await panel.getByRole('button', { name: 'Save fix' }).click();
     await expect(panel.getByRole('alert')).toHaveText(
@@ -456,6 +477,125 @@ test('pasted lyrics that can’t be saved say why and are kept, and those that m
   expect(asked.filter((a) => a.op === 'paste')).toHaveLength(4);
 });
 
+/**
+ * The line a kept line’s save says, on phones with text up to twice the size: with it or without
+ * it everything you can press is in the same place, and it is read whole, on top of nothing.
+ */
+async function readsWholeAndMovesNothing(page: Page) {
+  const size = page.viewportSize() ?? { width: 1280, height: 720 };
+  // WebKit has no CDP to set the text size with, so Safari’s run checks normal text alone.
+  const cdp = safari ? null : await page.context().newCDPSession(page);
+  const text = async (percent: number) =>
+    cdp?.send('Page.setFontSizes', { fontSizes: { standard: (16 * percent) / 100 } });
+  const said = page.locator('.song__line .contract-paid');
+  const words = (await said.textContent()) ?? '';
+  for (const width of [320, 375, 412]) {
+    await page.setViewportSize({ width, height: 667 });
+    for (const percent of safari ? [100] : [100, 125, 150, 175, 200]) {
+      await text(percent);
+      for (const line of [words, '2 daily contracts done: +25 gold.']) {
+        const got = await said.evaluate((p: HTMLElement, line) => {
+          p.textContent = line;
+          const controls = [...document.querySelectorAll('button, input, textarea, a, iframe')];
+          const places = () =>
+            controls.map((c) => {
+              const r = c.getBoundingClientRect();
+              return [r.x, r.y, r.width, r.height];
+            });
+          const shown = places();
+          const me = p.getBoundingClientRect();
+          const covered = controls.filter((c) => {
+            const r = c.getBoundingClientRect();
+            return r.left < me.right && r.right > me.left && r.top < me.bottom && r.bottom > me.top;
+          }).length;
+          const row = (p.closest('.song__line') as Element).getBoundingClientRect();
+          p.style.display = 'none';
+          const without = places();
+          p.style.display = '';
+          return {
+            shown,
+            without,
+            covered,
+            whole: p.scrollWidth <= p.clientWidth && me.bottom <= row.bottom,
+            lines: Math.round(me.height / parseFloat(getComputedStyle(p).lineHeight)),
+          };
+        }, line);
+        const at = `${width} wide, ${percent}%, “${line}” (${got.lines} lines)`;
+        expect(got.shown, at).toEqual(got.without);
+        expect(got.covered, at).toBe(0);
+        expect(got.whole, at).toBe(true);
+        // Never a word or two to a line.
+        expect(got.lines, at).toBeLessThanOrEqual(3);
+      }
+    }
+  }
+  await said.evaluate((p, words) => (p.textContent = words), words);
+  await text(100);
+  await page.setViewportSize(size);
+}
+
+/**
+ * Keeps the second line, on a narrow phone with large text. Only a line pressed makes room for
+ * what its save may say, with the press; the words coming later move nothing, and a second tap
+ * where the first was lands on nothing else.
+ */
+async function keepOnASmallPhone(page: Page) {
+  const size = page.viewportSize() ?? { width: 1280, height: 720 };
+  const cdp = safari ? null : await page.context().newCDPSession(page);
+  const text = async (percent: number) =>
+    cdp?.send('Page.setFontSizes', { fontSizes: { standard: (16 * percent) / 100 } });
+  await page.setViewportSize({ width: 320, height: 667 });
+  await text(200);
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route('**/rest/v1/rpc/save_session_on', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  /** Each line’s blank room under its button. */
+  const room = () =>
+    page.locator('.song__keep').evaluateAll((rows) =>
+      rows.map((row) => {
+        const button = row.querySelector('button') as Element;
+        return Math.round(
+          row.getBoundingClientRect().height - button.getBoundingClientRect().height,
+        );
+      }),
+    );
+  await expect(page.locator('.song__keep')).toHaveCount(3);
+  expect(await room()).toEqual([0, 0, 0]);
+  const button = page.locator('.song__keep button').nth(1);
+  await button.scrollIntoViewIfNeeded();
+  const first = (await button.boundingBox()) ?? { x: 0, y: 0, width: 0, height: 0 };
+  await button.click();
+  await expect(button).toHaveText('Kept');
+  expect(
+    await button.evaluate((el, was) => {
+      const x = was.x + was.width / 2;
+      return [was.y + 4, was.y + was.height / 2, was.y + was.height - 4].filter((y) => {
+        const hit = document.elementFromPoint(x, y)?.closest('button, a, input, textarea');
+        return hit && hit !== el;
+      });
+    }, first),
+  ).toEqual([]);
+  // Only what has a size can be pressed: under load one of no height has been seen to come and go.
+  const places = () =>
+    page.locator('button, input, textarea, a').evaluateAll((all) =>
+      all.flatMap((c) => {
+        const r = c.getBoundingClientRect();
+        return r.width && r.height ? [[r.x, r.y, r.width, r.height]] : [];
+      }),
+    );
+  const before = await places();
+  answer();
+  await expect(page.getByText('Daily contract done: +10 gold.')).toBeVisible();
+  expect(await places()).toEqual(before);
+  const after = await room();
+  expect([after[0], after[2]]).toEqual([0, 0]);
+  await text(100);
+  await page.setViewportSize(size);
+}
+
 test('a kept line comes back as a card, is sung back, and its save says the contract it paid (#1414, 99)', async ({
   page,
 }) => {
@@ -484,9 +624,12 @@ test('a kept line comes back as a card, is sung back, and its save says the cont
   await page.getByLabel('A YouTube link to a song in Arabic').fill(LINK);
   await page.getByRole('button', { name: 'Sing it' }).click();
 
-  // Keep the second line.
-  await page.getByRole('button', { name: 'Keep this line' }).nth(1).click();
-  await expect(page.getByRole('button', { name: 'Kept', exact: true })).toBeVisible();
+  // Keep the second line. Its save pays a contract too, said beside it (the review’s result
+  // below must then say only its own).
+  await payContract(page);
+  await keepOnASmallPhone(page);
+  await readsWholeAndMovesNothing(page);
+  await page.unroute('**/rest/v1/rpc/save_session_on');
   expect(song.songbook_lines).toEqual([{ video_id: ID, line: 1 }]);
   // Opening a song alone is no session: `song-open` goes in the save of the first kept line.
   await expect
@@ -541,7 +684,7 @@ test('a kept line comes back as a card, is sung back, and its save says the cont
   await sungNote();
   await expect(
     page.getByText(
-      'Others are practicing too, and today’s last checks go to them first. Go on without it, and try again later.',
+      'Others are practicing too, and the last checks go to them first. Go on without a check, and try again later.',
     ),
   ).toBeVisible();
   expect(await overlaps(page)).toEqual([]);
@@ -570,6 +713,32 @@ test('a kept line comes back as a card, is sung back, and its save says the cont
     .toBe(true);
   const saved = sent.find((s) => s.p_events?.some((e) => e.kind === 'song-review'));
   expect(saved?.p_reviews).toMatchObject([{ item: `song:${ID}:1`, rating: 2 }]);
+});
+
+test('a review of kept lines under way asks before it is left (#1416)', async ({ page }) => {
+  const { song } = await setup(page);
+  keepLine(song);
+  song.songbook_lines.push({ video_id: ID, line: 0 });
+  await page.goto('/caravanserai?open=song');
+  await page.getByRole('button', { name: 'Sing back your kept lines' }).click();
+  const back = page.getByRole('button', { name: '← Caravanserai' });
+  const asks = page.getByText(/go back again to leave/i);
+  const choices = page.locator('.arabic__choice:not(:disabled)');
+  const next = page.getByRole('button', { name: 'Next' });
+
+  // One wrong or right pick on the first line is already something to lose.
+  await choices.first().click();
+  await back.click();
+  await expect(asks).toBeVisible();
+  // A second pick finishes the line, if the first was a miss.
+  if (!(await next.isVisible())) await choices.first().click();
+  await next.click();
+  await expect(page.getByText('line 2 of 2')).toBeVisible();
+
+  // Nothing picked on the second line: the first is still unsaved.
+  await pastDoubleTap(page);
+  await back.click();
+  await expect(asks).toBeVisible();
 });
 
 test('a review that can’t save says it is kept, and the next lesson’s save sends it first (#1318)', async ({

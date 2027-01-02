@@ -1,6 +1,7 @@
 import type { Session } from '@supabase/auth-js';
 import { claimOf, isDropped, isSwitching, signedInId, type AccountClient } from './accounts.ts';
 import { needsNewPassword } from './config.ts';
+import { noteSwitchedUnder } from './passwordWish.ts';
 
 // A page is for one account for as long as it lives (#1142). What it has read, and what waits to
 // be saved, is that account's, so under another one it sends nothing and starts afresh.
@@ -43,6 +44,7 @@ export function isPageAccount(userId: string): boolean {
   if (userId === owner) return true;
   if (!isSwitching()) {
     behind = true;
+    noteSwitchedUnder();
     window.location.assign('/');
   }
   return false;
