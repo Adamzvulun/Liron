@@ -399,7 +399,7 @@ test('sideways, a save that fails while you key says so in sight, with Try again
   await page.getByRole('radio', { name: 'KN' }).check();
   await button(page, 'Over').click();
   await expect(alert).toContainText('Not saved yet.');
-  await page.locator('.send__result').getByRole('button', { name: 'Try again' }).click();
+  await page.locator('.send__result .btn--main', { hasText: 'Try again' }).click();
   await turn();
   for (const [width, height] of [
     [667, 331],
