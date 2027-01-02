@@ -14,7 +14,7 @@ test.describe('the ledger in Your House (#314)', () => {
       rankTrials: ['forty-winters'],
       rungs: [22, 25, 28, 30, 35],
     };
-    await signedIn(page, [], [], morse, [], {
+    const extras = {
       ledger: {
         cards: {
           morse: [
@@ -28,7 +28,8 @@ test.describe('the ledger in Your House (#314)', () => {
           { day: '2026-11-02', minutes: 6 },
         ],
       },
-    });
+    };
+    await signedIn(page, [], [], morse, [], extras);
     await page.goto('/house#ledger');
     const tower = page.getByRole('region', { name: 'Signal Tower' });
     await expect(tower).toContainText('Characters learned12 of');
@@ -60,10 +61,43 @@ test.describe('the ledger in Your House (#314)', () => {
     const unitLines = await tower.locator('dd', { hasText: 'Top rung' }).evaluate((dd) => {
       const words = document.createRange();
       const text = dd.firstChild as Text;
-      words.setStart(text, text.data.indexOf('35 wpm'));
+      words.setStart(text, text.data.search(/35\swpm/));
       words.setEnd(text, text.length);
       return words.getClientRects().length;
     });
     expect(unitLines, '“35 wpm” on one line').toBe(1);
+
+    // No line parts a number from its unit (#1411): where the capstones’ lines and the week’s
+    // reviews did. The root is 112.5% of the browser's size, times the player's text.
+    // A player still short of Forty Winters, whose line is the capstone’s distance.
+    await signedIn(page, [], [], { ...morse, effWpm: 20, rankTrials: [], rungs: [] }, [], extras);
+    await page.reload();
+    await expect(tower).toContainText('key 15 of 15');
+    for (const [width, text] of [
+      [320, 100],
+      [340, 100],
+      [360, 115],
+      [390, 130],
+      [412, 145],
+    ]) {
+      await page.setViewportSize({ width, height: 700 });
+      await page.evaluate(
+        (size) => (document.documentElement.style.fontSize = size),
+        `${1.125 * text}%`,
+      );
+      const parted = await page.locator('.ledger dd, .ledger__trend').evaluateAll((lines) =>
+        lines.flatMap((line) => {
+          const words = line.firstChild as Text;
+          const pairs = /\d+\s(wpm|words?|letters|lines|days?|reviews?)\b/g;
+          return [...words.data.matchAll(pairs)].flatMap((pair) => {
+            const range = document.createRange();
+            range.setStart(words, pair.index);
+            range.setEnd(words, pair.index + pair[0].length);
+            return range.getClientRects().length > 1 ? [pair[0]] : [];
+          });
+        }),
+      );
+      expect.soft(parted, `${width} px, text at ${text}%`).toEqual([]);
+    }
   });
 });

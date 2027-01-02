@@ -3,6 +3,7 @@ import type { SubjectInfo } from '../subject.ts';
 import {
   habitOf,
   habitRows,
+  keepUnits,
   KNOWN_DAYS,
   knownCount,
   loadLedger,
@@ -12,6 +13,24 @@ import {
 } from './ledger.ts';
 
 // Each test pins one definition in docs/game/ledger.md.
+
+describe('a number and its unit', () => {
+  it('never part at a line’s end, and nothing else is glued', () => {
+    expect(keepUnits('Hear 20 of 20 wpm · write 3 of 31 letters · 1 review, 2 days, 8 lines')).toBe(
+      'Hear 20 of 20\u00a0wpm · write 3 of 31\u00a0letters · 1\u00a0review, 2\u00a0days, 8\u00a0lines',
+    );
+    // Each unit the ledger shows, one and many.
+    expect(keepUnits('1 word, 2 words, 1 day, 2 days, 1 review, 2 reviews')).toBe(
+      '1\u00a0word, 2\u00a0words, 1\u00a0day, 2\u00a0days, 1\u00a0review, 2\u00a0reviews',
+    );
+    expect(keepUnits('This week: 100 new words met, 12 reviews.')).toBe(
+      'This week: 100\u00a0new words met, 12\u00a0reviews.',
+    );
+    // A word that only starts like a unit, and a number before no unit.
+    const others = '2 newts, 3 wordsmiths, 4 daylights, rung 22 next, 5 of 31';
+    expect(keepUnits(others)).toBe(others);
+  });
+});
 
 const card = (itemId: string, interval: number, reps: number) => ({ itemId, interval, reps });
 
