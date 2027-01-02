@@ -19,6 +19,8 @@ export interface PieceDef {
   size: readonly [number, number];
   does: Does;
   line: string;
+  /** A seat or a light whose line is shown when it is used, as a thing to look at has. */
+  aloud?: boolean;
   /** The line in a friend's room (§8), where "your" would be wrong; else `line`. */
   visit?: string;
   /** The ways it can turn besides facing the room (task 8.3, §15), in the order Turn goes. */

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { coziness, heldOf, TIERS, withHeld } from './cozy.ts';
+import { GRAND, GRAND_IDS } from './layouts.fixture.ts';
 import { FURNITURE_PIECES, ROOF_STARTER, STARTER, STYLES } from './layout.ts';
 
 describe('coziness (task 8.2)', () => {
@@ -21,6 +22,16 @@ describe('coziness (task 8.2)', () => {
       ],
     };
     expect(heldOf(l)).toEqual([chair.id, `wallpaper:${wall.style}`].sort());
+  });
+
+  it('counts each grand piece once (#1908)', () => {
+    const pieces = GRAND.map((g) => ({
+      id: g.id,
+      at: [9, 7] as [number, number],
+      facing: 'right' as const,
+    }));
+    const l = { ...STARTER, pieces: [...STARTER.pieces, ...pieces, ...pieces] };
+    expect(heldOf(l)).toEqual([...GRAND_IDS].sort());
   });
 
   it('counts the roof the same way, its own lime and slabs as nothing new (task 8.4)', () => {
