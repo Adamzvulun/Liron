@@ -83,7 +83,7 @@ function Asking({ atRef, goingRef, asksRef, leave }: Room) {
       if (to === 0) leaveAsked();
       goingRef.current = to as 0 | 1;
       window.history.go(from - to);
-      return true;
+      return 'undoing';
     });
     return () => {
       asksRef.current = null;

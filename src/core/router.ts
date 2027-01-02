@@ -15,12 +15,19 @@ function subscribe(onChange: () => void) {
 
 /** The path left by the last `navigate`: `undefined` on a page that hasn’t moved yet. */
 export let cameFrom: string | null | undefined;
-let holding: (() => boolean) | null = null;
+let holding: (() => boolean | 'undoing') | null = null;
+/** True while a held Back is being stepped forward again: the hooks keep the entry it left. */
+let undoing = false;
+let lastPath = '/';
+let lastSearch = '';
+let lastState: unknown = null;
 let first: ((e: PopStateEvent) => void) | null = null;
 // Registered as the app loads, so ahead of every other listener: each of those may redraw the page.
 if (typeof window !== 'undefined')
   window.addEventListener?.('popstate', (e) => {
-    if (holding?.()) return e.stopImmediatePropagation();
+    const held = holding?.() ?? false;
+    undoing = held === 'undoing';
+    if (held) return e.stopImmediatePropagation();
     // The browser's Back or Forward: where that left from isn't known.
     cameFrom = null;
     first?.(e);
@@ -34,11 +41,15 @@ export function hearFirst(hear: (e: PopStateEvent) => void) {
   first = hear;
 }
 
-/** Asks `hold` about every Back and Forward first: true, and the app never hears of it. */
-export function holdBack(hold: () => boolean) {
+/**
+ * Asks `hold` about every Back and Forward first: true, and the app never hears of it. 'undoing':
+ * nor does a redraw for another reason, until the step forward again has landed.
+ */
+export function holdBack(hold: () => boolean | 'undoing') {
   holding = hold;
   return () => {
     holding = null;
+    undoing = false;
   };
 }
 
@@ -46,21 +57,23 @@ export function holdBack(hold: () => boolean) {
 export function usePath(): string {
   return useSyncExternalStore(
     subscribe,
-    () => window.location.pathname,
+    () => (undoing ? lastPath : (lastPath = window.location.pathname)),
     () => '/',
   );
 }
 
 /** The current query, e.g. "?view=corner". */
 export function useSearch(): string {
-  return useSyncExternalStore(subscribe, () => window.location.search);
+  return useSyncExternalStore(subscribe, () =>
+    undoing ? lastSearch : (lastSearch = window.location.search),
+  );
 }
 
 /** The current entry's state; null on an entry that has none. */
 export function useHistoryState(): unknown {
   return useSyncExternalStore(
     subscribe,
-    () => window.history.state as unknown,
+    () => (undoing ? lastState : (lastState = window.history.state as unknown)),
     () => null,
   );
 }

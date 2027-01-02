@@ -16,7 +16,9 @@ export function LoadFailed({ children, onRetry }: { children: string; onRetry?: 
       if (!el || !box || !el.contains(document.activeElement)) return;
       queueMicrotask(() => {
         const to = box.isConnected ? box : outer;
-        if (!to?.isConnected) return;
+        // Only when nothing has the place (the page, or a dialog around the box): Back from a
+        // player has already put it on their name.
+        if (!to?.isConnected || !document.activeElement?.contains(to)) return;
         to.tabIndex = -1;
         to.focus({ preventScroll: true });
       });

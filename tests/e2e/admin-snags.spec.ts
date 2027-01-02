@@ -182,6 +182,38 @@ const atPlayer = async (page: Page) => {
   await inList(page, 2).click();
   await expect(nameOf(page, 2)).toBeVisible();
 };
+test('an answer that lands while a Back is being undone leaves the player and the words typed', async ({
+  page,
+}) => {
+  await keeper(page);
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route('**/rest/v1/rpc/admin_player_progress', async (route) => {
+    await held;
+    await route.fulfill({ json: [] });
+  });
+  await fromTheSquare(page);
+  await openTab(page, 'People');
+  await inList(page, 2).click();
+  await gift(page).why.fill('lost a d');
+  // The step forward again waits for the test: on a busy machine other work comes first.
+  await page.evaluate(() => {
+    const go = history.go.bind(history);
+    history.go = (n) => void Object.assign(window, { forward: () => go(n) });
+  });
+  await page.goBack();
+  const landed = page.waitForResponse('**/rest/v1/rpc/admin_player_progress');
+  answer();
+  await landed;
+  await pastDoubleTap(page);
+  await page.evaluate(() => (window as unknown as { forward: () => void }).forward());
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await enter(page);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(nameOf(page, 2)).toBeVisible();
+  await expect(gift(page).why).toHaveValue('lost a d');
+});
+
 test('a half-written gift or message is asked about on Back, the close button and Escape', async ({
   page,
 }) => {

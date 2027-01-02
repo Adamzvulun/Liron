@@ -145,6 +145,18 @@ test('a load that failed says so, and Try again loads it', async ({ page }) => {
   ).toBeVisible();
   await expect(here.getByText(/Couldn’t (load|check)/)).toHaveCount(0);
 
+  await test.step('Back from a “Try again” on a player leaves the keyboard on their name', async () => {
+    await broken(page, 'admin_player_progress', []);
+    const name = here.getByRole('button', { name: /^Noa\b/ }).filter({ visible: true });
+    await press(page, name);
+    await here.getByRole('button', { name: 'Try again' }).focus();
+    await page.goBack();
+    await expect(name).toBeFocused();
+    // The failed box gives its place up a moment after it goes: still on the name then.
+    await pastDoubleTap(page);
+    await expect(name).toBeFocused();
+  });
+
   await test.step('the Log says so on its own section, and Try again loads it', async () => {
     const entry = { at: '2027-03-05T10:00:00Z', action: 'accept', note: null, target_name: 'Noa' };
     const mendLog = await broken(page, 'admin_actions_list', [entry]);
