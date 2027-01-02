@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type ReactNode,
 } from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { Button, ButtonLink } from '../ui/Button.tsx';
@@ -44,6 +45,15 @@ const REFUSED: Record<FellowshipProblem, string> = {
   failed: 'Couldn’t reach Waymark just now. Try again in a moment.',
 };
 const refused = (e: unknown) => REFUSED[e instanceof FellowshipError ? e.problem : 'failed'];
+
+const inSight = (el: Element | null) => {
+  if (!el) return false;
+  const { top, bottom } = el.getBoundingClientRect();
+  return top >= 0 && bottom <= window.innerHeight;
+};
+
+/** Where an answer is said: by what was pressed. */
+type Place = 'requests' | 'friends' | 'code' | 'add';
 
 /**
  * Your House's Fellowship (task 3.1, #326; docs/game/fellowship.md): your friend code, requests
@@ -87,12 +97,14 @@ export function Fellowship({
     };
   }, [source]);
   const [state, setState] = useState<Loaded | 'loading' | 'failed'>('loading');
-  const [said, setSaid] = useState('');
 
   const load = useCallback(
-    () =>
+    (beforeShown?: () => void) =>
       Promise.all([source.cards(), source.requests(), source.code()]).then(
-        ([cards, requests, code]) => setState({ cards, requests, code }),
+        ([cards, requests, code]) => {
+          beforeShown?.();
+          setState({ cards, requests, code });
+        },
         () => setState('failed'),
       ),
     [source],
@@ -105,30 +117,43 @@ export function Fellowship({
 
   /** One action at a time: a double click mustn't spend two of the day's new codes. */
   const running = useRef(false);
-  // The answer to a request is said at the panel’s foot, which can be below the screen: it is
-  // brought into sight (#1411). The other answers’ buttons are far above it, and stay put.
-  const line = useRef<HTMLParagraphElement>(null);
+  // Only the newest answer shows, by what was pressed, and is brought into sight if it isn’t
+  // already: when it comes, and again once the list is read, which can push it down, unless the
+  // player has scrolled away from it meanwhile (#1411).
+  const [said, setSaid] = useState<{ at: Place; words: string }>();
   const [answered, setAnswered] = useState(0);
+  const line = useRef<HTMLParagraphElement>(null);
   // Braces: Chromium’s scrollIntoView returns a promise, which is no cleanup.
   useLayoutEffect(() => {
     if (answered) void line.current?.scrollIntoView({ block: 'nearest' });
   }, [answered]);
+  /** In the page before its words come, or a screen reader may not say them. */
+  const place = (at: Place) => (
+    <p ref={said?.at === at ? line : undefined} className="fellowship__said" role="status">
+      {said?.at === at && said.words}
+    </p>
+  );
 
   /** Runs an action, then reads the list again. */
-  const act = async (what: () => Promise<unknown>, done: string, show = false) => {
+  const act = async (at: Place, what: () => Promise<unknown>, done: string) => {
     if (running.current) return false;
     running.current = true;
+    const answer = (words: string) => {
+      setSaid({ at, words });
+      setAnswered((n) => n + 1);
+    };
     try {
       await what();
-      setSaid(done);
+      answer(done);
     } catch (e) {
-      setSaid(refused(e));
+      answer(refused(e));
       return false;
     } finally {
       running.current = false;
-      if (show) setAnswered((n) => n + 1);
     }
-    await load();
+    let follow = false;
+    await load(() => (follow = inSight(line.current)));
+    if (follow) setAnswered((n) => n + 1);
     return true;
   };
 
@@ -159,11 +184,13 @@ export function Fellowship({
               requests={state.requests}
               onAnswer={(r, yes) =>
                 act(
+                  'requests',
                   () => source.answer(r.id, yes),
                   yes ? `${r.name} joined your Fellowship.` : `You declined ${r.name}.`,
                 )
               }
             />
+            {place('requests')}
             <LetterNotes notes={notes} today={today} />
             {received.length > 0 && (
               <>
@@ -183,8 +210,11 @@ export function Fellowship({
             )}
             <Friends
               friends={state.cards.filter((c) => !c.me)}
+              said={place('friends')}
+              // The status moves to the card that asks, without its old words.
+              onAsking={() => setSaid((s) => (s?.at === 'friends' ? undefined : s))}
               onRemove={(f) =>
-                act(() => source.remove(f.id), `${f.name} has left your Fellowship.`)
+                act('friends', () => source.remove(f.id), `${f.name} has left your Fellowship.`)
               }
             />
             {!named && (
@@ -195,20 +225,23 @@ export function Fellowship({
             )}
             <Codes
               code={state.code}
+              codeSaid={place('code')}
+              addSaid={place('add')}
               onAsk={(code) =>
                 act(
+                  'add',
                   () => source.ask(code),
                   'Sent. If that code is right, they’ll see your request, and you’ll be friends when they accept.',
-                  true,
                 )
               }
               onNewCode={() =>
-                act(() => source.newCode(), 'You have a new code. The old one no longer works.')
+                act(
+                  'code',
+                  () => source.newCode(),
+                  'You have a new code. The old one no longer works.',
+                )
               }
             />
-            <p ref={line} className="fellowship__said" role="status">
-              {said}
-            </p>
           </>
         )}
       </Panel>
@@ -252,93 +285,118 @@ function Requests({
 
 function Friends({
   friends,
+  said,
+  onAsking,
   onRemove,
 }: {
   friends: FriendCard[];
+  said: ReactNode;
+  onAsking: () => void;
   onRemove: (f: FriendCard) => Promise<boolean>;
 }) {
   const [removing, setRemoving] = useState<string | null>(null);
-  if (friends.length === 0) {
-    return (
-      <p className="fellowship__note">
-        No friends here yet. Give a friend your code below, or type theirs. Once they accept, they
-        appear here, and you can visit each other’s houses.
-      </p>
-    );
-  }
+  // The answer stands after the card that asked, and in its place once the card is gone.
+  const [spot, setSpot] = useState<{ id: string; index: number }>();
+  const asked = friends.findIndex((f) => f.id === spot?.id);
+  // The card the status stands before; with no “Remove” asked yet, the foot of the list.
+  const at = !spot ? friends.length : asked < 0 ? spot.index : asked + 1;
+  const cards = friends.map((f, i) => (
+    <li key={f.id} className="fellowship__friend" style={{ order: 2 * i }}>
+      <Avatar look={f.look} view="portrait" className="fellowship__face" width={72} height={72} />
+      <div className="fellowship__who">
+        <h3 className="fellowship__name">{f.name}</h3>
+        <p className="panel__note">
+          Level {f.level}
+          {f.title && <> · {f.title}</>}
+        </p>
+        <p className="panel__note">
+          <span className="fellowship__flame">
+            <FlameIcon />
+          </span>{' '}
+          {f.streak === 1 ? '1 day' : `${f.streak} days`} in a row
+          {f.achievements.length > 0 && (
+            <>
+              {' · '}
+              {f.achievements.length === 1
+                ? '1 achievement'
+                : `${f.achievements.length} achievements`}
+            </>
+          )}
+        </p>
+        {f.ranks.length > 0 && (
+          <ul className="fellowship__ranks" aria-label={`${f.name}’s ranks`}>
+            {f.ranks.map((r) => (
+              <li key={r}>{rankName(r)}</li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div className="fellowship__buttons">
+        <ButtonLink kind="plain" href={visitPath(f.id)}>
+          Visit {f.name}’s house
+        </ButtonLink>
+        {removing === f.id ? (
+          <>
+            <Button kind="danger" onClick={() => void onRemove(f).then(() => setRemoving(null))}>
+              Yes, remove {f.name}
+            </Button>
+            <Button kind="quiet" onClick={() => setRemoving(null)}>
+              Cancel
+            </Button>
+          </>
+        ) : (
+          <Button
+            kind="quiet"
+            onClick={() => {
+              setRemoving(f.id);
+              setSpot({ id: f.id, index: friends.indexOf(f) });
+              onAsking();
+            }}
+          >
+            Remove
+          </Button>
+        )}
+      </div>
+    </li>
+  ));
+  const none = friends.length === 0;
   return (
-    <ul className="panel__rows" aria-label="Your friends">
-      {friends.map((f) => (
-        <li key={f.id} className="fellowship__friend">
-          <Avatar
-            look={f.look}
-            view="portrait"
-            className="fellowship__face"
-            width={72}
-            height={72}
-          />
-          <div className="fellowship__who">
-            <h3 className="fellowship__name">{f.name}</h3>
-            <p className="panel__note">
-              Level {f.level}
-              {f.title && <> · {f.title}</>}
-            </p>
-            <p className="panel__note">
-              <span className="fellowship__flame">
-                <FlameIcon />
-              </span>{' '}
-              {f.streak === 1 ? '1 day' : `${f.streak} days`} in a row
-              {f.achievements.length > 0 && (
-                <>
-                  {' · '}
-                  {f.achievements.length === 1
-                    ? '1 achievement'
-                    : `${f.achievements.length} achievements`}
-                </>
-              )}
-            </p>
-            {f.ranks.length > 0 && (
-              <ul className="fellowship__ranks" aria-label={`${f.name}’s ranks`}>
-                {f.ranks.map((r) => (
-                  <li key={r}>{rankName(r)}</li>
-                ))}
-              </ul>
-            )}
-          </div>
-          <div className="fellowship__buttons">
-            <ButtonLink kind="plain" href={visitPath(f.id)}>
-              Visit {f.name}’s house
-            </ButtonLink>
-            {removing === f.id ? (
-              <>
-                <Button
-                  kind="danger"
-                  onClick={() => void onRemove(f).then(() => setRemoving(null))}
-                >
-                  Yes, remove {f.name}
-                </Button>
-                <Button kind="quiet" onClick={() => setRemoving(null)}>
-                  Cancel
-                </Button>
-              </>
-            ) : (
-              <Button kind="quiet" onClick={() => setRemoving(f.id)}>
-                Remove
-              </Button>
-            )}
-          </div>
-        </li>
-      ))}
-    </ul>
+    // The status never moves in the page, only on screen (`order`): a screen reader watches one
+    // element, and the list holds friends alone.
+    <div className="fellowship__friends">
+      <ul
+        className="panel__rows"
+        role={none ? 'presentation' : undefined}
+        aria-label={none ? undefined : 'Your friends'}
+      >
+        {cards}
+      </ul>
+      {none && (
+        <p className="fellowship__note">
+          No friends here yet. Give a friend your code below, or type theirs. Once they accept, they
+          appear here, and you can visit each other’s houses.
+        </p>
+      )}
+      <div
+        className={`fellowship__slot${at === 0 ? ' fellowship__slot--first' : ''}`}
+        style={{ order: 2 * at - 1 }}
+      >
+        {said}
+      </div>
+    </div>
   );
 }
 
 function Codes({
   code,
+  codeSaid,
+  addSaid,
   onAsk,
   onNewCode,
 }: {
   code: string;
+  codeSaid: ReactNode;
+  addSaid: ReactNode;
   onAsk: (code: string) => Promise<boolean>;
   onNewCode: () => Promise<boolean>;
 }) {
@@ -384,6 +442,7 @@ function Codes({
             Make a new code
           </Button>
         )}
+        {codeSaid}
       </div>
       <form className="fellowship__add" onSubmit={(e) => void send(e)}>
         <label className="fellowship__label" htmlFor={`${hintId}-code`}>
@@ -407,6 +466,7 @@ function Codes({
         <Button kind="plain" type="submit" disabled={!ready}>
           Send a request
         </Button>
+        {addSaid}
       </form>
     </div>
   );
