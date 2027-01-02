@@ -41,6 +41,34 @@ describe('Forty Winters, the Morse capstone', () => {
     }
   });
 
+  // #1856: nothing shown before or beside a question settles it (docs/game/wrong-answers.md).
+  it('has no answer in the title or the intro, and no ask naming another question’s answer', () => {
+    const words = (s: string) => s.toLowerCase().match(/[a-z]+/g) ?? [];
+    const plain = new Set(['the', 'its', 'her', 'you', 'whether']);
+    const shown = words(`${FINALE_STORY.title} ${FINALE_STORY.intro}`).join(' ');
+    for (const m of FINALE_MESSAGES)
+      for (const q of m.questions) {
+        expect(shown, q.answer).not.toContain(words(q.answer).join(' '));
+        const told = m.questions.filter((o) => o !== q).flatMap((o) => words(o.ask));
+        const named = words(q.answer).filter(
+          (w) => w.length > 2 && !plain.has(w) && told.includes(w),
+        );
+        expect(named, `${m.id}: ${q.answer}`).toEqual([]);
+      }
+  });
+
+  it('offers wrong answers of one length with the answer, none of them in the message', () => {
+    for (const m of FINALE_MESSAGES)
+      for (const q of m.questions) {
+        const all = [q.answer, ...q.wrong];
+        expect(new Set(all.map((c) => c.toLowerCase())).size, q.ask).toBe(all.length);
+        const lengths = all.map((c) => c.length);
+        expect(Math.max(...lengths), q.ask).toBeLessThanOrEqual(2 * Math.min(...lengths));
+        for (const w of q.wrong)
+          expect(` ${m.text} `, `${m.id}: ${w}`).not.toContain(` ${w.toUpperCase()} `);
+      }
+  });
+
   it('never picks the message heard last', () => {
     for (let i = 0; i < 50; i++) expect(pickMessage(first.id).id).not.toBe(first.id);
     expect(pickMessage(null, () => 0).id).toBe(first.id);

@@ -36,7 +36,12 @@ const pick = <T>(from: readonly T[], random: () => number) =>
   from[Math.floor(random() * from.length)] as T;
 
 /** A line from one of the open operators, and three questions about it, each with 3 wrong choices. */
-export function buildLine(open: readonly Operator[], random: () => number = Math.random): LongLine {
+export function buildLine(
+  open: readonly Operator[],
+  random: () => number = Math.random,
+  /** Whose facts stand in as wrong answers first; the monthly check passes everyone (#1856). */
+  rivals: readonly Operator[] = open,
+): LongLine {
   const op = pick(open, random);
   const facts: Record<Fact, string> = {
     name: op.name,
@@ -45,24 +50,37 @@ export function buildLine(open: readonly Operator[], random: () => number = Math
     wx: pick(LINES.weather, random),
     rig: pick(LINES.rigs, random),
   };
-  const pools: Record<Fact, readonly string[]> = {
-    name: OPERATORS.map((o) => o.name),
-    qth: OPERATORS.map((o) => o.qth),
-    call: OPERATORS.map((o) => o.call),
-    wx: LINES.weather,
-    rig: LINES.rigs,
+  // Open operators stand in first, so knowing who is open rules none out; and the same three in
+  // every question, so one question’s choices don’t give away another’s.
+  const others = [
+    ...shuffle(
+      rivals.filter((o) => o !== op),
+      random,
+    ),
+    ...shuffle(
+      OPERATORS.filter((o) => o !== op && !rivals.includes(o)),
+      random,
+    ),
+  ].slice(0, 3);
+  const wrong: Record<Fact, () => string[]> = {
+    name: () => others.map((o) => o.name),
+    qth: () => others.map((o) => o.qth),
+    call: () => others.map((o) => o.call),
+    wx: () =>
+      shuffle(
+        LINES.weather.filter((v) => v !== facts.wx),
+        random,
+      ).slice(0, 3),
+    rig: () =>
+      shuffle(
+        LINES.rigs.filter((v) => v !== facts.rig),
+        random,
+      ).slice(0, 3),
   };
   const text = pick(LINES.templates, random).replace(/\{(\w+)\}/g, (_, k: Fact) => facts[k] ?? '');
   const questions = shuffle(FACTS, random)
     .slice(0, QUESTIONS)
-    .map((f) => ({
-      ask: LINES.asks[f],
-      answer: facts[f],
-      wrong: shuffle(
-        pools[f].filter((v) => v !== facts[f]),
-        random,
-      ).slice(0, 3),
-    }));
+    .map((f) => ({ ask: LINES.asks[f], answer: facts[f], wrong: wrong[f]() }));
   return { text, questions };
 }
 

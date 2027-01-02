@@ -10,7 +10,7 @@ import { speedOf, type MorseProgress } from '../lesson/progress.ts';
 import { MorsePlayer } from '../player.ts';
 import { choicesFor } from '../qso/fortyWinters.ts';
 import { Ask } from '../qso/Ask.tsx';
-import { openOperators } from '../qso/onAir.ts';
+import { openOperators, OPERATORS } from '../qso/onAir.ts';
 import {
   answersScore,
   buildLine,
@@ -43,7 +43,12 @@ export function LongCopy({
 }) {
   const speed = speedOf(progress);
   const behind = copyBehind(speed.charWpm);
-  const line = useMemo(() => buildLine(openOperators(progress.radio)), [progress.radio]);
+  // The check's probe (`onScore`) draws its wrong answers from everyone, as in the months before.
+  const probe = !!onScore;
+  const line = useMemo(
+    () => buildLine(openOperators(progress.radio), Math.random, probe ? OPERATORS : undefined),
+    [progress.radio, probe],
+  );
   const choices = useMemo(() => line.questions.map((q) => choicesFor(q)), [line]);
   const [playing, setPlaying] = useState(true);
   const [again, setAgain] = useState(false);

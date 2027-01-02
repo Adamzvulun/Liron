@@ -31,6 +31,20 @@ describe('the Long Copy (#509)', () => {
     }
   });
 
+  it('draws the monthly check’s wrong answers from everyone, as the months before (#1856)', () => {
+    const open = OPERATORS.slice(0, 3);
+    const closed = new Set<string>();
+    for (let seed = 1; seed <= 200; seed++)
+      for (const q of buildLine(open, seededRandom(seed), OPERATORS).questions) {
+        expect(new Set([q.answer, ...q.wrong]).size).toBe(4);
+        for (const o of OPERATORS.slice(3)) if (q.wrong.includes(o.name)) closed.add(o.name);
+        // Two closed ones in one question: the drill’s rule never does that with 3 open.
+        if (OPERATORS.slice(3).filter((o) => q.wrong.includes(o.name)).length > 1)
+          closed.add('two');
+      }
+    expect(closed).toContain('two');
+  });
+
   it('copies behind from 28 wpm', () => {
     expect([25, 27, 28, 30].map(copyBehind)).toEqual([false, false, true, true]);
   });
