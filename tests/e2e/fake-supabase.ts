@@ -100,6 +100,11 @@ export interface Extras {
    */
   bet?: { bet?: FakeBet | null };
   /**
+   * The dice table (#1963); absent, the database doesn't know dice yet. A test that keeps the
+   * object can change it at any time, as another tab would: the next call refuses accordingly.
+   */
+  dice?: FakeDice;
+  /**
    * `place_bet`, `buy_item`, `give_item`, `buy_chest` or `bought_chest`: done the first time, but the answer
    * never arrives.
    */
@@ -200,6 +205,23 @@ export interface FakeBet {
   first_day: string;
   today: string;
   days: boolean[];
+}
+
+export interface FakeDice {
+  /** The next throws' dice, in order; [5, 3] once they are used up. */
+  rolls?: [number, number][];
+  /** 10 unless given. */
+  rounds_left?: number;
+  /** What today's rounds have cost so far. */
+  down?: number;
+  /** Closed until today's goal; the minutes are `today`'s. */
+  closed?: 'goal';
+  /** The connection is gone: a throw is still made, and no dice call is answered. */
+  offline?: boolean;
+  /** The fake's own: the key of each `throw_dice` call, as sent. */
+  sent?: string[];
+  /** The fake's own: what each key threw; the same key again takes nothing. */
+  thrown?: Record<string, { dice: number[]; bet: string; stake: number; paid: number }>;
 }
 
 /** A friend's card as the database returns it (fellowship-build.md §3). */
@@ -788,6 +810,76 @@ export async function fakeSupabase(
         },
       });
     }
+    if (/\/rpc\/(my_dice|throw_dice|dice_thrown)$/.test(url.pathname)) {
+      const d = extras.dice;
+      if (!d) {
+        return route.fulfill({ status: 404, json: { code: 'PGRST202', message: 'no function' } });
+      }
+      // The rules of #1963 (content/core/dice.json), said again here.
+      const pays: Record<string, number> = { under: 2, seven: 5, over: 2 };
+      const table = () => {
+        const rounds_left = d.rounds_left ?? 10;
+        const down = d.down ?? 0;
+        return {
+          closed: d.closed ?? (rounds_left <= 0 ? 'rounds' : down + 5 > 60 ? 'down' : null),
+          minutes: extras.today?.minutes ?? TODAY.minutes,
+          goal: extras.today?.goal_minutes ?? TODAY.goal_minutes,
+          rounds_left,
+          down,
+        };
+      };
+      const args = (route.request().postDataJSON() ?? {}) as {
+        p_key?: string;
+        p_bet?: string;
+        p_stake?: number;
+      };
+      const key = args.p_key ?? '';
+      const thrown = (d.thrown ??= {});
+      if (url.pathname.endsWith('/throw_dice')) {
+        (d.sent ??= []).push(key);
+        if (!thrown[key]) {
+          const { p_bet = '', p_stake = 0 } = args;
+          const t = table();
+          const refused =
+            d.closed === 'goal'
+              ? 'table closed'
+              : t.rounds_left <= 0
+                ? 'no rounds left'
+                : !(p_bet in pays) || ![5, 10, 20].includes(p_stake)
+                  ? 'no such bet'
+                  : t.down + p_stake > 60
+                    ? 'too much for today'
+                    : board().gold < p_stake
+                      ? 'too little gold'
+                      : null;
+          if (refused) {
+            return route.fulfill({ status: 400, json: { code: '22023', message: refused } });
+          }
+          const dice = d.rolls?.shift() ?? [5, 3];
+          const sum = dice[0] + dice[1];
+          const won = p_bet === (sum < 7 ? 'under' : sum > 7 ? 'over' : 'seven');
+          const paid = won ? p_stake * (pays[p_bet] ?? 0) : 0;
+          thrown[key] = { dice, bet: p_bet, stake: p_stake, paid };
+          spent += p_stake - paid;
+          d.rounds_left = t.rounds_left - 1;
+          d.down = t.down + p_stake - paid;
+        }
+        // Nothing of what was rolled: `dice_thrown` says it (ADR 0079).
+        return d.offline ? route.abort('connectionreset') : route.fulfill({ status: 204 });
+      }
+      if (d.offline) return route.abort('connectionreset');
+      if (url.pathname.endsWith('/my_dice')) return route.fulfill({ json: table() });
+      const round = thrown[key];
+      return route.fulfill({
+        json: round
+          ? {
+              ...round,
+              wallet: { gold: board().gold, gems: gemsHeld(), streak_shields: shieldsHeld() },
+              table: table(),
+            }
+          : null,
+      });
+    }
     if (url.pathname === '/rest/v1/rpc/buy_chest') {
       const { p_kind, p_key } = route.request().postDataJSON() as {
         p_kind?: string;
@@ -1107,6 +1199,27 @@ export const deckWord = (n: number, arabic: string, english: string): ContentRow
   media: [{ kind: 'audio', store: 'private', path: `lingualism-pcav/w${n}.mp3` }],
   tags: [],
 });
+
+/**
+ * The numbers as deck words, under the deck's ids (content/arabic/core-words.json), each with a
+ * recording of its own, `w<id>.mp3`. Our own Arabic, not the deck's rows.
+ */
+export const NUMBERS = (
+  [
+    [3970, 1, 'واحد', 'one'],
+    [3971, 2, 'تنين', 'two'],
+    [3973, 3, 'تلاتة', 'three'],
+    [3974, 4, 'أربعة', 'four'],
+    [3975, 5, 'خمسة', 'five'],
+    [3976, 6, 'ستة', 'six'],
+    [3977, 7, 'سبعة', 'seven'],
+    [3978, 8, 'تمانية', 'eight'],
+    [3979, 9, 'تسعة', 'nine'],
+    [3980, 10, 'عشرة', 'ten'],
+    [3990, 20, 'عشرين', 'twenty'],
+  ] as const
+).map(([id, value, arabic, english]) => ({ id, value, arabic, english }));
+export const NUMBER_ROWS = NUMBERS.map((n) => deckWord(n.id, n.arabic, n.english));
 
 /**
  * A deck-like word under the id of the `n`th word in a lesson's reviewed list (lesson 1 unless
