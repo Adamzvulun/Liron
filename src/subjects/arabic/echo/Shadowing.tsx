@@ -20,10 +20,10 @@ import {
   type Judgement,
   type ShadowLine,
 } from './shadow.ts';
-import { usePlayer } from './usePlayer.ts';
+import { usePlayer, type Mine } from './usePlayer.ts';
 import { guardPage, guardTap } from '../../../core/player/useDialogFocus.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
-import { moveFocus } from '../../../core/ui/screenFocus.ts';
+import { focusStation, isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
 import { Button } from '../../../core/ui/Button.tsx';
 import { NoDeck } from '../NoDeck.tsx';
 import { NotSaved } from '../../../core/ui/NotSaved.tsx';
@@ -83,6 +83,12 @@ export function Shadowing({
     // A round's sentences are chosen once, when it opens.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [api, items]);
+
+  // The end card took the answer buttons with it (#1412).
+  const over = !!lines && index > 0 && index >= lines.length;
+  useEffect(() => {
+    if (over) return focusStation();
+  }, [over]);
 
   if (!lines) return <p className="arabic__loading">Drawing water…</p>;
   if (lines.length === 0) return <NoDeck what="sentences" />;
@@ -153,13 +159,16 @@ function ShadowCard({
 }) {
   const rec = useRecorder();
   const [rate, setRate] = useState(SLOW_RATE);
-  /** The speed of your last take, so "Together" plays the speaker at the same one. */
-  const [takeRate, setTakeRate] = useState(SLOW_RATE);
+  /**
+   * Of your last take: the speaker’s speed, so “Together” plays it at the same one, and the
+   * seconds into the take where the speaker came in (it may have been slow to load).
+   */
+  const [take, setTake] = useState({ rate: SLOW_RATE, from: 0 });
   const [takes, setTakes] = useState(0);
   useRound(index > 0 || takes > 0);
   const [shadowing, setShadowing] = useState(false);
   /** What couldn't play, for “Try again”: its speed, and your take if both were asked. */
-  const [broken, setBroken] = useState<false | { speed: number; mine?: string }>(false);
+  const [broken, setBroken] = useState<false | { speed: number; mine?: Mine }>(false);
   /** The speaker of this press of Shadow has started to sound. */
   const [sounding, setSounding] = useState(false);
   /** Which press of Shadow is on: Stop before the microphone opens, or leaving, ends it. */
@@ -170,8 +179,18 @@ function ShadowCard({
     },
     [],
   );
+  const card = useRef<HTMLDivElement>(null);
+  const toPlay = () => moveFocus(card.current?.querySelector('.arabic__compare button') ?? null);
+  // A new line took the answer buttons with it: the keyboard goes on to its play button (#1412).
+  useEffect(() => {
+    if (!index) return;
+    guardPage(true);
+    if (isLost(document.activeElement)) toPlay();
+    // A card is one line for as long as it lives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [index]);
   /** True when the speaker was heard; with `mine`, your take plays beside it. */
-  const hear = async (speed: number, mine?: string) => {
+  const hear = async (speed: number, mine?: Mine, sounded?: () => void) => {
     // Unsaid as a new try starts, so a second failure is a new notice and is read out.
     setBroken(false);
     const what = { speed, mine };
@@ -179,6 +198,7 @@ function ShadowCard({
       start: () => {
         setBroken(false);
         setSounding(true);
+        sounded?.();
       },
       stall: () => setBroken(what),
     };
@@ -197,15 +217,18 @@ function ShadowCard({
     const recorded = mic && (await rec.start());
     if (mine !== run.current) return;
     setSounding(false);
-    const ok = await hear(rate);
+    // The take runs from here: how long the speaker is in coming is part of it.
+    const began = lessonNow();
+    let from = 0;
+    const ok = await hear(rate, undefined, () => (from = (lessonNow() - began) / 1000));
     if (mine !== run.current) return;
     setShadowing(false);
     // Nobody to speak along with: not a take, and the last one that counted stays.
     if (!ok) return rec.discard();
     rec.stop();
     setTakes((t) => t + 1);
-    // No new recording: “Together” keeps the last one’s speed.
-    if (recorded) setTakeRate(rate);
+    // No new recording: “Together” keeps the last one’s speed and start.
+    if (recorded) setTake({ rate, from });
     setRate(1);
   };
 
@@ -220,7 +243,7 @@ function ShadowCard({
   };
 
   return (
-    <div className="lesson__card wood-board arabic__question echo__shadow">
+    <div ref={card} className="lesson__card wood-board arabic__question echo__shadow">
       <p className="lesson__kicker">
         Shadowing · {index + 1} of {count}
       </p>
@@ -250,10 +273,9 @@ function ShadowCard({
           <div className="lesson__actions">
             <Button
               kind="plain"
-              onClick={(e) => {
+              onClick={() => {
                 // This button goes: the keyboard goes to the card’s play button.
-                const card = e.currentTarget.closest('.wood-board');
-                moveFocus(card?.querySelector('.arabic__compare button') ?? null);
+                toPlay();
                 void hear(broken.speed, broken.mine);
               }}
             >
@@ -295,10 +317,13 @@ function ShadowCard({
           <Button kind="plain" onClick={() => void player.playMine(rec.url ?? '')}>
             ▶ You
           </Button>
-          <Button kind="plain" onClick={() => void hear(takeRate)}>
+          <Button kind="plain" onClick={() => void hear(take.rate)}>
             ▶ Speaker
           </Button>
-          <Button kind="plain" onClick={() => void hear(takeRate, rec.url ?? '')}>
+          <Button
+            kind="plain"
+            onClick={() => void hear(take.rate, { url: rec.url ?? '', from: take.from })}
+          >
             ▶ Together
           </Button>
         </div>
