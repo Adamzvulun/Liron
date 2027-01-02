@@ -56,6 +56,7 @@ interface Ears {
   /** Tones and noises started. */
   starts: number;
   plays: HTMLMediaElement[];
+  bed?: { context: BaseAudioContext; at: number };
 }
 type Win = Window & { ears: Ears };
 
@@ -102,6 +103,9 @@ test.beforeEach(async ({ page }) => {
       ...a: [number?, number?, number?]
     ) {
       ears.starts++;
+      // A bed: when it began, on the audio's own clock.
+      const { context } = this;
+      if (this.loop) ears.bed = { context, at: context.currentTime };
       buffer.apply(this, a);
     };
     const play = HTMLMediaElement.prototype.play;
@@ -406,8 +410,20 @@ const TONES: {
       await page.goto('/');
       await page.locator('a.city__place').first().waitFor();
       await page.keyboard.press('Shift'); // the first key: sound is allowed from here
-      // Past the bed's fade in.
-      await page.waitForTimeout(2500);
+      // Past the bed's 1.5 s fade in, counted from its start: the synthesizer loads after the
+      // press, late on a busy machine. At Off no bed starts.
+      if (silent) await page.waitForTimeout(2500);
+      else
+        await expect
+          .poll(
+            () =>
+              page.evaluate(() => {
+                const { bed } = (window as unknown as Win).ears;
+                return bed ? bed.context.currentTime - bed.at : 0;
+              }),
+            { timeout: 15_000 },
+          )
+          .toBeGreaterThan(1.5);
       return peakOf(page, async () => {}, silent);
     },
   },

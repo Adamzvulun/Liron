@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { expect, test, pastDoubleTap } from './fixtures.ts';
 import { GREETINGS, lessonWord, signedIn, type SaveSessionArgs } from './fake-supabase.ts';
+import { waiting } from './late-server.ts';
 import { doubleOntoResult, secondTap } from './second-tap.ts';
 import { SLATE_IDS } from '../../src/subjects/arabic/ranks.ts';
 import { REVIEWS } from '../../src/subjects/arabic/words.ts';
@@ -142,7 +143,9 @@ test.describe('Spell it (#519)', () => {
     expect(results.every((r) => r.skill === 'write')).toBe(true);
     expect(results.map((r) => r.score).sort()).toEqual([0, 0.5, 1, 1, 1, 1, 1, 1]);
 
-    // A second round counts on the first.
+    // A second round counts on the first, once the first’s save is answered: one cut off by leaving
+    // is kept on the device and rightly sent again.
+    await expect.poll(() => waiting(page)).toEqual([]);
     await page.goto('/caravanserai?open=write');
     await page.getByRole('button', { name: 'Spell it' }).click();
     const over = page.getByText('Spell it · done');

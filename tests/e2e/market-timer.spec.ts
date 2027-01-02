@@ -265,6 +265,8 @@ test.describe('the time left until new wares (#1545)', () => {
 
   test('a stall read by a refused buy is no longer one that couldn’t be', async ({ page }) => {
     const server = await market(page);
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.SLOW ?? 1) });
     await page.route('**/rest/v1/rpc/buy_item', (route) =>
       route.fulfill({ status: 400, json: { message: 'not for sale today' } }),
     );
