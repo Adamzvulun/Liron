@@ -69,6 +69,48 @@ describe('makeBlanks', () => {
   });
 });
 
+describe('the wrong words beside the answer (#1856)', () => {
+  /** The choices other than the answer, for a one-word line hidden from a made-up song. */
+  const beside = (answer: string, others: string[], r = rand) =>
+    makeBlanks(answer, [answer, others.join(' ')], 0, r)?.[0]
+      ?.choices.filter((c) => c !== answer)
+      .sort();
+
+  it('are the song’s words with the same article and length, then the same first letter', () => {
+    const near = ['قلم', 'قصر', 'قطف'];
+    const far = ['شمس', 'مدرسة', 'القمر', 'يا', 'نافذة'];
+    for (const r of [0.1, 0.5, 0.9])
+      expect(beside('قمر', [...far, ...near], () => r)).toEqual([...near].sort());
+    expect(beside('القمر', ['قلم', 'قصر', 'قطف', 'البيت', 'الورد', 'الباب'])).toEqual(
+      ['البيت', 'الورد', 'الباب'].sort(),
+    );
+  });
+
+  it.each([
+    ['a final alef written ى', 'رمى', 'رما'],
+    ['a final o written ه or و', 'كله', 'كلو'],
+    ['a stretched spelling', 'حبيبي', 'حبيييبي'],
+    ['ق sung as a hamza', 'قلبي', 'ألبي'],
+    ['a dropped final hamza', 'سماء', 'سما'],
+    ['ث sung as ت', 'كثير', 'كتير'],
+  ])('never stand for the answer’s own sound: %s', (_, answer, again) => {
+    const picked = beside(answer, [again, 'بيت', 'ورد', 'نجمة']);
+    expect(picked).toEqual(['بيت', 'ورد', 'نجمة'].sort());
+  });
+
+  it('never repeat a word of the line or each other in a second spelling', () => {
+    const blanks = makeBlanks('رمى حجر', ['رما بيت كله كلو ورد'], 0, () => 0.9);
+    const picked = blanks?.[0]?.choices.filter((c) => c !== blanks[0]?.answer) ?? [];
+    expect(picked.sort()).toEqual(['بيت', 'كله', 'ورد'].sort());
+  });
+
+  it('take turns when they are equally near', () => {
+    const tied = ['قلم', 'قصر', 'قطف', 'قفل', 'قرد'];
+    const seen = new Set([0.1, 0.5, 0.9].flatMap((r) => beside('قمر', tied, () => r) ?? []));
+    expect(seen.size).toBeGreaterThan(3);
+  });
+});
+
 describe('grading', () => {
   it('takes the worst blank: first try Good, second Hard, otherwise Again', () => {
     expect(songGrade([1])).toBe('good');
