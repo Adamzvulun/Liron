@@ -5,9 +5,10 @@ import { buildLingualism, LINGUALISM_APKG } from '../scripts/content/lingualism.
 import type { Item } from '../src/core/content/schema.ts';
 import { coreWordsFrom, type CoreWord } from '../src/subjects/arabic/core/coreWords.ts';
 import { seeded } from '../src/subjects/arabic/lesson/questions.ts';
-import { LETTERS } from '../src/subjects/arabic/letters.ts';
+import { LETTERS, lettersOf } from '../src/subjects/arabic/letters.ts';
 import { dealGame } from '../src/subjects/arabic/pairs/deal.ts';
 import { NEW_PROGRESS, type ArabicProgress } from '../src/subjects/arabic/progress.ts';
+import { REVIEW } from '../src/subjects/arabic/words.ts';
 import { caseTimeout, check } from './random.ts';
 
 const player = (met: string[]): ArabicProgress => ({
@@ -77,4 +78,63 @@ describe('no game over the whole word list has two right answers for one card (#
     },
     caseTimeout,
   );
+});
+
+describe('no letters game has two right answers for one card (#1914)', () => {
+  // The lesson words are the deck's. Without it, Maknuune words stand in their places: real
+  // Arabic, said as they are.
+  const places = [...REVIEW.words].filter(([, w]) => !w.latin).map(([id]) => id);
+  const standIns = (words: readonly CoreWord[]): Item[] =>
+    words.map((w, i) => ({
+      id: places[i] ?? '',
+      subject: 'arabic',
+      type: 'vocab',
+      data: { arabic: w.arabic, pronunciation: w.latin, english: 'x' },
+      media: [{ kind: 'audio', store: 'private', path: w.audio }],
+      tags: [],
+    }));
+  const SAME = ['تط', 'ثت', 'ثط', 'ثس', 'ثص', 'سص', 'حه', 'قك', 'دض', 'ذز', 'ذد', 'ظز', 'ظض'];
+
+  const oneAnswer = (items: readonly Item[], met: number, seed: number) => {
+    const known = LETTERS.filter((l) => l.lesson <= met);
+    const g = dealGame({ ...NEW_PROGRESS, met: known.map((l) => l.id) }, items, seeded(seed));
+    if (!('pairs' in g)) return;
+    expect(g.kind).toBe('letters');
+    expect(twice(g.pairs.map((p) => p.arabic))).toBe(0);
+    expect(twice(g.pairs.map((p) => p.audio))).toBe(0);
+    const shown = g.pairs.map((p) => p.arabic).join('');
+    for (const two of SAME)
+      expect([...two].filter((c) => shown.includes(c)).length).toBeLessThan(2);
+    for (const p of g.pairs) {
+      const letter = LETTERS.find((l) => l.id === p.id);
+      // The recording is of a word that starts with its letter, and with no other card's sound.
+      const said = items.find((i) => i.media[0]?.path === p.audio)?.data as { arabic: string };
+      expect(lettersOf(said.arabic)?.[0]).toBe(letter);
+      for (const o of g.pairs.filter((o) => o !== p)) {
+        const other = LETTERS.find((l) => l.id === o.id);
+        for (const s of other?.saidAs ?? []) expect(p.latin.startsWith(s)).toBe(false);
+      }
+    }
+  };
+
+  it(
+    'holds whatever words the lessons have and whichever lessons are met',
+    async () => {
+      await check(
+        fc.asyncProperty(
+          fc.uniqueArray(fc.constantFrom(...WORDS), { minLength: 30, maxLength: places.length }),
+          fc.integer({ min: 1, max: 8 }),
+          fc.integer(),
+          async (words, met, seed) => oneAnswer(standIns(words), met, seed),
+        ),
+        200,
+      );
+    },
+    caseTimeout,
+  );
+
+  it.skipIf(!pool.length)('holds for the deck’s own lesson words', () => {
+    for (let met = 1; met <= 8; met++)
+      for (let seed = 0; seed < 100; seed++) oneAnswer(pool, met, seed);
+  });
 });

@@ -1,9 +1,12 @@
 // Which cards an Arabic game of Pairs deals (#1914): up to six, each a recording and its Arabic.
-// No two of a game may be right for one card. Not echo/pairs.ts, which is the well's sound pairs.
+// Words, or with fewer than six of them, letters, each with a word that starts with it. Never
+// both in one game, and no two cards of a game may be right for one card. Not echo/pairs.ts, which is the well's sound pairs.
 import type { Item } from '../../../core/content/schema.ts';
 import { coreWordsFrom, shuffle } from '../core/coreWords.ts';
 import { LETTERS, lettersOf, type Letter } from '../letters.ts';
+import { askable, latinOf, saysStart } from '../lesson/questions.ts';
 import { metIds, type ArabicProgress } from '../progress.ts';
+import { spokenHebrew, wordsFrom, type Word } from '../words.ts';
 
 export const MOST = 6;
 export const FEWEST = 4;
@@ -14,23 +17,15 @@ export interface GamePair {
   /** The recording's path. */
   audio: string;
   arabic: string;
-  /** Its writing, shown on the sound card when asked for. */
+  /** The recording's writing, shown on the sound card when asked for. */
   latin: string;
   hebrew: string;
   meaning: string;
 }
 
-export type Game = { pairs: GamePair[] } | { missing: number };
-
-// shortcut: the letter lessons have no recording of a letter's name or sound, so no letter is
-// dealt. Put the paths here (by letter id) once there are some.
-const LETTER_AUDIO: ReadonlyMap<string, string> = new Map();
-
-/** What two cards may not share: a spelling (`=`) or a sound (`~`). */
-interface Card {
-  pair: GamePair;
-  keys: string[];
-}
+/** A game to play, or how many more letters or words are needed for one. */
+export type Game =
+  { kind: 'words' | 'letters'; pairs: GamePair[] } | { missing: number; of: 'words' | 'letters' };
 
 // Sounds a Hebrew speaker may well not tell apart, or the deck's speakers merge: each as one.
 const ALIKE: Record<string, string> = {
@@ -72,11 +67,17 @@ export function soundKey(latin: string): string {
 /** A word may give two ways to say it ("a, b"): each counts. */
 const soundsOf = (latin: string) => latin.split(/[,;/]/).map(soundKey).filter(Boolean);
 
+interface WordCard {
+  pair: GamePair;
+  /** What two cards may not share: a spelling (`=`) or a sound (`~`). */
+  keys: string[];
+}
+
 function wordCards(
   progress: ArabicProgress,
   items: readonly Item[],
   known: ReadonlySet<string>,
-): Card[] {
+): WordCard[] {
   const met = new Set(progress.words.met);
   return coreWordsFrom(items)
     .flat()
@@ -96,64 +97,93 @@ function wordCards(
     });
 }
 
-// A letter's sounds are its own IPA (`ʔ / aː`) and those the deck's speaker gives it (ث as s).
-// Their keys are apart from the words': a letter's card is never a word's.
-const letterCard = (l: Letter, audio: string): Card => ({
-  pair: {
-    id: l.id,
-    audio,
-    arabic: l.letter,
-    latin: l.nameLatin,
-    hebrew: l.hebrew,
-    meaning: `the letter ${l.nameLatin}`,
-  },
-  keys: [...l.sound.split('/'), ...(l.saidAs ?? [])].map((s) => `letter~${soundKey(s)}`),
-});
+const sameWord = (a: WordCard, b: WordCard) => a.keys.some((k) => b.keys.includes(k));
 
-/** As many as fit, up to six, taking each card that shares nothing with those before it. */
-function take(cards: readonly Card[]): Card[] {
-  const used = new Set<string>();
-  const out: Card[] = [];
-  for (const c of cards) {
-    if (out.length === MOST || c.keys.some((k) => used.has(k))) continue;
-    c.keys.forEach((k) => used.add(k));
-    out.push(c);
-  }
+interface LetterCard {
+  pair: GamePair;
+  letter: Letter;
+  word: Word;
+}
+
+/** A letter's sounds: its own IPA (`ʔ / aː`) and those the deck's speaker gives it (ث as s). */
+const letterSounds = (l: Letter) => [...l.sound.split('/'), ...(l.saidAs ?? [])].map(soundKey);
+
+/** Whether either recording could be taken for the other letter's. */
+function sameLetter(a: LetterCard, b: LetterCard): boolean {
+  const mine = letterSounds(a.letter);
+  return (
+    letterSounds(b.letter).some((s) => mine.includes(s)) ||
+    saysStart(a.letter, b.word) ||
+    saysStart(b.letter, a.word)
+  );
+}
+
+/** One card a letter you've met: a lesson word that starts with it, as the Listen questions ask. */
+function letterCards(
+  items: readonly Item[],
+  known: ReadonlySet<string>,
+  rand: () => number,
+): LetterCard[] {
+  const words = shuffle(askable(wordsFrom(items), known), rand);
+  return LETTERS.flatMap((letter) => {
+    const word = words.find((w) => w.letters[0]?.id === letter.id && latinOf(w));
+    if (!word) return [];
+    const latin = latinOf(word);
+    const pair = {
+      id: letter.id,
+      audio: word.audio,
+      arabic: letter.letter,
+      latin,
+      hebrew: spokenHebrew(word),
+      meaning: `${letter.nameLatin}, as in ${latin} (${word.meaning})`,
+    };
+    return [{ pair, letter, word }];
+  });
+}
+
+/** As many as fit, up to six, taking each card that clashes with none before it. */
+function take<T>(cards: readonly T[], clash: (a: T, b: T) => boolean): T[] {
+  const out: T[] = [];
+  for (const c of cards) if (out.length < MOST && !out.some((o) => clash(o, c))) out.push(c);
   return out;
 }
 
 /** `take`, and when that fell short, again with the cards that block the fewest others first. */
-function most(cards: readonly Card[]): Card[] {
-  const first = take(cards);
+function most<T>(cards: readonly T[], clash: (a: T, b: T) => boolean): T[] {
+  const first = take(cards, clash);
   if (first.length === MOST) return first;
-  const blocks = (c: Card) => cards.filter((o) => o.keys.some((k) => c.keys.includes(k))).length;
-  const second = take([...cards].sort((a, b) => blocks(a) - blocks(b)));
+  const blocks = new Map(cards.map((c) => [c, cards.filter((o) => clash(c, o)).length]));
+  const second = take(
+    [...cards].sort((a, b) => (blocks.get(a) ?? 0) - (blocks.get(b) ?? 0)),
+    clash,
+  );
   return second.length > first.length ? second : first;
 }
 
 /**
- * A game: words you've met on the word path and can read, then, while they are fewer than six,
- * letters you've met. Or how many more are needed to reach four.
+ * A game: six of the words you've met on the word path and can read. With fewer, the letters
+ * you've met; with under four of those, four or five words; else what is missing for one.
  */
 export function dealGame(
   progress: ArabicProgress,
   items: readonly Item[],
   rand: () => number,
-  letterAudio: ReadonlyMap<string, string> = LETTER_AUDIO,
 ): Game {
   const known = new Set(metIds(progress));
-  const words = most(shuffle(wordCards(progress, items, known), rand));
-  const letters = LETTERS.flatMap((l) => {
-    const audio = letterAudio.get(l.id);
-    return audio && known.has(l.id) ? [letterCard(l, audio)] : [];
-  });
-  // The words are already apart from each other, so all of them stay and letters only fill up.
-  const cards = take([...words, ...shuffle(letters, rand)]);
-  if (cards.length < FEWEST) return { missing: FEWEST - cards.length };
-  return {
+  const words = most(shuffle(wordCards(progress, items, known), rand), sameWord);
+  const game = (kind: 'words' | 'letters', cards: readonly { pair: GamePair }[]): Game => ({
+    kind,
     pairs: shuffle(
       cards.map((c) => c.pair),
       rand,
     ),
-  };
+  });
+  if (words.length === MOST) return game('words', words);
+  const letters = most(shuffle(letterCards(items, known, rand), rand), sameLetter);
+  if (letters.length >= FEWEST) return game('letters', letters);
+  if (words.length >= FEWEST) return game('words', words);
+  // Name the nearer of the two.
+  return words.length > letters.length
+    ? { missing: FEWEST - words.length, of: 'words' }
+    : { missing: FEWEST - letters.length, of: 'letters' };
 }

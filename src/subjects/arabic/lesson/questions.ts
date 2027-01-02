@@ -102,12 +102,27 @@ export function heardAsAnother(w: Word): boolean {
 }
 
 /** Whether `l` can be said with the sound `w` starts with (its `saidAs`, ض as d). */
-const saysStart = (l: Letter | undefined, w: Word) => {
+export const saysStart = (l: Letter | undefined, w: Word) => {
   const start = latinOf(w)
     .replace(/^[^\p{L}]+/u, '')
     .toLowerCase();
   return (l?.saidAs ?? []).some((s) => start.startsWith(s));
 };
+
+/**
+ * The words fair to ask a first letter of, to someone who knows `known`. Alif rarely starts a
+ * spoken word (its hamza does), so it's asked in the middle only: skip it. A word whose first
+ * letter the speaker says as another letter's sound (ثانوي as sānawi) would mark a right ear
+ * wrong, so it isn't asked.
+ */
+export const askable = (words: readonly Word[], known: ReadonlySet<string>): Word[] =>
+  words.filter(
+    (w) =>
+      short(w) &&
+      w.letters[0]?.letter !== 'ا' &&
+      known.has(w.letters[0]?.id ?? '') &&
+      !heardAsAnother(w),
+  );
 
 /** Hear a word, pick its first letter: mostly the lesson's new letters, some older ones. */
 export function listenQuestions(
@@ -118,16 +133,7 @@ export function listenQuestions(
 ): ListenQuestion[] {
   const known = lettersUpTo(lesson);
   const fresh = new Set(LESSONS[lesson - 1]?.letters.map((l) => l.id));
-  // Alif rarely starts a spoken word (its hamza does), so it's asked in the middle only: skip it.
-  // A word whose first letter the speaker says as another letter's sound (ثانوي as sānawi) would
-  // mark a right ear wrong, so it isn't asked.
-  const usable = words.filter(
-    (w) =>
-      short(w) &&
-      w.letters[0]?.letter !== 'ا' &&
-      known.some((k) => k.id === w.letters[0]?.id) &&
-      !heardAsAnother(w),
-  );
+  const usable = askable(words, new Set(known.map((k) => k.id)));
   const freshWords = usable.filter((w) => fresh.has(w.letters[0]?.id ?? ''));
   const chosen = pick(freshWords, usable, count, rand);
   return chosen.map((word) => {
