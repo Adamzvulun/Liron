@@ -22,6 +22,12 @@ export type Ending = 'played' | 'failed' | 'stopped';
 /** How far to the right your own voice sits when you hear both together. */
 export const MINE_PAN = 0.6;
 
+/** Your take, and the seconds into it where the speaker came in: “Together” starts it there. */
+export interface Mine {
+  url: string;
+  from: number;
+}
+
 /** Resolves once the element has played to the end (or was stopped, or failed). */
 function whenDone(audio: HTMLAudioElement): Promise<void> {
   return new Promise((resolve) => {
@@ -84,26 +90,37 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
   );
 
   /** False when a recording wouldn't play (not when the browser held back an autoplay). */
-  const start = useCallback(async (audios: HTMLAudioElement[], mine: number, news?: PlayNews) => {
-    if (mine !== turn.current) return true;
-    playing.current = audios;
-    const done = Promise.all(audios.map(whenDone));
-    try {
-      await Promise.all(audios.map((a) => a.play()));
-      if (mine === turn.current) news?.start?.();
-    } catch (e) {
-      // No sound (the browser refused): the sentence is still on screen. A paused element that
-      // never played fires no 'pause', so this doesn't wait for one (review, 2026-11-19).
-      for (const a of audios) a.pause();
-      // A newer play stopped this one mid-start (an AbortError): not a broken recording.
+  const start = useCallback(
+    async (audios: HTMLAudioElement[], mine: number, news?: PlayNews, from = 0) => {
       if (mine !== turn.current) return true;
-      const refused = e instanceof DOMException && e.name === 'NotAllowedError';
-      if (refused) news?.blocked?.();
-      return refused;
-    }
-    await done;
-    return true;
-  }, []);
+      playing.current = audios;
+      const done = Promise.all(audios.map(whenDone));
+      // Your take is asked to play with the speaker, while the press still counts (iOS), but goes
+      // round unheard until both sound: only then is it put where the speaker came in (#1412).
+      const you = audios[1];
+      if (you) you.muted = you.loop = true;
+      try {
+        await Promise.all(audios.map((a) => a.play()));
+        if (you) {
+          you.currentTime = from;
+          you.muted = you.loop = false;
+        }
+        if (mine === turn.current) news?.start?.();
+      } catch (e) {
+        // No sound (the browser refused): the sentence is still on screen. A paused element that
+        // never played fires no 'pause', so this doesn't wait for one (review, 2026-11-19).
+        for (const a of audios) a.pause();
+        // A newer play stopped this one mid-start (an AbortError): not a broken recording.
+        if (mine !== turn.current) return true;
+        const refused = e instanceof DOMException && e.name === 'NotAllowedError';
+        if (refused) news?.blocked?.();
+        return refused;
+      }
+      await done;
+      return true;
+    },
+    [],
+  );
 
   const speaker = useCallback(
     async (path: string, rate: number) => {
@@ -135,7 +152,7 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
    * unheard, or couldn't play.
    */
   const play = useCallback(
-    (path: string, rate = 1, news?: PlayNews, url?: string) => {
+    (path: string, rate = 1, news?: PlayNews, take?: Mine) => {
       const mine = cut();
       // The link or the recording may never arrive, so a stop or a stall answers for them.
       let end: (how: Ending) => void = () => {};
@@ -159,8 +176,8 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
         try {
           const audios = [await speaker(path, rate)];
           // Not after a newer play or leaving: that would open an audio context nothing closes.
-          if (url && mine === turn.current) audios.push(await beside(url));
-          const ok = await start(audios, mine, {
+          if (take && mine === turn.current) audios.push(await beside(take.url));
+          const events = {
             start: () => {
               settled();
               sounding();
@@ -173,7 +190,8 @@ export function usePlayer(api: SubjectApi, upcoming: readonly string[] = []) {
               clock.current.reset();
               news?.blocked?.();
             },
-          });
+          };
+          const ok = await start(audios, mine, events, take?.from);
           // The next play asks for a new link, or “Try again” would load the same one.
           if (!ok) {
             clock.current.reset();

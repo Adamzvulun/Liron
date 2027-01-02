@@ -54,6 +54,14 @@ export const ECHO_ROWS = ['حسك', 'حشك', 'حسن', 'حكم', 'حشم', 'ه�
     },
   }),
 );
+// The echo well’s Shadowing: two words of the first chapter, each with its sentence.
+const SHADOW_ROWS = (pack.items[0]?.data.words ?? [])
+  .filter((w) => w.sentence)
+  .slice(0, 2)
+  .flatMap((w, i) => [
+    { ...deckWord(i + 1, ARABIC[i] ?? 'كلمة', w.gloss), item_id: w.deck },
+    { ...deckWord(i + 11, 'أيوه أنا جاهز', `sentence ${i + 1}`), item_id: w.sentence ?? '' },
+  ]);
 export const GUEST = { lesson: 8, done: true, guest: true, ranks: ['guest'] };
 const MET5 = ['letter:alef', 'letter:beh', 'letter:teh', 'letter:noon', 'letter:yeh'];
 export const VIEWS = [
@@ -623,6 +631,15 @@ const table: [name: string, open: Open][] = [
   [
     'arabic-echo-listen',
     arabic('echo', /Which sound/, { state: { lesson: 2 }, rows: ECHO_ROWS }, 'Listen'),
+  ],
+  [
+    'arabic-echo-shadow',
+    arabic(
+      'echo',
+      /^Shadowing · 1 of/,
+      { state: { words: { chapter: 3 } }, rows: SHADOW_ROWS },
+      'Shadow sentences',
+    ),
   ],
   [
     'arabic-song',
