@@ -105,6 +105,11 @@ export interface Extras {
    * never arrives.
    */
   lose?: string[];
+  /**
+   * Haggle (#1961); absent, the database doesn't know it yet. A test that keeps the object can
+   * change it at any time, as another tab would.
+   */
+  haggle?: FakeHaggle;
   /** Overrides for today's status, e.g. shields held. */
   today?: Partial<typeof TODAY>;
   /** Unopened chests (ADR 0033). Each opens to 30 gold, a gem, the boots and a shield. */
@@ -203,6 +208,19 @@ export interface FakeBet {
   first_day: string;
   today: string;
   days: boolean[];
+}
+
+export interface FakeHaggle {
+  /** Today's one haggle, once finished. */
+  done?: { item: string; won: boolean } | null;
+  /** The connection is gone: a haggle is still recorded, and neither call is answered. */
+  offline?: boolean;
+  /** The fake's own: each `finish_haggle` call, as sent. */
+  sent?: { p_key: string; p_item: string; p_caught: number }[];
+  /** The fake's own: the key that recorded today's haggle. */
+  key?: string;
+  /** The fake's own: the cheaper price has bought its one. */
+  used?: boolean;
 }
 
 /** A friend's card as the database returns it (fellowship-build.md §3). */
@@ -349,6 +367,11 @@ export async function fakeSupabase(
     goal: extras.today?.goal_minutes ?? TODAY.goal_minutes,
     bet: b.bet ?? null,
   });
+  /** What a won haggle takes today, 20% off (#1961), until it has bought its one. */
+  const cheaper = (w: { id: string; price: number }) => {
+    const h = extras.haggle;
+    return h?.done?.won && h.done.item === w.id && !h.used ? (w.price * 4) / 5 : undefined;
+  };
   const board = () => {
     const contracts = CONTRACTS.map((c) => {
       const progress = Math.min(c.target, events.get(c.kind) ?? 0);
@@ -732,16 +755,20 @@ export async function fakeSupabase(
         left: extras.chestShop.left,
         kinds: CHESTS_FOR_SALE,
       };
+      const h = extras.haggle;
+      if (h?.offline) return route.abort('connectionreset');
       return route.fulfill({
         json: {
           day: TODAY.day,
+          ...(h && { haggle: { prices: 5, need: 3, off: 20, done: h.done ?? null } }),
           wares: STALL.map((w) => ({
             ...w,
+            ...(cheaper(w) && { now: cheaper(w) }),
             owned:
               w.kind === 'functional'
                 ? shields >= 2
                 : [...(extras.owned ?? []), ...bought].includes(w.id),
-            affordable: gold >= w.price,
+            affordable: gold >= (cheaper(w) ?? w.price),
           })),
           chests,
           ...(extras.rareShop && {
@@ -754,6 +781,44 @@ export async function fakeSupabase(
         },
       });
     }
+    if (url.pathname === '/rest/v1/rpc/finish_haggle') {
+      const h = extras.haggle;
+      if (!h) {
+        return route.fulfill({ status: 404, json: { code: 'PGRST202', message: 'no function' } });
+      }
+      const args = route.request().postDataJSON() as NonNullable<FakeHaggle['sent']>[number];
+      (h.sent ??= []).push(args);
+      const { p_key, p_item, p_caught } = args;
+      const ware = STALL.find((w) => w.id === p_item);
+      // The same key again answers the same and changes nothing.
+      if (!p_key || p_key !== h.key) {
+        const refused =
+          !p_key || !(p_caught >= 0 && p_caught <= 5)
+            ? 'no such haggle'
+            : h.done
+              ? 'haggled today'
+              : !ware
+                ? 'not for sale today'
+                : ware.kind !== 'functional' &&
+                    [...(extras.owned ?? []), ...bought].includes(p_item)
+                  ? 'already owned'
+                  : null;
+        if (refused) {
+          return route.fulfill({ status: 400, json: { code: '22023', message: refused } });
+        }
+        h.key = p_key;
+        h.done = { item: p_item, won: p_caught >= 3 };
+      }
+      if (h.offline) return route.abort('connectionreset');
+      const won = !!h.done?.won;
+      return route.fulfill({
+        json: {
+          item: h.done?.item,
+          won,
+          now: won && ware ? (ware.price * 4) / 5 : null,
+        },
+      });
+    }
     if (url.pathname === '/rest/v1/rpc/buy_item') {
       const { p_item } = route.request().postDataJSON() as { p_item: string };
       const ware = [...STALL, ...(extras.rareShop ? RARE : [])].find((w) => w.id === p_item);
@@ -763,11 +828,14 @@ export async function fakeSupabase(
           ? shieldsHeld() >= 2
           : [...(extras.owned ?? []), ...bought].includes(ware.id);
       if (owned) return route.fulfill({ status: 400, json: { message: 'already owned' } });
-      if (board().gold < ware.price) {
+      const now = cheaper(ware);
+      const price = now ?? ware.price;
+      if (board().gold < price) {
         return route.fulfill({ status: 400, json: { message: 'too little gold' } });
       }
       bought.push(ware.id);
-      spent += ware.price;
+      spent += price;
+      if (now && extras.haggle) extras.haggle.used = true;
       if (loses('buy_item')) return route.abort('connectionreset');
       return route.fulfill({
         json: {
@@ -1127,6 +1195,27 @@ export const deckWord = (n: number, arabic: string, english: string): ContentRow
   media: [{ kind: 'audio', store: 'private', path: `lingualism-pcav/w${n}.mp3` }],
   tags: [],
 });
+
+/**
+ * The numbers as deck words, under the deck's ids (content/arabic/core-words.json), each with a
+ * recording of its own, `w<id>.mp3`. Our own Arabic, not the deck's rows.
+ */
+export const NUMBERS = (
+  [
+    [3970, 1, 'واحد', 'one'],
+    [3971, 2, 'تنين', 'two'],
+    [3973, 3, 'تلاتة', 'three'],
+    [3974, 4, 'أربعة', 'four'],
+    [3975, 5, 'خمسة', 'five'],
+    [3976, 6, 'ستة', 'six'],
+    [3977, 7, 'سبعة', 'seven'],
+    [3978, 8, 'تمانية', 'eight'],
+    [3979, 9, 'تسعة', 'nine'],
+    [3980, 10, 'عشرة', 'ten'],
+    [3990, 20, 'عشرين', 'twenty'],
+  ] as const
+).map(([id, value, arabic, english]) => ({ id, value, arabic, english }));
+export const NUMBER_ROWS = NUMBERS.map((n) => deckWord(n.id, n.arabic, n.english));
 
 /**
  * A deck-like word under the id of the `n`th word in a lesson's reviewed list (lesson 1 unless

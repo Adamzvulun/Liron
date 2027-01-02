@@ -7,6 +7,7 @@ import {
   friendCard,
   GREETINGS,
   lessonWord,
+  NUMBER_ROWS,
   pathWord,
   signedIn,
   TODAY,
@@ -535,6 +536,19 @@ const table: [name: string, open: Open][] = [
   ['market-rare', at('/market', 'Rare things', { rareShop: true, gold: 1060 })],
   ['market-first-visit', at('/market', /About The Market/, { guideSeen: [] })],
   ['market-rich', at('/market', /99,999 gold/, { ...DONE, chestShop: { left: 3 } })],
+  [
+    'market-haggle',
+    at(
+      '/market',
+      /^Hear (it )?again$/,
+      {
+        state: { words: { chapter: 4, met: NUMBER_ROWS.map((r) => r.item_id) } },
+        rows: NUMBER_ROWS,
+        haggle: {},
+      },
+      /^Haggle\b/,
+    ),
+  ],
   ['arena', at('/arena', /both scores/i)],
   ['arena-challenged', at('/arena', /^For you$/, CHALLENGED)],
   [
