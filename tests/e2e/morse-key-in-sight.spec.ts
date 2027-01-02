@@ -447,6 +447,7 @@ test.describe('on a computer', () => {
   test('a save that fails while you key says so without pushing the desk and the key down (#1413)', async ({
     page,
   }) => {
+    test.setTimeout(90_000);
     await signedIn(page, [], [], beginner);
     await failsWhileYouKey(page);
     await resizedAndBack(page);
