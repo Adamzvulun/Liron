@@ -80,10 +80,11 @@ describe.skipIf(!env.SIM)('a simulated player', () => {
       await one('todays_contracts()');
     }
 
-    /** Every ware it can afford; then, if it buys them, chests with what is left. */
+    /** Every ware it can afford, then rare things; then, if it buys them, chests with what’s left. */
     async function shop() {
       type Stall = {
         wares: { id: string; price: number; owned: boolean; affordable: boolean }[];
+        rare: { id: string; price: number; owned: boolean; affordable: boolean }[];
         chests: { left: number; kinds: { kind: string; gold: number; gems: number }[] };
       };
       const stall = () => one<Stall>('market_today()');
@@ -93,11 +94,23 @@ describe.skipIf(!env.SIM)('a simulated player', () => {
         await one('buy_item($1)', [id]);
         gold += ware.price;
       }
+      // Rare things, cheapest first; what the next one costs is then kept back from chests.
+      for (const thing of (await stall()).rare.reverse()) {
+        if (thing.owned || (await wallet()).gold < thing.price) continue;
+        await one('buy_item($1)', [thing.id]);
+        gold += thing.price;
+      }
       while (chests) {
-        const { left, kinds } = (await stall()).chests;
+        const { rare, chests: forSale } = await stall();
+        const { left, kinds } = forSale;
         const had = await wallet();
+        const saving = Math.min(...rare.filter((r) => !r.owned).map((r) => r.price), Infinity);
+        const spare = saving === Infinity ? had.gold : had.gold - saving;
         // The dearest first: they are listed cheapest first.
-        const chest = kinds.reverse().find((k) => had.gold >= k.gold && had.gems >= k.gems);
+        // A chest for gems alone takes no gold, so saving doesn’t hold it back.
+        const chest = kinds
+          .reverse()
+          .find((k) => (!k.gold || spare >= k.gold) && had.gems >= k.gems);
         if (!left || !chest) break;
         // Runs repeat only because the test trigger makes the chest’s id from the key; really it’s random.
         const key = createHash('md5').update(`${user}:${keys++}`).digest('hex');

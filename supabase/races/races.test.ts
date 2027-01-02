@@ -733,3 +733,46 @@ describe('two saves built on one state (#1698)', () => {
     expect(await stored(uid)).toEqual({ state: { n: 1 }, save_id: id, xp: 10 });
   });
 });
+
+describe('buying a rare thing (#1909)', () => {
+  const buy = (item: string): [string, unknown[]] => [`select buy_item($1)`, [item]];
+  async function buyer(gold: number) {
+    const uid = await player();
+    await rows(`update wallets set gold = $2 where user_id = $1`, [uid, gold]);
+    return uid;
+  }
+  const has = async (uid: string) => [
+    await one(`select gold from wallets where user_id = $1`, [uid]),
+    await one(`select count(*)::int from owned_items where user_id = $1`, [uid]),
+  ];
+
+  it('the same thing twice at once takes the gold once', async () => {
+    const uid = await buyer(5000);
+    const b = await overlap(await as(uid), buy('home-loom'), await as(uid));
+    expect(b.answer).toBe('already owned');
+    expect(await has(uid)).toEqual([4000, 1]);
+    expect(b.waited).toBe(true);
+  });
+
+  it('two things at once with gold for one sell one', async () => {
+    const uid = await buyer(1200);
+    const b = await overlap(await as(uid), buy('home-loom'), await as(uid), buy('home-screen'));
+    expect(b.answer).toBe('too little gold');
+    expect(await has(uid)).toEqual([200, 1]);
+    expect(b.waited).toBe(true);
+  });
+
+  it('beside buy_chest it doesn’t deadlock', async () => {
+    const uid = await buyer(5000);
+    const { waited, answers } = await paused(
+      'chests',
+      `insert on chests for each row`,
+      await as(uid),
+      [`select buy_chest('wooden', $1)`, [randomUUID()]],
+      await as(uid),
+      buy('home-loom'),
+    );
+    expect(answers).toEqual(['ok', 'ok']);
+    expect(waited).toBe(true);
+  });
+});

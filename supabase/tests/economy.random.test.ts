@@ -235,7 +235,8 @@ describe('the database’s gold, gems and shields', () => {
                 const mine = await owned();
                 const before = await everything();
                 const shield = ware?.kind === 'functional';
-                const why = !stall.wares.some((w) => w.id === id)
+                // A rare thing is there every day (#1909).
+                const why = !(ware?.kind === 'treasure' || stall.wares.some((w) => w.id === id))
                   ? 'not for sale today'
                   : (shield ? had.shields >= 2 : mine.includes(id))
                     ? 'already owned'

@@ -93,6 +93,19 @@ The Market building sells 5 wares a day: 2 gear, 1 tunic dye, the streak shield 
 - The database checks the stock, the price and what you own, then takes the gold and gives the item in one go.
 - You can't buy what you own, or a shield while holding 2. A ware you can't afford yet says how much more gold you need.
 
+## Rare things
+The Market’s database also sells the eight grand pieces of furniture (#1908), every day, to everyone, at a fixed price (#1909). They are never in the day’s wares or a chest, and can’t be given to a friend. Each is owned once, so a second try is refused and takes nothing.
+
+| Rare thing | Gold |
+|---|---|
+| Fountain | 3,000 |
+| Canopy bed | 2,500 |
+| Divan | 2,000 |
+| Pearl cabinet | 1,800 |
+| Lamp tree | 1,500 |
+| Screen | 1,200 |
+| Lemon tree, loom | 1,000 |
+
 ## Chests to buy
 The Market also sells chests for gold or gems ([ADR 0079](../decisions/0079-spending-safely-and-chests-to-buy.md), #1897). The database takes the price, rolls and gives in one go, so a bought chest is opened at once and never waits on the Notice Board. The id that seeds its roll is made in that call, after the price is taken.
 
@@ -108,19 +121,19 @@ The Market also sells chests for gold or gems ([ADR 0079](../decisions/0079-spen
 - **“Back” is the average for a player who owns everything and holds 2 shields,** the most a chest can pay in gold: gear and shields then turn into their price. A gold chest gives back less than it costs, also when its gems go into jeweled chests and their gold back into chests. A jeweled chest turns gems into gold. A test keeps this true (`supabase/tests/chests.random.test.ts`).
 
 ## A simulated player, 180 days
-Measured on 2027-01-02 in the real SQL (5 players, averaged). To run it again, about 2 minutes: `SIM=1 npx vitest run supabase/tests/simulated-player` (never part of `npm test` or the weekly run). Each day: 15 minutes and 150 XP in three sessions across both stories, the board’s contracts (the 25-minute one can’t be met), every earned chest opened, and every ware they can afford bought. “With chests” also buys up to 3 chests a day with what is left: jeweled first, then brass, then wooden. Trials, ranks, finales and world trips aren’t played, so there are no trial chests and no master contracts. “Gold in” is everything received, also what bought chests gave back.
+Measured on 2027-01-02 in the real SQL (5 players, averaged). To run it again, about 2 minutes: `SIM=1 npx vitest run supabase/tests/simulated-player` (never part of `npm test` or the weekly run). Each day: 15 minutes and 150 XP in three sessions across both stories, the board’s contracts (the 25-minute one can’t be met), every earned chest opened, every ware they can afford bought, then every rare thing they can, cheapest first. “With chests” also buys up to 3 chests a day with what is left after keeping back the price of the cheapest rare thing not owned yet (a jeweled chest costs no gold, so it isn’t held back): jeweled first, then brass, then wooden. Trials, ranks, finales and world trips aren’t played, so there are no trial chests and no master contracts. “Gold in” is everything received, also what bought chests gave back.
 
 | Month | Without: gold in a day | Gems in a day | With chests: gold in a day | Gems in a day | Gold spent a day | Not yet owned at its end, without / with |
 |---|---|---|---|---|---|---|
-| 1 | 190 | 0.77 | 335 | 1.50 | 313 | 10 (2628 gold) / 1 (312 gold) |
-| 2 | 191 | 0.40 | 716 | 1.51 | 487 | 1 (312 gold) / 0 |
-| 3 | 197 | 0.33 | 676 | 1.38 | 490 | 0 / 0 |
-| 4 | 213 | 0.54 | 698 | 1.77 | 478 | 0 / 0 |
-| 5 | 201 | 0.33 | 681 | 1.47 | 485 | 0 / 0 |
-| 6 | 203 | 0.19 | 707 | 1.28 | 494 | 0 / 0 |
+| 1 | 190 | 0.77 | 223 | 1.10 | 207 | 18 (16628 gold) / 14 (14776 gold) |
+| 2 | 191 | 0.40 | 219 | 0.55 | 199 | 6 (10812 gold) / 3 (8220 gold) |
+| 3 | 197 | 0.33 | 246 | 0.48 | 237 | 2 (5000 gold) / 1 (1800 gold) |
+| 4 | 213 | 0.54 | 659 | 1.67 | 494 | 0 / 0 |
+| 5 | 201 | 0.33 | 717 | 1.41 | 488 | 0 / 0 |
+| 6 | 203 | 0.19 | 652 | 1.24 | 496 | 0 / 0 |
 
-- **Owns everything** (every item but the shield and what only a rank or a finale gives): day 51 to 72 without bought chests, day 30 to 33 with them. The counts and their gold are averages.
-- **Gold left on day 180:** about 28,600 without, 32,000 with. At this pace bought chests don’t drain gold: three a day take little more than they give back once jeweled chests turn spare gems into gold.
+- **Owns everything** (every item but the shield and what only a rank or a finale gives): day 104 to 114 without bought chests, day 84 to 95 with them. Before the rare things it was day 51 to 72 and 30 to 33. The counts and their gold are averages.
+- **Gold left on day 180:** about 14,600 without, 17,900 with. Before the rare things it was 28,600 and 32,000: the eight take 14,000. At this pace bought chests don’t drain gold: three a day take little more than they give back once jeweled chests turn spare gems into gold.
 
 ## Coming later (not dropped)
 Achievements pay gems since #177 ([ADR 0035](../decisions/0035-ranks-and-achievements.md)). What's still to come is in [LATER.md](../process/LATER.md).

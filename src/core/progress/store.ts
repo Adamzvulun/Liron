@@ -165,8 +165,8 @@ export interface ChestShop {
 /** One of the Market's wares today (ADR 0033, #49). */
 export interface Ware {
   id: string;
-  kind: 'gear' | 'color' | 'functional' | 'furniture' | 'style';
-  /** The gear slot; null for colors, functional items and furniture. */
+  kind: 'gear' | 'color' | 'functional' | 'furniture' | 'style' | 'treasure';
+  /** The gear slot; null for colors, functional items, furniture and rare things. */
   slot: string | null;
   rarity: string;
   price: number;
@@ -181,6 +181,8 @@ export interface MarketStall {
   wares: Ware[];
   /** Absent on a database from before chests were sold. */
   chests?: ChestShop;
+  /** The rare things, there every day (#1909), dearest first. Absent on a database from before. */
+  rare?: Ware[];
 }
 
 /** The player's own profile fields the app shows. */
