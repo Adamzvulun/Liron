@@ -81,6 +81,9 @@ export function useHistoryState(): unknown {
 /** A new entry at the same address, for a view over the page that Back should close. */
 export function pushEntry(state: unknown) {
   window.history.pushState(state, '');
+  // A new entry draws, whatever became of an undoing step: without the Navigation API, one taken
+  // the wrong way never lands (Leaving.tsx).
+  undoing = false;
   window.dispatchEvent(new Event(NAVIGATE));
 }
 
@@ -92,5 +95,6 @@ export function navigate(to: string, { replace = false, state = null as unknown 
   if (to === window.location.pathname + window.location.search) return;
   cameFrom = window.location.pathname;
   window.history[replace ? 'replaceState' : 'pushState'](state, '', to);
+  undoing = false;
   window.dispatchEvent(new Event(NAVIGATE));
 }

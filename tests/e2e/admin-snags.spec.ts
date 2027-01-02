@@ -242,6 +242,30 @@ test('Forward onto a step opened before asks too, keeps the words, and leaves no
   await onTheSquare(page);
 });
 
+// Safari before 26.2: the step can't be sized there, so the Forward is missed as it was before
+// (#1415): the next entry draws the address the browser is at, the opened step's.
+test('without the Navigation API, a Forward onto an opened step leaves the room drawing', async ({
+  page,
+}) => {
+  await page.addInitScript(() => Object.defineProperty(window, 'navigation', { value: undefined }));
+  await keeper(page);
+  await fromTheSquare(page);
+  await openTab(page, 'Tools');
+  await tools(page).getByLabel('Find a step').fill('M3.1');
+  await pastDoubleTap(page);
+  await tools(page)
+    .getByRole('link', { name: /^Open:/ })
+    .first()
+    .click();
+  await expect(room(page)).toHaveCount(0);
+  await page.goBack();
+  await message(page).fill('Maintenance ton');
+  await page.goForward();
+  await openTab(page, 'People');
+  await inList(page, 2).click();
+  await expect(page.getByText(/Opened from the keeper’s room/)).toBeVisible();
+});
+
 test('a half-written gift or message is asked about on Back, the close button and Escape', async ({
   page,
 }) => {
