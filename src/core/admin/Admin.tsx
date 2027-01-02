@@ -34,6 +34,7 @@ const ICONS: Record<(typeof TABS)[number], string> = {
     'M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2 20c0-4 3-6 7-6s7 2 7 6M16 4a3.5 3.5 0 010 7M18 14c2 .7 4 2.5 4 6',
   Health: 'M12 21s-9-5.5-9-12a5 5 0 019-3 5 5 0 019 3c0 6.5-9 12-9 12zM6 12h3l2-3 2 5 1.5-2H18',
   Tools: 'M14 6l4 4M3 21l9-9M12 12l-2-2 6-6 4 4-6 6-2-2',
+  Log: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h4',
 };
 
 /** Sections per the WAI-ARIA tabs pattern: arrows, Home and End move; only the chosen tab is in the tab order. A bar at the bottom on a phone, a rail at the side from 900 px (admin.css). */
@@ -110,6 +111,8 @@ function AdminTabs({ services }: { services?: ServicesSource }) {
           aria-labelledby={`admin-tab-${name}`}
           hidden={i !== at}
           className="admin__panel"
+          // The log holds nothing that takes the focus, so the keyboard scrolls it from here.
+          tabIndex={name === 'Log' ? 0 : undefined}
         >
           {name === 'Home' ? (
             <Home
@@ -145,12 +148,13 @@ function AdminTabs({ services }: { services?: ServicesSource }) {
               <UsagePanel show={limit} />
               <ServicesPanel source={services} />
             </>
-          ) : (
+          ) : name === 'Tools' ? (
             <>
               <Message />
               <Test />
-              <Log active={i === at} />
             </>
+          ) : (
+            <Log active={i === at} />
           )}
         </section>
       ))}

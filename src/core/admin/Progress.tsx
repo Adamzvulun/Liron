@@ -1,9 +1,6 @@
 import { LoadFailed } from './LoadFailed.tsx';
-import { useEffect, useState } from 'react';
-import { subjects } from '../../subjects/index.ts';
-import { supabase } from '../auth/supabase.ts';
 import { NAMES } from './players.ts';
-import { countRoads, type ProgressRow, type RoadCount } from './progress.ts';
+import type { RoadCount } from './progress.ts';
 
 type PlayerRoad = { subject: string; step: string | null; done: number; total: number };
 
@@ -103,47 +100,5 @@ export function ProgressView({
       })}
       <p className="admin-stats__note">Stalled: road last saved more than 7 UTC days ago.</p>
     </div>
-  );
-}
-
-/** `round` moving asks again; a failed ask then leaves the numbers shown. */
-export function Progress({ round = 0 }: { round?: number }) {
-  const [roads, setRoads] = useState<RoadCount[] | null | 'error'>(supabase ? null : 'error');
-  const [tries, setTries] = useState(0);
-  useEffect(() => {
-    if (!supabase) return;
-    let live = true;
-    const failed = () => live && setRoads((old) => (old === null ? 'error' : old));
-    supabase
-      .rpc('admin_progress')
-      .then(async ({ data, error }) => {
-        const roads =
-          error || !data
-            ? 'error'
-            : await countRoads(
-                data as ProgressRow[],
-                new Date().toISOString().slice(0, 10),
-                subjects,
-              );
-        if (roads === 'error') failed();
-        else if (live) setRoads(roads);
-      })
-      .then(undefined, failed);
-    return () => {
-      live = false;
-    };
-  }, [round, tries]);
-  return (
-    <ProgressView
-      roads={roads}
-      onRetry={
-        supabase
-          ? () => {
-              setRoads(null);
-              setTries((n) => n + 1);
-            }
-          : undefined
-      }
-    />
   );
 }
