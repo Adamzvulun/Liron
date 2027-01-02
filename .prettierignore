@@ -14,6 +14,8 @@ src/assets/places/places.json
 src/assets/corner/corner.json
 # Written by art/corner/roof.py
 src/assets/corner/roof.json
+# Written by art/dice/draw.py
+src/assets/dice/table.json
 /reports
 /.stryker-tmp
 # Written by art/people/parts.py
