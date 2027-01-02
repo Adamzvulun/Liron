@@ -512,7 +512,6 @@ export function SongReview({ api, db, onClose }: { api: SubjectApi; db: Db; onCl
         )}
         {Array.isArray(cards) && cards.length > 0 && !card && (
           <>
-            <NotSaved api={api} />
             <p className="arabic__pct">
               {right} / {cards.length}
             </p>
@@ -523,7 +522,12 @@ export function SongReview({ api, db, onClose }: { api: SubjectApi; db: Db; onCl
         <Button kind="plain" onClick={onClose}>
           Back to the songbook
         </Button>
-        {Array.isArray(cards) && cards.length > 0 && !card && <ContractPaid />}
+        {Array.isArray(cards) && cards.length > 0 && !card && (
+          <>
+            <ContractPaid />
+            <NotSaved api={api} result />
+          </>
+        )}
       </div>
     </section>
   );

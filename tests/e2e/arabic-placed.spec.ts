@@ -12,6 +12,8 @@ import {
   type SaveSessionArgs,
   type SubjectCall,
 } from './fake-supabase.ts';
+import { lateServer } from './late-server.ts';
+import { ADAM } from './two-accounts.ts';
 import { comboBonus } from '../../src/core/progress/combo.ts';
 import { wordXp } from '../../src/subjects/arabic/core/coreWords.ts';
 import { WORD_CHAPTERS } from '../../src/subjects/arabic/core/wordChapters.ts';
@@ -407,6 +409,35 @@ async function enterTrial(
   await playOn(page, focused(answer), good, page.locator('.arabic__pct'));
   await expect(result(page).getByRole('heading', { name: title, exact: true })).toBeFocused();
 }
+
+test('a passed skipped word trial whose save gets no answer says so under its button, once (#1887)', async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const server = lateServer();
+  // The Sign passed since: the carter’s trial is the next skipped one.
+  const signed = { ...ONE_CHAPTER, guest: true };
+  server.setState(ADAM, 'arabic', signed);
+  await page.clock.install();
+  await signedInPlaced(page, signed);
+  await server.use(page);
+  await page.goto('/caravanserai?open=skipped');
+  await expect(heading(page, trialName(2))).toBeVisible();
+  server.hangSaves = true;
+  await enterTrial(page, 'Begin the trial', answerWords(1), true, 'Trial passed');
+
+  const back = button(page, 'Back to your journey');
+  const before = await back.boundingBox();
+  await page.clock.runFor(17_000);
+  const alarm = page.getByRole('alert').filter({ hasText: /Not saved yet/ });
+  await expect(alarm).toHaveText(/It’s kept on this device/);
+  await expect(page.getByText(/Not saved yet/)).toHaveCount(1);
+  expect(await back.boundingBox(), 'the button stayed put').toEqual(before);
+  expect((await alarm.boundingBox())?.y, 'under the button').toBeGreaterThan(before?.y ?? 0);
+
+  server.answer();
+  await expect(page.getByRole('status').filter({ hasText: 'It’s saved now.' })).toBeVisible();
+});
 
 test('their own trial passed first: the reward is told of, and sent again once the skipped are passed', async ({
   page,

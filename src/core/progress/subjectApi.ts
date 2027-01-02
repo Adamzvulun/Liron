@@ -257,17 +257,21 @@ export function subjectApi<State extends object>(
   // A first send with no answer this long is said to be waiting (#1887). It isn't given up on: its
   // late answer still pays, scores and shows its notices.
   const SLOW_MS = 15_000;
+  // Counted apart from the queue: a newer change may drop an entry whose send is still out.
+  let slowSends = 0;
   /** Starts that clock for a send of `entry`; the answer, or the failure, stops it. */
   const timed = (entry: Waiting | null) => {
     const timer = entry
       ? setTimeout(() => {
           entry.slow = true;
+          slowSends++;
           changed();
           wake();
         }, SLOW_MS)
       : undefined;
     return () => {
       clearTimeout(timer);
+      if (entry?.slow) slowSends--;
       delete entry?.slow;
     };
   };
@@ -636,7 +640,7 @@ export function subjectApi<State extends object>(
         arrived = true;
         wake();
       });
-      const stuck = () => givenUp.size + lateMinutes > 0 || queue.some((e) => e.slow);
+      const stuck = () => givenUp.size + lateMinutes + slowSends > 0;
       while (waits() || (!arrived && !stuck()))
         await new Promise<void>((done) => waking.push(done));
     }

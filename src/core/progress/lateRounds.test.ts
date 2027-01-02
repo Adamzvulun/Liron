@@ -1437,4 +1437,28 @@ describe('a change not kept that a load stopped waiting for (#1887)', () => {
     await vi.advanceTimersByTimeAsync(20_000);
     expect(loaded).toBe(true);
   });
+
+  it('a hung change that a newer one dropped from the queue holds no load back either', async () => {
+    const db = database();
+    db.line.up = true;
+    const page = await visit(db);
+    await page.api.loadState();
+    const write = db.store.saveState;
+    let sends = 0;
+    db.store.saveState = async (...a) => {
+      if (++sends === 1) return new Promise<never>(() => {});
+      if (sends === 3) await new Promise((done) => setTimeout(done, 6_000));
+      return write(...a);
+    };
+    vi.useFakeTimers();
+    void page.api.saveState({ a: 1 });
+    await vi.advanceTimersByTimeAsync(100);
+    void page.api.saveState({ a: 2 });
+    await vi.advanceTimersByTimeAsync(100);
+    void page.api.saveState({ a: 3 }, { keep: false });
+    let loaded = false;
+    void page.api.loadState().then(() => (loaded = true));
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(loaded).toBe(true);
+  });
 });
