@@ -260,6 +260,27 @@ const broken =
     await expect(on(page, ready)).toBeVisible({ timeout: 20_000 });
   };
 
+/**
+ * A place's own waiting line, as a player meets it: from the square, with its answer held back,
+ * through its sign. By its address the opening drawing covers it until the answer comes.
+ */
+const waiting =
+  (place: string, held: string, ready: string): Open =>
+  async (page) => {
+    await player(page);
+    await page.goto('/');
+    const sign = page.getByRole('link', { name: new RegExp(`^${place}: `) });
+    await expect(sign).toBeVisible();
+    await page.waitForLoadState('networkidle');
+    await page.route(held, () => undefined);
+    // An upright view hides a sign that isn’t wholly in it (#1011): bring it in first.
+    await page
+      .locator('.city__plaque', { hasText: place })
+      .evaluate((el) => el.scrollIntoView({ block: 'nearest', inline: 'center' }));
+    await sign.click();
+    await see(page, ready);
+  };
+
 const chest = [{ id: 'c1', kind: 'daily', source: 'contracts', source_key: TODAY.day }];
 const NEW: Seed = { state: null, guideSeen: [], firstPage: true, fellowship: {} };
 const DONE: Seed = {
@@ -644,7 +665,10 @@ const table: [name: string, open: Open][] = [
       await player(page);
       await page.route('**/assets/placeViews*', () => undefined);
       await page.goto('/market');
-      await see(page, 'Setting out the wares…');
+      // The opening drawing covers the address, and says after 10 seconds that it is late.
+      await expect(on(page, 'This is taking longer than it should.')).toBeVisible({
+        timeout: 20_000,
+      });
     },
   ],
   ['square-loading', broken('/', /Level …/, 'loading')],
@@ -655,11 +679,11 @@ const table: [name: string, open: Open][] = [
   ['ledger-failed', broken('/house#ledger', /couldn’t/i, 'failed')],
   ['fellowship-failed', broken('/house#fellowship', /couldn’t/i, 'failed')],
   ['market-failed', broken('/market', /couldn’t/i, 'failed')],
-  ['market-loading', broken('/market', 'Setting out the wares…', 'loading')],
+  ['market-loading', waiting('Market', '**/rest/v1/rpc/market_today', 'Setting out the wares…')],
   ['arena-failed', broken('/arena', /couldn’t/i, 'failed')],
   ['tower-failed', broken('/signal-tower', /couldn’t/i, 'failed')],
   ['courtyard-failed', broken('/caravanserai', /couldn’t/i, 'failed')],
-  ['courtyard-loading', broken('/caravanserai', 'Lighting the lamps…', 'loading')],
+  ['courtyard-loading', waiting('Caravanserai', '**/rest/v1/**', 'Lighting the lamps…')],
   ['courtyard-offline', broken('/caravanserai', /couldn’t/i, 'offline')],
 ];
 
