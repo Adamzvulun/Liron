@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { pictureSources } from '../../../core/places/pictures.ts';
-import { shapes } from '../../../core/hall/layout.ts';
+import { onScreen } from '../../../core/hall/layout.ts';
 import { HOME, pictureOf, roomOf } from './rooms.ts';
 
 describe('which room each door of the inn is in (#1008)', () => {
@@ -8,8 +8,15 @@ describe('which room each door of the inn is in (#1008)', () => {
     for (const [door, point] of Object.entries(HOME)) {
       const room = roomOf(door);
       expect(room, door).toBeDefined();
-      for (const picture of Object.values(shapes(room ?? 'court')))
-        expect(Object.keys(picture.stations), `${door} in ${room}`).toContain(point);
+      // A point in both pictures, painted or named by hand: a computer’s and a phone’s.
+      for (const [width, height] of [
+        [1280, 720],
+        [360, 780],
+      ] as const)
+        expect(
+          () => onScreen(room ?? 'court', point ?? '', width, height),
+          `${door} in ${room}`,
+        ).not.toThrow();
     }
   });
 
@@ -38,6 +45,7 @@ describe('the picture behind each station (#1043)', () => {
       chat: 'inn-table',
       regular: 'inn-table',
       song: 'inn-table',
+      dice: 'common',
     });
     for (const door of Object.keys(HOME)) {
       const { src, tall } = pictureSources(pictureOf(door));
