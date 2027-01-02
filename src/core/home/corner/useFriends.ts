@@ -6,10 +6,10 @@ import { blockedCells, type Layout } from '../layout.ts';
 import type { Seat } from '../liveLink.ts';
 import { cellKey, findPath, type Cell, type Open } from '../path.ts';
 import { DEFS } from '../uses.ts';
-import { sitAt, type Places } from './friends.ts';
+import { isFull, sitAt, type Places } from './friends.ts';
 import { floorPoint, type Grid } from './grid.ts';
 import { walkable } from './pictures.ts';
-import { besideSeat, seatOn } from './use.ts';
+import { besideSeat, seatOn, standsFor, toWaitOn } from './use.ts';
 import { advance, ahead, arrive, faceTo, pose, standing, walkTo, type Walk } from './walk.ts';
 
 export interface Friend {
@@ -56,6 +56,17 @@ function aside([col, row]: Cell, petSide: 1 | -1, open: Open): Cell {
   return free ?? [col, row];
 }
 
+/** The seat on a square, if one is there. */
+function seatAt(layout: Layout, blocked: ReadonlyMap<string, string>, square: Cell) {
+  const piece = layout.pieces.find((q) => q.id === blocked.get(cellKey(square)));
+  const def = piece && DEFS.get(piece.id);
+  const on = piece && def ? seatOn(piece, def) : null;
+  return piece && def && on ? { piece, def, on } : null;
+}
+
+/** How far apart two squares are, squared: across a chair is farther than beside it. */
+const apart = ([x, y]: Cell, [a, b]: Cell) => (x - a) ** 2 + (y - b) ** 2;
+
 export function useFriends(
   layout: Layout | null,
   friends: readonly Friend[],
@@ -82,10 +93,31 @@ export function useFriends(
     // others step aside from it, as from yours.
     const taken = new Set(mine ? [cellKey(mine)] : []);
     const spot = new Map<string, Cell>();
+    const blocked = blockedCells(layout, DEFS);
+    // Whose walk is done and has a seat under the square they said.
+    const seats = new Map(
+      friends.flatMap((f) => {
+        const walk = walks.current.get(f.id)?.walk;
+        const square = f.seat?.square;
+        if (!walk || pose(walk).moving || !square) return [];
+        const seat = seatAt(layout, blocked, square);
+        return seat ? [[f.id, seat] as const] : [];
+      }),
+    );
+    // Places are given up first (left, got up, moved), so one who waits can have it at once.
+    for (const [id, v] of places) if (id && seats.get(id)?.on.id !== v.seat) places.delete(id);
+    const sitting = new Map(
+      [...seats].flatMap(([id, { on }]) => {
+        const feet = sitAt(places, id, on);
+        return feet ? [[id, { ...on, feet }] as const] : [];
+      }),
+    );
     const resting = friends.flatMap((f) => {
       const walk = walks.current.get(f.id)?.walk;
-      // At rest, on the square itself: a walk's end may be a hair off it.
-      return walk && !pose(walk).moving ? [{ id: f.id, end: walk.route.cells.at(-1) as Cell }] : [];
+      // At rest, on the square itself: a walk's end may be a hair off it. A sitter is on none.
+      return walk && !pose(walk).moving && !sitting.has(f.id)
+        ? [{ id: f.id, end: walk.route.cells.at(-1) as Cell }]
+        : [];
     });
     const shared = resting.filter(({ id, end }) => {
       if (taken.has(cellKey(end))) return true;
@@ -95,33 +127,35 @@ export function useFriends(
     });
     const floor = walkable(layout, grid);
     for (const { id, end } of shared) {
-      const at = aside(end, petSide, (x, y) => floor(x, y) && !taken.has(cellKey([x, y])));
+      const free = (x: number, y: number) => floor(x, y) && !taken.has(cellKey([x, y]));
+      // One too many on a seat stays beside it, where there is room (#1694).
+      const seat = seats.get(id);
+      const byIt =
+        seat &&
+        toWaitOn(
+          standsFor(seat.piece, seat.def, blocked, grid),
+          seat.piece,
+          seat.on.holds,
+          (s) => apart(s.cell, end),
+          (c) => taken.has(cellKey(c)),
+        ).find((s) => free(...s.cell))?.cell;
+      const at = byIt ?? aside(end, petSide, free);
       taken.add(cellKey(at));
       spot.set(id, at);
     }
-    // One who has left gives up their place on a seat.
-    for (const id of places.keys()) if (id && !friends.some((f) => f.id === id)) places.delete(id);
     const next = friends.flatMap((f): FriendPose[] => {
       const walk = walks.current.get(f.id)?.walk;
       if (!walk) return [];
       const p = pose(walk);
       moving ||= p.moving;
-      const square = f.seat?.square;
-      const piece =
-        !p.moving && square
-          ? layout.pieces.find((q) => q.id === blockedCells(layout, DEFS).get(cellKey(square)))
-          : undefined;
-      const def = piece && DEFS.get(piece.id);
-      const sat = piece && def ? seatOn(piece, def) : null;
-      const feet = sat && sitAt(places, f.id, sat);
-      if (!feet) places.delete(f.id);
+      const sat = sitting.get(f.id);
       const at = spot.get(f.id) ?? p.at;
       const on: Cell = [Math.round(at[0]), Math.round(at[1])];
       const [x, y] = floorPoint(at[0] + 0.5, at[1] + 0.5);
       const el = els.current.get(f.id);
       el?.setAttribute(
         'transform',
-        feet ? `translate(${feet[0]} ${feet[1]})` : `translate(${x} ${y + p.bob})`,
+        sat ? `translate(${sat.feet[0]} ${sat.feet[1]})` : `translate(${x} ${y + p.bob})`,
       );
       if (el?.dataset.facing === `${p.side} ${p.flip}`)
         for (const [part, transform] of Object.entries(p.limbs))
@@ -133,7 +167,7 @@ export function useFriends(
           on,
           side,
           flip,
-          sat: sat && feet ? { id: sat.id, front: sat.dir[0] + sat.dir[1] > 0, y: feet[1] } : null,
+          sat: sat ? { id: sat.id, front: sat.dir[0] + sat.dir[1] > 0, y: sat.feet[1] } : null,
           still: !!f.still,
         },
       ];
@@ -165,13 +199,38 @@ export function useFriends(
   /** Sends each friend toward what they last said; one who is new, or was not home, is there. */
   const follow = (layout: Layout) => {
     const open = walkable(layout, grid);
+    const blocked = blockedCells(layout, DEFS);
     const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     const here = new Map<string, { walk: Walk; still: boolean }>();
     for (const f of latest.current.friends) {
       const was = walks.current.get(f.id);
       const kept = was && was.still === !!f.still ? was.walk : null;
       const end = (kept?.route.cells.at(-1) ?? f.at) as Cell;
-      const to = (f.seat?.square && besideSeat(layout, f.seat.square, end, grid)) || f.at;
+      let to = (f.seat?.square && besideSeat(layout, f.seat.square, end, grid)) || f.at;
+      const seat = f.seat?.square && seatAt(layout, blocked, f.seat.square);
+      // One too many walks to the best square to wait on, off any that somebody stands on.
+      if (seat && isFull(places, f.id, seat.on)) {
+        const others = new Set(
+          latest.current.friends.flatMap((g) => {
+            const theirs = (here.get(g.id) ?? walks.current.get(g.id))?.walk;
+            return g.id !== f.id && theirs && !places.has(g.id)
+              ? [cellKey(theirs.route.cells.at(-1) as Cell)]
+              : [];
+          }),
+        );
+        if (latest.current.mine) others.add(cellKey(latest.current.mine));
+        const reached = standsFor(seat.piece, seat.def, blocked, grid).filter(
+          (s) => !kept || findPath(open, ahead(kept), s.cell),
+        );
+        to =
+          toWaitOn(
+            reached,
+            seat.piece,
+            seat.on.holds,
+            (s) => apart(s.cell, end),
+            (c) => others.has(cellKey(c)),
+          )[0]?.cell ?? to;
+      }
       let walk = kept ?? standing(to);
       if (kept && (end[0] !== to[0] || end[1] !== to[1])) {
         const path = findPath(open, ahead(walk), to);

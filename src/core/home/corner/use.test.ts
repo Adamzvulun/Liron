@@ -10,8 +10,9 @@ import {
 } from '../layout.ts';
 import type { Cell } from '../path.ts';
 import { STEPS, thingName } from '../uses.ts';
+import type { Places } from './friends.ts';
 import { floorPoint, GRIDS } from './grid.ts';
-import { besideIn, besideSeat, seatOn } from './use.ts';
+import { besideIn, besideSeat, pickStand, seatOn, toWaitOn } from './use.ts';
 
 const def = (id: string) => DEFS.get(id) as PieceDef;
 const DEFS = new Map([...STARTER_PIECES, ...FURNITURE_PIECES].map((d) => [d.id, d]));
@@ -133,4 +134,75 @@ it('walks a square a press by WASD, as by the arrows (#1807)', () => {
   expect([STEPS.w, STEPS.a, STEPS.s, STEPS.d]).toEqual(
     ['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'].map((key) => STEPS[key]),
   );
+});
+
+describe('the square to wait on by a full seat (#1694)', () => {
+  const bench = floor('home-bench', 2, 6);
+  const at = (...cells: Cell[]) => cells.map((cell, far) => ({ cell, far }));
+  const order = (holds: number, cells: Cell[], taken: string = '') =>
+    toWaitOn(
+      at(...cells),
+      bench,
+      holds,
+      (s) => s.far,
+      (c) => c.join() === taken,
+    ).map((s) => s.cell.join());
+
+  it('is an end of a seat for three, then its front, then behind it, however near', () => {
+    expect(() => order(3, [])).not.toThrow();
+    expect(
+      order(3, [
+        [3, 5],
+        [3, 7],
+        [5, 6],
+      ]),
+    ).toEqual(['5,6', '3,7', '3,5']);
+  });
+
+  it('is the nearest by a smaller seat, and never one somebody stands on while another is free', () => {
+    expect(() => order(1, [[3, 5]])).not.toThrow();
+    expect(
+      order(1, [
+        [3, 5],
+        [5, 6],
+      ]),
+    ).toEqual(['3,5', '5,6']);
+    expect(
+      order(
+        3,
+        [
+          [5, 6],
+          [3, 5],
+        ],
+        '5,6',
+      ),
+    ).toEqual(['3,5', '5,6']);
+  });
+});
+
+describe('the square you walk to (#1694)', () => {
+  const bench = floor('home-bench', 2, 6);
+  const on = { id: 'home-bench', holds: 3 };
+  const full: Places = new Map(['a', 'b', 'c'].map((id, place) => [id, { seat: on.id, place }]));
+  // Behind the bench one step away, an end three, the other end five.
+  const way = (cell: Cell, steps: number) => ({ cell, path: Array<Cell>(steps).fill(cell) });
+  const stands = [way([5, 6], 5), way([3, 5], 1), way([1, 6], 3)];
+  const pick = (places: Places, waiting: Cell[] = []) =>
+    pickStand(stands, bench, on, places, waiting)?.cell;
+
+  it('is an end of a full bench, though behind it is nearer', () => {
+    expect(() => pick(full)).not.toThrow();
+    expect(pick(full)).toEqual([1, 6]);
+  });
+
+  it('is the nearest while there is room, or for what is no seat', () => {
+    expect(() => pick(new Map())).not.toThrow();
+    expect(pick(new Map())).toEqual([3, 5]);
+    expect(pickStand(stands, bench, null, full, [])?.cell).toEqual([3, 5]);
+  });
+
+  it('is not one a friend waits on', () => {
+    expect(() => pick(full, [[1, 6]])).not.toThrow();
+    expect(pick(full, [[1, 6]])).toEqual([5, 6]);
+  });
 });
