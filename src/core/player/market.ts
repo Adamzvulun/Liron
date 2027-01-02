@@ -7,12 +7,16 @@ import type { Ware } from '../progress/store.ts';
 const FURNITURE = new Map(
   home.items
     .filter((i) => i.type === 'home-furniture' || i.type === 'home-style')
-    .map((i) => [i.id, i.data as { name: string; place?: string }]),
+    .map((i) => [i.id, i.data as { name: string; place?: string; line?: string }]),
 );
 const furniture = (id: string) => FURNITURE.get(id);
 
 /** Whether an item is for the room, furniture or a wallpaper or floor (§7, #443). */
 export const isFurniture = (id: string): boolean => FURNITURE.has(id);
+
+/** A ware for your house: shown in your room. */
+export const forHome = (w: Pick<Ware, 'kind'>): boolean =>
+  w.kind === 'furniture' || w.kind === 'style' || w.kind === 'treasure';
 
 /** A ware's name: the gear's, the dye's or the furniture's, or the streak shield. */
 export function wareName(w: Pick<Ware, 'id'>): string {
@@ -30,6 +34,8 @@ export function wareNote(w: Ware): string {
   if (w.kind === 'functional')
     return `Saves your streak on a missed day. Hold up to ${MAX_SHIELDS}.`;
   if (w.kind === 'color') return 'Dyes your traveler’s tunic.';
+  // A rare thing has its own line.
+  if (w.kind === 'treasure') return furniture(w.id)?.line ?? '';
   const rarity = w.rarity.charAt(0).toUpperCase() + w.rarity.slice(1);
   if (w.kind === 'furniture' || w.kind === 'style')
     return `${rarity} · ${furniture(w.id)?.place === 'wall' ? 'for your wall' : 'for your room'}`;
@@ -41,6 +47,7 @@ export function wareNote(w: Ware): string {
 
 /** Where a ware just bought is found, in the words of the screen that holds it (#1418). */
 export function whereIs(w: Ware): string {
+  if (w.kind === 'treasure') return 'At your house, press Decorate.';
   if (w.kind === 'furniture') return 'At your house, press Decorate. It’s under “In the tray”.';
   if (w.kind === 'style') {
     const under = w.id.startsWith('floor-') ? 'Floor' : 'Wallpaper';

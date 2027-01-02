@@ -87,9 +87,10 @@ Five wares are set out each day, the same for everyone.
 - **For your traveler:** Gear from 60 gold up, and a dye.
 - **For your streak:** A streak shield.
 - **For your room:** Furniture, a wallpaper or a floor.
+- **Rare things:** Grand pieces for your house, there every day at the same price. Save up for the one you want.
 - **Chests:** Up to 3 a day to buy, with gold or, for the jeweled one, gems. Each shows its chances and opens as you buy it.
 
-- You can also buy any of the wares but the shield as a gift for a friend.
+- You can also buy any of the day’s wares but the shield as a gift for a friend.
 
 ### Your House
 

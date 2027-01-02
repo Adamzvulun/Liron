@@ -9,7 +9,7 @@ import { useBackStep } from '../ui/backStep.ts';
 import { Button } from '../ui/Button.tsx';
 import { DialogPanel } from '../ui/Panel.tsx';
 import { PlaceWait } from '../ui/PlaceWait.tsx';
-import { READING_HOME, UNREAD_HOME, wareName } from './market.ts';
+import { forHome, READING_HOME, UNREAD_HOME, wareName } from './market.ts';
 import '../avatar/wardrobe.css';
 
 const Wait = ({ className }: { className: string }) => (
@@ -124,7 +124,7 @@ function AtHome({
         {...(shown && {
           role: 'img',
           'aria-label':
-            home && ware.kind === 'furniture'
+            home && ware.kind !== 'style'
               ? `A room with your wallpaper and floor, and: ${name}`
               : `A room with: ${name}`,
         })}
@@ -178,7 +178,7 @@ export function TryOn({
   });
   const name = wareName(ware);
   const pet = ware.slot === 'pet';
-  const atHome = ware.kind === 'furniture' || ware.kind === 'style';
+  const atHome = forHome(ware);
   return (
     <DialogPanel
       kicker={atHome ? 'At home' : pet ? 'Beside you' : 'Trying on'}

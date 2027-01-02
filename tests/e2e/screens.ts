@@ -482,6 +482,7 @@ const table: [name: string, open: Open][] = [
   ],
   ['friend-roof', at(`/house/visit/${BASMA}`, 'Down to their room', FRIEND, 'Up to their roof')],
   ['market', at('/market', 'Today’s wares')],
+  ['market-rare', at('/market', 'Rare things', { rareShop: true, gold: 1060 })],
   ['market-first-visit', at('/market', /About The Market/, { guideSeen: [] })],
   ['market-rich', at('/market', /99,999 gold/, { ...DONE, chestShop: { left: 3 } })],
   ['arena', at('/arena', /both scores/i)],

@@ -6,6 +6,7 @@ import { watchForCrashes } from './fixtures.ts';
 import { WORD_CHAPTERS } from '../../src/subjects/arabic/core/coreWords.ts';
 import { REVIEWS } from '../../src/subjects/arabic/words.ts';
 import { ACHIEVEMENTS } from '../../src/core/achievements/achievements.ts';
+import itemData from '../../content/core/items.json' with { type: 'json' };
 
 // The e2e build points at this address (playwright.config.ts). Nothing listens there:
 // every request is answered by page.route below, so tests never touch a real project.
@@ -108,6 +109,8 @@ export interface Extras {
    * keeps the object can change `left`, as a buy in another tab would.
    */
   chestShop?: { left: number };
+  /** Rare things at the Market (#1909); absent, the database doesn't know them yet. */
+  rareShop?: boolean;
   /** Who is signed in, if not Adam (task 9.1: two friends, one in each page). */
   me?: { id: string; name: string };
   /** Gold in the wallet at the start, instead of WALLET's. */
@@ -213,6 +216,16 @@ export const STALL = [
   { id: 'streak-shield', kind: 'functional', slot: null, rarity: 'functional', price: 120 },
   { id: 'home-chair', kind: 'furniture', slot: null, rarity: 'common', price: 60 },
 ] as const;
+
+/** The rare things (#1909), as `market_today` lists them: dearest first, then by id. */
+const RARE = itemData.items
+  .flatMap((i) => {
+    const { kind, price, rarity } = i.data as { kind?: string; price?: number; rarity?: string };
+    return kind === 'treasure'
+      ? [{ id: i.id, kind: 'treasure' as const, slot: null, rarity, price: price as number }]
+      : [];
+  })
+  .sort((a, b) => b.price - a.price || a.id.localeCompare(b.id));
 
 /** The chests for sale (#1897), in the order `market_today` lists them. */
 export const CHESTS_FOR_SALE = [
@@ -706,12 +719,19 @@ export async function fakeSupabase(
             affordable: gold >= w.price,
           })),
           chests,
+          ...(extras.rareShop && {
+            rare: RARE.map((w) => ({
+              ...w,
+              owned: [...(extras.owned ?? []), ...bought].includes(w.id),
+              affordable: gold >= w.price,
+            })),
+          }),
         },
       });
     }
     if (url.pathname === '/rest/v1/rpc/buy_item') {
       const { p_item } = route.request().postDataJSON() as { p_item: string };
-      const ware = STALL.find((w) => w.id === p_item);
+      const ware = [...STALL, ...(extras.rareShop ? RARE : [])].find((w) => w.id === p_item);
       if (!ware) return route.fulfill({ status: 400, json: { message: 'not for sale today' } });
       const owned =
         ware.kind === 'functional'

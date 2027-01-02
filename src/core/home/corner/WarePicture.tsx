@@ -1,6 +1,6 @@
 // A ware of the house as it will stand at home (#1365): the corner room's own walls, floor and
 // piece, cropped around it. For the Market's board and its "See it at home".
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { Look } from '../../avatar/looks.ts';
 import { shapes, shapesOf, useShapes } from '../../avatar/shapes.ts';
 import { wallAt } from '../decorate.ts';
@@ -50,6 +50,7 @@ export function WarePicture({
   className,
   onIn,
   onLost,
+  lazy = false,
 }: {
   id: string;
   /** Your walls and floor. */
@@ -61,11 +62,27 @@ export function WarePicture({
   onIn?: () => void;
   /** One of them couldn't be loaded. */
   onLost: () => void;
+  /** Its files are asked for only when it comes near the screen. */
+  lazy?: boolean;
 }) {
   const clip = useId();
   // The ref is told of each arrival at once, also when several land before the next draw.
   const got = useRef(new Set<string>());
   const [here, setHere] = useState<readonly string[]>([]);
+  // `loading="lazy"` isn't there for an SVG `image`: until near, it has no address.
+  const [near, setNear] = useState(!lazy || typeof IntersectionObserver === 'undefined');
+  const svg = useRef<SVGSVGElement>(null);
+  useEffect(() => {
+    if (near || !svg.current) return;
+    const watch = new IntersectionObserver(
+      (seen) => {
+        if (seen.some((s) => s.isIntersecting)) setNear(true);
+      },
+      { rootMargin: '200px' },
+    );
+    watch.observe(svg.current);
+    return () => watch.disconnect();
+  }, [near]);
   const style = STYLES.find((s) => s.id === id);
   const def = DEFS.get(id);
   if (!style && !def) return null;
@@ -108,7 +125,8 @@ export function WarePicture({
     <image
       key={href}
       data-piece={href === piece?.href ? id : undefined}
-      {...{ href, x, y, width, height }}
+      href={near ? href : undefined}
+      {...{ x, y, width, height }}
       onLoad={() => {
         got.current.add(href);
         setHere([...got.current]);
@@ -120,7 +138,7 @@ export function WarePicture({
   const drawn = ({ href, box }: Drawn) =>
     picture(href, ...(box as [number, number, number, number]));
   return (
-    <svg className={className} viewBox={view.join(' ')} aria-hidden="true">
+    <svg ref={svg} className={className} viewBox={view.join(' ')} aria-hidden="true">
       {/* Nothing until it is whole: a piece never stands in the dark. */}
       <g visibility={all ? undefined : 'hidden'}>
         {picture(scene.floor, boxX, boxY, boxW, boxH)}

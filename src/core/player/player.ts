@@ -15,6 +15,7 @@ import {
   type Today,
   type TodaysContracts,
   type Wallet,
+  type Ware,
   Refused,
   Unreachable,
   MARKET_UNREACHED,
@@ -156,7 +157,9 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
   // the same ware gets the first one’s answer.
   const buys = new Map<string, Promise<string | null>>();
   const buyOnce = async (id: string): Promise<string | null> => {
-    const ware = state.market?.wares.find((w) => w.id === id);
+    const ware = [...(state.market?.wares ?? []), ...(state.market?.rare ?? [])].find(
+      (w) => w.id === id,
+    );
     const shield = ware?.kind === 'functional';
     if (shield && lostShield !== null) {
       const now = await reread();
@@ -178,13 +181,16 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       }
       const gold = newer ? w.gold : (state.wallet?.gold ?? w.gold);
       if (state.market) {
+        const bought = (x: Ware) => ({
+          ...x,
+          owned: x.id === id ? x.kind !== 'functional' || w.shields >= 2 : x.owned,
+          affordable: gold >= x.price,
+        });
+        const { wares, rare } = state.market;
         next.market = {
           ...state.market,
-          wares: state.market.wares.map((x) => ({
-            ...x,
-            owned: x.id === id ? x.kind !== 'functional' || w.shields >= 2 : x.owned,
-            affordable: gold >= x.price,
-          })),
+          wares: wares.map(bought),
+          ...(rare && { rare: rare.map(bought) }),
         };
       }
       set(next);
@@ -244,6 +250,10 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
           owned: x.owned || x.id === item || (x.kind === 'functional' && !!w && w.shields >= 2),
           affordable: w ? w.gold >= x.price : x.affordable,
         })),
+        ...(w &&
+          state.market.rare && {
+            rare: state.market.rare.map((x) => ({ ...x, affordable: w.gold >= x.price })),
+          }),
       };
     }
     return next;

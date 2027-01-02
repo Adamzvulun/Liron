@@ -419,6 +419,42 @@
   }
 }
 
+/* Rare things (#1910): the third board, a list on a phone and four across on a computer. */
+.rare {
+  margin-top: var(--space-4);
+}
+
+/* The grand pieces need a bigger picture than a phone’s wares get, to be told apart. A narrow
+   board keeps its own sizes (the container queries). */
+@media (min-width: 360px) and (max-width: 399px) {
+  @container (min-width: 14.01em) {
+    .rare__things .market__ware {
+      grid-template-columns: 64px minmax(0, 1fr) auto;
+    }
+
+    .rare__things .market__room {
+      width: 64px;
+      height: 48px;
+    }
+  }
+}
+
+@media (min-width: 900px) {
+  .market__wares.rare__things {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: none;
+    grid-auto-rows: 116px auto auto 1fr;
+  }
+
+  .rare__things .market__ware:nth-child(4n + 1) {
+    border-left: 0;
+  }
+
+  .rare__things .market__ware:nth-child(n + 5) {
+    border-top: 2px dashed var(--board-dash);
+  }
+}
+
 /* The stalls show over the board (#1045): it starts where the approved picture has it, or higher
    on a low window so the first ware and its price are on the first screen. What is taken off is
    what already stands above it, the way back. The guide's first-visit card floats at the foot of
@@ -461,6 +497,11 @@
     grid-template-rows: 160px auto auto 1fr;
   }
 
+  .market__wares.rare__things {
+    grid-template-rows: none;
+    grid-auto-rows: 160px auto auto 1fr;
+  }
+
   .market__thing,
   .market__shield {
     width: 144px;
@@ -484,6 +525,11 @@
 @media (min-width: 1600px) and (min-height: 1000px) {
   .market__wares {
     grid-template-rows: 192px auto auto 1fr;
+  }
+
+  .market__wares.rare__things {
+    grid-template-rows: none;
+    grid-auto-rows: 192px auto auto 1fr;
   }
 
   .market__thing,
