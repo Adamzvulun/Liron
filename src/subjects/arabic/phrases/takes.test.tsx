@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { functionSpeech, SpeechError, type SpeechProblem } from '../../../core/speech.ts';
 import { SingNote } from '../song/SongReview.tsx';
-import { CheckView } from './Compare.tsx';
+import { CheckView, Compare } from './Compare.tsx';
 import {
   countLine,
   notePhrase,
@@ -16,8 +16,23 @@ import {
   type Takes,
 } from './takes.ts';
 import { judge } from './understood.ts';
+import type { RecorderState } from './useRecorder.ts';
+
+/** The recorder as a test sets it; else the real one. */
+const recorder = vi.hoisted(() => ({ state: null as string | null }));
+vi.mock('./useRecorder.ts', async (original) => {
+  const real = await original<typeof import('./useRecorder.ts')>();
+  return {
+    ...real,
+    useRecorder: () => {
+      const rec = real.useRecorder();
+      return recorder.state ? { ...rec, state: recorder.state as RecorderState } : rec;
+    },
+  };
+});
 
 afterEach(() => {
+  recorder.state = null;
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -160,7 +175,7 @@ describe('offline', () => {
   });
 });
 
-const view = (state: Checked, more: { held?: boolean; tries?: boolean } = {}) =>
+const view = (state: Checked, more: { held?: boolean; tries?: boolean; word?: boolean } = {}) =>
   renderToStaticMarkup(<CheckView state={state} onRun={() => {}} {...more} />);
 
 describe('what a check shows', () => {
@@ -235,4 +250,121 @@ it('marks the words where the browser has no Array.with (Firefox 114)', () => {
   } finally {
     proto.with = real;
   }
+});
+
+describe('a word said in a lesson (#1794)', () => {
+  const miss = 'Not caught this time. Groq can miss a single word, even one said well.';
+  const phrase = 'Hear the speaker and record again';
+
+  it.each([
+    ['one word', 'شكرا', 'نعم'],
+    ['two words', 'شكرا', 'صباح الخير'],
+    ['nothing written', '', 'نعم'],
+  ])('says a miss of %s may be Groq’s, and not that it was wrong', (_, text, target) => {
+    const html = view(heard(text, target), { word: true });
+    expect(html).toContain(miss);
+    expect(html).toContain('not caught');
+    expect(html).not.toContain(phrase);
+    expect(html).not.toContain('Not quite yet');
+  });
+
+  it('never says “not caught” under a word marked heard', () => {
+    const html = view(heard('نعم بطيخ شمام', 'نعم'), { word: true });
+    expect(html).toContain('> heard<');
+    expect(html).not.toContain(miss);
+    expect(html).not.toContain(phrase);
+    expect(html).not.toContain('Not quite yet');
+    expect(html).toContain(
+      'Your word was heard, with something else around it. Say it once, by itself, or go on.',
+    );
+  });
+
+  it('names the marks for one word, and a phrase’s as before', () => {
+    expect(view(heard('نعم', 'نعم'), { word: true })).toContain('aria-label="Your word"');
+    expect(view(heard('نعم', 'نعم'))).toContain('aria-label="Your phrase, word by word"');
+  });
+
+  it('says none of it once understood', () => {
+    const html = view(heard('نعم', 'نعم'), { word: true, tries: true });
+    expect(html).toContain('Understood ✓');
+    expect(html).not.toContain(miss);
+    expect(html).not.toContain('three tries');
+  });
+
+  it('gives way to the three-tries line', () => {
+    const html = view(heard('شكرا', 'نعم'), { word: true, tries: true });
+    expect(html).toContain('That’s three tries.');
+    expect(html).not.toContain(miss);
+  });
+
+  it('adds no live region inside the lesson’s own', () => {
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: () => {} } });
+    vi.stubGlobal('MediaRecorder', vi.fn());
+    const card = (word: boolean) =>
+      renderToStaticMarkup(
+        <Compare
+          audio="a"
+          target="نعم"
+          play={() => {}}
+          check={{} as never}
+          savingRef={{ current: null as never }}
+          word={word}
+        />,
+      );
+    expect(card(false)).toContain('aria-live');
+    expect(card(true)).toContain('arabic__say-check');
+    expect(card(true)).not.toContain('aria-live');
+  });
+});
+
+describe('a second take moves nothing (#1902)', () => {
+  const card = (state: RecorderState) => {
+    recorder.state = state;
+    return renderToStaticMarkup(
+      <Compare
+        audio="a"
+        target="نعم"
+        play={() => {}}
+        check={{} as never}
+        savingRef={{ current: null as never }}
+      />,
+    );
+  };
+
+  it('hides the last answer only while recording', () => {
+    expect(card('recording')).toContain('arabic__say-check is-old');
+  });
+
+  // No microphone, so the last take stays the last: its answer is there to see and to hear.
+  it.each(['idle', 'starting', 'denied', 'missing', 'failed'] as const)(
+    'leaves it when the recorder is %s',
+    (state) => {
+      expect(card(state)).toContain('arabic__say-check');
+      expect(card(state)).not.toContain('is-old');
+    },
+  );
+
+  // Under the kept room, the note about the microphone would be off a phone’s screen.
+  it.each(['denied', 'missing', 'failed'] as const)(
+    'says the recorder is %s above the room of the last answer',
+    (state) => {
+      const html = card(state);
+      expect(html.indexOf('role="alert"')).toBeGreaterThan(-1);
+      expect(html.indexOf('role="alert"')).toBeLessThan(html.indexOf('arabic__say-check'));
+    },
+  );
+
+  it('gives Stop the room of the button it stands in for, under its own name', () => {
+    expect(card('recording')).toContain('data-room="● Record yourself"');
+    expect(card('recording')).toContain('<span>■ Stop</span></button>');
+  });
+
+  // “Still offline…” can take a line less than the first words.
+  it('keeps room for both things offline says', () => {
+    const first = view(refused('offline'));
+    const again = view({ kind: 'problem', problem: 'offline', still: true });
+    expect(first).toContain('data-room="Still offline');
+    expect(again).toContain('data-room="You’re offline');
+    expect(view(refused('busy'))).not.toContain('data-room');
+  });
 });

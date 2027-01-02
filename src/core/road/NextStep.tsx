@@ -3,23 +3,29 @@
 // line of story of any step this session finished. Outside a hall it shows nothing, or only the
 // screen’s own button if it was given that one (`again`). A step played again (replay.ts) ends
 // with that screen's two buttons instead.
+// What comes more than about a second after the result is up goes below the screen's buttons
+// instead (#1412).
 import {
   useCallback,
   useContext,
   useEffect,
+  Fragment,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { HALL_DOOR } from './road.ts';
 import { RoadHereContext, useAfresh, type RoadHere, type RoadReading } from './roadHere.ts';
 import { PlayAgainButtons } from './PlayAgainButtons.tsx';
 import { usePlayingAgain } from './replay.ts';
 import { Button } from '../ui/Button.tsx';
 import { ContractPaid } from '../player/ContractPaid.tsx';
-import { leaveResult } from '../player/paidContracts.ts';
-import { guardPage, guardTap } from '../player/useDialogFocus.ts';
+import { leaveResult, paidLine } from '../player/paidContracts.ts';
+import { endOf, isCard, useBelow } from './useBelow.ts';
+import { DOUBLE_PRESS_MS, guardPage, guardTap, holdTaps } from '../player/useDialogFocus.ts';
 import { focusStation } from '../ui/screenFocus.ts';
 import { questWords, stoodAt } from '../messages/lastPlace.ts';
 import './road.css';
@@ -147,6 +153,14 @@ export function NextStep({
   // 2026-11-19).
   const hall = useRef({ before: here?.before ?? null, seen: here?.seen });
   const announced = useRef(false);
+  // What isn’t here within a second goes below the result’s buttons, not between them (#1412).
+  const mark = useRef<HTMLSpanElement>(null);
+  const below = useBelow(mark, () => !!now);
+  // Only the way on is gold, and a button already there keeps its look.
+  const gold = useMemo(() => !!below?.querySelector('.btn--main'), [below]);
+  // A contract not yet said goes under what comes late: in a row of buttons its line would push
+  // it. Said already, it stays. Only in a card: the Koch result keeps a place for it.
+  const paidGoes = useMemo(() => !!below && isCard(below) && !paidLine(), [below]);
   // The result takes the last press's place: the second of a double tap leaves nothing (#1412).
   useEffect(() => {
     guardTap();
@@ -188,6 +202,7 @@ export function NextStep({
     const words = answer.now.kind === 'step' ? answer.now.step.invite : answer.now.line;
     return (
       <Button
+        kind={gold ? 'plain' : 'main'}
         className="road-next__go"
         onClick={() => {
           if (door !== here.view || !onHere) return here.go(door);
@@ -200,20 +215,35 @@ export function NextStep({
       </Button>
     );
   };
+  const onward = next();
+  // Come into its place after a finger could be on its way: it pushes what is under it, so a tap
+  // or click is held back for a moment (#1412). The keyboard’s focus doesn’t move.
+  const arrived = !playing && !below && !!(finished?.length || onward);
+  const shown = useRef(0);
+  useLayoutEffect(() => {
+    shown.current = performance.now();
+  }, []);
+  useLayoutEffect(() => {
+    if (arrived && performance.now() - shown.current > DOUBLE_PRESS_MS)
+      holdTaps(mark.current && endOf(mark.current));
+  }, [arrived]);
   // A step played again finishes nothing and goes nowhere on the road.
   if (playing) return <PlayAgainButtons />;
   const text = here?.text ?? ((w: string) => w);
+  const arrivals = [
+    ...(finished ?? []).map((s) => (
+      <div key={s.id} className="road-next__done">
+        <p className="road-next__kicker">A step of your road</p>
+        <p className="road-next__title">{s.title}</p>
+        {s.beat && s.beat !== told && <p className="road-next__beat">{text(s.beat)}</p>}
+      </div>
+    )),
+    <Fragment key="next">{onward}</Fragment>,
+  ];
   // Each in its own place, so the screen's button stays the same one when the road arrives.
   return (
     <>
-      {(finished ?? []).map((s) => (
-        <div key={s.id} className="road-next__done">
-          <p className="road-next__kicker">A step of your road</p>
-          <p className="road-next__title">{s.title}</p>
-          {s.beat && s.beat !== told && <p className="road-next__beat">{text(s.beat)}</p>}
-        </div>
-      ))}
-      {next()}
+      {!below && arrivals}
       {again && (
         <Button
           onClick={() => {
@@ -225,7 +255,17 @@ export function NextStep({
           {again}
         </Button>
       )}
-      <ContractPaid />
+      {below &&
+        createPortal(
+          <div className="road-late">
+            {arrivals}
+            {paidGoes && <ContractPaid />}
+          </div>,
+          below,
+        )}
+      {!paidGoes && <ContractPaid />}
+      {/* Last: between two buttons it would take away the gap a `+` rule gives them. */}
+      <span ref={mark} className="road-mark" hidden />
     </>
   );
 }

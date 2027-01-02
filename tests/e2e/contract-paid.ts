@@ -4,10 +4,14 @@ import { award } from './fake-supabase.ts';
 
 // The paid daily contract’s line on a result (#1414, 99).
 
-/** Pays `habit-sessions` in every save from here on, as the database does inside one. */
-export const payContract = (page: Page) =>
-  page.route('**/rest/v1/rpc/save_session_on', (route) =>
-    route.fulfill({
+/**
+ * Pays `habit-sessions` in every save from here on, as the database does inside one. With `held`,
+ * the save isn’t answered until that settles.
+ */
+export const payContract = (page: Page, held = Promise.resolve()) =>
+  page.route('**/rest/v1/rpc/save_session_on', async (route) => {
+    await held;
+    await route.fulfill({
       json: {
         duplicate: false,
         award: award(15, 1),
@@ -15,8 +19,8 @@ export const payContract = (page: Page) =>
         state_kept: true,
         save_id: route.request().postDataJSON().p_session,
       },
-    }),
-  );
+    });
+  });
 
 /** The line comes late: every button of its card is where it would be without it, and above it. */
 export async function movesNoButton(said: Locator) {

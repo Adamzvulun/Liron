@@ -20,7 +20,8 @@ export const isSecondTap = (e: { timeStamp: number; clientX: number; clientY: nu
  * finger and a new question's answer stands where it was. Only an answer, "Skip it" (`[data-skip]`)
  * and a button in `[data-held]` are held back, and only on the same spot right after a press on a
  * button that was no answer and is gone: quick answers in a row ("Close enough"), quick paging with
- * "Next" and the keyboard are not. A button that answers is an `.arabic__choice` or stands in
+ * "Next" and the keyboard are not held here (the letter lessons’ Meet cards hold their own,
+ * ScriptLesson.tsx). A button that answers is an `.arabic__choice` or stands in
  * `[data-answers]`. The other two are no answers, so the second tap after their own press is held
  * too: `[data-held]` is for a row that comes back under the finger when asking again fails at once
  * (#1410).
