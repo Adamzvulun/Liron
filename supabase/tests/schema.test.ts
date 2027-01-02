@@ -93,6 +93,190 @@ async function signedInOwner<T>(userId: string, fn: () => Promise<T>): Promise<T
   }
 }
 
+describe('chests to buy (#1897, ADR 0079)', () => {
+  type Bought = {
+    id: string;
+    kind: string;
+    gold: number;
+    gems: number;
+    item: string | null;
+    item_gold: number;
+    shield: boolean;
+    shield_gold: number;
+    already_open: boolean;
+    wallet: { gold: number; gems: number; streak_shields: number };
+    left: number;
+  };
+  const key = (n: number) => `b0b0b0b0-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const bought = async (k: string, userId: string | null = ADAM) =>
+    (
+      (await as(userId, () => rows(`select bought_chest($1) as b`, [k])))[0] as {
+        b: Bought | null;
+      }
+    ).b;
+  /** As the screen does it: one call buys, the next says what was in it. */
+  const buy = async (kind: string | null, k: string | null, userId: string | null = ADAM) => {
+    await as(userId, () => rows(`select buy_chest($1, $2)`, [kind, k]));
+    return (await bought(k as string, userId)) as Bought;
+  };
+  const purse = (gold: number, gems = 0, userId = ADAM) =>
+    rows(`update wallets set gold = $2, gems = $3 where user_id = $1`, [userId, gold, gems]);
+  const onSale = async () =>
+    (
+      (await as(ADAM, () => rows(`select market_today() as m`)))[0] as {
+        m: { chests: { left: number; kinds: object[] } };
+      }
+    ).m.chests;
+  /** Everything a purchase could touch. */
+  const saved = async () => [
+    await rows(`select * from wallets order by user_id`),
+    await rows(`select * from chests order by id`),
+    await rows(`select * from owned_items order by user_id, item_id`),
+  ];
+  /** The player's next day, as the count sees it. */
+  const nextDay = () => rows(`update chests set bought_on = bought_on - 1`);
+
+  it('the Market lists the three for sale, in order, and how many are left', async () => {
+    expect(await onSale()).toEqual({
+      left: 3,
+      kinds: [
+        { kind: 'wooden', gold: 60, gems: 0 },
+        { kind: 'brass', gold: 180, gems: 0 },
+        { kind: 'jeweled', gold: 0, gems: 5 },
+      ],
+    });
+  });
+
+  it.each([
+    ['wooden', 60, 0],
+    ['brass', 180, 0],
+    ['jeweled', 0, 5],
+  ])('a %s chest takes %i gold and %i gems, and pays what it says', async (kind, gold, gems) => {
+    await purse(1000, 10);
+    const got = await buy(kind, key(1));
+    expect(got).toMatchObject({ kind, already_open: true, left: 2 });
+    expect(got.wallet).toMatchObject({
+      gold: 1000 - gold + got.gold + got.item_gold + got.shield_gold,
+      gems: 10 - gems + got.gems,
+    });
+    expect(
+      await rows(
+        `select id, source, source_key, opened_at is not null as opened,
+           bought_on = player_today() as today from chests where user_id = $1`,
+        [ADAM],
+      ),
+    ).toEqual([{ id: got.id, source: 'market', source_key: key(1), opened: true, today: true }]);
+  });
+
+  it('refuses the fourth chest of the day, whatever the kinds; the next day sells three', async () => {
+    await purse(10_000, 100);
+    const left = [];
+    for (const [i, kind] of ['wooden', 'brass', 'jeweled'].entries())
+      left.push((await buy(kind, key(i))).left);
+    expect(left).toEqual([2, 1, 0]);
+    expect((await onSale()).left).toBe(0);
+    const before = await saved();
+    await expect(buy('wooden', key(3))).rejects.toThrow(/enough for today/);
+    expect(await saved()).toEqual(before);
+    await nextDay();
+    expect((await onSale()).left).toBe(3);
+    expect((await buy('wooden', key(3))).left).toBe(2);
+  });
+
+  it.each([
+    ['too little gold', 'wooden', key(1), 59, 100],
+    ['too little gold', 'brass', key(1), 179, 100],
+    ['too few gems', 'jeweled', key(1), 10_000, 4],
+    ['not for sale', 'signal-chest', key(1), 10_000, 100],
+    ['not for sale', 'no-such-chest', key(1), 10_000, 100],
+    ['not for sale', null, key(1), 10_000, 100],
+    ['not for sale', 'wooden', null, 10_000, 100],
+  ])('“%s” (%s, key %s) changes nothing', async (why, kind, k, gold, gems) => {
+    await purse(gold, gems);
+    const before = await saved();
+    await expect(buy(kind, k)).rejects.toMatchObject({ message: why, code: '22023' });
+    expect(await saved()).toEqual(before);
+    if (k) expect(await bought(k)).toBeNull();
+  });
+
+  it.each([
+    ['wooden', 'too little gold'],
+    ['jeweled', 'too few gems'],
+  ])('a player with no wallet yet can’t buy a %s chest', async (kind, why) => {
+    await rows(`delete from wallets where user_id = $1`, [ADAM]);
+    const before = await saved();
+    await expect(buy(kind, key(1))).rejects.toThrow(why);
+    expect(await saved()).toEqual(before);
+  });
+
+  it('the same key again answers the same and takes nothing, even broke, and after midnight', async () => {
+    await purse(60);
+    const first = await buy('wooden', key(1));
+    await purse(0);
+    for (const later of [false, true]) {
+      if (later) await nextDay();
+      const before = await saved();
+      // Whatever kind is sent with it.
+      const again = await buy(later ? 'no-such-chest' : 'jeweled', key(1));
+      expect(again).toEqual({
+        ...first,
+        already_open: true,
+        wallet: { ...first.wallet, gold: 0, gems: 0 },
+        left: later ? 3 : 2,
+      });
+      expect(await saved()).toEqual(before);
+    }
+  });
+
+  it('one player’s key is theirs alone: another’s says nothing and buys their own', async () => {
+    await purse(60);
+    await purse(60, 0, OTHER);
+    const mine = await buy('wooden', key(1));
+    expect(await bought(key(1), OTHER)).toBeNull();
+    const theirs = await buy('wooden', key(1), OTHER);
+    expect(theirs.id).not.toBe(mine.id);
+    expect(await bought(key(1))).toMatchObject({ id: mine.id });
+  });
+
+  // A function that answers what was rolled can be made to fail on a bad roll, by a filter or a
+  // cast on PostgREST’s side, and the purchase rolls back with it (ADR 0079, rule 4).
+  it('the call that buys answers nothing, and the one that reads can’t write', async () => {
+    expect(
+      await rows(`select proname, prorettype::regtype::text as gives, provolatile from pg_proc
+        where proname in ('buy_chest', 'bought_chest') order by proname`),
+    ).toEqual([
+      { proname: 'bought_chest', gives: 'jsonb', provolatile: 's' },
+      { proname: 'buy_chest', gives: 'void', provolatile: 'v' },
+    ]);
+  });
+
+  // The id seeds the roll: one made from the player and the key could be worked out before paying.
+  it('the same key makes another id once its chest is gone', async () => {
+    await purse(120);
+    const first = await buy('wooden', key(1));
+    await rows(`delete from chests where id = $1`, [first.id]);
+    expect((await buy('wooden', key(1))).id).not.toBe(first.id);
+  });
+
+  it('is closed to visitors, and its helpers to everyone', async () => {
+    await expect(buy('wooden', key(1), null)).rejects.toThrow(/permission denied/);
+    await expect(bought(key(1), null)).rejects.toThrow(/permission denied/);
+    for (const call of [
+      'chest_roll(gen_random_uuid(), 1)',
+      'chests_left($1, current_date)',
+      'open_chest(gen_random_uuid())',
+    ])
+      await expect(
+        as(call.startsWith('open') ? null : ADAM, () =>
+          rows(`select ${call}`, call.includes('$1') ? [ADAM] : []),
+        ),
+      ).rejects.toThrow(/permission denied/);
+    await expect(as(ADAM, () => rows(`select * from chest_drops`))).rejects.toThrow(
+      /permission denied/,
+    );
+  });
+});
+
 beforeAll(async () => {
   db = new PGlite();
   await db.exec(shim);
@@ -1738,6 +1922,8 @@ describe('reward chests (ADR 0033, #48)', () => {
           gems_max: gemsMax,
           gear_chance: d.gearChance,
           shield_chance: d.shieldChance,
+          price_gold: (d.price as { gold?: number } | undefined)?.gold ?? null,
+          price_gems: (d.price as { gems?: number } | undefined)?.gems ?? null,
         };
       })
       .sort((a, b) => a.kind.localeCompare(b.kind));
