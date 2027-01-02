@@ -29,6 +29,7 @@ const PLAYER_TABLES: Record<string, string> = {
   saved_sessions: 'user_id',
   subject_events: 'user_id',
   daily_chests: 'user_id',
+  pairs_days: 'user_id',
   daily_contracts: 'user_id',
   chests: 'user_id',
   milestone_checks: 'user_id',
@@ -115,6 +116,7 @@ const SHARED_TABLES = [
 const CALLABLE: Record<string, string> = {
   'buy_chest(p_kind text, p_key uuid)':
     'spends the caller’s own gold or gems; one key pays once, 3 a day; answers nothing',
+  'finish_pairs(p_key uuid)': 'pays the caller 10 gold once a day of theirs',
   'bought_chest(p_key uuid)': 'only a chest the caller bought; changes nothing',
   'my_bet()': 'only the caller’s newest bet and goal; changes nothing',
   'place_bet(p_key uuid)': 'the caller’s own purse pays the fixed price for their own bet',
@@ -318,6 +320,7 @@ async function seed(id: string) {
     `insert into subject_events (user_id, day, subject_id, kind, count)
        values ($1, '2026-11-02', 'morse', ${one('subject_event_kinds', 'kind')}, 1)`,
     `insert into daily_chests (user_id, day, gold, gems) values ($1, '2026-11-02', 10, 0)`,
+    `insert into pairs_days (user_id, day, key) values ($1, '2026-11-02', gen_random_uuid())`,
     `insert into daily_contracts (user_id, day, template_id, slot)
        values ($1, '2026-11-02', ${one('contract_templates', 'id')}, 1)`,
     `insert into chests (user_id, kind, source, source_key)

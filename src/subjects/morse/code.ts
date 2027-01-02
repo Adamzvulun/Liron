@@ -39,7 +39,7 @@ export function codeFor(char: string): string | undefined {
 }
 
 /** What a sign or heading calls a character: a lone mark is easy to miss, so it is named too. */
-const MARK_NAMES: Partial<Record<string, string>> = {
+export const MARK_NAMES: Partial<Record<string, string>> = {
   '.': 'the period',
   ',': 'the comma',
   '?': 'the question mark',
