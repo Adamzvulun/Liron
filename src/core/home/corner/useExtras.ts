@@ -14,6 +14,8 @@ export function useExtras(
   onHeld?: () => Promise<string[]>,
   onNotes?: () => Promise<readonly unknown[]>,
   onTrophies?: () => Promise<unknown>,
+  /** What came by trade: like a sample, it adds nothing, as the database counts (#1947). */
+  traded: readonly string[] = [],
 ): Extras {
   // Unread, the shelf and letterbox stay plain and no line shows.
   const [held, setHeld] = useState<string[] | null>(null);
@@ -33,7 +35,7 @@ export function useExtras(
   }, [onTrophies]);
   const saved = (room: Layout, samples: readonly string[]) => {
     if (!held) return '';
-    const now = cozierAfter(held, room, samples);
+    const now = cozierAfter(held, room, [...samples, ...traded]);
     setHeld(now.held);
     return now.line;
   };

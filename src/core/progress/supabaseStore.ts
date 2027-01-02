@@ -330,7 +330,10 @@ export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): Progre
             guide_seen: string[] | null;
             subjects_off: string[] | null;
           }>(),
-        client.from('owned_items').select('item_id').returns<{ item_id: string }[]>(),
+        client
+          .from('owned_items')
+          .select('item_id, source')
+          .returns<{ item_id: string; source: string }[]>(),
       ]);
       if (error) throw new Error(`Couldn't read your profile: ${error.message}`);
       if (items.error) throw new Error(`Couldn't read what you own: ${items.error.message}`);
@@ -339,6 +342,7 @@ export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): Progre
         displayName: data?.display_name ?? '',
         avatar: parseLook(data?.avatar, new Set(owned)),
         owned,
+        traded: (items.data ?? []).filter((r) => r.source === 'trade').map((r) => r.item_id),
         title: data?.title ?? '',
         guideSeen: data?.guide_seen ?? [],
         subjectsOff: data?.subjects_off ?? [],

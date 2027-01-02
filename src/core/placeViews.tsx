@@ -4,6 +4,7 @@ import { StationPicture } from './places/StationPicture.tsx';
 
 export { AchievementWall } from './achievements/AchievementWall.tsx';
 export { Wardrobe } from './avatar/Wardrobe.tsx';
+export { BetCard } from './player/BetCard.tsx';
 export { ChestShelf } from './player/Chests.tsx';
 export { Market } from './player/Market.tsx';
 export { Ledger } from './player/Ledger.tsx';

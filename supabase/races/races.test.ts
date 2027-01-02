@@ -57,6 +57,8 @@ async function today(uid: string) {
   return one(`select public.player_today()::text`);
 }
 
+/** The detail of the last call that `start` saw fail. */
+let detail: string | undefined;
 /** Starts a call and returns once it waits for a lock, or has already finished. */
 async function start(client: pg.Client, sql: string, params: unknown[] = []) {
   const { processID } = client as unknown as { processID: number };
@@ -65,7 +67,10 @@ async function start(client: pg.Client, sql: string, params: unknown[] = []) {
     .query(sql, params)
     .then(
       () => 'ok',
-      (e: Error) => e.message,
+      (e: Error & { detail?: string }) => {
+        detail = e.detail;
+        return e.message;
+      },
     )
     .finally(() => (done = true));
   const until = Date.now() + 10_000;
@@ -815,5 +820,265 @@ describe('two saves built on one state (#1698)', () => {
     const second = await both(round, [], uid, [id, id]);
     expect(second).toMatchObject({ duplicate: true, state_kept: true, save_id: id });
     expect(await stored(uid)).toEqual({ state: { n: 1 }, save_id: id, xp: 10 });
+  });
+});
+
+describe('trades (#1947)', () => {
+  const befriend = (a: string, b: string) =>
+    rows(
+      `insert into friendships (low, high, asked_by, accepted_at)
+       values (least($1::uuid, $2), greatest($1::uuid, $2), $1, now())`,
+      [a, b],
+    );
+  const own = (uid: string, item: string) =>
+    rows(`insert into owned_items (user_id, item_id, source) values ($1, $2, 'market')`, [
+      uid,
+      item,
+    ]);
+  /** Who has the item, and by what: every copy there is, by their place in `among`. */
+  const holders = async (item: string, among: string[]) =>
+    (
+      await rows<{ user_id: string; source: string }>(
+        `select user_id, source from owned_items where item_id = $1 and user_id = any ($2)`,
+        [item, among],
+      )
+    )
+      .map((r) => `${among.indexOf(r.user_id)}:${r.source}`)
+      .sort();
+  const offer = async (from: string, to: string, give: string, want: string) => {
+    const client = await as(from);
+    const { rows: got } = await client.query(`select offer_trade($1, $2, $3, $4)->>'id' as id`, [
+      to,
+      give,
+      want,
+      randomUUID(),
+    ]);
+    return got[0].id as string;
+  };
+  const yes = (id: string): [string, unknown[]] => ['select answer_trade($1, true)', [id]];
+  /** Two friends, A's `give` offered for B's `want`. */
+  async function pair(give = 'tarboosh', want = 'sunhat') {
+    const a = await player();
+    const b = await player();
+    await befriend(a, b);
+    await own(a, give);
+    await own(b, want);
+    return { a, b, id: await offer(a, b, give, want) };
+  }
+  /** Stops a trade with both things moved and nothing committed. */
+  const moved = `insert on owned_items for each row when (new.source = 'trade')`;
+
+  it('two yeses at once move each thing once', async () => {
+    const { a, b, id } = await pair();
+    const r = await paused('owned_items', moved, await as(b), yes(id), await as(b), yes(id));
+    expect(r).toEqual({ waited: true, answers: ['ok', 'ok'] });
+    expect(await holders('tarboosh', [a, b])).toEqual(['1:trade']);
+    expect(await holders('sunhat', [a, b])).toEqual(['0:trade']);
+  });
+
+  it('a yes beside the offer taken back: the one that lands first stands', async () => {
+    const first = await pair();
+    const withdraw = (id: string): [string, unknown[]] => ['select withdraw_trade($1)', [id]];
+    const r = await paused(
+      'owned_items',
+      moved,
+      await as(first.b),
+      yes(first.id),
+      await as(first.a),
+      withdraw(first.id),
+    );
+    expect(r).toEqual({ waited: true, answers: ['ok', 'trade refused: closed'] });
+    expect(await one(`select state from trades where id = $1`, [first.id])).toBe('yes');
+
+    const second = await pair();
+    const back = await overlap(
+      await as(second.a),
+      withdraw(second.id),
+      await as(second.b),
+      yes(second.id),
+    );
+    expect(back).toEqual({ waited: true, answer: 'trade refused: closed' });
+    expect(await holders('tarboosh', [second.a, second.b])).toEqual(['0:market']);
+  });
+
+  it('one thing in two offers, both said yes to at once, goes once', async () => {
+    const { a, b, id } = await pair();
+    const c = await player();
+    await befriend(a, c);
+    await own(c, 'vest');
+    const other = await offer(a, c, 'tarboosh', 'vest');
+    const r = await paused('owned_items', moved, await as(b), yes(id), await as(c), yes(other));
+    expect(r).toEqual({ waited: true, answers: ['ok', 'trade refused: gone'] });
+    expect(await holders('tarboosh', [a, b, c])).toEqual(['1:trade']);
+    expect(await holders('vest', [a, b, c])).toEqual(['2:market']);
+  });
+
+  it('offers both ways between a pair, said yes to at once, don’t deadlock', async () => {
+    const { a, b, id } = await pair();
+    await own(a, 'vest');
+    await own(b, 'robe');
+    const other = await offer(b, a, 'robe', 'vest');
+    // A connection holds each wallet, and they let go one at a time: a yes that took its own
+    // wallet first would then hold it while the other holds theirs.
+    const hold = async (uid: string) => {
+      const client = await connect(url());
+      open.push(client);
+      await client.query('begin');
+      await client.query('select 1 from wallets where user_id = $1 for update', [uid]);
+      return client;
+    };
+    const holdA = await hold(a);
+    const holdB = await hold(b);
+    const first = await as(b);
+    const x = await start(first, ...yes(id));
+    const y = await start(await as(a), ...yes(other));
+    const pid = (c: pg.Client) => (c as unknown as { processID: number }).processID;
+    await holdB.query('commit');
+    // Until the first waits on someone else than the one that just let go.
+    while (
+      !(await one(
+        `select cardinality(pg_blocking_pids($1)) > 0 and not $2 = any (pg_blocking_pids($1))`,
+        [pid(first), pid(holdB)],
+      ))
+    );
+    await holdA.query('commit');
+    expect([x.waited, y.waited]).toEqual([true, true]);
+    expect([await x.result, await y.result]).toEqual(['ok', 'ok']);
+    expect(await holders('tarboosh', [a, b])).toEqual(['1:trade']);
+    expect(await holders('robe', [a, b])).toEqual(['0:trade']);
+  });
+
+  // The stand-in for a signed-in player may not call home_starter(): the layout is read first.
+  const place = async (item: string): Promise<[string, unknown[]]> => [
+    'select save_home($1)',
+    [
+      await one(
+        `select jsonb_set(home_starter(), '{pieces}', (home_starter() -> 'pieces') ||
+           jsonb_build_array(jsonb_build_object(
+             'id', $1::text, 'at', '[1,7]'::jsonb, 'facing', 'right')))`,
+        [item],
+      ),
+    ],
+  ];
+
+  it('a yes beside a save that places the thing: one of them is refused', async () => {
+    const first = await pair('home-kilim');
+    const save = await place('home-kilim');
+    const r = await paused(
+      'owned_items',
+      moved,
+      await as(first.b),
+      yes(first.id),
+      await as(first.a),
+      save,
+    );
+    expect(r).toEqual({ waited: true, answers: ['ok', 'home refused'] });
+    expect(await rows('select 1 from homes where user_id = $1', [first.a])).toEqual([]);
+
+    const second = await pair('home-kilim');
+    const placed = await paused(
+      'homes',
+      `insert on homes for each row`,
+      await as(second.a),
+      save,
+      await as(second.b),
+      yes(second.id),
+    );
+    expect(placed).toEqual({ waited: true, answers: ['ok', 'trade refused: placed'] });
+    expect(await holders('home-kilim', [second.a, second.b])).toEqual(['0:market']);
+  });
+
+  /** A trade that brings B the item, which is today's ware for B to buy or be given. */
+  async function ware() {
+    const day = await today(await player());
+    const item = (await one(
+      `select i.id from unnest(market_stock($1)) s(id) join items i using (id)
+       where i.kind <> 'functional' and i.milestone is null order by i.id limit 1`,
+      [day],
+    )) as string;
+    const t = await pair(item);
+    await rows('update wallets set gold = 1000 where user_id = $1', [t.b]);
+    return { ...t, item };
+  }
+  const gold = (uid: string) => one('select gold from wallets where user_id = $1', [uid]);
+
+  it('a yes beside buy_item of the thing it brings: had once, and no gold taken', async () => {
+    const { a, b, id, item } = await ware();
+    const r = await paused('owned_items', moved, await as(b), yes(id), await as(b), [
+      'select buy_item($1)',
+      [item],
+    ]);
+    expect(r).toEqual({ waited: true, answers: ['ok', 'already owned'] });
+    expect(await holders(item, [a, b])).toEqual(['1:trade']);
+    expect(await gold(b)).toBe(1000);
+  });
+
+  it('a yes beside give_item of the thing it brings: one of them is refused', async () => {
+    const gift = (to: string, item: string): [string, unknown[]] => [
+      'select give_item($1, $2)',
+      [to, item],
+    ];
+    for (const giftFirst of [true, false]) {
+      const { a, b, id, item } = await ware();
+      const c = await player();
+      await befriend(c, b);
+      await rows('update wallets set gold = 1000 where user_id = $1', [c]);
+      const r = giftFirst
+        ? await paused(
+            'owned_items',
+            `insert on owned_items for each row when (new.source = 'gift')`,
+            await as(c),
+            gift(b, item),
+            await as(b),
+            yes(id),
+          )
+        : await paused('owned_items', moved, await as(b), yes(id), await as(c), gift(b, item));
+      expect(r).toEqual({
+        waited: true,
+        answers: ['ok', giftFirst ? 'trade refused: owned' : 'they have it'],
+      });
+      expect(await holders(item, [a, b])).toEqual(giftFirst ? ['0:market', '1:gift'] : ['1:trade']);
+      // The thing the other now has is the one who offered: theirs, to the one saying yes.
+      if (giftFirst) expect(detail).toBe('theirs');
+      // A refused gift costs nothing.
+      if (!giftFirst) expect(await gold(c)).toBe(1000);
+    }
+  });
+
+  it('a yes beside open_chest that would draw the thing it brings: had once', async () => {
+    const { a, b, id } = await pair();
+    await rows(
+      `insert into owned_items (user_id, item_id, source)
+       select $1, id, 'chest' from items
+       where chest_item(milestone, kind) and id not in ('tarboosh', 'sunhat')`,
+      [b],
+    );
+    // All B would lack once the trade is through is what B gives away.
+    await rows(`update chest_drops set gear_chance = 1, shield_chance = 0`);
+    const chest = await one(
+      `insert into chests (user_id, kind, source, source_key)
+       values ($1, 'wooden', 'trial', 'trade') returning id`,
+      [b],
+    );
+    const r = await paused('owned_items', moved, await as(b), yes(id), await as(b), [
+      'select open_chest($1)',
+      [chest],
+    ]);
+    expect(r).toEqual({ waited: true, answers: ['ok', 'ok'] });
+    expect(await holders('tarboosh', [a, b])).toEqual(['1:trade']);
+  });
+
+  it('offers at once: one key makes one, and the third of the day is the last', async () => {
+    const { a, b } = await pair();
+    const call = (key: string): [string, unknown[]] => [
+      `select offer_trade($1, 'tarboosh', 'sunhat', $2)`,
+      [b, key],
+    ];
+    const key = randomUUID();
+    const same = await overlap(await as(a), call(key), await as(a));
+    expect(same).toEqual({ waited: true, answer: 'ok' });
+    const last = await overlap(await as(a), call(randomUUID()), await as(a), call(randomUUID()));
+    expect(last).toEqual({ waited: true, answer: 'trade refused: daily-limit' });
+    expect(await one('select count(*)::int from trades where from_id = $1', [a])).toBe(3);
   });
 });

@@ -172,6 +172,19 @@ describe('supabaseStore errors', () => {
     await expect(out.setDisplayName('Ada')).rejects.toThrow('not signed in');
   });
 
+  it('says which of what is owned came by trade (#1947)', async () => {
+    const rows = [
+      { item_id: 'home-kilim', source: 'trade' },
+      { item_id: 'home-chair', source: 'market' },
+    ];
+    const client = fakeClient({
+      table: (table) => ({ data: table === 'owned_items' ? rows : null, error: null }),
+    });
+    const profile = await supabaseStore(client).profile();
+    expect(profile.owned).toEqual(['home-kilim', 'home-chair']);
+    expect(profile.traded).toEqual(['home-kilim']);
+  });
+
   it('skips the database for an empty guide list and empty id lists', async () => {
     await expect(store.markGuideSeen([])).resolves.toBeUndefined();
     expect((await store.reviewCards('arabic', [])).size).toBe(0);
