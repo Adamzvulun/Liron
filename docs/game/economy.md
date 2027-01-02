@@ -68,7 +68,7 @@ Three a day on the Notice Board ([ADR 0032](../decisions/0032-subject-events-and
 | Master, Arabic: 2 word sessions at 90% · 2 chats at the inn · 10 shadowed sentences · 4 echo well rounds | 2 · 2 · 10 · 4 | 35 · 35 · 30 · 30 |
 
 ## Pairs
-The first finished game of Pairs on your day pays **10 gold**, one for all subjects together (#1913). It gives no XP, practice minutes or reviews, and you can play on for nothing. 10 gold is a small thank-you, about a third of what a day's practice pays: enough to notice, too little to make the game a way to earn.
+The first finished game of Pairs on your day pays **10 gold**, one for all subjects together (#1913). It gives no XP, practice minutes or reviews, and you can play on for nothing. 10 gold is a small thank-you, about a third of the gold a 15-minute day's XP pays: enough to notice, too little to make the game a way to earn.
 
 - `finish_pairs` pays it, once per player's day ([ADR 0079](../decisions/0079-spending-safely-and-chests-to-buy.md)). That a game was played is the browser's word, as it is for XP; the most it can give away is 10 gold a day.
 - The browser sends a key it made when the game ended. The same key again answers as it did and pays nothing more, also after midnight. One case stays open: a key that was answered 0 isn't kept, so sent again on a later day it is paid as that day's game, still once a day.

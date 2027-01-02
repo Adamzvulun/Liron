@@ -128,6 +128,21 @@ describe('Pairs’ 10 gold (#1913, ADR 0079)', () => {
     expect(await others()).toEqual(before);
   });
 
+  // 25 hours apart, so at any hour one of the two is on another date than UTC.
+  it.each(['Pacific/Kiritimati', 'Pacific/Pago_Pago'])(
+    'the day is the player’s own, in %s',
+    async (zone) => {
+      await rows(`update profiles set time_zone = $1, time_zone_set_at = null where id = $2`, [
+        zone,
+        ADAM,
+      ]);
+      await finish(key(1));
+      expect(
+        await rows(`select day = (now() at time zone $1)::date as theirs from pairs_days`, [zone]),
+      ).toEqual([{ theirs: true }]);
+    },
+  );
+
   it('another game the same day pays 0 and changes nothing; the next day pays again', async () => {
     await finish(key(1));
     const before = await saved();
