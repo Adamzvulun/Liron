@@ -36,6 +36,7 @@ Button: Got it
 Here you learn Morse code by ear, one letter at a time. Each lamp up the stair is a letter: light them all.
 
 - **Lessons:** Letters play at full speed, with time between them; tap what you hear on the pad. Two runs in a row at 90% bring in the next letter.
+- **Pairs:** Turn over two cards: a letter’s sound and the same letter stay open. The day’s first game pays 10 gold.
 - **Instant Recognition:** Name each letter before its lamp fades. The quicker you know a sound, the less you count dots and dashes.
 - **Sending:** Key letters with the straight key: a short press is a dot, a long one a dash. The tower times your keying and shows your speed.
 - **The Codebook:** Copy whole words as they’re sent, ten at a time. Your best score shows on its sign.
@@ -79,6 +80,7 @@ Today’s quests and your daily goal are posted here.
 
 - **Contracts:** Once you’ve practiced in a guild, each day brings three contracts, small tasks that pay gold. Finish all three for a chest.
 - **Chests:** Chests you earn wait on the Notice Board until you open them. One you buy at the Market opens at once.
+- **A bet on yourself:** Put gold down that you’ll reach your daily goal 7 days running, and get more back. The bet keeps the goal you made it with. A day saved by a shield doesn’t count, and a round kept offline counts on the day it’s saved.
 
 ### The Market
 

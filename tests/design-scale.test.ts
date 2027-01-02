@@ -19,6 +19,8 @@ const LEFT: Record<string, [fonts: number, radii: number, pills: number]> = {
   'src/core/guide/guide.css': [4, 1, 0],
   'src/core/home/room.css': [0, 3, 0],
   'src/core/milestone/milestone.css': [1, 0, 0],
+  // A card’s letters and names are the exercise: sized by the card, not the scale (#1913).
+  'src/core/pairs/pairs.css': [5, 0, 0],
   'src/core/player/firstPage.css': [4, 0, 0],
   'src/core/player/player.css': [17, 5, 0],
   'src/core/road/road.css': [5, 1, 0],

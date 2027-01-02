@@ -99,6 +99,39 @@ describe('admin_player_history', () => {
     expect(h).toMatchObject({ days_played: 4, minutes: 120, goal_days: 2, streak: 2 });
   });
 
+  it('lists the days Pairs paid, on the player’s days, theirs only (#1913)', async () => {
+    const paid = (of: string, at: string) =>
+      db.query(
+        `insert into pairs_days (user_id, day, key, paid_at)
+         values ($1, $2::timestamptz::date, gen_random_uuid(), $2)`,
+        [of, at],
+      );
+    await expect(paid(P, '2027-03-02T20:00:00Z')).resolves.toMatchObject({ affectedRows: 1 });
+    await paid(id(2), '2027-03-01T10:00:00Z');
+    expect((await asked()).events).toEqual([
+      { day: '2027-03-03', kind: 'pairs', what: 'pairs', key: null },
+    ]);
+  });
+
+  it('shows a bet and a game of Pairs of one player together (#1911, #1913)', async () => {
+    await db.query(
+      `insert into bets (user_id, key, goal_minutes, first_day, placed_at)
+       values ($1, gen_random_uuid(), 15, '2027-03-01', '2027-03-01T10:00:00Z')`,
+      [P],
+    );
+    await expect(
+      db.query(
+        `insert into pairs_days (user_id, day, key, paid_at)
+         values ($1, '2027-03-02', gen_random_uuid(), '2027-03-02T10:00:00Z')`,
+        [P],
+      ),
+    ).resolves.toMatchObject({ affectedRows: 1 });
+    expect((await asked()).events.map((e) => [e.kind, e.what])).toEqual([
+      ['pairs', 'pairs'],
+      ['bet', 'placed'],
+    ]);
+  });
+
   it('counts this player’s days and achievements only', async () => {
     await ledger(1, 4, 20);
     await earned('first-light', '2027-03-02T10:00:00Z');

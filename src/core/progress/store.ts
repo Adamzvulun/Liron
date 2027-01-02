@@ -189,6 +189,13 @@ export interface ChestShop {
   kinds: { kind: string; gold: number; gems: number }[];
 }
 
+/** What a finished game of Pairs paid (#1913), and the wallet now. */
+export interface PairsPaid {
+  /** PAIRS_GOLD, or 0 when the day was already paid. */
+  paid: number;
+  wallet: { gold: number; gems: number; shields: number };
+}
+
 /** One of the Market's wares today (ADR 0033, #49). */
 export interface Ware {
   id: string;
@@ -275,6 +282,11 @@ export interface ProgressStore {
   chests(): Promise<Chest[]>;
   /** Opens a chest: the database rolls and pays it, once. */
   openChest(id: string): Promise<ChestContents>;
+  /**
+   * Reports a finished game of Pairs (#1913): the first of the day pays. The key is made when the
+   * game ends; the same one again answers as it did and pays nothing more.
+   */
+  finishPairs(key: string): Promise<PairsPaid>;
   /** Today's Market stall (#49). */
   market(): Promise<MarketStall>;
   /** Buys a chest and opens it (#1897); the same key again takes nothing. */
@@ -502,6 +514,9 @@ export function memoryStore(
     },
     async openChest() {
       throw new Error('Chests open only in the database');
+    },
+    async finishPairs() {
+      throw new Error('Pairs pays only in the database');
     },
     // The Market sells only through the database (schema tests).
     async market() {
