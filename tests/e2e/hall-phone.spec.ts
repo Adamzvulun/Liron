@@ -593,4 +593,7 @@ test('390 × 844 at 200% text: Go is on the first screen, and the top row’s wo
   const go = page.getByRole('button', { name: 'Go', exact: true });
   await expect(go).toBeVisible();
   await expect(go, 'Go, without a scroll').toBeInViewport({ ratio: 1 });
+  // The longest next step, the finale's, too (#1929).
+  await enter(page, 'Courtyard', atStep('stranger-at-the-gate'), WORD_ROWS);
+  await expect(go, 'the finale’s Go, without a scroll').toBeInViewport({ ratio: 1 });
 });

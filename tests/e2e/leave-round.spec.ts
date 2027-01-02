@@ -286,3 +286,29 @@ test('a round at the scribe’s table: the way back asks first, and a second pre
   await expect(rooms(page)).toBeVisible();
   await expect(wayBack(page, 'Caravanserai')).toHaveCount(0);
 });
+
+// An Android on-screen keyboard names its keys `Unidentified`: only the text says you played on.
+test('text that comes in with no usable key plays on, and the next Back asks again', async ({
+  page,
+}) => {
+  const far = { unlocked: 41, trials: [1, 2, 3, 4, 5], ranks: ['listener'] };
+  const met = [...'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X'];
+  await signedIn(page, [], [], { ...far, met, rankTrials: ['lamp-signal'] });
+  await page.goto('/signal-tower?open=far');
+  await page.getByRole('button', { name: 'Tune in' }).click();
+  const call = page.getByLabel('Their call');
+  await call.fill('Q');
+  const asks = page.getByText(ASKS);
+  await pastDoubleTap(page);
+  await page.goBack();
+  await expect(asks).toBeVisible();
+
+  await page.keyboard.insertText('M');
+  await expect(call).toHaveValue('QM');
+  await expect(asks).toHaveCount(0);
+
+  await pastDoubleTap(page);
+  await page.goBack();
+  await expect(asks).toBeVisible();
+  await expect(call).toHaveValue('QM');
+});
