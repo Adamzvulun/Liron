@@ -843,7 +843,10 @@ export function gridFrom(
   return { size, cells: Uint8Array.from(on, (n) => (n >= half ? 1 : 0)) };
 }
 
-/** What to tell the player after a miss; a name is never shown. */
+/**
+ * What to tell the player after a miss; a name is never shown. The slate writes its own line
+ * for another letter, with that letter marked as Arabic.
+ */
 export function missText(v: Verdict, kind: 'letter' | 'name' = 'letter') {
   const text: Record<Exclude<Miss, 'other'>, string> = {
     small: 'That’s too small. Write it bigger.',
@@ -855,7 +858,5 @@ export function missText(v: Verdict, kind: 'letter' | 'name' = 'letter') {
     extra: `Too much ink outside the ${kind}.`,
   };
   if (v.miss !== 'other') return v.miss ? text[v.miss] : '';
-  return kind === 'name'
-    ? 'It looks like another one.'
-    : `This looks like another letter: ${v.like}.`;
+  return kind === 'name' ? 'It could be read as another one. Look at the name and try again.' : '';
 }

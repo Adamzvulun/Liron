@@ -253,9 +253,10 @@ describe('writing by hand (#41, #1848)', () => {
     // ب is asked and an ا is drawn: it names the other letter.
     const other = judge('ب', draw('ا'));
     expect(other).toMatchObject({ miss: 'other', like: 'ا' });
-    expect(missText(other as Verdict)).toBe('This looks like another letter: ا.');
+    // The slate writes the letter’s sentence itself, with the letter marked as Arabic.
+    expect(missText(other as Verdict)).toBe('');
     expect(missText({ passed: false, miss: 'other', like: 'نور' }, 'name')).toBe(
-      'It looks like another one.',
+      'It could be read as another one. Look at the name and try again.',
     );
     expect(judge('ب', draw('ب', { dx: 60 }), 'trace')).toMatchObject({ miss: 'place' });
     expect(judge('ب', draw('ب', { size: 0.6 }), 'trace')).toMatchObject({ miss: 'place' });
