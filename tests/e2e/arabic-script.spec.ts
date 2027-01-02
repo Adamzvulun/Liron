@@ -135,6 +135,8 @@ test.describe('Arabic script lessons (#38–#41)', () => {
     await heldEnter(page, named(page, 'Next'));
     for (let i = 2; i <= 8; i++) {
       await keptOn(page, `Meet a ${i <= 5 ? 'letter' : 'vowel mark'} · ${i} of 8`);
+      // Also from the last letter to the first mark, where the card is another component.
+      await expect(named(page, i < 8 ? 'Next' : 'Start practice')).toBeFocused();
       await enterOn(named(page, i < 8 ? 'Next' : 'Start practice'));
     }
     const choice = page.getByRole('group', { name: 'Choices' }).getByRole('button').first();
@@ -186,6 +188,18 @@ test.describe('Arabic script lessons (#38–#41)', () => {
       await expect(card).toHaveText('Meet a letter · 4 of 8');
       await next.press('Enter');
       await expect(card).toHaveText('Meet a letter · 5 of 8');
+
+      // From the letters to the marks “Next” is a new button: it has the focus, and a doubled
+      // press still turns one card.
+      await pastDoubleTap(page);
+      const doubled = page.keyboard.press('Enter');
+      await page.waitForTimeout(120);
+      await Promise.all([doubled, page.keyboard.press('Enter')]);
+      await page.waitForTimeout(600);
+      await expect(page.getByText('Meet a vowel mark · 6 of 8')).toBeVisible();
+      await expect(next).toBeFocused();
+      await next.press('Enter');
+      await expect(page.getByText('Meet a vowel mark · 7 of 8')).toBeVisible();
     });
   });
 });

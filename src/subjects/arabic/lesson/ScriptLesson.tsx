@@ -114,10 +114,15 @@ export function ScriptLesson({
   // As in the word lessons: a card that takes its button with it hands the focus to the new title.
   const view =
     stage && 'index' in stage ? `${stage.kind} ${stage.index}` : (stage?.kind ?? 'start');
+  const was = useRef(view);
   useEffect(() => {
     // A held key that changed the view presses nothing on the new one (#1412).
     if (view !== 'start') guardPage(true);
-    if (isLost(document.activeElement)) moveFocus(document.querySelector('section.lesson h2'));
+    // From the letters to the marks “Next” is a new button (another component): it keeps the focus.
+    const paged = was.current === `meet ${Number(view.slice('meet '.length)) - 1}`;
+    was.current = view;
+    const to = paged ? '.arabic__meet > .btn:last-child' : 'section.lesson h2';
+    if (isLost(document.activeElement)) moveFocus(document.querySelector(to));
   }, [view]);
 
   useEffect(() => {

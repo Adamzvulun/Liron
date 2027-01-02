@@ -2,7 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { levelProgress } from '../../src/core/progress/economy.ts';
 import { expect, fadesDone, test, lineEndsSoon, pastDoubleTap } from './fixtures.ts';
-import { payContract } from './contract-paid.ts';
+import { movesNoButton, payContract } from './contract-paid.ts';
 import { KEEPER_ID, PASSWORD, signedIn, WALLET, listenForMorse } from './fake-supabase.ts';
 import { openStation } from './inn.ts';
 import { goOffline, goOnline, lateServer, waiting, type LateServer } from './late-server.ts';
@@ -740,5 +740,34 @@ test.describe('a result whose save is answered late, on a small phone', () => {
       await expect(paid).toBeVisible();
       expect(await pressable(page)).toEqual(expect.arrayContaining(before));
     });
+  });
+
+  // The save is out for longer than a read waits for it, so “Next:” comes first and the contract’s
+  // line after: in a row of buttons it stood above “Next:” and pushed it down.
+  test('“Next:” late, then “Daily contract done”: “Next:” stays put (#1412)', async ({ page }) => {
+    await page.clock.install();
+    await listenForMorse(page);
+    await lineEndsSoon(page, 1);
+    const seed = morseSeed(MORSE_ROAD.findIndex((s) => s.id === 'trial:1')) as object;
+    await signedIn(page, [], [], seed);
+    let answer = () => {};
+    await payContract(page, new Promise<void>((done) => (answer = done)));
+    await page.goto('/signal-tower?open=trial');
+    await page.getByRole('button', { name: 'Face the trial' }).click();
+    await expect(page.getByLabel('Run')).toBeVisible();
+    // Nothing typed: the gate holds, and its buttons stand in a row.
+    await expect(async () => {
+      await page.clock.runFor(10_000);
+      await expect(page.getByRole('heading', { name: 'The gate holds' })).toBeVisible({
+        timeout: 100,
+      });
+    }).toPass({ intervals: [100], timeout: 30_000 });
+    await shows(page, page.locator('.road-late .road-next__go'));
+    const before = await pressable(page);
+    answer();
+    const paid = page.getByText('Daily contract done: +10 gold.');
+    await shows(page, paid);
+    expect(await pressable(page)).toEqual(expect.arrayContaining(before));
+    await movesNoButton(paid);
   });
 });

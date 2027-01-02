@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, expect, it, vi } from 'vitest';
 import { NextStep } from './NextStep.tsx';
+import { leaveResult, tellPaid } from '../player/paidContracts.ts';
 
 const page = vi.hoisted(() => ({
   states: [] as unknown[],
@@ -33,8 +34,8 @@ vi.mock('./roadHere.ts', () => ({ useAfresh: () => () => false, RoadHereContext:
 vi.mock('../player/ContractPaid.tsx', () => ({ ContractPaid: () => <p>paid</p> }));
 
 const answer = { now: { kind: 'step', step: { door: 'fountain', invite: 'Drink.' } } };
-const result = (below: boolean) => {
-  page.below = below ? { querySelector: () => ({}) } : null;
+const result = (below: boolean, card = true) => {
+  page.below = below ? { querySelector: () => ({}), matches: () => card } : null;
   page.states = [{ answer, done: [] }, [{ id: 'a', title: 'First steps' }]];
   return renderToStaticMarkup(<>{NextStep({ again: 'Next run' })}</>);
 };
@@ -63,6 +64,26 @@ it('late: they come below it, and “Next:” is wood beside a gold button', () 
   const html = result(true);
   expect(order(html)).toEqual(['Next run', 'First steps', 'Next: Drink']);
   expect(html).toContain('btn--plain road-next__go');
+});
+
+/** Is the contract’s line with what came late, at the end of the card? */
+const paidBelow = (html: string) => html.includes('<p>paid</p></div></div>');
+
+it.each([
+  ['a card: the contract’s line goes under “Next:”, so it pushes nothing', true, true],
+  ['not a card (the Koch result): the line keeps its reserved place', false, false],
+])('late in %s', (_, card, moves) => {
+  const html = result(true, card);
+  expect(html).toContain('<p>paid</p>');
+  expect(paidBelow(html)).toBe(moves);
+});
+
+it('a contract said before the road was late stays where it is', () => {
+  tellPaid([10]);
+  const html = result(true);
+  leaveResult();
+  expect(html).toContain('<p>paid</p>');
+  expect(paidBelow(html)).toBe(false);
 });
 
 it('in its place after 400 ms, it moves the buttons: taps are held back', () => {

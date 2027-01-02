@@ -23,7 +23,7 @@ import { PlayAgainButtons } from './PlayAgainButtons.tsx';
 import { usePlayingAgain } from './replay.ts';
 import { Button } from '../ui/Button.tsx';
 import { ContractPaid } from '../player/ContractPaid.tsx';
-import { leaveResult } from '../player/paidContracts.ts';
+import { leaveResult, paidLine } from '../player/paidContracts.ts';
 import { endOf, useBelow } from './useBelow.ts';
 import { DOUBLE_PRESS_MS, guardPage, guardTap, holdTaps } from '../player/useDialogFocus.ts';
 import { focusStation } from '../ui/screenFocus.ts';
@@ -158,6 +158,9 @@ export function NextStep({
   const below = useBelow(mark, () => !!now);
   // Only the way on is gold, and a button already there keeps its look.
   const gold = useMemo(() => !!below?.querySelector('.btn--main'), [below]);
+  // A contract not yet said goes under what comes late: in a row of buttons its line would push
+  // it. Said already, it stays. Only in a card: the Koch result keeps a place for it.
+  const paidGoes = useMemo(() => !!below?.matches('.lesson__card') && !paidLine(), [below]);
   // The result takes the last press's place: the second of a double tap leaves nothing (#1412).
   useEffect(() => {
     guardTap();
@@ -252,8 +255,15 @@ export function NextStep({
           {again}
         </Button>
       )}
-      {below && createPortal(<div className="road-late">{arrivals}</div>, below)}
-      <ContractPaid />
+      {below &&
+        createPortal(
+          <div className="road-late">
+            {arrivals}
+            {paidGoes && <ContractPaid />}
+          </div>,
+          below,
+        )}
+      {!paidGoes && <ContractPaid />}
       {/* Last: between two buttons it would take away the gap a `+` rule gives them. */}
       <span ref={mark} hidden />
     </>
