@@ -138,9 +138,10 @@ const NAME_STRAY = 0.33;
 const GONE = 0.05;
 /**
  * A name with a letter missing takes the ink where its lines lie this many times nearer to the ink
- * than the whole name's do. Set on the tests' hand: a right name seldom gets that far (#1930).
+ * than the whole name's do. The lowest that refused no right name on four scripted hands, so some
+ * names with a letter missing pass: a right name refused is worse (#1930).
  */
-const SHORT_NEARER = 1.1;
+const SHORT_NEARER = 1.45;
 /** How many rivals get the close look. */
 const LOOKS = 6;
 

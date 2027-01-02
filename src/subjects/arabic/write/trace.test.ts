@@ -212,8 +212,13 @@ describe('writing by hand (#41, #1848)', () => {
         });
       }),
     );
-    // One of the 120 fits the whole name better than its own: a final ى left off, mid-sized.
+    // Of the 120, these still pass: they lie nearer the shortened writing by less than it takes,
+    // or fit the whole name better. Asking for less refused right names.
     expect(verdicts.filter((x) => x.v.passed).map((x) => x.what)).toEqual([
+      'سامي without ا at 0.8',
+      'كريم without ر at 0.65',
+      'سلمى without ل at 0.65',
+      'سلمى without م at 0.65',
       'سلمى without ى at 0.8',
     ]);
     // A shortened writing is no name, so it is never “another one”.
@@ -236,6 +241,19 @@ describe('writing by hand (#41, #1848)', () => {
       ),
     );
     expect(missed).toEqual([]);
+  });
+
+  // Squashed or drawn out, slanted and shaken, these lie a little nearer to a shortened writing
+  // (1.13 and 1.18 times): no reason to refuse them.
+  it('passes a right name drawn squashed and slanted (#1930)', () => {
+    const squashed = (name: string, size: number, seed: number): Ink => {
+      const R = seeded(seed);
+      const [wide, tall] = [0.78 + R() * 0.44, 0.78 + R() * 0.44];
+      const [slant, wobble] = [(R() * 2 - 1) * 18, 4 + R() * 2.5];
+      return draw(name, { size, wide, tall, slant, wobble, jitter: 8, anywhere: true, seed });
+    };
+    expect(judged('سلمى', squashed('سلمى', 0.65, 125038)).passed).toBe(true);
+    expect(judged('مازن', squashed('مازن', 0.8, 125056)).passed).toBe(true);
   });
 
   // A stretch with no ink near it asks for more of the rest: no whole letter, so no rival has it.
