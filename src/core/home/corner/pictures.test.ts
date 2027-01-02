@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { STARTER, type Layout } from '../layout.ts';
 import { COLS, floorPoint } from './grid.ts';
-import { ROOM_OUTLINE, roomScene, walkable, withFigure, type Drawn } from './pictures.ts';
+import { litBut, ROOM_OUTLINE, roomScene, walkable, withFigure, type Drawn } from './pictures.ts';
 import { wallPoint } from './walls.ts';
 import chest from '../../../assets/corner/pieces/home-chest.json';
 import lantern from '../../../assets/corner/pieces/home-lantern.json';
@@ -65,6 +65,21 @@ describe('the furniture in the corner view (#1017)', () => {
     const out = roomScene(hung, {});
     expect(out.hung[0]?.state).toBeUndefined();
     expect(out.light).toBeNull();
+  });
+
+  it('lights the lamp tree, and puts out each light by itself (#1908)', () => {
+    const both = room(
+      { id: 'home:lantern', slot: 1 },
+      { id: 'home-lamp-tree', at: [6, 6], facing: 'right' },
+    );
+    expect(roomScene(both).standing[0]?.href).toContain('home-lamp-tree.room.lit');
+    const out = roomScene(both, litBut(new Set(['home-lamp-tree'])));
+    expect(out.standing[0]?.href).toContain('home-lamp-tree.room.');
+    expect(out.standing[0]?.href).not.toContain('lit');
+    expect(out.hung[0]?.state).toBe('lit');
+    // The wall glow is the lantern’s alone.
+    expect(out.light).not.toBeNull();
+    expect(roomScene(both, litBut(new Set(['home:lantern']))).light).toBeNull();
   });
 
   it('leaves out what it doesn’t know or can’t draw', () => {

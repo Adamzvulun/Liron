@@ -60,7 +60,7 @@
     "source": "corner/pieces/home-shelf.right.avif"
   },
   "house:home.json": {
-    "sha256": "d93214ecf7c63528ef3b6fe3f58424647456e6a6be0142fabe531e93219bb237",
+    "sha256": "12df49e77c415e0e19faf6729a91c275b4608e7e83c7e492cfd5c42c8501daa8",
     "source": "../../content/core/home.json"
   },
   "house:walls-plaster.avif": {
