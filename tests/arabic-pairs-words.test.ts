@@ -185,6 +185,11 @@ describe('no letters game has two right answers for one card (#1914)', () => {
     () => {
       for (let met = 1; met <= 8; met++)
         for (let seed = 0; seed < 100; seed++) oneAnswer(lessonItems, met, seed);
+      // A beginner needs all four of lesson 1’s letters to start some lesson word.
+      const beginner = LETTERS.filter((l) => l.lesson === 1).map((l) => l.id);
+      expect(dealGame({ ...NEW_PROGRESS, met: beginner }, lessonItems, seeded(1))).toMatchObject({
+        kind: 'letters',
+      });
     },
     caseTimeout,
   );
