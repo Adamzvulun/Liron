@@ -617,6 +617,15 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     },
     [player],
   );
+  const buyChest = useCallback(
+    async (kind: string) => {
+      const got = await player.buyChest(kind);
+      // Only for a chest added: another press of the same try may have had the answer.
+      if (got && typeof got !== 'string') cue('reward');
+      return got;
+    },
+    [player],
+  );
   const openRoof = useCallback(async () => {
     const why = await player.openRoof();
     if (why === null) cue('reward');
@@ -1080,6 +1089,15 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                     onBuy={buy}
                     onRoom={readRoom}
                     giving={giving}
+                    gems={state.wallet?.gems ?? null}
+                    chests={{
+                      tries: state.chestTries,
+                      buying: state.chestBuying,
+                      bought: state.bought[0],
+                      covered: wanting.celebration,
+                      onBuy: buyChest,
+                      onCollect: player.collectChest,
+                    }}
                   />
                 </Suspense>
               )}

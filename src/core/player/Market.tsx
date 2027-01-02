@@ -2,14 +2,16 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { WarePicture } from '../home/corner/WarePicture.tsx';
 import type { Look } from '../avatar/looks.ts';
 import { shapes, useShapes } from '../avatar/shapes.ts';
-import { cameFrom } from '../router.ts';
 import {
   NO_ANSWER,
   NO_ANSWER_PURSE,
   WARE_GONE,
+  type BoughtChest,
   type MarketStall,
   type Ware,
 } from '../progress/store.ts';
+import { ChestShop } from './ChestShop.tsx';
+import { useTapGuard } from './tapGuard.ts';
 import { Link } from '../Link.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
@@ -66,9 +68,6 @@ const STILL_UNREAD = 'The stall couldn’t be read again. Check your connection.
 /** Said of wares whose own drawing didn’t come. */
 const UNDRAWN = 'Some of the wares’ pictures couldn’t be loaded.';
 
-/** How long after the wares are first seen no price takes a tap or click (#1695). */
-const FIRST_LOOK_MS = 1000;
-
 /**
  * The Market's stall (#49): 5 wares a day, bought with gold. The database checks the stock, the
  * price and what you own; the stall only shows what it's told.
@@ -81,6 +80,8 @@ export function Market({
   onBuy,
   onRoom,
   giving,
+  gems = null,
+  chests,
 }: {
   stall: MarketStall | null;
   look: Look;
@@ -92,6 +93,16 @@ export function Market({
   onRoom: (where: RoomId) => Promise<unknown>;
   /** Gifts for friends (task 3.5); absent for a player with no friend. */
   giving?: Giving | null;
+  gems?: number | null;
+  /** Buying chests (#1898); the board shows when the database sells them. */
+  chests?: {
+    tries: Readonly<Record<string, string>>;
+    buying: string | null;
+    bought: BoughtChest | undefined;
+    covered: boolean;
+    onBuy: (kind: string) => Promise<BoughtChest | string | null>;
+    onCollect: () => void;
+  };
 }) {
   // A reload with a ware open leaves its history entry behind (#1407).
   useBackTidy();
@@ -100,15 +111,8 @@ export function Market({
   const [failed, setFailed] = useState(false);
   const [trying, setTrying] = useState<Ware | null>(null);
   const wares = useRef<HTMLUListElement>(null);
-  // When a press last moved the wares, or was ignored.
-  const moved = useRef(-Infinity);
-  // When the wares were first drawn for a player who got here by a press: a slow second tap on the
-  // Market’s sign lands on a price (#1695). A page opened at this address had no first tap.
-  const seen = useRef(-Infinity);
-  const out = !!stall;
-  useLayoutEffect(() => {
-    if (out && cameFrom !== undefined) seen.current = performance.now();
-  }, [out]);
+  const guard = useTapGuard(!!stall);
+  const { move } = guard;
   // The newest press to buy: an older one that fails late says nothing (#1418).
   const tries = useRef(0);
   // What came of a gift, for when its ware has left the stall.
@@ -134,16 +138,16 @@ export function Market({
   const rescued = useRef<HTMLElement | null>(null);
   useLayoutEffect(() => {
     // New wares under a finger: a second tap buys nothing.
-    if (boardWas.current && boardWas.current !== board) moved.current = performance.now();
+    if (boardWas.current && boardWas.current !== board) move();
     boardWas.current = board;
-  }, [board]);
+  }, [board, move]);
   useLayoutEffect(() => {
     if (!gone) return;
-    moved.current = performance.now();
+    move();
     // The pressed button went with its ware: the body has the focus, or the ware it was moved to.
     const at = document.activeElement;
     if (at === document.body || at === rescued.current) goneLine.current?.focus();
-  }, [gone]);
+  }, [gone, move]);
   // Once bought, the Buy button goes or turns off: the keyboard stays on its ware.
   useLayoutEffect(() => {
     if (!said) return;
@@ -242,7 +246,7 @@ export function Market({
     if (says) wasAbout.current = about;
     if (was === says) return;
     // A second tap right after isn’t a buy (#1305).
-    moved.current = performance.now();
+    move();
     // Still there: the focus stays on its button.
     if (says) return;
     // The keyboard was on the line's button: it goes to that ware.
@@ -251,7 +255,7 @@ export function Market({
         ?.querySelector<HTMLElement>(`[data-price="${wasAbout.current}"]`)
         ?.focus({ preventScroll: true });
     pressedAgain.current = false;
-  }, [says, about]);
+  }, [says, about, move]);
   const redraw = () => {
     pressedAgain.current = true;
     setLost(false);
@@ -312,7 +316,7 @@ export function Market({
           goneLine.current?.textContent ||
           wares.current?.querySelector('.market__said:not(:empty)')
         )
-          moved.current = performance.now();
+          move();
         setSaid(null);
         setSent(null);
         if (before.current) setMidnight({ from: before.current });
@@ -330,7 +334,7 @@ export function Market({
       document.removeEventListener('visibilitychange', look);
       window.removeEventListener('focus', look);
     };
-  }, []);
+  }, [move]);
   // Reads until the stall’s day has turned; a buy under way is finished first.
   useEffect(() => {
     if (midnight && buying === null && day === midnight.from) return askAgain(() => void load());
@@ -357,14 +361,14 @@ export function Market({
     setSaid((s) => (s?.id === w.id ? null : s));
     // No answer yet: the buttons work again, and a late answer still counts (#1418).
     const late = setTimeout(() => {
-      moved.current = performance.now();
+      move();
       setBuying(null);
       setSaid({ id: w.id, text: NO_ANSWER, ok: false });
     }, LATE_AFTER_MS);
     const problem = await onBuy(w.id);
     clearTimeout(late);
     // A second tap right after the answer isn't the next buy (#1305).
-    if (pointer) moved.current = performance.now();
+    if (pointer) move();
     if (mine === tries.current) setBuying(null);
     else if (problem !== null) return;
     setSaid({ id: w.id, text: problem ?? `${wareName(w)} is yours.`, ok: problem === null });
@@ -448,23 +452,7 @@ export function Market({
             held.current = e.target;
             heldWare.current = e.target.closest('li');
           }}
-          // A held Enter is one press: the shield's Buy stays on, and would buy the next one.
-          onKeyDownCapture={(e) => e.key === 'Enter' && e.repeat && e.preventDefault()}
-          // For the first second the stall is seen no price takes a press. For a moment after a
-          // press moves the wares no tap or click lands at all: the second of a double tap would
-          // press whatever came under the finger, even a Buy. Each one ignored in that moment
-          // starts it again. Keys work at once.
-          onClickCapture={(e) => {
-            if (e.detail === 0) return;
-            if (e.timeStamp - moved.current < 400) moved.current = e.timeStamp;
-            else if (
-              e.timeStamp - seen.current >= FIRST_LOOK_MS ||
-              !(e.target as Element).closest('.market__buy')
-            )
-              return;
-            e.preventDefault();
-            e.stopPropagation();
-          }}
+          {...guard.list}
         >
           {stall.wares.map((w) => {
             // The purse shown is the newest; the stall's flag may be from before it moved.
@@ -545,7 +533,7 @@ export function Market({
                       price={w.price}
                       affordable={affordable}
                       giving={offer}
-                      onMoved={(at) => (moved.current = at)}
+                      onMoved={move}
                     />
                   )}
                 </div>
@@ -555,7 +543,8 @@ export function Market({
         </ul>
         <p className="panel__note market__dawn">{newWaresIn(new Date(now))}</p>
       </Panel>
-      {/* Beside the board, not in it: it is a container, which can hold a fixed child inside. */}
+      {/* Beside the board, not in it: it is a container, which can hold a fixed child inside. Before
+          the chests: a bought chest’s scene, which may come while this is open, lies over it. */}
       {trying && (
         <TryOn
           ware={trying}
@@ -564,6 +553,16 @@ export function Market({
           reading={reading}
           onReread={reread}
           onClose={() => setTrying(null)}
+        />
+      )}
+      {stall.chests && chests && (
+        <ChestShop
+          shop={stall.chests}
+          day={stall.day}
+          gold={gold}
+          gems={gems}
+          guard={guard}
+          {...chests}
         />
       )}
     </>
