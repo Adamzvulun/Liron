@@ -365,6 +365,16 @@ describe('a won bet', () => {
     expect(paidLine()).toBe('');
   });
 
+  it('is told once when it arrives while a result is up', async () => {
+    const player = createPlayer(memoryStore());
+    const off = onResult();
+    player.applyAward(await day(75, false));
+    expect(paidLine()).toBe('You won your bet: +75 gold.');
+    off();
+    await Promise.resolve();
+    expect(paidLine()).toBe('');
+  });
+
   it('comes with every save’s answer, 0 from a database that says none', async () => {
     const today = { day: 'd', minutes: 1, goal_minutes: 15, goal_reached: false, streak: 0 };
     const answer = async (more: object) => {
