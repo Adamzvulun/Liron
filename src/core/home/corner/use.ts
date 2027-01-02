@@ -11,6 +11,7 @@ import {
 } from '../layout.ts';
 import { cellKey, type Cell } from '../path.ts';
 import { DEFS, faced } from '../uses.ts';
+import { isFull, type Places } from './friends.ts';
 import { floorPoint, HALF_H, HALF_W, GRIDS, type Pt } from './grid.ts';
 import { UNIT } from './walk.ts';
 import { WALL_PLACES } from './walls.ts';
@@ -79,6 +80,23 @@ export function toWaitOn<T extends { cell: Cell }>(
     const [x, y] = [cost(a), cost(b)];
     return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
   });
+}
+
+/**
+ * Which of the squares with a way to them you walk to: the nearest; to a full seat, where to wait,
+ * off those friends stand on (#1694).
+ */
+export function pickStand<T extends { cell: Cell; path?: readonly Cell[] | null }>(
+  stands: readonly T[],
+  p: Placed,
+  on: { id: string; holds: number } | null,
+  places: Places,
+  waiting: readonly Cell[],
+): T | undefined {
+  const far = (s: T) => s.path?.length ?? 0;
+  if (!on || !isFull(places, '', on)) return [...stands].sort((a, b) => far(a) - far(b))[0];
+  const theirs = new Set(waiting.map(cellKey));
+  return toWaitOn(stands, p, on.holds, far, (c) => theirs.has(cellKey(c)))[0];
 }
 
 /** The piece the gold button names: the one faced from `here` looking `dir`, or one stood by. */

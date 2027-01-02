@@ -46,7 +46,7 @@ import { DEFS, OPEN_AFTER_MS, STEPS, thingName, USES, VISITING } from '../uses.t
 import type { Standing } from '../liveLink.ts';
 import { guardPage, guardTap, meantForDialog } from '../../player/useDialogFocus.ts';
 import { Figure } from './Figure.tsx';
-import { isFull, seatAll, sitAt, type Places } from './friends.ts';
+import { seatAll, sitAt, type Places } from './friends.ts';
 import { useFriends, type Friend } from './useFriends.ts';
 import { cellAt, floorPoint, HALF_H, HALF_W } from './grid.ts';
 import { GLOW, roomScene, walkable, withFigure, type Drawn } from './pictures.ts';
@@ -71,7 +71,7 @@ import {
   type Walk,
   TOP,
 } from './walk.ts';
-import { besideIn, seatOn, standsFor, toWaitOn } from './use.ts';
+import { besideIn, pickStand, seatOn, standsFor } from './use.ts';
 import { artOf, pieceAt, REACH, SMALL, SMALL_REACH, within } from './hit.ts';
 import { CornerDecorate } from './CornerDecorate.tsx';
 import { cellName } from './decorate.ts';
@@ -594,27 +594,13 @@ export function CornerRoom({
     const from = ahead(walk.current);
     const stands = standsFor(p, def, blockedCells(layout, DEFS), grid)
       .map((s) => ({ ...s, path: findPath(open, from, s.cell) }))
-      .filter((s) => s.path)
-      .sort((a, b) => (a.path?.length ?? 0) - (b.path?.length ?? 0));
-    // To a full seat you walk to wait: not behind a long one, nor onto a friend who waits there.
+      .filter((s) => s.path);
     const on = seatOn(p, def);
-    const waiting = new Set(
-      friends.flatMap((f) => {
-        const square = squareOf(f.id);
-        return square ? [cellKey(square)] : [];
-      }),
-    );
-    const best = (
-      on && isFull(places, '', on)
-        ? toWaitOn(
-            stands,
-            p,
-            on.holds,
-            (s) => s.path?.length ?? 0,
-            (c) => waiting.has(cellKey(c)),
-          )
-        : stands
-    )[0];
+    const waiting = friends.flatMap((f) => {
+      const square = squareOf(f.id);
+      return square ? [square] : [];
+    });
+    const best = pickStand(stands, p, on, places, waiting);
     if (!best) return tell('Can’t get there.');
     setUsed(id);
     const act = () => {

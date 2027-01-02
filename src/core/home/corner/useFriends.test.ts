@@ -119,4 +119,24 @@ describe('where one too many waits (#1694)', () => {
     ]).toContainEqual(aside);
     expect(draw(CHAIR, friends)[1]?.on).toEqual(aside);
   });
+
+  it('waits at the other end when the nearer one can’t be reached', () => {
+    fresh();
+    // Boxed in: the bench’s left end, [1, 6].
+    const boxed: Layout = {
+      ...STARTER,
+      pieces: [
+        ...STARTER.pieces,
+        { id: 'home-bench', at: [2, 6], facing: 'right' },
+        { id: 'home-chair', at: [0, 6], facing: 'right' },
+        { id: 'home-cushion', at: [1, 5], facing: 'right' },
+        { id: 'home-plant', at: [1, 7], facing: 'right' },
+      ],
+    };
+    const drawn = draw(
+      boxed,
+      ['a', 'b', 'c', 'd'].map((id) => at(id, [2, 6], [2, 5])),
+    );
+    expect(drawn[3]?.on).toEqual([5, 6]);
+  });
 });
