@@ -200,6 +200,8 @@ async function everyScreen(page: Page, card: string, word: string) {
   let verySlow = true;
   for (const [width, height] of SCREENS) {
     await page.setViewportSize({ width, height });
+    // A height kept at another width is let go.
+    await expect(page.locator('.arabic__say-check')).not.toHaveAttribute('style');
     for (const [scrolled, top] of [
       ['at the bottom', 1e6],
       ['at the top', 0],
@@ -223,6 +225,10 @@ async function everyScreen(page: Page, card: string, word: string) {
       }
     }
   }
+  // A change of height alone, as when the address bar comes and goes, keeps it.
+  await page.setViewportSize({ width: 412, height: 700 });
+  await frames(page);
+  await expect(page.locator('.arabic__say-check')).toHaveAttribute('style', /min-height/);
   return faults;
 }
 
@@ -271,6 +277,13 @@ test(
       await expect(corner.getByText(/^Still offline/)).toBeVisible();
       faults.push(...(await faultsAt(corner, `“Check again”, ${press} press`)));
     }
+
+    // An old refusal is hidden while a new take is made, and its button stays.
+    await pastDoubleTap(corner);
+    await corner.getByRole('button', { name: '● Record again' }).click();
+    await expect(corner.getByRole('button', { name: '■ Stop' })).toBeVisible();
+    await expect(corner.getByText(/^Still offline/)).toBeHidden();
+    await expect(check).toBeVisible();
 
     expect(faults).toEqual([]);
   },

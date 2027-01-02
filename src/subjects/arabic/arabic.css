@@ -740,8 +740,7 @@
 }
 
 /* A new take is being made: the last answer keeps its room, unseen and unread (#1902). */
-.arabic__say-check.is-old > .arabic__note,
-.arabic__say-check.is-old :is(.arabic__heard, .arabic__marks, .arabic__marks ~ .arabic__note) {
+.arabic__say-check.is-old :is(.arabic__heard, .arabic__marks, .arabic__note) {
   visibility: hidden;
 }
 
