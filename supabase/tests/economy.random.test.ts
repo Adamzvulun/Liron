@@ -25,7 +25,7 @@ const wares = new Map(
   content<{ price: number; kind: string }>('items.json').map((i) => [i.id, i.data]),
 );
 const drops = new Map(
-  content<{ gold: [number, number] }>('chests.json')
+  content<{ gold: [number, number]; price?: { gold?: number; gems?: number } }>('chests.json')
     .filter((i) => i.type === 'chest')
     .map((i) => [i.id, i.data]),
 );
@@ -63,6 +63,27 @@ const action = fc.oneof(
       do: fc.constant('open' as const),
       which: fc.nat(),
       twice: fc.boolean(),
+    }),
+  },
+  {
+    weight: 4,
+    arbitrary: fc.record({
+      do: fc.constant('chest' as const),
+      kind: fc.constantFrom('wooden', 'brass', 'jeweled', 'signal-chest'),
+      // Now and then an earlier try sent again.
+      again: fc.option(fc.nat(), { freq: 4, nil: null }),
+      twice: fc.boolean(),
+    }),
+  },
+  // A gift, then chest after chest: how the day’s third comes to be bought.
+  {
+    weight: 1,
+    arbitrary: fc.record({
+      do: fc.constant('spree' as const),
+      kinds: fc.array(fc.constantFrom('wooden', 'brass', 'jeweled'), {
+        minLength: 4,
+        maxLength: 5,
+      }),
     }),
   },
   // Opening the square: streak shields are used here.
@@ -122,6 +143,11 @@ describe('the database’s gold, gems and shields', () => {
     'openedAgain',
     'resent',
     'shieldUsed',
+    'chestBought',
+    'jeweledBought',
+    'chestAgain',
+    'chestLimit',
+    'chestPoor',
   );
 
   it(
@@ -134,6 +160,9 @@ describe('the database’s gold, gems and shields', () => {
           async (start, actions) => {
             const user = await database.newPlayer(start, actions);
             const sent: unknown[][] = [];
+            /** The chests bought so far: each try's key and what it answered; and how many a day. */
+            const bought: { key: string; contents: Contents }[] = [];
+            const perDay = new Map<string, number>();
             const one = async <T>(sql: string, params: unknown[] = []) =>
               ((await database.rows<{ r: T }>(`select ${sql} as r`, params))[0] as { r: T }).r;
             /** Everything saved about the player, to see that nothing changed. */
@@ -167,7 +196,9 @@ describe('the database’s gold, gems and shields', () => {
               );
 
             const play = async (
-              a: Exclude<(typeof actions)[number], { do: 'habit' | 'missed' }>,
+              a:
+                | Exclude<(typeof actions)[number], { do: 'habit' | 'missed' | 'spree' }>
+                | { do: 'gift' },
             ) => {
               if (a.do === 'save') {
                 const at = new Date().toISOString();
@@ -260,6 +291,75 @@ describe('the database’s gold, gems and shields', () => {
                 const given = got.item && !got.item_gold ? [got.item] : [];
                 expect(await owned()).toEqual([...mine, ...given].sort());
                 reached.hit('opened');
+              } else if (a.do === 'chest') {
+                // economy.md: a price, 3 a day in all, and one try (its key) pays once.
+                const earlier =
+                  a.again === null
+                    ? undefined
+                    : bought.at(a.again < 0 ? -1 : a.again % bought.length);
+                const key =
+                  earlier?.key ??
+                  `c4e50000-0000-4000-8000-${String(bought.length).padStart(12, '0')}`;
+                const price = drops.get(a.kind)?.price;
+                const day = await one<string>('public.player_today()::text');
+                const had = await wallet();
+                const mine = await owned();
+                const before = await everything();
+                const answer = await one<Contents & { left: number }>('public.buy_chest($1, $2)', [
+                  a.kind,
+                  key,
+                ]).catch((e: Error) => e.message);
+                const today = perDay.get(day) ?? 0;
+                if (earlier) {
+                  expect(answer).toMatchObject({
+                    ...earlier.contents,
+                    already_open: true,
+                    left: 3 - today,
+                  });
+                  expect(await everything()).toEqual(before);
+                  reached.hit('chestAgain');
+                  return;
+                }
+                const why = !price
+                  ? ['not for sale']
+                  : [
+                      today >= 3 && 'enough for today',
+                      had.gold < (price.gold ?? 0) && 'too little gold',
+                      had.gems < (price.gems ?? 0) && 'too few gems',
+                    ].filter((w) => w !== false);
+                if (why.length) {
+                  expect(why).toContain(answer);
+                  expect(await everything()).toEqual(before);
+                  reached.hit('chestLimit', answer === 'enough for today');
+                  reached.hit('chestPoor', answer !== 'enough for today');
+                  return;
+                }
+                const got = answer as Contents & { left: number };
+                const { left, ...contents } = got;
+                delete contents.wallet;
+                expect(left).toBe(2 - today);
+                expect(got.already_open).toBe(false);
+                const [low, high] = drops.get(a.kind)?.gold ?? [0, 0];
+                expect(got.gold).toBeGreaterThanOrEqual(low);
+                expect(got.gold).toBeLessThanOrEqual(high);
+                expect(await wallet()).toEqual({
+                  gold: had.gold - (price?.gold ?? 0) + got.gold + got.item_gold + got.shield_gold,
+                  gems: had.gems - (price?.gems ?? 0) + got.gems,
+                  shields: had.shields + (got.shield && !got.shield_gold ? 1 : 0),
+                });
+                const given = got.item && !got.item_gold ? [got.item] : [];
+                expect(await owned()).toEqual([...mine, ...given].sort());
+                bought.push({ key, contents });
+                perDay.set(day, today + 1);
+                reached.hit('chestBought');
+                reached.hit('jeweledBought', a.kind === 'jeweled');
+              } else if (a.do === 'gift') {
+                await database.owner(
+                  `insert into public.wallets (user_id, gold, gems) values ($1, 500, 12)
+                   on conflict (user_id) do update
+                   set gold = public.wallets.gold + 500, gems = public.wallets.gems + 12`,
+                  [user],
+                );
               } else if (a.do === 'look') {
                 const had = await wallet();
                 await one('public.today_status()');
@@ -289,9 +389,22 @@ describe('the database’s gold, gems and shields', () => {
                         { do: 'pass' as const, hours: 48 },
                         { do: 'look' as const },
                       ]
-                    : (a.do === 'buy' || a.do === 'open') && a.twice
-                      ? [a, a]
-                      : [a];
+                    : a.do === 'spree'
+                      ? [
+                          { do: 'gift' as const },
+                          ...a.kinds.map((kind) => ({
+                            do: 'chest' as const,
+                            kind,
+                            again: null,
+                            twice: false,
+                          })),
+                        ]
+                      : (a.do === 'buy' || a.do === 'open') && a.twice
+                        ? [a, a]
+                        : // A double tap on a chest is one try: the second send has its key.
+                          a.do === 'chest' && a.twice && a.again === null
+                          ? [a, { ...a, again: -1 }]
+                          : [a];
               for (const step of steps) {
                 await play(step);
                 const now = await wallet();

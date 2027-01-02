@@ -520,6 +520,107 @@ describe('calls that lock the same rows don’t deadlock', () => {
   });
 });
 
+describe('buying a chest (#1897)', () => {
+  const buy = (key: string): [string, unknown[]] => [`select buy_chest('wooden', $1)`, [key]];
+  async function buyer(gold: number) {
+    const uid = await player();
+    await rows(`update wallets set gold = $2 where user_id = $1`, [uid, gold]);
+    return uid;
+  }
+  const chests = (uid: string) =>
+    one(`select count(*)::int from chests where user_id = $1 and source = 'market'`, [uid]);
+
+  it('one key sent twice at once pays once', async () => {
+    const uid = await buyer(1000);
+    const b = await overlap(await as(uid), buy(randomUUID()), await as(uid));
+    expect(b.answer).toBe('ok');
+    expect(await chests(uid)).toBe(1);
+    expect(
+      await one(
+        `select (w.gold = 1000 - 60 + (c.contents->>'gold')::int + (c.contents->>'item_gold')::int
+                   + (c.contents->>'shield_gold')::int)
+         from wallets w join chests c using (user_id) where w.user_id = $1`,
+        [uid],
+      ),
+    ).toBe(true);
+    expect(b.waited).toBe(true);
+  });
+
+  it('two keys at once with gold for one sell one', async () => {
+    const uid = await buyer(60);
+    // Nothing in the chest pays enough for another.
+    await rows(`update chest_drops set gear_chance = 0, shield_chance = 0`);
+    const b = await overlap(await as(uid), buy(randomUUID()), await as(uid), buy(randomUUID()));
+    expect(b.answer).toBe('too little gold');
+    expect(await chests(uid)).toBe(1);
+    expect(b.waited).toBe(true);
+  });
+
+  it('two keys at once with one chest left today sell one', async () => {
+    const uid = await buyer(1000);
+    await rows(
+      `insert into chests (user_id, kind, source, source_key, bought_on)
+       select $1, 'wooden', 'market', n::text, $2::date from generate_series(1, 2) n`,
+      [uid, await today(uid)],
+    );
+    const b = await overlap(await as(uid), buy(randomUUID()), await as(uid), buy(randomUUID()));
+    expect(b.answer).toBe('enough for today');
+    expect(await chests(uid)).toBe(3);
+    expect(b.waited).toBe(true);
+  });
+
+  /** A player with one item left to own, which every wooden chest now holds. */
+  async function oneLeft() {
+    const uid = await buyer(100_000);
+    const item = await one(
+      `select id from items where chest_item(milestone, kind) and kind <> 'functional' order by id limit 1`,
+    );
+    await rows(`create or replace function public.market_stock(p_day date) returns text[]
+      language sql stable set search_path = '' as $$ select array['${String(item)}'] $$`);
+    await rows(
+      `insert into owned_items (user_id, item_id, source)
+       select $1, id, 'chest' from items where chest_item(milestone, kind) and id <> $2`,
+      [uid, item],
+    );
+    await rows(`update chest_drops set gear_chance = 1, shield_chance = 0`);
+    return { uid, item };
+  }
+  const inChest = `insert on owned_items for each row when (new.source = 'chest')`;
+
+  it('a buy beside buy_item of the item in the chest doesn’t deadlock', async () => {
+    const { uid, item } = await oneLeft();
+    const { waited, answers } = await paused(
+      'owned_items',
+      inChest,
+      await as(uid),
+      buy(randomUUID()),
+      await as(uid),
+      ['select buy_item($1)', [item]],
+    );
+    expect(answers).toEqual(['ok', 'already owned']);
+    expect(waited).toBe(true);
+  });
+
+  it('a buy beside open_chest doesn’t deadlock', async () => {
+    const { uid } = await oneLeft();
+    const earned = await one(
+      `insert into chests (user_id, kind, source, source_key)
+       values ($1, 'wooden', 'trial', 'races') returning id`,
+      [uid],
+    );
+    const { waited, answers } = await paused(
+      'owned_items',
+      inChest,
+      await as(uid),
+      ['select open_chest($1)', [earned]],
+      await as(uid),
+      buy(randomUUID()),
+    );
+    expect(answers).toEqual(['ok', 'ok']);
+    expect(waited).toBe(true);
+  });
+});
+
 describe('two saves built on one state (#1698)', () => {
   const round = `save_session_on($1, 'morse', $2, $3, '[]', '[]', 10, 1)`;
   const alone = `save_state_on($1, 'morse', $2, $3)`;

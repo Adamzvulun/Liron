@@ -38,6 +38,7 @@ The level is computed from XP, never stored (ADR 0017), so retuning the curve mo
 ## Gems (rare)
 - **1 gem at every 5th level** (5, 10, 15, …). Early on that's about one a week.
 - **1 gem in the daily chest on every 7th streak day.**
+- Spent on a jeweled chest at the Market (below).
 
 ## Daily goal and streak
 - **Daily goal:** 15 minutes by default; you pick 5, 10, 15, 20, 30, 45 or 60 from the goal chip in the HUD (its hourglass fills as you practice). Practice minutes from every subject count.
@@ -66,7 +67,7 @@ Three a day on the Notice Board ([ADR 0032](../decisions/0032-subject-events-and
 | Master, Arabic: 2 word sessions at 90% · 2 chats at the inn · 10 shadowed sentences · 4 echo well rounds | 2 · 2 · 10 · 4 | 35 · 35 · 30 · 30 |
 
 ## Reward chests
-Separate from the daily-goal chest above, which pays at once. These wait on the Notice Board until you open them ([ADR 0033](../decisions/0033-inventory-chests-and-market.md), #48). Each source gives one chest. What's inside is rolled by the database when you open it, seeded by the chest, so reloading can't change it. The drop tables are data in `content/core/chests.json`.
+Separate from the daily-goal chest above, which pays at once. Earned chests wait on the Notice Board until you open them ([ADR 0033](../decisions/0033-inventory-chests-and-market.md), #48). Each source gives one chest. What's inside is rolled by the database when you open it, seeded by the chest, so reloading can't change it. The drop tables are data in `content/core/chests.json`.
 
 | Earned by | Chest | Gold | Gem | Gear | Streak shield |
 |---|---|---|---|---|---|
@@ -80,7 +81,7 @@ Separate from the daily-goal chest above, which pays at once. These wait on the 
 - A shielded day doesn't count toward a streak chest (ADR 0034).
 
 ## Market
-The Market building sells 5 wares a day: 2 gear, 1 tunic dye, the streak shield and 1 thing for your room, a piece of furniture, a wallpaper or a floor (#443), the same for everyone on that date ([ADR 0033](../decisions/0033-inventory-chests-and-market.md), #49). Gold only, never real money.
+The Market building sells 5 wares a day: 2 gear, 1 tunic dye, the streak shield and 1 thing for your room, a piece of furniture, a wallpaper or a floor (#443), the same for everyone on that date ([ADR 0033](../decisions/0033-inventory-chests-and-market.md), #49). Wares cost gold only, never real money.
 
 | Ware | Gold |
 |---|---|
@@ -91,6 +92,35 @@ The Market building sells 5 wares a day: 2 gear, 1 tunic dye, the streak shield 
 
 - The database checks the stock, the price and what you own, then takes the gold and gives the item in one go.
 - You can't buy what you own, or a shield while holding 2. A ware you can't afford yet says how much more gold you need.
+
+## Chests to buy
+The Market also sells chests for gold or gems ([ADR 0079](../decisions/0079-spending-safely-and-chests-to-buy.md), #1897). The database takes the price, rolls and gives in one go, so a bought chest is opened at once and never waits on the Notice Board. The id that seeds its roll is made in that call, after the price is taken.
+
+| Chest | Price | Gold back | Gems back |
+|---|---|---|---|
+| Wooden | 60 gold | about 51 | 0.05 |
+| Brass | 180 gold | about 149 | 0.25 |
+| Jeweled | 5 gems | about 270 | 1.5 |
+
+- **Three a day** in all, whatever the kinds. No other chest is for sale.
+- What is inside follows the reward chests above, with the same chances. A bought chest counts for “Open 10 chests”.
+- Each try has a key. Sending it again gives the same answer and takes nothing.
+- **“Back” is the average for a player who owns everything and holds 2 shields,** the most a chest can pay in gold: gear and shields then turn into their price. A gold chest gives back less than it costs, also when its gems go into jeweled chests and their gold back into chests. A jeweled chest turns gems into gold. A test keeps this true (`supabase/tests/chests.random.test.ts`).
+
+## A simulated player, 180 days
+Measured on 2027-01-02 in the real SQL (one throwaway script, 5 players, averaged). Each day: 15 minutes and 150 XP in three sessions across both stories, the board’s contracts (the 25-minute one can’t be met), every earned chest opened, and every ware they can afford bought. “With chests” also buys up to 3 chests a day with what is left: jeweled first, then brass, then wooden. Trials, ranks, finales and world trips aren’t played, so there are no trial chests and no master contracts. “Gold in” is everything received, also what bought chests gave back.
+
+| Month | Without: gold in a day | Gems in a day | With chests: gold in a day | Gems in a day | Gold spent a day |
+|---|---|---|---|---|---|
+| 1 | 190 | 0.77 | 339 | 1.41 | 318 |
+| 2 | 191 | 0.40 | 654 | 1.38 | 488 |
+| 3 | 197 | 0.33 | 718 | 1.31 | 493 |
+| 4 | 213 | 0.54 | 718 | 1.80 | 475 |
+| 5 | 201 | 0.33 | 664 | 1.42 | 490 |
+| 6 | 203 | 0.19 | 679 | 1.25 | 494 |
+
+- **Owns everything** (every ware and every item a chest can hold): day 51 to 72 without bought chests, day 29 to 32 with them.
+- **Gold left on day 180:** about 28,600 without, 30,400 with. At this pace bought chests don’t drain gold: three a day take little more than they give back once jeweled chests turn spare gems into gold.
 
 ## Coming later (not dropped)
 Achievements pay gems since #177 ([ADR 0035](../decisions/0035-ranks-and-achievements.md)). What's still to come is in [LATER.md](../process/LATER.md).
