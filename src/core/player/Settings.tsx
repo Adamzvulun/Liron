@@ -1,5 +1,13 @@
-import { useEffect, useId, useRef, useState, useSyncExternalStore, type Ref } from 'react';
-import { guardTap } from './useDialogFocus.ts';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type Ref,
+} from 'react';
+import { guardTap, holdTaps } from './useDialogFocus.ts';
 import type { SendChoice } from '../speech.ts';
 import { DeleteDialog, type AccountSource } from '../account/DeleteDialog.tsx';
 import type { Switcher } from '../auth/accounts.ts';
@@ -74,6 +82,12 @@ function useWayOut(held: boolean) {
   const [asked, setAsked] = useState<Way | null>(null);
   // Looking at the other tabs takes a moment, in which a second tap must not go twice.
   const looking = useRef(false);
+  // The warning goes by itself once the save is through, and what is under it moves up: a tap
+  // aimed at its button must not forget or delete (#1414). Anywhere: a page at its foot moves too.
+  const gone = asked !== null && !unsaved;
+  useLayoutEffect(() => {
+    if (gone) holdTaps();
+  }, [gone]);
   return {
     warned: unsaved && !held ? asked : null,
     /** The sentence under the row pressed. */

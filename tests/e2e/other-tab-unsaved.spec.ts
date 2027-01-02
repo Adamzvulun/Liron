@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, pastDoubleTap, test } from './fixtures.ts';
 import { KEEPER_ID } from './fake-supabase.ts';
 import { go } from './play-lesson.ts';
 import { ADAM, besideKeeperInHall, held } from './two-accounts.ts';
@@ -63,12 +63,15 @@ const WAYS = [
     press: 'Sign out',
     doing: 'signing out',
     anyway: 'Sign out anyway',
+    // The page shrinks at its foot, so here its own row comes down under the finger.
+    below: 'Sign out',
     after: [null, KEEPER_ID],
   },
   {
     press: 'Switch to Keeper',
     doing: 'switching',
     anyway: 'Switch anyway',
+    below: 'Forget Keeper',
     after: [KEEPER_ID, ADAM],
   },
 ];
@@ -92,12 +95,45 @@ for (const way of WAYS) {
     }
     expect(await held(settings)).toEqual([ADAM, KEEPER_ID]);
 
+    // As the warning goes, another row moves to where the second button was: a tap aimed at that
+    // button in the same moment forgets or signs out nothing (#1414).
+    {
+      const anyway = button(settings, way.anyway);
+      await anyway.evaluate((b) => b.scrollIntoView({ block: 'center' }));
+      const box = await anyway.boundingBox();
+      if (!box) throw new Error('no button to measure');
+      // Tapped in the page, as the button goes: inside its first moment on any machine.
+      await settings.evaluate(
+        ({ x, y, label }) => {
+          new MutationObserver((_, watch) => {
+            if ([...document.querySelectorAll('button')].some((b) => b.textContent === label))
+              return;
+            watch.disconnect();
+            const under = document.elementFromPoint(x, y)?.closest('button');
+            Object.assign(window, { tappedOn: under?.textContent ?? '' });
+            const tap = { bubbles: true, cancelable: true, detail: 1, clientX: x, clientY: y };
+            for (const type of ['mousedown', 'mouseup', 'click'])
+              under?.dispatchEvent(new MouseEvent(type, tap));
+          }).observe(document.body, { childList: true, subtree: true });
+        },
+        { x: box.x + box.width / 2, y: box.y + box.height / 2, label: way.anyway },
+      );
+    }
+
     // Back in the first tab, the connection returns: the next round sends the kept one too.
     net.up = true;
     await go(page, '/');
     await playShortRound(page);
     await expect.poll(() => net.saved).toBe(2);
+    await settings.waitForFunction(() => 'tappedOn' in window, undefined, { timeout: 25_000 });
+    expect(await settings.evaluate(() => (window as never as { tappedOn: string }).tappedOn)).toBe(
+      way.below,
+    );
+    await expect(settings.getByRole('dialog')).toHaveCount(0);
+    expect(await held(settings)).toEqual([ADAM, KEEPER_ID]);
     await expect(settings.getByText(WARNING(way.doing))).toHaveCount(0);
+    // A tap right as the warning goes is held back: the player’s next one comes after.
+    await pastDoubleTap(settings);
     await button(settings, way.press).click();
     await expect.poll(() => held(settings).catch(() => null)).toEqual(way.after);
   });
