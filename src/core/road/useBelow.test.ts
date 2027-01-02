@@ -34,6 +34,13 @@ it('is below a card with more to press that follows the score’s', () => {
   expect(end(el('span', score))).toBe(both);
 });
 
+it('is below the Koch result even with nothing more to press: its score card stays as tall', () => {
+  const both = el('.lesson__result', el('section'));
+  const score = el('.is-koch', both);
+  score.nextElementSibling = el('.lesson__card', both);
+  expect(end(el('span', score))).toBe(both);
+});
+
 it('climbs no higher than the section', () => {
   const section = el('section', el('main'));
   section.nextElementSibling = el('a[href]');

@@ -742,6 +742,37 @@ test.describe('a result whose save is answered late, on a small phone', () => {
     });
   });
 
+  // With every letter right the review has nothing to press, and the score card is the last that
+  // has: its contract line keeps its place, and “Next:” goes under the review.
+  for (const late of [false, true])
+    test(`a clean Koch run, ${late ? '“Next:” and then the contract' : 'the contract'} late: nothing moves (#1412)`, async ({
+      page,
+    }) => {
+      // The road’s next step is the brass key, so the result offers it; else it is this screen.
+      const warm = morseSeed(MORSE_ROAD.findIndex((s) => s.id === 'warm-key')) as object;
+      await page.addInitScript(() => (Math.random = () => 0));
+      await signedIn(page, [], [], late ? { ...warm, met: ['K', 'M', 'U', 'R'] } : MORSE);
+      let answer = () => {};
+      await payContract(page, new Promise<void>((done) => (answer = done)));
+      await openTower(page);
+      await page.getByRole('button', { name: 'Begin' }).click();
+      await expect(page.locator('.lesson__pad .lesson__key').first()).toBeVisible();
+      await page.keyboard.type(late ? 'kmurr' : 'mkkkk', { delay: 60 });
+      await expect(page.locator('.lesson__pct')).toHaveText('100%', SLOW);
+      await fadesDone(page);
+      const review = page.locator('.lesson__review');
+      const at = await review.boundingBox();
+      // Past the second a result stands; or past what a read waits for the save.
+      if (late) await expect(page.locator('.road-next__go')).toBeVisible(SLOW);
+      else await page.waitForTimeout(1200);
+      expect(await review.boundingBox()).toEqual(at);
+      const before = await pressable(page);
+      answer();
+      await expect(page.getByText('Daily contract done: +10 gold.')).toBeVisible();
+      expect(await review.boundingBox()).toEqual(at);
+      expect(await pressable(page)).toEqual(expect.arrayContaining(before));
+    });
+
   // The save is out for longer than a read waits for it, so “Next:” comes first and the contract’s
   // line after: in a row of buttons it stood above “Next:” and pushed it down.
   test('“Next:” late, then “Daily contract done”: “Next:” stays put (#1412)', async ({ page }) => {

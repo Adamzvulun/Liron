@@ -24,7 +24,7 @@ import { usePlayingAgain } from './replay.ts';
 import { Button } from '../ui/Button.tsx';
 import { ContractPaid } from '../player/ContractPaid.tsx';
 import { leaveResult, paidLine } from '../player/paidContracts.ts';
-import { endOf, useBelow } from './useBelow.ts';
+import { endOf, isCard, useBelow } from './useBelow.ts';
 import { DOUBLE_PRESS_MS, guardPage, guardTap, holdTaps } from '../player/useDialogFocus.ts';
 import { focusStation } from '../ui/screenFocus.ts';
 import { questWords, stoodAt } from '../messages/lastPlace.ts';
@@ -160,7 +160,7 @@ export function NextStep({
   const gold = useMemo(() => !!below?.querySelector('.btn--main'), [below]);
   // A contract not yet said goes under what comes late: in a row of buttons its line would push
   // it. Said already, it stays. Only in a card: the Koch result keeps a place for it.
-  const paidGoes = useMemo(() => !!below?.matches('.lesson__card') && !paidLine(), [below]);
+  const paidGoes = useMemo(() => !!below && isCard(below) && !paidLine(), [below]);
   // The result takes the last press's place: the second of a double tap leaves nothing (#1412).
   useEffect(() => {
     guardTap();

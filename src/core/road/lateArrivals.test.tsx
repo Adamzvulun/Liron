@@ -28,14 +28,18 @@ vi.mock('react', async (original) => ({
 vi.mock('react-dom', () => ({
   createPortal: (node: ReactNode) => <div data-below>{node}</div>,
 }));
-vi.mock('./useBelow.ts', () => ({ useBelow: () => page.below, endOf: () => null }));
+vi.mock('./useBelow.ts', async (original) => ({
+  ...(await original<typeof import('./useBelow.ts')>()),
+  useBelow: () => page.below,
+  endOf: () => null,
+}));
 vi.mock('./replay.ts', () => ({ usePlayingAgain: () => null }));
 vi.mock('./roadHere.ts', () => ({ useAfresh: () => () => false, RoadHereContext: {} }));
 vi.mock('../player/ContractPaid.tsx', () => ({ ContractPaid: () => <p>paid</p> }));
 
 const answer = { now: { kind: 'step', step: { door: 'fountain', invite: 'Drink.' } } };
-const result = (below: boolean, card = true) => {
-  page.below = below ? { querySelector: () => ({}), matches: () => card } : null;
+const result = (below: boolean, is = '.lesson__card') => {
+  page.below = below ? { querySelector: () => ({}), matches: (s: string) => s === is } : null;
   page.states = [{ answer, done: [] }, [{ id: 'a', title: 'First steps' }]];
   return renderToStaticMarkup(<>{NextStep({ again: 'Next run' })}</>);
 };
@@ -70,10 +74,14 @@ it('late: they come below it, and “Next:” is wood beside a gold button', () 
 const paidBelow = (html: string) => html.includes('<p>paid</p></div></div>');
 
 it.each([
-  ['a card: the contract’s line goes under “Next:”, so it pushes nothing', true, true],
-  ['not a card (the Koch result): the line keeps its reserved place', false, false],
-])('late in %s', (_, card, moves) => {
-  const html = result(true, card);
+  ['a card: the contract’s line goes under “Next:”, so it pushes nothing', '.lesson__card', true],
+  [
+    'the whole Koch result (useBelow.test.ts): the line keeps its place in the score card',
+    '.lesson__result',
+    false,
+  ],
+])('late in %s', (_, is, moves) => {
+  const html = result(true, is);
   expect(html).toContain('<p>paid</p>');
   expect(paidBelow(html)).toBe(moves);
 });

@@ -10,17 +10,21 @@ export const STOOD_MS = 1000;
 export function endOf(mark: Element) {
   let at: Element | null = mark.parentElement;
   // Not inside a row of buttons, which centers them again, nor above a card with more to press
-  // (the Koch run’s review under its score).
+  // (the Koch run’s review under its score). The Koch score card is never the end: what came late
+  // inside it would push the review, with letters to tap or none.
   const above = (el: Element) => {
     for (let s = el.nextElementSibling; s; s = s.nextElementSibling)
       if (s.matches('button, a[href]') || s.querySelector('button, a[href], input, summary'))
         return true;
     return false;
   };
-  while (at && !at.matches('section') && (at.matches('.lesson__actions') || above(at)))
+  while (at && !at.matches('section') && (at.matches('.lesson__actions, .is-koch') || above(at)))
     at = at.parentElement;
   return at;
 }
+
+/** Is the end a card? Then the contract’s line, not yet said, can go there too. */
+export const isCard = (end: Element) => end.matches('.lesson__card');
 
 /**
  * Where what arrives late on a result goes, so that nothing pressable moves (#1412): null while
