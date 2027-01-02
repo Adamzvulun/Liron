@@ -12,14 +12,23 @@ const page = vi.hoisted(() => ({
   status: null as string | null,
   wasUp: false,
   holdTaps: vi.fn(),
+  guardTap: vi.fn(),
+  // What the effects would run as the box goes away.
+  leaving: [] as (() => void)[],
 }));
-vi.mock('../player/useDialogFocus.ts', () => ({ holdTaps: page.holdTaps }));
+vi.mock('../player/useDialogFocus.ts', () => ({
+  holdTaps: page.holdTaps,
+  guardTap: page.guardTap,
+}));
 vi.mock('react', async (original) => ({
   ...(await original<typeof import('react')>()),
   // The first state is the status.
   useState: (first: unknown) => [first === null ? page.status : first, () => {}],
   useSyncExternalStore: (_: unknown, now: () => unknown) => now(),
-  useEffect: (run: () => unknown) => void run(),
+  useEffect: (run: () => unknown) => {
+    const off = run();
+    if (typeof off === 'function') page.leaving.push(off as () => void);
+  },
   // Refs that start false: whether the box was already up is the one that is read.
   useRef: (first: unknown) => ({ current: first === false ? page.wasUp : first }),
 }));
@@ -43,6 +52,18 @@ describe('the box for a save that waits', () => {
     expect(box('kept')).toContain('Try again');
     expect(box('kept', true)).toContain('Save now');
     expect(box('kept', true)).not.toContain('Try again');
+  });
+
+  // A screen with no NextStep puts the result’s box itself, so the box guards its own leaving.
+  it.each([
+    ['a result’s', true, 1],
+    ['a screen’s own', false, 0],
+  ])('%s box left: the second of a double tap is held', (_, result, guarded) => {
+    page.leaving.length = 0;
+    page.guardTap.mockClear();
+    box('kept', result);
+    page.leaving.forEach((off) => off());
+    expect(page.guardTap).toHaveBeenCalledTimes(guarded);
   });
 
   // A finger on its way to what the box now covers must not send (#1887).

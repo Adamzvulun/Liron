@@ -214,6 +214,9 @@ export function subjectApi<State extends object>(
   // which have none.
   const givenUp = new Set<string>();
   let lateMinutes = 0;
+  // Loads waiting on them, woken to count again by each one answered or given up on.
+  const waking: (() => void)[] = [];
+  const wake = () => waking.splice(0).forEach((done) => done());
   // A page left behind can save nothing, so a reload costs it nothing.
   // Every change to what is unsaved calls `changed`, which tells the other tabs.
   const tellOtherTabs = holdReloadWhile(
@@ -260,6 +263,7 @@ export function subjectApi<State extends object>(
       ? setTimeout(() => {
           entry.slow = true;
           changed();
+          wake();
         }, SLOW_MS)
       : undefined;
     return () => {
@@ -514,7 +518,10 @@ export function subjectApi<State extends object>(
       throw e;
     } finally {
       answeredInTime();
-      if (!entry) bare--;
+      if (!entry) {
+        bare--;
+        wake();
+      }
     }
     // This one got through, so a held one the database said no to just before is counted.
     const refused = stuck?.refused && stuck !== counted ? stuck.sessionId : null;
@@ -619,8 +626,20 @@ export function subjectApi<State extends object>(
       }),
     ]);
     clearTimeout(timer);
-    // What the queue doesn't hold can only be read once it has arrived.
-    if (bare > givenUp.size + lateMinutes) await all;
+    // What the queue doesn't hold can only be read once it has arrived, or been given up on; one
+    // sent while this load waits too. What was sent before it arrives with it, unless a send has
+    // had no answer that long: `all` may never settle then.
+    const waits = () => bare > givenUp.size + lateMinutes;
+    if (waits()) {
+      let arrived = false;
+      void all.then(() => {
+        arrived = true;
+        wake();
+      });
+      const stuck = () => givenUp.size + lateMinutes > 0 || queue.some((e) => e.slow);
+      while (waits() || (!arrived && !stuck()))
+        await new Promise<void>((done) => waking.push(done));
+    }
     sync();
     const kept = queue.findLast((e) => e.state !== undefined);
     if (kept) {
@@ -632,9 +651,11 @@ export function subjectApi<State extends object>(
     }
     // Found while this load waited, so it reads that progress: the screen is current.
     const late = behind;
+    // One given up on may land during the read, which can't tell: it stays one to write over.
+    const out = [...givenUp];
     const now = await store.loadState(id);
     if (hold && mine === door) {
-      on = [...givenUp].reduce<Marks>(grown, [now.mark]);
+      on = [...out, now.mark].slice(-MAX_MARKS);
       // Only a door's first reading: after it, the screen may still show what that one gave.
       if (late && readDoor !== mine) {
         behind = false;
@@ -680,11 +701,13 @@ export function subjectApi<State extends object>(
       const giveUp = setTimeout(() => {
         late = true;
         lateMinutes++;
+        wake();
       }, SLOW_MS);
       const sent = sending(() => store.record(id, 0, whole)).finally(() => {
         clearTimeout(giveUp);
         bare--;
         if (late) lateMinutes--;
+        wake();
       });
       onAward(await settle(sent));
     },
@@ -712,7 +735,12 @@ export function subjectApi<State extends object>(
       const stop = timed(entry);
       // A change that isn't kept holds a load back only so long: one that never answers would
       // otherwise stop every later try, the start test's too (#1907).
-      const giveUp = entry ? undefined : setTimeout(() => givenUp.add(save), SLOW_MS);
+      const giveUp = entry
+        ? undefined
+        : setTimeout(() => {
+            givenUp.add(save);
+            wake();
+          }, SLOW_MS);
       // What waited before this send: a round saved after it isn't older than this change.
       const older = new Set(queue);
       const sent = sending(() => store.saveState(id, state, { on: marks, id: save })).then(
@@ -737,6 +765,7 @@ export function subjectApi<State extends object>(
           if (!entry) {
             bare--;
             givenUp.delete(save);
+            wake();
           }
         }),
       );

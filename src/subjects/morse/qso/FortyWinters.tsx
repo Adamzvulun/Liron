@@ -55,6 +55,7 @@ export function FortyWinters({ api, onRoom }: { api: SubjectApi; onRoom?: () => 
   const afresh = useAfresh();
   const [progress, setProgress] = useState<MorseProgress | null>(null);
   const [failed, setFailed] = useState(false);
+  const replay = usePlayingAgain() !== null;
   const [saveFailed, setSaveFailed] = useState(false);
   const [stage, setStage] = useState<Stage>({ kind: 'intro' });
   // Asks before anything is picked, too: the message plays only once.
@@ -107,7 +108,10 @@ export function FortyWinters({ api, onRoom }: { api: SubjectApi; onRoom?: () => 
 
   return (
     <section className="lesson send qso finale" aria-label={FINALE_STORY.title}>
-      {saveFailed && <NotSaved api={api} />}
+      {/* The “passed” card has its box after its buttons. */}
+      {saveFailed && !(stage.kind === 'result' && stage.result.passed && !replay) && (
+        <NotSaved api={api} />
+      )}
       {stage.kind === 'intro' && (
         <Intro ready={finaleOpen(progress)} passed={finalePassed(progress)} onBegin={begin} />
       )}
@@ -147,7 +151,7 @@ export function FortyWinters({ api, onRoom }: { api: SubjectApi; onRoom?: () => 
       )}
       {stage.kind === 'result' &&
         (stage.result.passed ? (
-          <Finale xp={stage.xp} onRoom={onRoom} />
+          <Finale api={api} xp={stage.xp} onRoom={onRoom} />
         ) : (
           <Missed stage={stage} onAgain={begin} />
         ))}
@@ -274,7 +278,7 @@ function Missed({
 }
 
 /** The finale screen: worth reaching. */
-function Finale({ xp, onRoom }: { xp: number; onRoom?: () => void }) {
+function Finale({ api, xp, onRoom }: { api: SubjectApi; xp: number; onRoom?: () => void }) {
   // Opened by the keeper (#1554): nothing is won, so nothing is claimed.
   const replay = usePlayingAgain() !== null;
   return (
@@ -296,6 +300,7 @@ function Finale({ xp, onRoom }: { xp: number; onRoom?: () => void }) {
         {onRoom && <Button onClick={onRoom}>Somebody is calling: the Radio Room</Button>}
       </div>
       <ContractPaid />
+      {!replay && <NotSaved api={api} result />}
     </div>
   );
 }

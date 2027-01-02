@@ -34,6 +34,13 @@ p.not-saved.not-saved--done {
   background: var(--board);
 }
 
+/* The narrowest phone with text at 200%: stuck, the box would take two thirds of the screen. */
+@media (max-width: 11em) {
+  .not-saved.not-saved--late {
+    position: static;
+  }
+}
+
 /* The keyboard's focus scrolls clear of it (WCAG 2.4.11). */
 html:has(.not-saved--late) {
   scroll-padding-bottom: 11rem;

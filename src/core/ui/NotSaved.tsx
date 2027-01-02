@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { SaveStatus, SubjectApi } from '../subject.ts';
-import { holdTaps } from '../player/useDialogFocus.ts';
+import { guardTap, holdTaps } from '../player/useDialogFocus.ts';
 import { Button } from './Button.tsx';
 import { claimed as anyClaim, subscribeClaims } from './savesClaim.ts';
 import { DialogPanel } from './Panel.tsx';
@@ -40,6 +40,8 @@ export function NotSaved({
       }),
     [api],
   );
+  // The next screen may show its box elsewhere: the second of a double tap presses nothing there.
+  useEffect(() => (result ? guardTap : undefined), [result]);
   const saved = status === 'saved' && waited;
   // The keyboard on a button that goes away moves to the line that replaces it.
   const lost = useRef(false);

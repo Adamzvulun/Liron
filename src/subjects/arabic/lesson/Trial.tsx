@@ -124,6 +124,8 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave?: () => void 
   return (
     <section className="lesson arabic" aria-label="Trial">
       {saveFailed &&
+        // A skipped trial’s result has its box after its buttons.
+        !(stage.kind === 'result' && !replay && onLeave) &&
         (before ? (
           <p className="lesson__warning" role="alert">
             {REPLAY_NOT_SAVED}
@@ -175,6 +177,7 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave?: () => void 
           chest={<ChestWaits progress={progress} trial={CHAPTER.number} />}
           onAgain={begin}
           onLeave={onLeave}
+          saves={api}
         >
           <p className="arabic__rank-won">
             You are <bdi lang="ar">ضيف</bdi>, a guest of the house.

@@ -134,6 +134,8 @@ export function Trial({
   return (
     <section className="lesson" aria-label={`Trial: ${trial.name}`}>
       {saveFailed &&
+        // A skipped trial’s result has its box after its buttons.
+        !(stage.kind === 'result' && !replay && skipped) &&
         (replay ? (
           <p className="lesson__warning" role="alert">
             {REPLAY_NOT_SAVED}
@@ -232,6 +234,7 @@ export function Trial({
                 </>
               )}
               <ContractPaid />
+              <NotSaved api={api} result />
             </>
           ) : stage.passed ? (
             <>

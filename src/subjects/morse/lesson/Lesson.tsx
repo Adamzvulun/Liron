@@ -166,6 +166,8 @@ export function KochLesson({ api, onTest }: { api: SubjectApi; onTest?: () => vo
         <span className="lesson__speed">{speedWords(speed)}</span>
       </header>
       {saveFailed &&
+        // A passed run has no way on of the road’s, so its box is after its buttons.
+        !(stage.kind === 'result' && stage.passed && !replay) &&
         (replay ? (
           <p className="lesson__warning" role="alert">
             {REPLAY_NOT_SAVED}
@@ -226,6 +228,7 @@ export function KochLesson({ api, onTest }: { api: SubjectApi; onTest?: () => vo
           charWpm={speed.charWpm}
           onAgain={startRun}
           onUnlock={() => afresh() || setStage({ kind: 'start' })}
+          saves={api}
         />
       )}
     </section>
@@ -617,6 +620,7 @@ function Result({
   charWpm,
   onAgain,
   onUnlock,
+  saves,
 }: {
   score: RunScore;
   passed: boolean;
@@ -631,6 +635,7 @@ function Result({
   charWpm: number;
   onAgain: () => void;
   onUnlock: () => void;
+  saves: SubjectApi;
 }) {
   const pct = Math.round(score.accuracy * 100);
   const review = <Review score={score} player={player} charWpm={charWpm} />;
@@ -693,6 +698,7 @@ function Result({
       </div>
 
       <div className="lesson__card wood-board lesson__review">{review}</div>
+      {passed && <NotSaved api={saves} result />}
     </div>
   );
 }
