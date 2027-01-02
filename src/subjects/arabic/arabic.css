@@ -733,9 +733,34 @@
   flex-basis: 100%;
 }
 
-/* Before a take it holds nothing and takes no room, and still listens. */
-.arabic__say-check:empty {
+/* Before a take it holds nothing and takes no room, and still listens. Not once it has a height to
+   keep, set on it by the script (#1902). */
+.arabic__say-check:empty:not([style]) {
   position: absolute;
+}
+
+/* A new take is being made: the last answer keeps its room, unseen and unread (#1902). */
+.arabic__say-check.is-old > .arabic__note,
+.arabic__say-check.is-old :is(.arabic__heard, .arabic__marks, .arabic__marks ~ .arabic__note) {
+  visibility: hidden;
+}
+
+/* Room for the words that stand here at other times (`data-room`), so nothing moves when they
+   change: both in one cell, the other unseen and unread. */
+.arabic__room {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+}
+
+.arabic__room > *,
+.arabic__room::after {
+  grid-area: 1 / 1;
+}
+
+.arabic__room::after {
+  content: attr(data-room);
+  visibility: hidden;
 }
 
 .arabic__ask {

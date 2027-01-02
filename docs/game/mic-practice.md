@@ -65,6 +65,8 @@ Comparing runs in the browser (ADR 0013); a recording is uploaded only when meet
 
 **As built (#195):** after you answer a word on the word path, "Say it yourself" opens the coffee corner's record and compare (now a shared component, `phrases/Compare.tsx`). It's optional and doesn't change your answer, and it has the same Groq check as the Say it cards (#1794): the question about recordings, marks word by word, and no count or score. A missed word says that Groq can miss a single word; one heard among other words says to say it once, by itself. Neither says “Not quite yet”.
 
+**A second take (#1902):** the recorder’s buttons stay where they are from “Record again” to the answer, and the last take’s answer is hidden while you speak.
+
 ## 5. Did it understand you? (sentences)
 The same Groq check as on the Say it cards, now on whole sentences in the echo well.
 - It needs `GROQ_API_KEY` in Vercel. Without the key, the button says it isn't set up yet.

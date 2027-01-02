@@ -16,8 +16,23 @@ import {
   type Takes,
 } from './takes.ts';
 import { judge } from './understood.ts';
+import type { RecorderState } from './useRecorder.ts';
+
+/** The recorder as a test sets it; else the real one. */
+const recorder = vi.hoisted(() => ({ state: null as string | null }));
+vi.mock('./useRecorder.ts', async (original) => {
+  const real = await original<typeof import('./useRecorder.ts')>();
+  return {
+    ...real,
+    useRecorder: () => {
+      const rec = real.useRecorder();
+      return recorder.state ? { ...rec, state: recorder.state as RecorderState } : rec;
+    },
+  };
+});
 
 afterEach(() => {
+  recorder.state = null;
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
@@ -299,5 +314,47 @@ describe('a word said in a lesson (#1794)', () => {
     expect(card(false)).toContain('aria-live');
     expect(card(true)).toContain('arabic__say-check');
     expect(card(true)).not.toContain('aria-live');
+  });
+});
+
+describe('a second take moves nothing (#1902)', () => {
+  const card = (state: RecorderState) => {
+    recorder.state = state;
+    return renderToStaticMarkup(
+      <Compare
+        audio="a"
+        target="نعم"
+        play={() => {}}
+        check={{} as never}
+        savingRef={{ current: null as never }}
+      />,
+    );
+  };
+
+  it('hides the last answer only while recording', () => {
+    expect(card('recording')).toContain('arabic__say-check is-old');
+  });
+
+  // No microphone, so the last take stays the last: its answer is there to see and to hear.
+  it.each(['idle', 'starting', 'denied', 'missing', 'failed'] as const)(
+    'leaves it when the recorder is %s',
+    (state) => {
+      expect(card(state)).toContain('arabic__say-check');
+      expect(card(state)).not.toContain('is-old');
+    },
+  );
+
+  it('gives Stop the room of the button it stands in for, under its own name', () => {
+    expect(card('recording')).toContain('data-room="● Record yourself"');
+    expect(card('recording')).toContain('<span>■ Stop</span></button>');
+  });
+
+  // “Still offline…” can take a line less than the first words.
+  it('keeps room for both things offline says', () => {
+    const first = view(refused('offline'));
+    const again = view({ kind: 'problem', problem: 'offline', still: true });
+    expect(first).toContain('data-room="Still offline');
+    expect(again).toContain('data-room="You’re offline');
+    expect(view(refused('busy'))).not.toContain('data-room');
   });
 });
