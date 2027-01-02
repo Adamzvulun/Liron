@@ -65,6 +65,8 @@ export const DAILY_CHEST_GOLD = 20;
 export const STREAK_GEM_EVERY = 7; // the chest holds a gem on every 7th day of a streak
 /** Streak shields a player can hold (wallets.streak_shields is 0–2, ADR 0033). */
 export const MAX_SHIELDS = 2;
+/** Chests a player can buy in a day at the Market (`buy_chest`, ADR 0079). */
+export const CHESTS_A_DAY = 3;
 
 /** What reaching the daily goal pays, given the streak including today. */
 export function dailyChest(streak: number): { gold: number; gems: number } {
