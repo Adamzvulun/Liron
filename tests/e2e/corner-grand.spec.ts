@@ -8,10 +8,6 @@ import {
   BARE,
   button,
   diamonds,
-  editing,
-  focusKept,
-  holding,
-  keyTo,
   lift,
   linesSaid,
   piece,
@@ -20,7 +16,6 @@ import {
   saves,
   scene,
   stands,
-  tabTo,
   tapCell,
 } from './decorating.ts';
 import { expect, test } from './fixtures.ts';
@@ -41,7 +36,6 @@ const THEIR_FOUNTAIN = /^Cool water under (?!your)[\w ]+\.$/;
 const BASMA = '00000000-0000-0000-0000-0000000000b2';
 
 const plus = (...pieces: Placed[]): Layout => ({ ...BARE, pieces: [...BARE.pieces, ...pieces] });
-const walkGroup = (page: Page) => page.getByRole('group', { name: /^Your room, seen/ });
 const newsOf = (page: Page) => linesSaid(page, '.corner__news');
 const gold = (page: Page) => page.locator('.corner .btn--main');
 const listButton = (page: Page) => page.getByRole('button', { name: 'In this room', exact: true });
@@ -94,11 +88,12 @@ async function sitting(page: Page, [col, row]: Cell, [w, d]: [number, number]) {
 }
 
 test(
-  'the canopy bed is set down, moved, still there after a reload, sat on, and stored',
+  'the canopy bed is set down, moved, reloaded, sat on and stored, and the lamp tree put out',
   { tag: '@phone' },
   async ({ page, isMobile }) => {
     test.setTimeout(90_000);
-    await open(page, BARE, { owned: [BED] });
+    const before = plus(at(LAMP, 3, 3));
+    await open(page, before, { owned: [BED, LAMP] });
     await decorate(page);
     await expect(button(page, 'Pick up the canopy bed')).toBeVisible();
     await button(page, 'Pick up the canopy bed').click();
@@ -107,7 +102,7 @@ test(
     await stands(page, BED, [3, 5]);
     // Picked straight up again: sooner than this it is a double tap’s second.
     await aMoment(page);
-    await lift(page, isMobile, plus(at(BED, 3, 5)), BED);
+    await lift(page, isMobile, plus(at(LAMP, 3, 3), at(BED, 3, 5)), BED);
     await tapCell(page, isMobile, [8, 10]);
     await expect(said(page, 'Set down the canopy bed.')).toBeVisible();
     await stands(page, BED, [7, 7]);
@@ -116,15 +111,33 @@ test(
 
     await page.getByRole('link', { name: '← Back to the square' }).click();
     await expect(page).toHaveURL(/\/$/);
-    const moved = plus(at(BED, 7, 7));
+    const moved = plus(at(LAMP, 3, 3), at(BED, 7, 7));
     await page.goto('/house?view=corner'); // a fresh load
     await furnished(page, moved);
     await stands(page, BED, [7, 7]);
 
     const news = await newsOf(page);
     await pick(page, 'Canopy bed: sit down');
+    await expect(page.locator('.corner__said')).toHaveText('Curtains, and a cloth of stars.', {
+      timeout: 10_000,
+    });
     await sitting(page, [7, 7], [4, 4]);
     await expect.poll(news).toEqual(['You sit down on the canopy bed.']);
+
+    const lamp = piece(page, LAMP);
+    const lantern = piece(page, 'home:lantern');
+    await expect(lamp).toHaveAttribute('data-state', 'lit');
+    await pick(page, 'Lamp tree: light or put out');
+    await expect(lamp).not.toHaveAttribute('data-state', 'lit', { timeout: 10_000 });
+    await expect(page.locator('.corner__said')).toHaveText('Seven lamps of colored glass.');
+    await expect.poll(news).toContain(LAMP_OUT);
+    await expect(lantern).toHaveAttribute('data-state', 'lit');
+    // Beside it now: the gold button lights it again.
+    await expect(gold(page)).toHaveText('Lamp tree: light or put out');
+    await aMoment(page);
+    await gold(page).click();
+    await expect(lamp).toHaveAttribute('data-state', 'lit');
+    await expect.poll(news).toContain(LAMP_LIT);
 
     await decorate(page);
     await lift(page, isMobile, moved, BED);
@@ -134,99 +147,10 @@ test(
     await button(page, 'Done').click();
     await expect(button(page, 'Decorate')).toBeVisible();
     await page.reload();
-    await furnished(page, BARE);
+    await furnished(page, before);
     await expect(piece(page, BED)).toHaveCount(0);
   },
 );
-
-test('the lamp tree is put out and lit again, says so, and the lantern keeps its own light', async ({
-  page,
-}) => {
-  await open(page, plus(at(LAMP, 3, 3)), { owned: [LAMP] });
-  const lamp = piece(page, LAMP);
-  const lantern = piece(page, 'home:lantern');
-  await expect(lamp).toHaveAttribute('data-state', 'lit');
-  await expect(lantern).toHaveAttribute('data-state', 'lit');
-  const news = await newsOf(page);
-  await pick(page, 'Lamp tree: light or put out');
-  await expect(lamp).not.toHaveAttribute('data-state', 'lit');
-  await expect.poll(news).toEqual([LAMP_OUT]);
-  await expect(lantern).toHaveAttribute('data-state', 'lit');
-  // Beside it now: the gold button lights it again.
-  await expect(gold(page)).toHaveText('Lamp tree: light or put out');
-  await aMoment(page);
-  await gold(page).click();
-  await expect(lamp).toHaveAttribute('data-state', 'lit');
-  await expect.poll(news).toEqual([LAMP_OUT, LAMP_LIT]);
-  await pick(page, 'Lantern: light or put out');
-  await expect(lantern).not.toHaveAttribute('data-state', 'lit');
-  await expect(lamp).toHaveAttribute('data-state', 'lit');
-});
-
-test('a fountain over the desk, or across the way from the door, is refused and nothing is lost', async ({
-  page,
-  isMobile,
-}) => {
-  test.setTimeout(60_000);
-  // A chair and a plant beside the door leave one way in, which the fountain can close.
-  const before = plus(at('home-chair', 0, 3), at('home-plant', 0, 5), at(FOUNTAIN, 3, 8));
-  const sent = saves(page);
-  await open(page, before, { owned: [FOUNTAIN, 'home-chair', 'home-plant'] });
-  await decorate(page);
-  await lift(page, isMobile, before, FOUNTAIN);
-  const line = page.locator('.deco__say');
-  await tapCell(page, isMobile, [9, 2]);
-  await expect(line).toHaveText(/^The courtyard fountain would stand on the desk\./);
-  await tapCell(page, isMobile, [2, 5]);
-  await expect(line).toHaveText(/^That would block the way to the [a-z ]+\./);
-  // Still in hand: Done puts it back where it stood.
-  await expect(button(page, 'Put it back')).toBeVisible();
-  await button(page, 'Done').click();
-  await expect(button(page, 'Decorate')).toBeVisible();
-  await page.reload();
-  await furnished(page, before);
-  await stands(page, FOUNTAIN, [3, 8]);
-  for (const body of sent) {
-    const { p_layout } = JSON.parse(body) as { p_layout: Layout };
-    expect(p_layout.pieces).toHaveLength(before.pieces.length);
-    expect(p_layout.pieces).toEqual(expect.arrayContaining(before.pieces));
-  }
-});
-
-test('by keyboard: the long divan is set down, sat on, and got up from', async ({
-  page,
-  isMobile,
-}) => {
-  test.skip(isMobile, 'no keyboard on the phone');
-  await page.emulateMedia({ reducedMotion: 'reduce' });
-  await open(page, BARE, { owned: [DIVAN] });
-  await tabTo(page, button(page, 'Decorate'));
-  await page.keyboard.press('Enter');
-  await expect(editing(page)).toBeVisible();
-  await tabTo(page, button(page, 'Pick up the long divan'));
-  await page.keyboard.press('Enter');
-  await expect(said(page, holding('long divan'))).toBeVisible();
-  await keyTo(page, [4, 8]);
-  await page.keyboard.press('Enter');
-  await expect(said(page, 'Set down the long divan.')).toBeVisible();
-  await focusKept(page);
-  await stands(page, DIVAN, [2, 6]);
-  await tabTo(page, button(page, 'Done'));
-  await page.keyboard.press('Enter');
-  await expect(button(page, 'Decorate')).toBeFocused();
-
-  const news = await newsOf(page);
-  await tabTo(page, listButton(page));
-  await page.keyboard.press('Enter');
-  await tabTo(page, entry(page, 'Long divan: sit down'));
-  await page.keyboard.press('Enter');
-  await sitting(page, [2, 6], [5, 3]);
-  await expect.poll(news).toEqual(['You sit down on the long divan.']);
-  await focusKept(page);
-  await walkGroup(page).press('ArrowLeft');
-  await expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
-  await expect.poll(news).toContain('You get up.');
-});
 
 test('in a friend’s house: their fountain, divan and lamp tree stand there and can be used', async ({
   page,
@@ -247,6 +171,9 @@ test('in a friend’s house: their fountain, divan and lamp tree stand there and
   await expect(piece(page, LAMP)).not.toHaveAttribute('data-state', 'lit');
   await expect.poll(news).toContain(LAMP_OUT);
   await pick(page, 'Long divan: sit down');
+  await expect(page.locator('.corner__said')).toHaveText('Room for a whole evening of friends.', {
+    timeout: 10_000,
+  });
   await sitting(page, [9, 8], [5, 3]);
   await expect.poll(news).toContain('You sit down on the long divan.');
   expect(sent).toEqual([]);

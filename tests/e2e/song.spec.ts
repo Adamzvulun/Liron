@@ -592,6 +592,26 @@ async function keepOnASmallPhone(page: Page) {
   expect(await places()).toEqual(before);
   const after = await room();
   expect([after[0], after[2]]).toEqual([0, 0]);
+  // A long word in Latin letters breaks inside its line’s border, and the page stays put (#1413).
+  const out = await page
+    .locator('.song__line')
+    .nth(1)
+    .evaluate((row) =>
+      [...row.querySelectorAll('.song__latin, .song__en')].flatMap((line) => {
+        const was = line.textContent;
+        line.textContent = 'mustashfayaatkum';
+        const word = document.createRange();
+        word.selectNodeContents(line);
+        const [text, border] = [word.getBoundingClientRect(), row.getBoundingClientRect()];
+        const past = Math.round(Math.max(text.right - border.right, border.left - text.left));
+        const wide = document.documentElement.scrollWidth;
+        line.textContent = was;
+        return past > 0 || wide > 320
+          ? [`${line.className}: ${past} px past the border, the page ${wide} px wide`]
+          : [];
+      }),
+    );
+  expect(out).toEqual([]);
   await text(100);
   await page.setViewportSize(size);
 }

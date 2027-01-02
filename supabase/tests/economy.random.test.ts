@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import fc from 'fast-check';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { check, caseTimeout, replaying } from '../../tests/random.ts';
+import { PAIRS_GOLD } from '../../src/core/progress/economy.ts';
 import {
   amounts,
   HOUR,
@@ -86,6 +87,14 @@ const action = fc.oneof(
       }),
     }),
   },
+  // A finished game of Pairs; now and then an earlier one sent again.
+  {
+    weight: 3,
+    arbitrary: fc.record({
+      do: fc.constant('pairs' as const),
+      again: fc.option(fc.nat(), { freq: 4, nil: null }),
+    }),
+  },
   // Opening the square: streak shields are used here.
   { weight: 1, arbitrary: fc.record({ do: fc.constant('look' as const) }) },
   { weight: 3, arbitrary: fc.record({ do: fc.constant('pass' as const), hours }) },
@@ -148,7 +157,17 @@ describe('the database’s gold, gems and shields', () => {
     'chestAgain',
     'chestLimit',
     'chestPoor',
+    'pairsPaid',
+    'pairsAgain',
+    'pairsSecond',
   );
+
+  it('pays a game of Pairs in gold (#1913)', async () => {
+    await database.newPlayer(new Date('2027-01-01T12:00:00Z'), 'pairs');
+    await expect(
+      database.rows('select public.finish_pairs(gen_random_uuid()) as r'),
+    ).resolves.toMatchObject([{ r: { paid: PAIRS_GOLD } }]);
+  });
 
   it(
     'stay in range, a purchase costs its price, and refusals and repeats change nothing',
@@ -163,6 +182,10 @@ describe('the database’s gold, gems and shields', () => {
             /** The chests bought so far: each try's key and what it answered; and how many a day. */
             const bought: { key: string; contents: Contents }[] = [];
             const perDay = new Map<string, number>();
+            /** Games of Pairs sent so far, the keys that were paid, and the days they paid. */
+            const games: string[] = [];
+            const paidKeys = new Set<string>();
+            const pairsDays = new Set<string>();
             const one = async <T>(sql: string, params: unknown[] = []) =>
               ((await database.rows<{ r: T }>(`select ${sql} as r`, params))[0] as { r: T }).r;
             /** Everything saved about the player, to see that nothing changed. */
@@ -359,6 +382,30 @@ describe('the database’s gold, gems and shields', () => {
                 perDay.set(day, today + 1);
                 reached.hit('chestBought');
                 reached.hit('jeweledBought', a.kind === 'jeweled');
+              } else if (a.do === 'pairs') {
+                // economy.md: 10 gold for the first game of the day, once per day.
+                const earlier =
+                  a.again === null || !games.length ? undefined : games[a.again % games.length];
+                const key =
+                  earlier ?? `9a195000-0000-4000-8000-${String(games.length).padStart(12, '0')}`;
+                if (!earlier) games.push(key);
+                const day = await one<string>('public.player_today()::text');
+                const had = await wallet();
+                const got = await one<{ paid: number }>('public.finish_pairs($1)', [key]);
+                const again = paidKeys.has(key);
+                const pays = !again && !pairsDays.has(day);
+                expect(got.paid).toBe(again || pays ? PAIRS_GOLD : 0);
+                expect(await wallet()).toEqual({
+                  ...had,
+                  gold: had.gold + (pays ? PAIRS_GOLD : 0),
+                });
+                if (pays) {
+                  paidKeys.add(key);
+                  pairsDays.add(day);
+                }
+                reached.hit('pairsPaid', pays);
+                reached.hit('pairsAgain', again);
+                reached.hit('pairsSecond', !again && !pays);
               } else if (a.do === 'gift') {
                 await database.owner(
                   `insert into public.wallets (user_id, gold, gems) values ($1, 500, 12)

@@ -7,6 +7,7 @@ import type {
   Contract,
   DayResult,
   MarketStall,
+  MyBet,
   ProgressStore,
   Today,
 } from './store.ts';
@@ -51,6 +52,7 @@ interface TodayRow {
   goal_reached_now?: boolean;
   chest_gold?: number;
   chest_gems?: number;
+  bet_paid?: number;
 }
 
 const toToday = (r: TodayRow): Today => ({
@@ -68,6 +70,29 @@ const toDayResult = (r: TodayRow): DayResult => ({
   goalReachedNow: r.goal_reached_now ?? false,
   chestGold: r.chest_gold ?? 0,
   chestGems: r.chest_gems ?? 0,
+  betPaid: r.bet_paid ?? 0,
+});
+
+interface BetRow {
+  price: number;
+  pays: number;
+  starts: MyBet['starts'];
+  goal: number;
+  bet: (Omit<NonNullable<MyBet['bet']>, 'firstDay'> & { first_day: string }) | null;
+}
+
+const toBet = (r: BetRow): MyBet => ({
+  price: r.price,
+  pays: r.pays,
+  starts: r.starts,
+  goal: r.goal,
+  bet: r.bet && {
+    state: r.bet.state,
+    goal: r.bet.goal,
+    firstDay: r.bet.first_day,
+    today: r.bet.today,
+    days: r.bet.days,
+  },
 });
 
 interface AwardRow {
@@ -200,6 +225,14 @@ export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): Progre
       if (!r) throw new Error("Couldn't read the chest you bought: nothing came back");
       return { ...toChest(r), id: r.id, left: r.left };
     },
+    async finishPairs(key) {
+      const r = await call<{
+        paid: number;
+        wallet: { gold: number; gems: number; streak_shields: number };
+      }>('finish_pairs', { p_key: key }, 'save your game of Pairs');
+      const { gold, gems, streak_shields } = r.wallet;
+      return { paid: r.paid, wallet: { gold, gems, shields: streak_shields } };
+    },
     async market() {
       return call<MarketStall>('market_today', {}, 'open the Market');
     },
@@ -210,6 +243,18 @@ export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): Progre
         'buy it',
       );
       return { gold: r.wallet.gold, gems: r.wallet.gems, shields: r.wallet.streak_shields };
+    },
+    async myBet() {
+      return toBet(await call<BetRow>('my_bet', {}, 'read your bet'));
+    },
+    async placeBet(key) {
+      const r = await call<
+        BetRow & { wallet: { gold: number; gems: number; streak_shields: number } }
+      >('place_bet', { p_key: key }, 'place the bet');
+      return {
+        ...toBet(r),
+        wallet: { gold: r.wallet.gold, gems: r.wallet.gems, shields: r.wallet.streak_shields },
+      };
     },
     async saveSession(subjectId, session) {
       const r = await call<{

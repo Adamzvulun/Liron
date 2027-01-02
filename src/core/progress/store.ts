@@ -41,6 +41,33 @@ export interface DayResult extends Today {
   goalReachedNow: boolean;
   chestGold: number;
   chestGems: number;
+  /** Gold a won bet paid in this call, or 0 (#1911). */
+  betPaid: number;
+}
+
+/** The bet on yourself (#1911): the daily goal seven days running. */
+export interface MyBet {
+  price: number;
+  pays: number;
+  /** When the seven days of a bet placed now would start. */
+  starts: 'today' | 'tomorrow';
+  /** The player’s daily goal now, in minutes. */
+  goal: number;
+  /** The newest bet, if there ever was one. */
+  bet: {
+    state: 'on' | 'won' | 'lost';
+    /** The daily goal as it was at the bet. */
+    goal: number;
+    firstDay: string;
+    today: string;
+    /** For each of the seven days, whether its minutes reached the goal. */
+    days: boolean[];
+  } | null;
+}
+
+/** What placing a bet answers: the bet, and the purse after. */
+export interface PlacedBet extends MyBet {
+  wallet: { gold: number; gems: number; shields: number };
 }
 
 /** What one recorded award did: the wallet afterwards, what was earned, any level-up, today. */
@@ -162,6 +189,13 @@ export interface ChestShop {
   kinds: { kind: string; gold: number; gems: number }[];
 }
 
+/** What a finished game of Pairs paid (#1913), and the wallet now. */
+export interface PairsPaid {
+  /** PAIRS_GOLD, or 0 when the day was already paid. */
+  paid: number;
+  wallet: { gold: number; gems: number; shields: number };
+}
+
 /** One of the Market's wares today (ADR 0033, #49). */
 export interface Ware {
   id: string;
@@ -250,12 +284,21 @@ export interface ProgressStore {
   chests(): Promise<Chest[]>;
   /** Opens a chest: the database rolls and pays it, once. */
   openChest(id: string): Promise<ChestContents>;
+  /**
+   * Reports a finished game of Pairs (#1913): the first of the day pays. The key is made when the
+   * game ends; the same one again answers as it did and pays nothing more.
+   */
+  finishPairs(key: string): Promise<PairsPaid>;
   /** Today's Market stall (#49). */
   market(): Promise<MarketStall>;
   /** Buys a chest and opens it (#1897); the same key again takes nothing. */
   buyChest(kind: string, key: string): Promise<BoughtChest>;
   /** Buys one of today's wares: the database takes the gold and gives the item, or refuses. */
   buyItem(id: string): Promise<{ gold: number; gems: number; shields: number }>;
+  /** The bet's rules and the newest bet (#1911); changes nothing. */
+  myBet(): Promise<MyBet>;
+  /** Places a bet: the database takes the gold, or refuses; the same key again takes nothing. */
+  placeBet(key: string): Promise<PlacedBet>;
   profile(): Promise<Profile>;
   setDisplayName(name: string): Promise<void>;
   setAvatar(look: Look): Promise<void>;
@@ -447,7 +490,13 @@ export function memoryStore(
       wallet.gold += chest.gold;
       wallet.gems += chest.gems;
     }
-    return { ...status(), goalReachedNow: now, chestGold: chest.gold, chestGems: chest.gems };
+    return {
+      ...status(),
+      goalReachedNow: now,
+      chestGold: chest.gold,
+      chestGems: chest.gems,
+      betPaid: 0,
+    };
   };
   const store: ProgressStore & {
     travel(days: number): void;
@@ -468,6 +517,9 @@ export function memoryStore(
     async openChest() {
       throw new Error('Chests open only in the database');
     },
+    async finishPairs() {
+      throw new Error('Pairs pays only in the database');
+    },
     // The Market sells only through the database (schema tests).
     async market() {
       return { day: todayIs(), wares: [] };
@@ -477,6 +529,13 @@ export function memoryStore(
     },
     async buyItem() {
       throw new Error('The Market sells only through the database');
+    },
+    // Bets are placed and paid only by the database (bets tests).
+    async myBet() {
+      throw new Error('Bets are kept only in the database');
+    },
+    async placeBet() {
+      throw new Error('Bets are kept only in the database');
     },
     async saveSession(subjectId, s) {
       const answer = (duplicate: boolean, award: Award | null) => {

@@ -43,7 +43,12 @@ export function LongCopy({
 }) {
   const speed = speedOf(progress);
   const behind = copyBehind(speed.charWpm);
-  const line = useMemo(() => buildLine(openOperators(progress.radio)), [progress.radio]);
+  // The check’s probe (`onScore`) draws its wrong answers as in the months before.
+  const probe = !!onScore;
+  const line = useMemo(
+    () => buildLine(openOperators(progress.radio), Math.random, probe),
+    [progress.radio, probe],
+  );
   const choices = useMemo(() => line.questions.map((q) => choicesFor(q)), [line]);
   const [playing, setPlaying] = useState(true);
   const [again, setAgain] = useState(false);

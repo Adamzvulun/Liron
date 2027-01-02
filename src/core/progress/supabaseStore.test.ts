@@ -71,6 +71,7 @@ const args: Record<string, unknown[]> = {
   record: ['arabic', 10, 5],
   openChest: ['c1'],
   buyItem: ['i1'],
+  finishPairs: ['k1'],
   saveSession: ['arabic', session],
   setDailyGoal: [10],
   setTimeZone: ['UTC'],
@@ -121,6 +122,22 @@ describe('supabaseStore errors', () => {
         expect.soft((err as Error | null)?.message, name).toContain('boom');
       },
     ));
+
+  it('finishPairs sends the key and reads what was paid (#1913)', async () => {
+    const asked: unknown[] = [];
+    const client = {
+      rpc: async (...a: unknown[]) => {
+        asked.push(a);
+        const wallet = { gold: 30, gems: 1, streak_shields: 2 };
+        return { data: { paid: 10, wallet }, error: null, status: 200 };
+      },
+    } as unknown as Db;
+    await expect((async () => supabaseStore(client).finishPairs('k1'))()).resolves.toEqual({
+      paid: 10,
+      wallet: { gold: 30, gems: 1, shields: 2 },
+    });
+    expect(asked).toEqual([['finish_pairs', { p_key: 'k1' }]]);
+  });
 
   it('tells a lost call (status 0) from an answer, keeping the raw words (#1288)', async () => {
     const buying = (status: number) =>
@@ -272,6 +289,7 @@ describe('supabaseStore mapping', () => {
         goalReachedNow: false,
         chestGold: 0,
         chestGems: 0,
+        betPaid: 0,
       },
     });
   });
@@ -296,6 +314,45 @@ describe('supabaseStore mapping', () => {
     );
     const got = (await s.skillRatings('arabic')).get('read');
     expect(got).toEqual({ rating: 1500.5, rd: 80, volatility: 0.06, games: 3, ratedAt: date });
+  });
+
+  it('reads a bet, places one, and says what a save paid it', async () => {
+    const row = {
+      price: 50,
+      pays: 75,
+      starts: 'today',
+      goal: 15,
+      bet: { state: 'on', goal: 15, first_day: '2027-01-04', today: '2027-01-06', days: [true] },
+    };
+    const wallet = { gold: 5, gems: 1, streak_shields: 2 };
+    const day = { day: '2027-01-06', bet_paid: 75 };
+    const s = supabaseStore(
+      fakeClient({
+        rpc: (fn) => ({
+          error: null,
+          data:
+            fn === 'place_bet'
+              ? { ...row, wallet }
+              : fn === 'set_daily_goal'
+                ? { ...day, wallet }
+                : row,
+        }),
+      }),
+    );
+    const bet = {
+      price: 50,
+      pays: 75,
+      starts: 'today',
+      goal: 15,
+      bet: { state: 'on', goal: 15, firstDay: '2027-01-04', today: '2027-01-06', days: [true] },
+    };
+    expect(await s.myBet()).toEqual(bet);
+    expect(await s.placeBet('k')).toEqual({ ...bet, wallet: { gold: 5, gems: 1, shields: 2 } });
+    expect((await s.setDailyGoal(15)).today.betPaid).toBe(75);
+    const none = supabaseStore(
+      fakeClient({ rpc: () => ({ error: null, data: { ...row, bet: null } }) }),
+    );
+    expect((await none.myBet()).bet).toBeNull();
   });
 
   it('reads the ledger in pages until a short page comes back', async () => {

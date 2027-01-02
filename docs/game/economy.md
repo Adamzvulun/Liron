@@ -33,7 +33,8 @@ The level is computed from XP, never stored (ADR 0017), so retuning the curve mo
 - **Reaching level *L* pays 5 × *L* gold.** For example, level 5 pays 25 gold.
 - **Daily chest:** 20 gold (below).
 - **Daily contracts:** 10 to 20 gold each, about 45 a day for all 3 (below). After a road's finale its master contracts pay 30 to 40, about 80 a day.
-- Spent in the Market (#49, see below).
+- **Pairs:** 10 gold for the first finished game of the day (below).
+- Spent in the Market (#49, see below), or put on [a bet on yourself](#a-bet-on-yourself).
 
 ## Gems (rare)
 - **1 gem at every 5th level** (5, 10, 15, …). Early on that's about one a week.
@@ -65,6 +66,12 @@ Three a day on the Notice Board ([ADR 0032](../decisions/0032-subject-events-and
 | Arabic, once you've finished a Hear it round at the echo well on an earlier day: 2 rounds | 2 | 15 |
 | **Master contracts** (task 4.1, [ADR 0048](../decisions/0048-the-long-evenings.md)), from the day after a road's finale; they take that road's place on the board. Morse: 3 Koch runs at 90% · 5 recognition rounds · 2 whole Codebook rounds · a rush best · a clean, fast contact | 3 · 5 · 2 · 1 · 1 | 35 · 30 · 35 · 35 · 40 |
 | Master, Arabic: 2 word sessions at 90% · 2 chats at the inn · 10 shadowed sentences · 4 echo well rounds | 2 · 2 · 10 · 4 | 35 · 35 · 30 · 30 |
+
+## Pairs
+The first finished game of Pairs on your day pays **10 gold**, one for all subjects together (#1913). It gives no XP, practice minutes or reviews, and you can play on for nothing. 10 gold is a small thank-you, about a third of the gold a 15-minute day's XP pays: enough to notice, too little to make the game a way to earn.
+
+- `finish_pairs` pays it, once per player's day ([ADR 0079](../decisions/0079-spending-safely-and-chests-to-buy.md)). That a game was played is the browser's word, as it is for XP; the most it can give away is 10 gold a day.
+- The browser sends a key it made when the game ended. The same key again answers as it did and pays nothing more, also after midnight. One case stays open: a key that was answered 0 isn't kept, so sent again on a later day it is paid as that day's game, still once a day.
 
 ## Reward chests
 Separate from the daily-goal chest above, which pays at once. Earned chests wait on the Notice Board until you open them ([ADR 0033](../decisions/0033-inventory-chests-and-market.md), #48). Each source gives one chest. What's inside is rolled by the database when you open it, seeded by the chest, so reloading can't change it. The drop tables are data in `content/core/chests.json`.
@@ -120,20 +127,31 @@ The Market also sells chests for gold or gems ([ADR 0079](../decisions/0079-spen
 - Each try has a key. Sending it again takes nothing. The call that buys answers nothing; a second one reads what was in the chest (ADR 0079, rule 4).
 - **“Back” is the average for a player who owns everything and holds 2 shields,** the most a chest can pay in gold: gear and shields then turn into their price. A gold chest gives back less than it costs, also when its gems go into jeweled chests and their gold back into chests. A jeweled chest turns gems into gold. A test keeps this true (`supabase/tests/chests.random.test.ts`).
 
+## A bet on yourself
+You put down **50 gold** that you'll reach your daily goal **seven days running**. If you do, **75** comes back ([ADR 0079](../decisions/0079-spending-safely-and-chests-to-buy.md), #1911).
+
+- **The days** start today if today's goal isn't reached yet, otherwise tomorrow. A day already done is never one of the seven.
+- **A day counts** when its minutes reach the daily goal you had when you placed the bet. Changing your goal afterwards makes it neither easier nor harder. A shield keeps a streak, not a bet: the day needs its minutes.
+- **One bet at a time.** The next can be placed when the last is won or lost.
+- **Won:** paid once, by the save that completes the seventh day.
+- **Lost:** as soon as one of the seven days is over without its minutes. The 50 gold stays spent.
+- **Your day** is the one above. A day skipped by a change of time zone is a day missed. A change of time zone never moves your day back.
+- A round kept offline and saved on a later day counts for the later day, as it does for the daily goal.
+
 ## A simulated player, 180 days
-Measured on 2027-01-02 in the real SQL (5 players, averaged). To run it again, about 2 minutes: `SIM=1 npx vitest run supabase/tests/simulated-player` (never part of `npm test` or the weekly run). Each day: 15 minutes and 150 XP in three sessions across both stories, the board’s contracts (the 25-minute one can’t be met), every earned chest opened, every ware they can afford bought, then every rare thing they can, cheapest first. “With chests” also buys up to 3 chests a day with what is left after keeping back the price of the cheapest rare thing not owned yet (a jeweled chest costs no gold, so it isn’t held back): jeweled first, then brass, then wooden. Trials, ranks, finales and world trips aren’t played, so there are no trial chests and no master contracts. “Gold in” is everything received, also what bought chests gave back.
+Measured on 2027-01-02 in the real SQL (5 players, averaged). To run it again, about 2 minutes: `SIM=1 npx vitest run supabase/tests/simulated-player` (never part of `npm test` or the weekly run). Each day: 15 minutes and 150 XP in three sessions across both stories, the board’s contracts (the 25-minute one can’t be met), every earned chest opened, a bet on yourself whenever none is on, one game of Pairs, every ware they can afford bought, then every rare thing they can, cheapest first. “With chests” also buys up to 3 chests a day with what is left after keeping back the price of the cheapest rare thing not owned yet (a jeweled chest costs no gold, so it isn’t held back): jeweled first, then brass, then wooden. Trials, ranks, finales and world trips aren’t played, so there are no trial chests and no master contracts. “Gold in” is everything received, also what bought chests gave back.
 
 | Month | Without: gold in a day | Gems in a day | With chests: gold in a day | Gems in a day | Gold spent a day | Not yet owned at its end, without / with |
 |---|---|---|---|---|---|---|
-| 1 | 190 | 0.77 | 223 | 1.10 | 207 | 18 (16628 gold) / 14 (14776 gold) |
-| 2 | 191 | 0.40 | 219 | 0.55 | 199 | 6 (10812 gold) / 3 (8220 gold) |
-| 3 | 197 | 0.33 | 246 | 0.48 | 237 | 2 (5000 gold) / 1 (1800 gold) |
-| 4 | 213 | 0.54 | 659 | 1.67 | 494 | 0 / 0 |
-| 5 | 201 | 0.33 | 717 | 1.41 | 488 | 0 / 0 |
-| 6 | 203 | 0.19 | 652 | 1.24 | 496 | 0 / 0 |
+| 1 | 211 | 0.77 | 242 | 1.10 | 226 | 17 (15958 gold) / 14 (14522 gold) |
+| 2 | 211 | 0.40 | 237 | 0.55 | 232 | 5 (9984 gold) / 3 (7100 gold) |
+| 3 | 218 | 0.33 | 301 | 0.54 | 278 | 1 (4000 gold) / 0 (600 gold) |
+| 4 | 233 | 0.54 | 710 | 1.71 | 499 | 0 / 0 |
+| 5 | 223 | 0.33 | 729 | 1.45 | 494 | 0 / 0 |
+| 6 | 223 | 0.19 | 693 | 1.28 | 501 | 0 / 0 |
 
-- **Owns everything** (every item but the shield and what only a rank or a finale gives): day 104 to 114 without bought chests, day 84 to 95 with them. Before the rare things it was day 51 to 72 and 30 to 33. The counts and their gold are averages.
-- **Gold left on day 180:** about 14,600 without, 17,900 with. Before the rare things it was 28,600 and 32,000: the eight take 14,000. At this pace bought chests don’t drain gold: three a day take little more than they give back once jeweled chests turn spare gems into gold.
+- **Owns everything** (every item but the shield and what only a rank or a finale gives): day 98 to 106 without bought chests, day 81 to 91 with them. Before the rare things it was day 55 to 72 and 29 to 32. The counts and their gold are averages.
+- **Gold left on day 180:** about 17,100 without, 20,400 with. Before the rare things it was 31,100 and 33,300: the eight take 14,000. At this pace bought chests don’t drain gold: three a day take little more than they give back once jeweled chests turn spare gems into gold.
 
 ## Coming later (not dropped)
 Achievements pay gems since #177 ([ADR 0035](../decisions/0035-ranks-and-achievements.md)). What's still to come is in [LATER.md](../process/LATER.md).

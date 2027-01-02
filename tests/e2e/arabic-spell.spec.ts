@@ -79,7 +79,9 @@ test.describe('Spell it (#519)', () => {
     await pastDoubleTap(page);
     await page.getByRole('button', { name: 'Check' }).click();
     await expect(page.getByText('Right this time.')).toBeVisible();
-    await page.getByRole('button', { name: 'Next' }).click();
+    await page.getByRole('button', { name: 'Next' }).press('Enter');
+    // The keyboard goes on from the new word, not the box: a phone’s keyboard stays away (#1412).
+    await expect(page.getByRole('heading', { level: 2 })).toBeFocused();
 
     // Word 2: wrong twice shows it in full.
     const second = arabicOf(await meaning());
@@ -127,6 +129,7 @@ test.describe('Spell it (#519)', () => {
     }
     await expect(page.getByText('Spell it · done')).toBeVisible();
     await expect(page.getByText('7 / 8')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Spell it' })).toBeFocused();
 
     await expect.poll(() => sent.length).toBe(1);
     expect(sent[0]?.p_events).toEqual([{ kind: 'spell-round', count: 1 }]);
