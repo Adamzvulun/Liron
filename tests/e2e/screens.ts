@@ -120,6 +120,7 @@ export const SCREENS = [
   '/signal-tower?open=far',
   '/signal-tower?open=wire',
   '/signal-tower?open=beacon',
+  '/signal-tower?open=pairs',
   '/signal-tower?open=journey',
   '/caravanserai?open=journey',
   '/signal-tower?open=trial',

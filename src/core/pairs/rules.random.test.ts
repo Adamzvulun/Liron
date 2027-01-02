@@ -7,8 +7,10 @@ import { cardState, deal, finished, turn, turnBack } from './rules.ts';
 describe('any game of Pairs', () => {
   it(
     'counts its turns right, whatever is pressed, and can be finished',
-    () =>
-      check(
+    () => {
+      // Asked for outright: a failed property alone does not say what was expected.
+      expect(deal(somePairs(4), () => 0.5)?.cards.length).toBe(8);
+      return check(
         fc.property(
           fc.integer({ min: 4, max: 6 }),
           fc.array(fc.double({ min: 0, max: 1, maxExcluded: true, noNaN: true }), {
@@ -49,7 +51,8 @@ describe('any game of Pairs', () => {
           },
         ),
         200,
-      ),
+      );
+    },
     caseTimeout,
   );
 });

@@ -54,7 +54,13 @@ const letterFor = (code: string) => MORSE_CHARS.find((c) => c.code === code)?.ch
 type Face = { letter: string; sound: boolean };
 
 /** What the card just pressed turned out to hold, by its name and by what was sounded. */
-async function read(page: Page, n: number, before: number, first?: Face): Promise<Face> {
+async function read(
+  page: Page,
+  n: number,
+  before: number,
+  inWriting: boolean,
+  first?: Face,
+): Promise<Face> {
   const opened = new RegExp(`^Card ${n}, (open|found): `);
   await expect(card(page, n)).toHaveAccessibleName(opened);
   const name = /"([^"]*)"/.exec(await card(page, n).ariaSnapshot())?.[1] ?? '';
@@ -68,9 +74,16 @@ async function read(page: Page, n: number, before: number, first?: Face): Promis
   }
   await expect.poll(() => heard(page), 'a sound card plays').toHaveLength(before + 1);
   const code = (await heard(page))[before];
-  const written = /^a sound, (.+)$/.exec(says)?.[1];
-  if (written)
-    expect(written.replace(/dot/g, '.').replace(/dash/g, '-').replace(/ /g, '')).toBe(code);
+  // With the writing on: its marks on the card and, until the card is found, in its name.
+  await expect(card(page, n).locator('.pairs__code > span')).toHaveClass(
+    inWriting ? [...code].map((mark) => (mark === '-' ? 'dash' : 'dot')) : [],
+  );
+  if (!name.includes(', found: ')) {
+    const written = /^a sound, (.+)$/.exec(says)?.[1] ?? '';
+    expect(written.replace(/dot/g, '.').replace(/dash/g, '-').replace(/ /g, '')).toBe(
+      inWriting ? code : '',
+    );
+  }
   return { letter: name.includes(', found: ') ? says : letterFor(code), sound };
 }
 
@@ -80,6 +93,8 @@ const click: Press = (c) => c.click();
 
 interface Hooks {
   press?: Press;
+  /** Whether “Show the sounds in writing” is on; it is unless said. */
+  inWriting?: boolean;
   beforeSecond?: () => Promise<void>;
   /** Both cards of a turn are up; `match` says whether they belong together. */
   turned?: (a: number, b: number, match: boolean) => Promise<void>;
@@ -88,7 +103,10 @@ interface Hooks {
 }
 
 /** Plays to the end as a player with a good memory does, and says how many turns it took. */
-async function play(page: Page, { press = click, beforeSecond, turned, opened }: Hooks = {}) {
+async function play(
+  page: Page,
+  { press = click, inWriting = true, beforeSecond, turned, opened }: Hooks = {},
+) {
   const seen = new Map<number, Face>();
   const found = new Set<number>();
   const partner = (n: number) => {
@@ -102,7 +120,7 @@ async function play(page: Page, { press = click, beforeSecond, turned, opened }:
   const flip = async (n: number, first?: Face) => {
     const before = (await heard(page)).length;
     await press(card(page, n));
-    const face = await read(page, n, before, first);
+    const face = await read(page, n, before, inWriting, first);
     seen.set(n, face);
     await opened?.(n);
     return face;
@@ -185,6 +203,9 @@ test.describe('Pairs in the Signal Tower (#1913)', () => {
       ),
     ).toBeVisible();
     await expect(writing(page)).not.toBeChecked();
+    // The sample shows its waves, still.
+    await expect(page.locator('.pairs__sample .wave').first()).toHaveCSS('opacity', '1');
+    await expect(page.locator('.pairs__sample .wave').first()).toHaveCSS('animation-name', 'none');
     await pastDoubleTap(page);
     await deal(page).click();
     await expect(cards(page)).toHaveCount(12);
@@ -260,6 +281,8 @@ test.describe('Pairs in the Signal Tower (#1913)', () => {
           await expect(card(page, a)).toHaveAccessibleName(/, open: /);
           await expect(card(page, b)).toHaveAccessibleName(/, open: /);
           expect(await heard(page)).toHaveLength(sounded);
+          // A sound that never ends would keep them up: say so here.
+          await expect(page.locator('.pairs__speaker.is-playing')).toHaveCount(0);
           // Time runs again: however the two wait (a timer, the sound’s end), they turn back.
           await page.clock.resume();
           await closed(page, a);
@@ -350,6 +373,16 @@ test.describe('Pairs in the Signal Tower (#1913)', () => {
     test.setTimeout(60_000);
     await signedIn(page, [], [], SIX);
     await listenForMorse(page);
+    // Reduced motion: no card turns round.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.addInitScript(() => {
+      const animate = Element.prototype.animate;
+      (window as unknown as { __turned: number }).__turned = 0;
+      Element.prototype.animate = function (...args) {
+        if (this.matches('.pairs__face')) (window as unknown as { __turned: number }).__turned++;
+        return animate.apply(this, args);
+      };
+    });
     await page.goto('/signal-tower?open=pairs');
     await expect(page.getByRole('heading', { name: 'Pairs', exact: true })).toBeVisible();
     const tabTo = async (to: Locator) => {
@@ -380,6 +413,7 @@ test.describe('Pairs in the Signal Tower (#1913)', () => {
     };
     await play(page, {
       press,
+      inWriting: false,
       opened: async (n) => {
         await expect(card(page, n)).toBeFocused();
         await expect(card(page, n)).toHaveAccessibleName(
@@ -396,6 +430,7 @@ test.describe('Pairs in the Signal Tower (#1913)', () => {
 
     await expect(done(page)).toBeVisible();
     await expect(page.getByText(PAID)).toBeVisible();
+    expect(await page.evaluate(() => (window as unknown as { __turned: number }).__turned)).toBe(0);
     await pastDoubleTap(page);
     await tabTo(again(page));
     await page.keyboard.press('Enter');

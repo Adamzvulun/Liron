@@ -153,7 +153,11 @@
   opacity: 0;
 }
 
-/* Only while it sounds. */
+/* The start card shows them, still. On a dealt card, only while it sounds. */
+.pairs__sample .pairs__speaker .wave {
+  opacity: 1;
+}
+
 .pairs__speaker.is-playing .wave {
   opacity: 1;
   animation: pairs-wave 600ms linear infinite;

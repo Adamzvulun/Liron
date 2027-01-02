@@ -54,7 +54,7 @@ $$;
 revoke execute on function public.finish_pairs(uuid) from public, anon;
 grant execute on function public.finish_pairs(uuid) to authenticated;
 
--- As before (20270329000000), with the days Pairs paid.
+-- As before (20270413000000), with the days Pairs paid.
 create or replace function public.admin_player_history(p_id uuid, p_limit integer default 20)
 returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
@@ -100,6 +100,12 @@ begin
       union all
       select a.earned_at, 'achievement', a.achievement_id, null
       from public.player_achievements a where a.user_id = p_id
+      union all
+      select t.placed_at, 'bet', 'placed', r.price::text
+      from public.bets t, public.bet_rules() r where t.user_id = p_id
+      union all
+      select t.paid_at, 'bet', 'paid', r.pays::text
+      from public.bets t, public.bet_rules() r where t.user_id = p_id and t.paid_at is not null
       union all
       select x.at, 'keeper', x.action,
         case when x.action in ('gift', 'reset_progress', 'set_goal', 'set_stories') then x.note end

@@ -106,10 +106,29 @@ describe('admin_player_history', () => {
          values ($1, $2::timestamptz::date, gen_random_uuid(), $2)`,
         [of, at],
       );
-    await paid(P, '2027-03-02T20:00:00Z');
+    await expect(paid(P, '2027-03-02T20:00:00Z')).resolves.toMatchObject({ affectedRows: 1 });
     await paid(id(2), '2027-03-01T10:00:00Z');
     expect((await asked()).events).toEqual([
       { day: '2027-03-03', kind: 'pairs', what: 'pairs', key: null },
+    ]);
+  });
+
+  it('shows a bet and a game of Pairs of one player together (#1911, #1913)', async () => {
+    await db.query(
+      `insert into bets (user_id, key, goal_minutes, first_day, placed_at)
+       values ($1, gen_random_uuid(), 15, '2027-03-01', '2027-03-01T10:00:00Z')`,
+      [P],
+    );
+    await expect(
+      db.query(
+        `insert into pairs_days (user_id, day, key, paid_at)
+         values ($1, '2027-03-02', gen_random_uuid(), '2027-03-02T10:00:00Z')`,
+        [P],
+      ),
+    ).resolves.toMatchObject({ affectedRows: 1 });
+    expect((await asked()).events.map((e) => [e.kind, e.what])).toEqual([
+      ['pairs', 'pairs'],
+      ['bet', 'placed'],
     ]);
   });
 

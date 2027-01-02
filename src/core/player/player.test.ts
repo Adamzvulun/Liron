@@ -985,7 +985,7 @@ describe('a game of Pairs (#1913)', () => {
       undefined,
       player.finishPairs,
     );
-    expect(await api.finishPairs('k')).toMatchObject({ paid: 10 });
+    await expect((async () => api.finishPairs('k'))()).resolves.toMatchObject({ paid: 10 });
     expect(finishPairs).toHaveBeenCalledWith('k');
     const s = player.getSnapshot();
     expect([s.wallet?.gold, s.wallet?.gems, s.today?.shields]).toEqual([41, 2, 1]);

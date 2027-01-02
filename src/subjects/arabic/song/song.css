@@ -157,6 +157,7 @@
 
 .arabic .lesson__card .song__line p {
   margin: 0 0 4px;
+  overflow-wrap: anywhere; /* a long word at large text stays inside the line’s border (#1413) */
 }
 
 /* A contract paid by keeping a line is said beside “Kept”, and its words coming later move nothing:
