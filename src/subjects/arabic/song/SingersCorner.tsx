@@ -10,19 +10,13 @@ import { moveFocus } from '../../../core/ui/screenFocus.ts';
 import { typesHebrew } from '../chat/innChat.ts';
 import { parseProgress, songOpen, SONG_CHAPTER, type ArabicProgress } from '../progress.ts';
 import { DECK, REVIEWS } from '../words.ts';
-import { functionSong, PROBLEM_TEXT, type SongLine } from './api.ts';
+import { functionSong, PROBLEM_TEXT } from './api.ts';
 import { Karaoke } from './Karaoke.tsx';
 import { SongReview } from './SongReview.tsx';
 import { videoId } from './link.ts';
 import { knownShare, lessonKnown } from './plan.ts';
+import { readSongbook, type Entry } from './songbook.ts';
 import './song.css';
-
-interface Entry {
-  video: string;
-  title: string;
-  state: string;
-  lines: SongLine[];
-}
 
 /** The deck's words a player has met, as Arabic: known once they have a review card, else met. */
 async function wordSets(api: SubjectApi, p: ArabicProgress) {
@@ -87,24 +81,7 @@ export function SingersCorner({ api }: { api: SubjectApi }) {
   useEffect(() => {
     if (!supabase) return;
     let live = true;
-    (async () => {
-      const mine = await supabase
-        .from('songbook')
-        .select('video_id,opened_at')
-        .order('opened_at', { ascending: false })
-        .limit(20);
-      if (mine.error) throw mine.error;
-      const ids = (mine.data as { video_id: string }[]).map((r) => r.video_id);
-      const songs = ids.length
-        ? await supabase.from('songs').select('video_id,title,state,lines').in('video_id', ids)
-        : { data: [], error: null };
-      if (songs.error) throw songs.error;
-      const by = new Map((songs.data as { video_id: string }[]).map((s) => [s.video_id, s]));
-      return ids.flatMap((id) => {
-        const s = by.get(id) as (Entry & { video_id: string }) | undefined;
-        return s ? [{ video: id, title: s.title, state: s.state, lines: s.lines }] : [];
-      });
-    })().then(
+    readSongbook(supabase).then(
       (b) => {
         if (!live) return;
         setBook(b);

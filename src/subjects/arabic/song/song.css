@@ -304,3 +304,36 @@
     color: HighlightText;
   }
 }
+
+/* The house’s gramophone (#1959). */
+.panel.gramophone {
+  max-width: 34rem;
+  margin: 0 auto;
+}
+
+.gramophone .song__video {
+  min-width: 200px;
+  margin-bottom: 8px;
+}
+
+.gramophone__songs {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+
+.gramophone__songs button {
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.gramophone__songs button[aria-current] {
+  outline: 2px solid var(--gold);
+}
+
+/* YouTube’s player is never covered: the way back scrolls away with the page here. */
+.room-panel:has(.gramophone) .room-panel__close {
+  position: static;
+}

@@ -263,6 +263,52 @@ export function sample(kind: Kind) {
   };
 }
 
+/** One keyed or chirped note: `hz`, sliding to `to` if given. Times in seconds. */
+export interface Chirp {
+  at: number;
+  dur: number;
+  hz: number;
+  to?: number;
+  gain: number;
+}
+
+/** Plays notes from now, at a kind’s volume, and returns what cuts them off. */
+export function notes(kind: Kind, list: readonly Chirp[]): () => void {
+  if (!ctx || !out) return () => {};
+  level();
+  const c = ctx;
+  const to = out[kind];
+  const t0 = c.currentTime + 0.05;
+  const made = list.map((n) => {
+    const osc = c.createOscillator();
+    const amp = c.createGain();
+    const on = t0 + n.at;
+    const off = on + n.dur;
+    osc.frequency.setValueAtTime(n.hz, on);
+    if (n.to) osc.frequency.exponentialRampToValueAtTime(n.to, off);
+    amp.gain.setValueAtTime(0, on);
+    amp.gain.linearRampToValueAtTime(n.gain, on + 0.005);
+    amp.gain.setValueAtTime(n.gain, off - 0.005);
+    amp.gain.linearRampToValueAtTime(0, off);
+    osc.connect(amp);
+    amp.connect(to);
+    osc.start(on);
+    osc.stop(off);
+    osc.onended = () => amp.disconnect();
+    return { osc, amp };
+  });
+  return () => {
+    const t = c.currentTime;
+    for (const { osc, amp } of made) {
+      // Faded over 5 ms: a cut pops.
+      amp.gain.cancelScheduledValues(t);
+      amp.gain.setValueAtTime(amp.gain.value, t);
+      amp.gain.linearRampToValueAtTime(0, t + 0.005);
+      osc.stop(t + 0.005);
+    }
+  };
+}
+
 /** The bed playing now, for tests. */
 export const playing = () => bed?.name ?? null;
 

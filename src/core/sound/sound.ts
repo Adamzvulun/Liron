@@ -7,6 +7,7 @@
 // character would get in the way of hearing it.
 
 import { useSyncExternalStore } from 'react';
+import type { Chirp } from './citySound.ts';
 
 export type Cue = 'tap' | 'reward' | 'levelUp' | 'step';
 /** The places with a bed of sound; the halls have none. */
@@ -146,6 +147,25 @@ export function cue(kind: Cue) {
   wake()
     .then((s) => s.cue(kind))
     .catch(() => {});
+}
+
+/**
+ * Plays the house’s own notes (the songbird, the telegraph), unless the kind is off or the player
+ * hasn’t tapped yet. Returns what stops them, also before the synthesizer has arrived.
+ */
+export function tune(kind: 'clicks' | 'tones', list: readonly Chirp[]): () => void {
+  let stopped = false;
+  let stop: (() => void) | undefined;
+  if (loudness(kind) && tapped)
+    wake()
+      .then((s) => {
+        if (!stopped) stop = s.notes(kind, list);
+      })
+      .catch((e: unknown) => console.warn('Couldn’t play the sound', e));
+  return () => {
+    stopped = true;
+    stop?.();
+  };
 }
 
 /**

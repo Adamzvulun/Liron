@@ -100,6 +100,11 @@ export interface SubjectInfo {
    * subject with a hall must have one (a test checks).
    */
   guidebook?: () => Promise<GuideChapter>;
+  /** Its Morse table, for the house’s telegraph table (#1959): dots and dashes, or undefined. */
+  morseCode?: () => Promise<(char: string) => string | undefined>;
+  /** The songs learned there, for the house’s gramophone (#1959): what stands in its panel. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each subject has its own state
+  songsPanel?: () => Promise<ComponentType<{ api: SubjectApi<any> }>>;
   /**
    * The skills this subject rates separately (ADR 0010), e.g. Morse: receive, send, head-copy.
    * Same format as subject ids. If listed, ratings for any other skill are refused.

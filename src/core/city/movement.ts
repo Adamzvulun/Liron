@@ -55,3 +55,21 @@ export function useLively(): boolean {
     () => false,
   );
 }
+
+const LESS = '(prefers-reduced-motion: reduce)';
+
+function onLess(changed: () => void) {
+  const query = window.matchMedia?.(LESS);
+  query?.addEventListener('change', changed);
+  return () => query?.removeEventListener('change', changed);
+}
+
+/** May a thing move: the switch is on and the device hasn’t asked for less. Touch screens too. */
+export function useMoving(): boolean {
+  const less = useSyncExternalStore(
+    onLess,
+    () => !!window.matchMedia?.(LESS).matches,
+    () => false,
+  );
+  return useMovement() && !less;
+}

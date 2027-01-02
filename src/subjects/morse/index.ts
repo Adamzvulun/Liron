@@ -35,6 +35,7 @@ export const morse: SubjectInfo = {
   ledger: (state, look) => import('./ledger.ts').then((m) => m.morseLedger(state, look)),
   milestone: () => import('./milestone.ts').then((m) => m.kit),
   guidebook: () => import('./guide.ts').then((m) => m.chapter()),
+  morseCode: () => import('./code.ts').then((m) => m.codeFor),
   skills: ['receive', 'send', 'head-copy'],
   Hall: TowerHall,
   fetchHall: loadHall,

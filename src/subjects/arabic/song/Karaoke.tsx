@@ -18,6 +18,7 @@ import { markWords } from './mark.ts';
 import { RETRY_SECONDS, stepNudge } from './plan.ts';
 import { KEEP_MAX, wordsOf } from './review.ts';
 import { currentLine, currentWord } from './timing.ts';
+import { Cant } from './Cant.tsx';
 import { holdVideo, loadYouTube, setVoices, YT_HOST, type YtPlayer } from './youtube.ts';
 import './song.css';
 
@@ -50,17 +51,6 @@ const MAX_PASTE = 8000;
 const tooLong = (s: string) => s.normalize('NFKC').length > MAX_PASTE;
 
 type Phase = 'asking' | 'listening' | 'ready' | { say: string; cant?: true };
-
-/** The video won’t play outside YouTube: say so, with the way there. */
-const Cant = ({ video }: { video: string }) => (
-  <>
-    {PROBLEM_TEXT['cant-embed']}{' '}
-    <a href={`https://www.youtube.com/watch?v=${video}`} target="_blank" rel="noreferrer">
-      watch it on YouTube
-    </a>
-    .
-  </>
-);
 
 export function Karaoke({
   video,

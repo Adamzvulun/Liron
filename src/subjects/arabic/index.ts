@@ -22,6 +22,8 @@ const loadRoad = loadAgain(() => import('./road.ts'));
 const loadLevels = loadAgain(() => import('./level.ts'));
 const loadRooms = loadAgain(() => import('./hall/rooms.ts'));
 
+const loadGramophone = loadAgain(() => import('./song/Gramophone.tsx'), true);
+
 export const arabic: SubjectInfo = {
   id: 'arabic',
   place: 'Caravanserai',
@@ -45,6 +47,7 @@ export const arabic: SubjectInfo = {
       levels: l.LEVEL_MAX,
     };
   },
+  songsPanel: () => loadGramophone().then((m) => m.Gramophone),
   ledger: (state, look) => import('./ledger.ts').then((m) => m.arabicLedger(state, look)),
   milestone: () => {
     checksAhead();
