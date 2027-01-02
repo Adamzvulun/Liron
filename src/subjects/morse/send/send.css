@@ -676,40 +676,40 @@ kbd {
   }
 }
 
-/* A failed save may arrive while you key, when the desk holds its height (Keying, hold). So it is
-   said inside the desk, above the key (NotSaved, in .send__notice), and the text window gives it the
-   room: no key moves, and nothing is covered (#1413). Empty, the spot takes none. */
+/* A failed save may arrive while you key. So its room is inside the desk, above the key
+   (.send__notice, sized and filled by noticeSpot.ts): the desk holds its height, and the text window
+   gives up the room, so no key moves and nothing is covered (#1413). Empty, the spot takes none. */
 .send__notice {
-  display: contents;
-}
+  display: none;
 
-.send__notice:has(.not-saved) {
-  display: block;
-
-  /* Small at every size, so one row or two of the text is all it takes. */
-  .not-saved {
-    flex-wrap: nowrap;
-    box-sizing: border-box;
-    min-height: 52px; /* “It’s saved now.” too: a lower box would draw the key up */
-    margin: 0;
-    padding: 2px 8px;
-    font-size: var(--text-sm);
-    line-height: 1.25;
-
-    > p {
-      flex-basis: 0;
-      margin: 0; /* not the card’s own paragraphs */
-      font-size: inherit;
-    }
-
-    > .btn {
-      flex: none;
-    }
+  &[data-filled] {
+    display: block;
   }
 }
 
-main .send__desk:has(.not-saved) .send__target {
-  flex: 0 1 auto !important; /* over the height the first press held */
+.lesson:has(> .send__desk) {
+  position: relative;
+}
+
+/* Small at every size, so one row or two of the text is all it takes. */
+main .lesson__warning.not-saved.not-saved--at {
+  box-sizing: border-box;
+  flex-wrap: nowrap;
+  padding: 2px 8px;
+  font-size: var(--text-sm);
+  line-height: 1.25;
+
+  > p {
+    flex-basis: 0;
+  }
+
+  > .btn {
+    flex: none;
+  }
+}
+
+main .send__desk:has(> .send__notice[data-filled]) .send__target {
+  flex: 0 1 auto !important; /* over the height the desk held */
   height: auto !important;
   min-height: var(--row) !important;
 }
@@ -717,7 +717,7 @@ main .send__desk:has(.not-saved) .send__target {
 /* On a computer too, where only a column can take the row back. Sideways the desk is two columns
    (below), and the text keeps to one row there. */
 @media not all and (max-height: 500px) and (orientation: landscape) {
-  main .send__desk:has(.not-saved) {
+  main .send__desk:has(> .send__notice[data-filled]) {
     display: flex;
     flex-direction: column;
 
@@ -725,24 +725,24 @@ main .send__desk:has(.not-saved) .send__target {
     > * {
       flex-shrink: 0;
     }
-  }
 
-  /* A radio reply can be one row, with none to give: “Key this” makes the rest of the room. */
-  main .send__desk:has(.not-saved) .lesson__kicker {
-    display: none;
+    /* A radio reply can be one row, with none to give: “Key this” makes the rest of the room. */
+    .lesson__kicker {
+      display: none;
+    }
   }
 }
 
 /* A computer’s wide gaps close up a little around it: a one-row text has little to give. */
 @media (min-width: 641px) and (min-height: 501px) {
-  .send__notice:has(.not-saved) {
+  .send__notice[data-filled] {
     margin-block: -6px;
   }
 }
 
 /* Large text: the words and the button take a line each. */
 @container (max-width: 11rem) {
-  .send__notice:has(.not-saved) .not-saved {
+  main .lesson__warning.not-saved.not-saved--at {
     flex-wrap: wrap;
 
     > p {
@@ -813,9 +813,7 @@ main .send__desk:has(.not-saved) .send__target {
     }
 
     @container send-row (min-width: 33rem) {
-      /* The replay’s own warning is over the desk; a saved round’s is in the desk’s spot. */
-      .lesson > .lesson__warning:has(~ .send__desk),
-      .lesson:not(.qso) .send__notice > .lesson__warning {
+      .lesson > .lesson__warning:has(~ .send__desk) {
         position: absolute;
         right: 56px;
         bottom: 100%;

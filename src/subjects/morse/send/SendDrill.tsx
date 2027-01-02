@@ -338,6 +338,14 @@ export function Keying({
         maxHeight: height,
       });
   }, [onEdge]);
+  // A failed save asks the desk to hold before it takes any room (noticeSpot), pressed or not.
+  const spot = useCallback(
+    (el: HTMLDivElement | null) => {
+      el?.addEventListener('notice', hold);
+      noticeSpot(el);
+    },
+    [hold],
+  );
   // A new text, or another screen size, fits anew.
   useEffect(() => {
     const letGo = () => {
@@ -590,7 +598,7 @@ export function Keying({
       <Strip marks={marks} downAt={downAt} now={now} />
       {/* Where a failed save is said while you key. Not on the wire, nor with no line to copy,
           whose desk has no row to give. */}
-      {!free && !onEdge && <div className="send__notice" ref={noticeSpot} />}
+      {!free && !onEdge && <div className="send__notice" ref={spot} />}
       <button
         ref={pad}
         type="button"

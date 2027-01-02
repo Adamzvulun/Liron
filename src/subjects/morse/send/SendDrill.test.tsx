@@ -211,6 +211,42 @@ describe('a double tap on a way to the desk (#1413)', () => {
   });
 });
 
+describe('the second tap of a double tap on a way to the desk presses nothing there', () => {
+  it.each([
+    ['Sit at the key', { kind: 'intro' }],
+    ['Key 5 words', { kind: 'intro' }],
+    ['Work the lamp', { kind: 'lamp-intro' }],
+  ])('after “%s”', (name, stage) => {
+    const never = () => new Promise<never>(() => {});
+    const api = { loadState: never, wire: { friends: never } } as unknown as SubjectApi;
+    const draw = () => {
+      kept.next = 0;
+      kept.effects = [];
+      return all(SendDrill({ api }));
+    };
+    kept.on = true;
+    kept.slots = [];
+    draw();
+    kept.slots[1] = { ...NEW_PROGRESS, unlocked: MORSE_CHARS.length };
+    draw();
+    kept.slots[kept.slots.findIndex((v) => !!v && typeof v === 'object' && 'kind' in v)] = stage;
+    const els = draw();
+    const press = (
+      name === 'Work the lamp'
+        ? els.find((el) => el.props.onBegin)?.props.onBegin
+        : els.find((el) => [el.props.children].flat().join('') === name)?.props.onClick
+    ) as () => void;
+    kept.on = false;
+    vi.spyOn(Event.prototype, 'timeStamp', 'get').mockReturnValue((now += 10_000));
+    expect(tap()).toBe(true);
+    kept.on = true;
+    press();
+    kept.on = false;
+    expect(tap()).toBe(false);
+    vi.restoreAllMocks();
+  });
+});
+
 describe('a double tap on a way between practice and the trial (#1737)', () => {
   const never = () => new Promise<never>(() => {});
   const api = { loadState: never, wire: { friends: never } } as unknown as SubjectApi;

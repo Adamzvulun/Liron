@@ -300,10 +300,88 @@ async function failsWhileYouKey(page: Page) {
   expect.soft(await stand(), 'once it is saved').toEqual(before);
 }
 
+const drillStands = async (page: Page) => ({
+  key: await key(page).boundingBox(),
+  startOver: await button(page, 'Start over').boundingBox(),
+  done: await done(page).boundingBox(),
+});
+
+/** A drill keyed, its save held back or refused, and the next one on the table. */
+async function nextDrill(page: Page, save: Parameters<Page['route']>[1]) {
+  await page.goto('/signal-tower?open=sending');
+  await button(page, 'Sit at the key').click();
+  await expect(letter(page)).toBeVisible();
+  await page.route('**/rest/v1/rpc/save_session_on', save);
+  await pastDoubleTap(page);
+  await garble(page);
+  const another = button(page, 'Key another');
+  await expect(another).toBeVisible();
+  await pastDoubleTap(page);
+  await another.click();
+  await expect(letter(page)).toBeVisible();
+  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+}
+
+const refused = { status: 500, json: { message: 'down' } };
+
+/** The warning was up when the desk opened: “It’s saved now.” is shorter, and draws nothing up. */
+async function upThenSaved(page: Page) {
+  await nextDrill(page, (route) => route.fulfill(refused));
+  await expect(page.getByRole('alert')).toContainText('Not saved yet.');
+  await pastDoubleTap(page);
+  await key(page).click();
+  await expect(done(page)).toBeEnabled();
+  const before = await drillStands(page);
+  await page.unroute('**/rest/v1/rpc/save_session_on');
+  await button(page, 'Try again').dispatchEvent('click');
+  await expect(page.getByText('It’s saved now.')).toBeVisible();
+  await page.waitForTimeout(300);
+  expect.soft(await drillStands(page), 'saved, after a warning already up').toEqual(before);
+}
+
+/** It fails while a thumb is on its way to the key, which stays where it was. */
+async function failsBeforeTheFirstPress(page: Page) {
+  let fail: (() => Promise<void>) | undefined;
+  await nextDrill(page, (route) => {
+    fail = () => route.fulfill(refused);
+  });
+  const before = await drillStands(page);
+  await expect.poll(() => !!fail, { message: 'the save was sent' }).toBe(true);
+  await fail?.();
+  await expect(page.getByRole('alert')).toContainText('Not saved yet.');
+  await page.waitForTimeout(300);
+  expect.soft(await drillStands(page), 'before the first press').toEqual(before);
+  await page.unroute('**/rest/v1/rpc/save_session_on');
+}
+
+/** Keyed into the second row, then it fails: the row the window gives up isn’t the one in hand. */
+async function failsInTheSecondRow(page: Page) {
+  let fail: (() => Promise<void>) | undefined;
+  await nextDrill(page, (route) => {
+    fail = () => route.fulfill(refused);
+  });
+  // Text a quarter larger: the message takes more of the window than one row.
+  await page.addStyleTag({ content: ':root { font-size: 125% !important }' });
+  const row = () => letter(page).evaluate((el) => (el as HTMLElement).offsetTop);
+  const first = await row();
+  await pastDoubleTap(page);
+  for (let i = 0; i < 14 && (await row()) === first; i++) {
+    await page.keyboard.press('Space', { delay: 60 });
+    await page.waitForTimeout(600);
+  }
+  expect(await row(), 'in the second row').toBeGreaterThan(first);
+  await expect.poll(() => !!fail, { message: 'the save was sent' }).toBe(true);
+  await fail?.();
+  await expect(page.getByRole('alert')).toContainText('Not saved yet.');
+  const seen = () => hidden({ 'letter to key': letter(page) });
+  expect.soft(await settled(page, seen), 'the letter in hand').toEqual([]);
+  await page.unroute('**/rest/v1/rpc/save_session_on');
+}
+
 test('a save that fails while you key says so in sight, doesn’t push the key, and Try again saves it', async ({
   page,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   await signedIn(page, [], [], beginner);
   // Lower than the smallest phone’s 568, a phone with the browser’s bars; and a taller one,
   // where the message came below the screen (#1413).
@@ -311,6 +389,20 @@ test('a save that fails while you key says so in sight, doesn’t push the key, 
     await test.step(`375x${height}`, async () => {
       await page.setViewportSize({ width: 375, height });
       await failsWhileYouKey(page);
+    });
+  }
+  await test.step('into the second row, 320x640', async () => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await failsInTheSecondRow(page);
+  });
+  for (const [width, height] of [
+    [375, 667],
+    [320, 568],
+  ] as const) {
+    await test.step(`already up, then saved, and before a press, ${width}x${height}`, async () => {
+      await page.setViewportSize({ width, height });
+      await upThenSaved(page);
+      await failsBeforeTheFirstPress(page);
     });
   }
 });

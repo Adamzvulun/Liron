@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { createPortal } from 'react-dom';
 import type { SaveStatus, SubjectApi } from '../subject.ts';
 import { Button } from './Button.tsx';
 import { DialogPanel } from './Panel.tsx';
 import { moveFocus } from './screenFocus.ts';
-import { noticeSpot, useNoticeSpot } from './noticeSpot.ts';
+import { leaveSpot, placeNotice, useNoticeSpot } from './noticeSpot.ts';
 import './notSaved.css';
 
 /**
@@ -37,17 +36,33 @@ export function NotSaved({ api }: { api: SubjectApi }) {
     if (saved && lost.current && line.current) moveFocus(line.current);
   }, [saved]);
 
+  // On a desk with a spot for it, the message is laid over the spot at each draw.
+  const warning = useRef<HTMLDivElement>(null);
   const spot = useNoticeSpot();
-  // Where the spot can’t make room (large text), the message goes back to where the screen put it:
-  // it must not push a key from under a thumb.
   useLayoutEffect(() => {
-    const held = spot?.parentElement;
-    if (held && held.scrollHeight > held.clientHeight + 1) noticeSpot(null);
-  }, [spot, status]);
-  const said = (
+    const box = warning.current ?? (saved ? line.current : null);
+    if (!box || !spot) return;
+    const place = () => placeNotice(box, spot);
+    place();
+    // A new screen size fits anew, once the desk has let go of its height.
+    const resized = () => {
+      delete spot.dataset.tallest;
+      requestAnimationFrame(place);
+    };
+    window.addEventListener('resize', resized);
+    // What stands over the spot may change its height after this.
+    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+    for (const el of spot.parentElement?.children ?? []) if (el !== spot) watch?.observe(el);
+    return () => {
+      window.removeEventListener('resize', resized);
+      watch?.disconnect();
+      leaveSpot(box, spot);
+    };
+  });
+  return (
     <>
       {(status === 'kept' || status === 'open') && (
-        <div className="lesson__warning not-saved">
+        <div className="lesson__warning not-saved" ref={warning}>
           <p role="alert">
             {status === 'kept'
               ? 'Not saved yet. It’s kept on this device, and Waymark tries again by itself.'
@@ -76,7 +91,6 @@ export function NotSaved({ api }: { api: SubjectApi }) {
       </p>
     </>
   );
-  return spot ? createPortal(said, spot) : said;
 }
 
 /**

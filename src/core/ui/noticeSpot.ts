@@ -1,4 +1,6 @@
-// A screen's own spot for “Not saved yet” (NotSaved): the sending desk's (send.css).
+// A screen's own spot for “Not saved yet” (NotSaved): the sending desk's (send.css). The message
+// stays where the screen renders it, so it is said once and keeps the keyboard's place; the spot
+// only makes the room, and the message is laid over it.
 import { useSyncExternalStore } from 'react';
 
 let place: HTMLElement | null = null;
@@ -8,7 +10,7 @@ const watch = (told: () => void) => {
   return () => void watchers.delete(told);
 };
 
-/** The spot while it is on the page, as its `ref`; null takes the message back out. */
+/** The spot while it is on the page, as its `ref`. */
 export function noticeSpot(el: HTMLElement | null) {
   place = el;
   watchers.forEach((told) => told());
@@ -20,3 +22,45 @@ export const useNoticeSpot = () =>
     () => place,
     () => null,
   );
+
+/** Gives the room back and puts the message where the screen has it. */
+export function leaveSpot(box: HTMLElement | null, spot: HTMLElement) {
+  delete spot.dataset.filled;
+  spot.style.height = '';
+  box?.classList.remove('not-saved--at');
+  if (box)
+    Object.assign(box.style, {
+      position: '',
+      top: '',
+      left: '',
+      width: '',
+      minHeight: '',
+      margin: '',
+    });
+}
+
+export function placeNotice(box: HTMLElement, spot: HTMLElement) {
+  leaveSpot(box, spot);
+  // Where the screen’s own CSS already has it out of the flow (Sending’s top row), it stays there.
+  if (getComputedStyle(box).position === 'absolute') return;
+  box.style.position = 'absolute';
+  // With the message out of the flow, the desk holds its height (Keying): what comes moves no key.
+  spot.dispatchEvent(new Event('notice'));
+  spot.dataset.filled = '';
+  box.classList.add('not-saved--at');
+  box.style.margin = '0';
+  box.style.width = `${spot.offsetWidth}px`;
+  // Never lower than it has been: “It’s saved now.” must not draw a key up.
+  const height = Math.max(box.offsetHeight, Number(spot.dataset.tallest ?? 0));
+  spot.style.height = `${height}px`;
+  const desk = spot.parentElement;
+  const home = box.offsetParent;
+  // No room to be had (large text): it stays where the screen put it, and pushes no key.
+  if (!home || (desk && desk.scrollHeight > desk.clientHeight + 1)) return leaveSpot(box, spot);
+  spot.dataset.tallest = String(height);
+  const at = spot.getBoundingClientRect();
+  const from = home.getBoundingClientRect();
+  box.style.minHeight = `${height}px`;
+  box.style.top = `${at.top - from.top - home.clientTop}px`;
+  box.style.left = `${at.left - from.left - home.clientLeft}px`;
+}
