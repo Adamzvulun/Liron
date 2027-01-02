@@ -1,7 +1,8 @@
 /**
  * The browser side of "did it understand you?" (ADR 0014): sends one recording to our own
  * function (api/understood.ts), which asks Groq Whisper what it heard. Called when the learner
- * presses a button that says so, or, meeting or saying a phrase, by itself once they said yes (#1791).
+ * presses a button that says so, or by itself once they said yes: meeting or saying a phrase
+ * (#1791), or saying a word in a lesson (#1794).
  */
 import type { Db } from './auth/db.ts';
 import { ownSession } from './auth/pageAccount.ts';
