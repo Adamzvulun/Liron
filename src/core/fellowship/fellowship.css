@@ -157,6 +157,20 @@
   text-transform: uppercase;
 }
 
+/* The same for a typed code: it fits whole, and never slides under the caret. The widest letters
+   (WWWW-MMMM) need smaller ones too, never under their size at normal text (22px). */
+.fellowship__add {
+  container-type: inline-size;
+}
+
+@container (max-width: 11em) {
+  .fellowship__input {
+    padding-inline: 2px;
+    font-size: max(22px, min(var(--text-xl), 13cqi));
+    letter-spacing: 0;
+  }
+}
+
 .fellowship__said {
   margin: 0;
   font-weight: 700;
@@ -299,6 +313,13 @@
   outline: 3px solid var(--ink);
   outline-offset: 5px;
   box-shadow: 0 0 0 3px var(--brass);
+}
+/* High contrast drops the brass and paints both rings alike: focus thickens the line. */
+@media (forced-colors: active) {
+  .notes__pick[aria-pressed='true']:focus-visible {
+    outline-width: 6px;
+    outline-offset: 2px;
+  }
 }
 .notes__pick[aria-disabled='true'] {
   cursor: default;

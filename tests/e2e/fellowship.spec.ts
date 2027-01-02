@@ -151,7 +151,7 @@ test.describe('the Fellowship in Your House', () => {
     await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
     await page.evaluate(() => document.fonts.ready);
     const input = panel.getByLabel('Add a friend');
-    for (const code of ['ABCD-EFGH', 'K7QM-4RXA']) {
+    for (const code of ['ABCD-EFGH', 'K7QM-4RXA', 'WWWW-MMMM']) {
       await input.fill(code);
       // Wider than its box, it is cut, and slides under the caret.
       const cut = await input.evaluate((el) => el.scrollWidth - el.clientWidth);

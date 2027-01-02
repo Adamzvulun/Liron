@@ -79,7 +79,10 @@
     flex-wrap: wrap;
   }
 
+  /* Wider than the whole line, it wraps there, and a unit stays with its number. */
   .ledger__row dd {
     margin-left: auto;
+    white-space: normal;
+    text-wrap: balance;
   }
 }
