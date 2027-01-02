@@ -55,7 +55,7 @@ function LeaveQuestion({
   );
 }
 
-function Asking({ atRef, goingRef, asksRef, leave }: Room) {
+function Asking({ atRef, entryRef, goingRef, asksRef, leave }: Room) {
   /** The level the keeper asked to leave for, while the question is up. */
   const [asking, setAsking] = useState<0 | 1 | null>(null);
   useEffect(() => {
@@ -79,17 +79,20 @@ function Asking({ atRef, goingRef, asksRef, leave }: Room) {
         return true;
       }
       if (to >= from || !drops(to)) return false;
-      // Step forward again, so nothing typed is unmounted.
+      // Step back where we were, so nothing typed is unmounted. A Forward can look like a Back (an
+      // opened step lies ahead): stepping the wrong way lands nowhere and leaves the Back held.
+      const here = window.navigation?.currentEntry?.index;
+      const drawn = entryRef.current;
       if (to === 0) leaveAsked();
       goingRef.current = to as 0 | 1;
-      window.history.go(from - to);
-      return true;
+      window.history.go(here === undefined || drawn === undefined ? from - to : drawn - here);
+      return 'undoing';
     });
     return () => {
       asksRef.current = null;
       release();
     };
-  }, [atRef, goingRef, asksRef]);
+  }, [atRef, entryRef, goingRef, asksRef]);
   if (asking === null) return null;
   // Outside the sheet, so it is the dialog on top.
   return createPortal(

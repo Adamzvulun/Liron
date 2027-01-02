@@ -10,12 +10,18 @@ export function LoadFailed({ children, onRetry }: { children: string; onRetry?: 
   useLayoutEffect(() => {
     const el = at.current;
     const box = el?.parentElement;
+    // What holds the box, for when the box goes too (“Needs you”, as Home says it all once).
+    const outer = box?.parentElement;
     return () => {
       if (!el || !box || !el.contains(document.activeElement)) return;
       queueMicrotask(() => {
-        if (!box.isConnected) return;
-        box.tabIndex = -1;
-        box.focus({ preventScroll: true });
+        const to = box.isConnected ? box : outer;
+        // Only when nothing has the place (the page, or a dialog around the box): Back from a
+        // player has already put it on their name.
+        if (!to?.isConnected || !document.activeElement?.contains(to)) return;
+        // A panel that is a Tab stop already stays one.
+        if (!to.hasAttribute('tabindex')) to.tabIndex = -1;
+        to.focus({ preventScroll: true });
       });
     };
   }, []);

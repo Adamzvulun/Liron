@@ -324,7 +324,12 @@ test('at 320 px and 200% text every section of the room holds together', async (
   await page.getByRole('tab', { name: 'Tools' }).click();
   await expect(tools.getByLabel('Message', { exact: true })).toBeVisible();
   await holds(page, tools, 'Tools');
-  for (const tab of ['Home', 'People', 'Health', 'Tools'])
+  const log = page.getByRole('tabpanel', { name: 'Log' });
+  await expect(page.getByRole('tab', { name: 'Log' })).toBeVisible();
+  await page.getByRole('tab', { name: 'Log' }).click();
+  await expect(log.getByText('domain example.com')).toBeVisible();
+  await holds(page, log, 'Log');
+  for (const tab of ['Home', 'People', 'Health', 'Tools', 'Log'])
     await expect(page.getByRole('tab', { name: tab })).toBeInViewport({ ratio: 1 });
 
   // People: the list and the requests, then a request being declined.
