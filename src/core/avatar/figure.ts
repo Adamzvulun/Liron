@@ -59,6 +59,8 @@ export type Piece = {
   places?: Record<string, Place>;
   /** Hand gear: the arms it draws itself, raised or bent, in place of the bare arm and its sleeve. */
   pose?: LimbName[];
+  /** On its own (the Market), seen from behind: what it is shows there (the radio's dial). */
+  thing?: 'back';
   /** A hat: the hair worn under it, by the hair worn; one that isn't listed stays as it is. */
   hair?: Partial<Record<HairId, HairId>>;
   /** The bare figure's shapes this piece hides whole (art/people/pieces/_covers.py): by their place in each list. */
@@ -83,6 +85,9 @@ export interface FigureOptions {
   pet?: boolean;
   /** Seen from the front. */
   sit?: boolean;
+  /** The square paints what is held up apart, to lay it under everyone (#1955): `true` is only
+   * the hand gear's layers off the limbs, `false` all but those; left out, everything. */
+  aloft?: boolean | undefined;
   /** Degrees each limb, or the head, is turned on its own point. */
   turns?: Partial<Record<LimbName | 'head', number>>;
 }
@@ -198,15 +203,16 @@ export function paintPet(
 /** The inside of a shoe with no foot in it. */
 const LINING = '#6A3C1C';
 
-/** A worn piece on its own, with no body: seen from the front, average build (the Market, #1045).
+/** A worn piece on its own, with no body: from the front (or as `thing` says), average build (#1045).
  * In the data's pixels, not stood in the avatar's box; '' if it draws nothing. */
 export function paintThing(look: Look, id: string, piece: Piece): string {
   // Where a piece shows the wearer (a sandal, a slipper), a thing shows its inside.
   const paint = painter(look, { ...piece.places, skin: { color: LINING } });
-  const { front } = viewsOf(piece, 'average');
-  const art = layersOf('front')
+  const side = piece.thing ?? 'front';
+  const view = viewsOf(piece, 'average')[side];
+  const art = layersOf(side)
     .filter((name) => !piece.pose?.includes(name as LimbName))
-    .map((name) => paint(front[name]))
+    .map((name) => paint(view[name]))
     .join('');
   return art && `<g stroke-linejoin="round" stroke-linecap="round">${wear(id, art)}</g>`;
 }
@@ -222,6 +228,7 @@ export function paintFigure(
     pet = true,
     sit = false,
     turns = {},
+    aloft,
   }: FigureOptions = {},
 ): string {
   const sitting = sit && side === 'front';
@@ -295,10 +302,12 @@ export function paintFigure(
     const moved = sitting && !leg;
     // The hanging arm's sleeves would be painted over the arm that holds the pole.
     const poleArm = !!held && name === 'armL';
-    let art = (poleArm ? dressedArm : paint)(base[name]);
+    const limb = leg || name === 'armL' || name === 'armR';
+    let art = aloft ? '' : (poleArm ? dressedArm : paint)(base[name]);
     for (const { id, slot, views, paint: plain } of poleArm ? [] : worn) {
       const arm = posed.includes(name);
       if (arm && slot !== 'hand') continue;
+      if (aloft !== undefined && (slot === 'hand' && !limb) !== aloft) continue;
       const dress = arm ? painter(look, { ...pieces[id]?.places, ...sleeves }) : plain;
       const own = sitting ? views.sit?.[name] : undefined;
       // Sitting legs are another shape altogether: a standing one is never laid over them.
@@ -325,8 +334,9 @@ export function paintFigure(
   });
 
   // The ground's shadow: the sun is upper left, so it falls to the lower right.
-  const ground = shadow
-    ? `<ellipse cx="34" cy="-6" rx="88" ry="13" fill="${INK}" opacity=".18" class="figure-shadow"/><ellipse cx="4" cy="4" rx="62" ry="12" fill="${INK}" opacity=".25" class="figure-shadow"/>`
-    : '';
+  const ground =
+    shadow && !aloft
+      ? `<ellipse cx="34" cy="-6" rx="88" ry="13" fill="${INK}" opacity=".18" class="figure-shadow"/><ellipse cx="4" cy="4" rx="62" ry="12" fill="${INK}" opacity=".25" class="figure-shadow"/>`
+      : '';
   return stand(ground + layers.join(''), flip);
 }

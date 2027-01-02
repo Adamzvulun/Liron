@@ -14,7 +14,7 @@ import { inside, rings } from './avatar-inside.ts';
 const written = join(import.meta.dirname, '../src/core/avatar/pieces');
 const ids = GEAR.filter((g) => ['torso', 'legs', 'feet'].includes(g.slot));
 // The long ones: their skirts need their own shape for a lap.
-const SKIRTED = ['tunic', 'robe', 'coat', 'operator-coat'];
+const SKIRTED = ['tunic', 'robe', 'coat', 'operator-coat', 'thobe', 'star-coat'];
 
 type Layers = Partial<Record<string, unknown[]>>;
 interface Views {
@@ -38,8 +38,8 @@ const drawn = (layers: Layers | undefined) =>
 const SHOWS = 0.5;
 
 describe('clothes, legs and feet of the new people (#1020)', () => {
-  it('covers the 16 pieces', () => {
-    expect(ids).toHaveLength(16);
+  it('covers the 18 pieces', () => {
+    expect(ids).toHaveLength(18);
   });
 
   it.each(SKIRTED)('puts each sleeve of the %s on its own arm', (id) => {

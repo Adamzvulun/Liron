@@ -946,6 +946,66 @@
         "rarity": "epic",
         "price": 1000
       }
+    },
+    {
+      "id": "thobe",
+      "subject": "core",
+      "type": "item",
+      "data": {
+        "kind": "treasure",
+        "slot": "torso",
+        "rarity": "epic",
+        "price": 2500,
+        "line": "Stitched by hand, a winter’s work."
+      }
+    },
+    {
+      "id": "star-coat",
+      "subject": "core",
+      "type": "item",
+      "data": {
+        "kind": "treasure",
+        "slot": "torso",
+        "rarity": "epic",
+        "price": 1800,
+        "line": "The night sky in gold thread."
+      }
+    },
+    {
+      "id": "field-radio",
+      "subject": "core",
+      "type": "item",
+      "data": {
+        "kind": "treasure",
+        "slot": "back",
+        "rarity": "epic",
+        "price": 1500,
+        "line": "Worn on your back, its dial lit."
+      }
+    },
+    {
+      "id": "parasol",
+      "subject": "core",
+      "type": "item",
+      "data": {
+        "kind": "treasure",
+        "slot": "hand",
+        "rarity": "epic",
+        "price": 1000,
+        "line": "Seen from across the square."
+      }
+    },
+    {
+      "id": "inlaid-drum",
+      "subject": "core",
+      "type": "item",
+      "data": {
+        "kind": "treasure",
+        "slot": "hand",
+        "rarity": "epic",
+        "price": 1000,
+        "line": "Carried in your arms."
+      }
     }
   ]
 }

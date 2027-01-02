@@ -56,6 +56,8 @@ The kufi, shawl, gold-stitched sirwal, gilded slippers, falconer's glove and wat
 
 **Rank gear (#176, ADR 0035):** six pieces only a rank gives, never sold or found in a chest: Listener's ear-cups, Keyer's brass key, Operator's coat, Night-watch lantern, Sash of the house and Traveler's keffiyeh. See [ranks and achievements](ranks-and-achievements.md#4-rank-gear).
 
+**Rare clothes (#1955):** the embroidered thobe and the star coat (torso), the field radio (back), the tasseled parasol and the inlaid drum (hand). They're items of kind `treasure` with a slot, so they're never in the day's wares, gifts or chests, and nothing sells them yet; the Wardrobe says so. Their prices and Market lines are in `items.json`. The parasol reaches past the figure's box: a mirror widens its view for it, and on the square it is painted apart, under every figure, name and sign, and takes no press.
+
 **Tunic dyes (#49):** crimson, saffron, indigo, forest, and (2026-11-11) rose and charcoal, 60 gold each. They're color items, not gear: an owned dye recolors the traveler's tunic, picked under "Tunic dye" in the wardrobe. Without one the tunic stays teal.
 
 **The locked items are earned (#48, ADR 0033).** The database gives each one when its milestone is met: the headset at level 5 in the Signal Tower, the cloak on a 7-day streak, the boots after 10 daily contracts, the breeches when a first-chapter trial is passed. Chests can also give them, and the Market sells them. Adam may rename them.

@@ -126,7 +126,8 @@ describe('the room in the database', () => {
     // Every piece of furniture is an item to buy or find (§7).
     const items = (
       await db.query<{ id: string }>(
-        `select id from items where kind in ('furniture', 'treasure') order by id`,
+        // A treasure with a slot is worn, not stood in a room (#1955).
+        `select id from items where kind in ('furniture', 'treasure') and slot is null order by id`,
       )
     ).rows.map((r) => r.id);
     expect(items).toEqual(FURNITURE_PIECES.map((p) => p.id).sort());
@@ -139,8 +140,28 @@ describe('a treasure is only ever bought (#1908, ADR 0079)', () => {
       await db.query<{ id: string }>(`select id from items where kind = 'treasure' order by id`)
     ).rows.map((r) => r.id);
 
-  it('is each grand piece', async () => {
-    expect(await treasures()).toEqual([...GRAND_IDS].sort());
+  const worn = { thobe: 'torso', 'star-coat': 'torso', 'field-radio': 'back' };
+  const rare = { ...worn, parasol: 'hand', 'inlaid-drum': 'hand' };
+
+  it('is each grand piece, and each rare thing to wear in its slot (#1955)', async () => {
+    expect(await treasures()).toEqual([...GRAND_IDS, ...Object.keys(rare)].sort());
+    const r = await db.query<{ id: string; slot: string }>(
+      `select id, slot from items where kind = 'treasure' and slot is not null`,
+    );
+    expect(Object.fromEntries(r.rows.map((i) => [i.id, i.slot]))).toEqual(rare);
+  });
+
+  it('may have a slot, as gear must; no other kind may', async () => {
+    const add = (kind: string, slot: string | null) =>
+      run(`insert into items (id, kind, slot, rarity, price) values ($1, $2, $3, 'epic', 1)`, [
+        `x-${kind}-${slot ?? 'none'}`,
+        kind,
+        slot,
+      ]);
+    await expect(add('treasure', 'head')).resolves.toBeDefined();
+    await expect(add('gear', null)).rejects.toThrow(/items_check/);
+    await expect(add('furniture', 'head')).rejects.toThrow(/items_check/);
+    await expect(add('color', 'head')).rejects.toThrow(/items_check/);
   });
 
   it('is in no day’s wares, on any of 400 days', async () => {
@@ -199,7 +220,7 @@ describe('a treasure is only ever bought (#1908, ADR 0079)', () => {
 
   it('can’t be given to a friend', async () => {
     const ids = await treasures();
-    expect(ids).toHaveLength(8);
+    expect(ids).toHaveLength(13);
     for (const id of ids)
       await expect(as(B, 'select give_item($1, $2)', [A, id])).rejects.toThrow(
         /not for giving today/,

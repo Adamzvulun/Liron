@@ -1,7 +1,16 @@
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 import { aMoment } from './decorating.ts';
+
+/** The rare clothes (#1955): treasures, not sold yet, so a player here already owns them. */
+const RARE = [
+  { id: 'thobe', name: 'Embroidered thobe', slot: 'Torso' },
+  { id: 'star-coat', name: 'Star coat', slot: 'Torso' },
+  { id: 'field-radio', name: 'Field radio', slot: 'Back' },
+  { id: 'parasol', name: 'Tasseled parasol', slot: 'Hand' },
+  { id: 'inlaid-drum', name: 'Inlaid drum', slot: 'Hand' },
+] as const;
 
 test.describe('the avatar in Your House (#28, #29)', () => {
   test('choosing a look previews it, and saving stores it in the profile', async ({ page }) => {
@@ -83,6 +92,119 @@ test.describe('the avatar in Your House (#28, #29)', () => {
       await expect(page.getByText('Signaler’s headset (locked)')).toBeVisible();
       await expect(page.getByText('Reach level 5 in the Signal Tower')).toBeVisible();
       await expect(page.getByRole('radio', { name: 'Signaler’s headset' })).toHaveCount(0);
+    });
+    await test.step('a rare piece you don’t own says how to get it (#1955)', async () => {
+      for (const slot of ['Torso', 'Back', 'Hand']) {
+        await page
+          .getByRole('group', { name: slot })
+          .getByText(/^\d+ still to find$/)
+          .click();
+      }
+      for (const { name, slot } of RARE) {
+        const group = page.getByRole('group', { name: slot });
+        const entry = group.locator('.wardrobe__locked', { hasText: name });
+        await expect(entry).toBeVisible();
+        // A treasure is never in a chest, so the line mustn't send anyone to one.
+        await expect(entry.locator('.wardrobe__earn')).toHaveText(/\S/);
+        await expect(entry.locator('.wardrobe__earn')).not.toHaveText(/chest/i);
+        await expect(group.getByRole('radio', { name })).toHaveCount(0);
+      }
+    });
+  });
+
+  test('each rare piece is put on in the Wardrobe and worn on the square and in the house; Plain puts it off (#1955)', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
+    const updates: unknown[] = [];
+    await signedIn(page, updates, [], null, [], { owned: RARE.map((r) => r.id) });
+    const open = await openWardrobe(page);
+    const worn = (figure: Locator, id: string) => figure.locator(`[data-wear="${id}"] > *`).first();
+    const wear = (slot: string, name: string) =>
+      open.panel.getByRole('group', { name: slot }).locator('label', { hasText: name }).click();
+    const save = async () => {
+      await open.save.click();
+      await expect(open.panel.getByRole('status').filter({ hasText: 'Saved' })).toBeVisible();
+    };
+    await test.step('each is on you in the mirror, and whole', async () => {
+      const mirror = open.panel.locator('.wardrobe__mirror');
+      for (const { id, name, slot } of RARE) {
+        await expect(open.panel.getByRole('radio', { name })).toBeAttached();
+        await wear(slot, name);
+        await expect(open.panel.getByRole('radio', { name })).toBeChecked();
+        await expect(worn(mirror, id)).toBeAttached();
+        const past = await mirror.evaluate((m, id) => {
+          const box = m.getBoundingClientRect();
+          return [...m.querySelectorAll(`[data-wear="${id}"]`)]
+            .map((g) => g.getBoundingClientRect())
+            .filter((r) => r.width)
+            .some(
+              (r) =>
+                r.left < box.left - 1 ||
+                r.right > box.right + 1 ||
+                r.top < box.top - 1 ||
+                r.bottom > box.bottom + 1,
+            );
+        }, id);
+        expect(past, `${name} runs out of the mirror`).toBe(false);
+      }
+    });
+
+    const first = ['thobe', 'field-radio', 'parasol'];
+    await wear('Torso', 'Embroidered thobe');
+    await wear('Back', 'Field radio');
+    await wear('Hand', 'Tasseled parasol');
+    await save();
+    expect(updates).toContainEqual({
+      avatar: expect.objectContaining({
+        gear: expect.objectContaining({ torso: 'thobe', back: 'field-radio', hand: 'parasol' }),
+      }),
+    });
+    const inHouse = page.locator('.corner__scene g[data-facing]:not([data-friend])');
+    const thing = (name: string) =>
+      page.getByRole('navigation', { name: 'In this room' }).getByRole('button', { name });
+    const scene = page.locator('.corner__scene');
+    await test.step('on the square, and in the house standing, walking and sitting', async () => {
+      await open.back.click();
+      // The way out stands where the way back did: sooner than this it is a double tap’s second.
+      await aMoment(page);
+      await page.getByRole('link', { name: '← Back to the square' }).click();
+      for (const id of first) await expect(worn(page.locator('.city__figure'), id)).toBeAttached();
+      await page.locator('a.city__place--house .city__plaque').click();
+      for (const id of first) await expect(worn(inHouse, id)).toBeAttached();
+      const room = page.getByRole('group', { name: /^Your room, seen from the corner/ });
+      for (let i = 0; i < 8; i++) await room.press('ArrowRight');
+      await expect(scene).toHaveAttribute('data-walking', /.*/);
+      for (const id of first) await expect(worn(inHouse, id)).toBeAttached();
+      await expect(scene).not.toHaveAttribute('data-walking', /.*/, { timeout: 10_000 });
+      await page.getByRole('button', { name: 'In this room', exact: true }).click();
+      await thing('Bed: sit down').click();
+      await expect(scene).toHaveAttribute('data-seated', 'true', { timeout: 10_000 });
+      for (const id of first) await expect(worn(inHouse, id)).toBeAttached();
+    });
+
+    const cupboard = async () => {
+      const list = thing('Cupboard: open the wardrobe');
+      if (!(await list.isVisible())) {
+        await page.getByRole('button', { name: 'In this room', exact: true }).click();
+      }
+      await list.click();
+      await expect(open.panel).toBeVisible();
+      await expect(page.locator('.room-panel--opening')).toHaveCount(0);
+    };
+    await test.step('the other two, and Plain takes a thing off again', async () => {
+      await cupboard();
+      await wear('Torso', 'Star coat');
+      await wear('Hand', 'Inlaid drum');
+      await save();
+      await open.back.click();
+      for (const id of ['star-coat', 'inlaid-drum']) await expect(worn(inHouse, id)).toBeAttached();
+      await cupboard();
+      await wear('Hand', 'Plain');
+      await save();
+      await open.back.click();
+      await expect(inHouse.locator('[data-wear="inlaid-drum"]')).toHaveCount(0);
+      await expect(worn(inHouse, 'star-coat')).toBeAttached();
     });
   });
 });
