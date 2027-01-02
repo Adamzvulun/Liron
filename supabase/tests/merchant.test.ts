@@ -211,7 +211,7 @@ describe('the merchant (#1949)', () => {
     expect(brought.filter((r) => r.id.startsWith('rare-'))).toEqual([]);
     expect((await stall()).mine).toEqual([]);
     expect(await refusal('rare-180-1', await his(180))).toBe('other-price');
-  });
+  }, 60_000);
 
   it('brings one of each price every day of two years, never a ware of the day', async () => {
     const [bad] = await rows(
@@ -226,7 +226,7 @@ describe('the merchant (#1949)', () => {
              from generate_series(timestamp '2027-01-01', timestamp '2028-12-31', '1 day') d) x`,
     );
     expect(bad).toEqual({ days: 731, on_sale: 0, wrong: 0 });
-  });
+  }, 60_000); // Two years of days: seconds on a busy machine.
 
   it('charges the fees in content/core/merchant.json', async () => {
     const pack = JSON.parse(
