@@ -1,0 +1,118 @@
+{
+  "scripts": [
+    "close_ups.py",
+    "dice/draw.py",
+    "dice/table.py",
+    "ink.py",
+    "inn_rooms.py",
+    "people/model.py",
+    "places.py",
+    "rooms.py",
+    "scene.py",
+    "tall.py",
+    "toon.py",
+    "tower_rooms.py"
+  ],
+  "hash": "5058c203bb9d64a6f43727ce15fa559d80b0da6ec3dbb0d90393f0e4a6af4864",
+  "ground": "#a4673c",
+  "pictures": [
+    {
+      "width": 1920,
+      "height": 1200,
+      "files": {
+        "cup": "cup-1920.avif",
+        "lifted": "lifted-1920.avif",
+        "closed": "closed-1920.avif",
+        "today": "today-1920.avif"
+      },
+      "sign": [
+        320,
+        807,
+        960,
+        907
+      ],
+      "tray": [
+        640,
+        644
+      ],
+      "calm": {
+        "file": "calm-1920.avif",
+        "box": [
+          602,
+          332,
+          828,
+          526
+        ]
+      },
+      "dice": {
+        "file": "dice-1920.avif",
+        "cell": [
+          143,
+          129
+        ],
+        "left": [
+          521,
+          554
+        ],
+        "right": [
+          627,
+          544
+        ]
+      },
+      "floor": {
+        "file": "floor-1920.avif",
+        "width": 200,
+        "height": 165
+      }
+    },
+    {
+      "width": 780,
+      "height": 760,
+      "files": {
+        "cup": "cup-780.avif",
+        "lifted": "lifted-780.avif",
+        "closed": "closed-780.avif",
+        "today": "today-780.avif"
+      },
+      "sign": [
+        118,
+        560,
+        662,
+        657
+      ],
+      "tray": [
+        390,
+        423
+      ],
+      "calm": {
+        "file": "calm-780.avif",
+        "box": [
+          350,
+          157,
+          534,
+          333
+        ]
+      },
+      "dice": {
+        "file": "dice-780.avif",
+        "cell": [
+          126,
+          115
+        ],
+        "left": [
+          285,
+          343
+        ],
+        "right": [
+          378,
+          334
+        ]
+      },
+      "floor": {
+        "file": "floor-780.avif",
+        "width": 140,
+        "height": 115
+      }
+    }
+  ]
+}

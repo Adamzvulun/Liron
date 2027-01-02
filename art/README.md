@@ -78,6 +78,12 @@ The Guidebook's pictures are crops of finished ones, cut by `python3 art/guidebo
 
 `art/draw.py wares` draws the Market's wares as cut-outs into `art/out/` (not in git). The app has no use for them yet.
 
+## The dice table
+```bash
+~/.venvs/waymark-art/bin/python art/dice/draw.py
+```
+It writes Abu Sami's table into `src/assets/dice/`, for a computer (1920 × 1200) and a phone (780 × 760): the cup down, the cup lifted without dice, closed, and closed for today; his calm face, laid over the lifted picture after a loss; both dice with each of their six faces on one sheet; and the small tray for the common room's floor. `table.json` says where each lies, in the picture's pixels. Any left die goes with any right one, so the sheet shows all 36 throws. It takes about 10 minutes. Run it after any edit to a script `table.json` lists under `scripts`; `hash` is theirs.
+
 ## The gold drawing while Waymark opens
 ```bash
 ~/.venvs/waymark-art/bin/pip install mathutils==5.1.0 numpy==2.5.5 scipy==1.18.1 opencv-python-headless==5.1.0.95 pillow==13.0.0 fonttools==4.69.1 brotli==1.2.1
@@ -150,5 +156,6 @@ Colors of its own are `PLACES` in the script, written as in `model.py`, each `co
 | `corner/draw.py` | the command for Your House from the corner |
 | `corner/roof.py` | the command for its roof |
 | `corner/pieces/_make.py` | the command for its furniture |
+| `dice/draw.py`, `dice/table.py` | the command for the dice table; its scene |
 | `lit.py` | cuts out what lights up: on the square, the courtyard's gate and milestones, the Tower's gate and lamps, its lamp room's door, spark and light, and the beacon's |
 | `people/model.py`, `people/flat.py`, `people/parts.py` | the people as models; a model to flat shapes; the command |
