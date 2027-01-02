@@ -42,7 +42,7 @@ The spelling of each line is checked against a reputable source before it ships 
    - the recording plays;
    - the Arabic, the **Hebrew bridge**, the deck's Latin and the meaning;
    - **Record yourself** and play yourself and the speaker side by side.
-2. **Understand** by ear: the phrase plays, and you pick its meaning from 4. Due phrases from earlier sets (FSRS) are mixed in, up to 5.
+2. **Understand** by ear: the phrase plays, and you pick its meaning from 4. The other three are of its own kind (#1854): a question beside questions, a sentence beside sentences, a word beside words, and its own set’s first, so a number stands beside numbers. Two that could both be right never meet: the same words apart from a note like “(to a man)”, a sentence that is the other with a word or two more, or a pair listed under `twins` in `content/arabic/phrases.json`. Due phrases from earlier sets (FSRS) are mixed in, up to 5.
 3. **Say it:** see the meaning, say it (recording optional), compare, and judge it yourself: "Close enough" or "Not yet".
 4. **Pass:** understand 90% of the set's phrases to move on to the next set.
 
