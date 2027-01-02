@@ -26,7 +26,7 @@ const LINES = {
 /**
  * What a screen says when a round didn't get through (#1698), or has had no answer for a while
  * (#1887): that it waits, a way to send it now if it isn't on its way, and that it got through once
- * it has. Its box is the hall's own warning. `result`: the one NextStep puts after the buttons.
+ * it has. Its box is the hall's own warning. `result`: the one after a result’s buttons.
  */
 export function NotSaved({
   api,
