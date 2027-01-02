@@ -71,7 +71,7 @@ import {
   type Walk,
   TOP,
 } from './walk.ts';
-import { besideIn, seatOn, standsFor } from './use.ts';
+import { besideIn, pickStand, seatOn, standsFor } from './use.ts';
 import { artOf, pieceAt, REACH, SMALL, SMALL_REACH, within } from './hit.ts';
 import { CornerDecorate } from './CornerDecorate.tsx';
 import { cellName } from './decorate.ts';
@@ -342,11 +342,14 @@ export function CornerRoom({
   const seat = useRef<Sat>(null);
   const [seated, setSeated] = useState<Sat>(null);
   const [places] = useState<Places>(() => new Map());
+  /** Sits you on `on`, or gets you up; false when the seat has all it holds. */
   const sit = (on: Sat) => {
     if (!on) places.delete('');
-    const mine = on && { ...on, feet: sitAt(places, '', on) };
+    const feet = on && sitAt(places, '', on);
+    const mine = on && feet ? { ...on, feet } : null;
     seat.current = mine;
     setSeated(mine);
+    return !!mine;
   };
   // What to do when the walk ends.
   const then = useRef<(() => void) | null>(null);
@@ -590,20 +593,25 @@ export function CornerRoom({
     if (!layout || !p || !def || seat.current?.id === id) return;
     const open = floorOf(layout);
     const from = ahead(walk.current);
-    const best = standsFor(p, def, blockedCells(layout, DEFS), grid)
+    const stands = standsFor(p, def, blockedCells(layout, DEFS), grid)
       .map((s) => ({ ...s, path: findPath(open, from, s.cell) }))
-      .filter((s) => s.path)
-      .sort((a, b) => (a.path?.length ?? 0) - (b.path?.length ?? 0))[0];
+      .filter((s) => s.path);
+    const on = seatOn(p, def);
+    const waiting = friends.flatMap((f) => {
+      const square = squareOf(f.id);
+      return square ? [square] : [];
+    });
+    const best = pickStand(stands, p, on, places, waiting);
     if (!best) return tell('Can’t get there.');
     setUsed(id);
     const act = () => {
       // A thing says its line when it has nothing else to do here, and an `aloud` one also then.
       let speak = def.aloud;
-      const on = seatOn(p, def);
       if (on) {
-        turned.current = on.dir;
         // Said or not as it was when you sat: marks go before the piece does.
-        sit({ ...on, unsaid: samples?.includes(p.id) });
+        if (!sit({ ...on, unsaid: samples?.includes(p.id) }))
+          return tell(`The ${def.name} is taken.`);
+        turned.current = on.dir;
         show();
         hear(`You sit down on the ${def.name}.`);
       } else if (def.does === 'light') {

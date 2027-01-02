@@ -106,10 +106,11 @@ async function sit(page: Page) {
 const CARIM = '00000000-0000-0000-0000-0000000000c3';
 
 /** Basma at home, and two of her friends to come by: Adam (`guest`) and Carim (`other`). */
-async function trio(browser: Browser, roof = ROOF_STARTER) {
-  const { relay, guest, host } = await pair(browser);
+async function trio(browser: Browser, layout?: Layout) {
+  const { relay, guest, host } = await pair(browser, layout);
   await signedIn(host, [], [], null, [], {
-    roof,
+    roof: ROOF_STARTER,
+    ...(layout && { home: layout }),
     me: { id: BASMA, name: 'Basma' },
     fellowship: { friends: [friendCard(ADAM, 'Adam'), friendCard(CARIM, 'Carim')] },
   });
@@ -117,7 +118,11 @@ async function trio(browser: Browser, roof = ROOF_STARTER) {
   await relay.connect(other);
   await signedIn(other, [], [], null, [], {
     me: { id: CARIM, name: 'Carim' },
-    fellowship: { friends: [friendCard(BASMA, 'Basma')], roofs: { [BASMA]: roof } },
+    fellowship: {
+      friends: [friendCard(BASMA, 'Basma')],
+      roofs: { [BASMA]: ROOF_STARTER },
+      ...(layout && { homes: { [BASMA]: layout } }),
+    },
   });
   return { relay, guest, other, host };
 }
@@ -247,10 +252,30 @@ test.describe('visiting on the corner view (#1026)', () => {
   });
 });
 
-test('each sees the other sit and get up, and no seat’s point goes over the line (#1026, #1029)', async ({
+/**
+ * Drawn on their feet, on a square beside the chair (`CHAIR`), and turned the way they walked there
+ * from the door, not the seat's way (`back true`).
+ */
+async function standsByChair(figure: ReturnType<typeof me>) {
+  const beside = (
+    [
+      [2, 4],
+      [4, 4],
+      [3, 3],
+      [3, 5],
+    ] as const
+  ).map((square) => `translate(${middle(square).join(' ')})`);
+  await expect
+    .poll(async () => beside.includes((await drawn(figure)).at), { timeout: 12_000 })
+    .toBe(true);
+  await expect(figure).toHaveAttribute('data-facing', 'front false');
+}
+
+// One to a chair (#1694). It holds the way both see the other sit and get up (#1026) too.
+test('a chair holds one: who finds it taken stands beside it until it is free, and no seat’s point goes over the line (#1694, #1029)', async ({
   browser,
 }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   const { relay, guest, host } = await pair(browser, CHAIR);
   await home(host);
   await visit(guest);
@@ -262,37 +287,77 @@ test('each sees the other sit and get up, and no seat’s point goes over the li
   ];
   const about = async (heard: typeof hostNews, name: string) =>
     (await heard()).filter((line) => line.startsWith(name));
+  const seated = (page: Page) => expect(scene(page)).toHaveAttribute('data-seated', 'true');
+  const standing = (page: Page) => expect(scene(page)).not.toHaveAttribute('data-seated', /.*/);
+  const said = (page: Page) => page.locator('.corner__said');
+  const gold = (page: Page) => page.getByRole('button', { name: 'Chair: sit down', exact: true });
+
+  // Both press before either hears of the other: each sits, and sees the other beside the chair.
+  const mend = relay.cut(guest);
   await sit(host);
   await sit(guest);
-  // Each is told the other sat down, by name.
-  await expect.poll(() => about(guestNews, 'Basma')).toEqual(['Basma sits down.']);
-  await expect.poll(() => about(hostNews, 'Adam')).toEqual(['Adam sits down.']);
-  // A friend in your chair is turned as you are, beside you on it (#1387), and each screen has
-  // them where the other has themself.
-  for (const [page, name, theirs] of [
-    [guest, 'Basma', host],
-    [host, 'Adam', guest],
+  mend();
+  for (const [page, name] of [
+    [host, 'Adam'],
+    [guest, 'Basma'],
   ] as const) {
-    const mine = await drawn(me(page));
-    expect(mine.facing).toBe('back true');
-    await expect(friend(page, name)).toHaveCount(1);
-    await expect
-      .poll(() => drawn(friend(page, name)), { timeout: 10_000 })
-      .toEqual(await drawn(me(theirs)));
-    expect((await drawn(friend(page, name))).at).not.toBe(mine.at);
+    await standsByChair(friend(page, name));
+    await seated(page);
+    expect((await drawn(me(page))).facing).toBe('back true');
   }
-  // She gets up and walks back toward the door.
-  const seat = await drawn(friend(guest, 'Basma'));
+  expect(await about(hostNews, 'Adam')).toEqual([]);
+  expect(await about(guestNews, 'Basma')).toEqual([]);
+
+  // She gets up: on her screen he sits down, just where he has himself.
   await press(myRoom(host), 'ArrowLeft');
-  await expect.poll(async () => (await drawn(friend(guest, 'Basma'))).at).not.toBe(seat.at);
-  await expect(guest.getByText('Basma is home.')).toBeVisible();
-  await expect.poll(() => about(guestNews, 'Basma')).toContain('Basma gets up.');
-  // Said once: the next beat (one every 5 s) still finds her up, and adds nothing.
+  await expect
+    .poll(() => drawn(friend(host, 'Adam')), { timeout: 10_000 })
+    .toEqual(await drawn(me(guest)));
+  await expect.poll(() => about(hostNews, 'Adam')).toEqual(['Adam sits down.']);
+  await seated(guest);
+  const his = await drawn(friend(host, 'Adam'));
+
+  // Now she picks his chair: she stays on her feet and is told why, and he doesn't move.
+  await pick(host, 'Chair: sit down');
+  await expect(said(host)).toContainText(/taken/i, { timeout: 10_000 });
+  await expect(said(host)).toBeInViewport();
+  await standing(host);
+  // Still so once the room is drawn again, as a turned screen draws it.
+  const size = host.viewportSize() as { width: number; height: number };
+  const view = (await scene(host).getAttribute('viewBox')) as string;
+  await host.setViewportSize({ ...size, height: size.height - 40 });
+  await expect(scene(host)).not.toHaveAttribute('viewBox', view);
+  await standsByChair(me(host));
+  await host.setViewportSize(size);
+  await standsByChair(friend(guest, 'Basma'));
+  await seated(guest);
+  expect(await drawn(friend(host, 'Adam'))).toEqual(his);
+  // The gold button and the list still work, and say it again.
+  await expect(said(host)).not.toContainText(/taken/i);
+  await gold(host).click();
+  await expect(said(host)).toContainText(/taken/i);
+  await standing(host);
+  await expect(said(host)).not.toContainText(/taken/i);
+  await pick(host, 'Chair: sit down');
+  await expect(said(host)).toContainText(/taken/i);
+  await standing(host);
+
+  // He gets up: she can sit, and he sees her on it.
+  await press(theirRoom(guest), 'ArrowLeft');
+  await standing(guest);
+  await expect.poll(() => about(hostNews, 'Adam')).toEqual(['Adam sits down.', 'Adam gets up.']);
+  await gold(host).click();
+  await seated(host);
+  await expect
+    .poll(() => drawn(friend(guest, 'Basma')), { timeout: 10_000 })
+    .toEqual(await drawn(me(host)));
+  await expect.poll(() => about(guestNews, 'Basma')).toEqual(['Basma sits down.']);
+  // Said once: the next beat (one every 5 s) still finds her there, and adds nothing.
   const beats = () => relay.sent.filter((m) => (m.payload as { u?: string }).u === BASMA).length;
   const then = beats();
   await expect.poll(beats, { timeout: 15_000 }).toBeGreaterThanOrEqual(then + 2);
-  expect(await about(guestNews, 'Basma')).toEqual(['Basma sits down.', 'Basma gets up.']);
-  expect(await about(hostNews, 'Adam')).toEqual(['Adam sits down.']);
+  expect(await about(guestNews, 'Basma')).toEqual(['Basma sits down.']);
+  expect(await about(hostNews, 'Adam')).toEqual(['Adam sits down.', 'Adam gets up.']);
   // Whose house, the room, the square, who and when; on a seat its square and facing. No point.
   const keys = relay.sent
     .filter((m) => m.topic.endsWith(`visit:${ADAM}:${BASMA}`))
@@ -600,28 +665,69 @@ test.describe('the corner room before the switch (#1332)', () => {
     await Promise.all([guest, other, host].map((p) => p.context().close()));
   });
 
-  // #1387, point 2.
-  test('two friends on one seat are each seen, and each waves to their own tap', async ({
-    browser,
-  }) => {
-    test.setTimeout(60_000);
-    const { guest, other, host } = await trio(browser);
+  // #1694: a bench and a window seat hold three, the bed two. #1387: each friend waves.
+  test('a long seat is shared, each seen, and one too many stands', async ({ browser }) => {
+    test.setTimeout(90_000);
+    const { guest, other, host } = await trio(browser, {
+      ...STARTER,
+      pieces: [
+        ...STARTER.pieces,
+        // Seen from behind, the one way it turns; from the front it is drawn as the bench is.
+        { id: 'home-window-seat', at: [7, 8], facing: 'away' },
+        { id: 'home-bench', at: [2, 6], facing: 'right' },
+      ],
+    });
     await home(host);
     await visit(guest);
     await visit(other);
-    for (const page of [guest, other]) {
-      await pick(page, 'Bed: sit down');
-      await expect(scene(page)).toHaveAttribute('data-seated', 'true', { timeout: 10_000 });
-    }
-    const boxes = () =>
-      Promise.all((['Adam', 'Carim'] as const).map((name) => friend(host, name).boundingBox()));
-    await expect
-      .poll(async () => {
-        const [a, b] = await boxes();
-        return a && b ? Math.hypot(a.x - b.x, a.y - b.y) : 0;
-      })
-      .toBeGreaterThan(10);
-    for (const name of ['Adam', 'Carim'] as const) {
+    const both = ['Adam', 'Carim'] as const;
+    const friends = both.map((name) => friend(host, name));
+    type Seat = { name: string; at: Square; size: Square };
+    /** Drawn sitting, on this seat: within its footprint, and with no shadow of one on their feet. */
+    const sitsOn = async (
+      figure: ReturnType<typeof me>,
+      { at: [col, row], size: [w, d] }: Seat,
+    ) => {
+      const [x = 0, y = 0] = await numbers(figure);
+      return (
+        (await figure.locator(':scope > ellipse').count()) === 0 &&
+        x > floorPoint(col, row + d)[0] &&
+        x < floorPoint(col + w, row)[0] &&
+        y > floorPoint(col, row)[1] - 80 &&
+        y < floorPoint(col + w, row + d)[1] + 20
+      );
+    };
+    /** Of any two of them, the most that one's box lies over of the smaller. */
+    const covered = async (figures: ReturnType<typeof me>[]) => {
+      const boxes = await Promise.all(figures.map((figure) => figure.boundingBox()));
+      let most = 0;
+      for (const [i, a] of boxes.entries())
+        for (const b of boxes.slice(i + 1)) {
+          if (!a || !b) return 1;
+          const across = Math.min(a.x + a.width, b.x + b.width) - Math.max(a.x, b.x);
+          const down = Math.min(a.y + a.height, b.y + b.height) - Math.max(a.y, b.y);
+          const least = Math.min(a.width * a.height, b.width * b.height);
+          most = Math.max(most, (Math.max(0, across) * Math.max(0, down)) / least);
+        }
+      return most;
+    };
+    /** These sit down on it, and the host sees each on it, about a third at most covered. */
+    const share = async (seat: Seat, pages: Page[], figures: ReturnType<typeof me>[]) => {
+      for (const page of pages) {
+        await pick(page, `${seat.name}: sit down`);
+        await expect(scene(page)).toHaveAttribute('data-seated', 'true', { timeout: 10_000 });
+      }
+      for (const figure of figures)
+        await expect.poll(() => sitsOn(figure, seat), { timeout: 10_000 }).toBe(true);
+      await expect.soft
+        .poll(() => covered(figures), { message: seat.name })
+        .toBeLessThanOrEqual(0.4);
+    };
+
+    const three = [guest, other, host];
+    await share({ name: 'Window seat', at: [7, 8], size: [3, 1] }, three, [...friends, me(host)]);
+    await share({ name: 'Bench', at: [2, 6], size: [3, 1] }, three, [...friends, me(host)]);
+    for (const name of both) {
       // A point of their own drawing that nothing is drawn over.
       const on = await friend(host, name).evaluate((g) => {
         const r = g.getBoundingClientRect();
@@ -635,6 +741,15 @@ test.describe('the corner room before the switch (#1332)', () => {
       await host.mouse.click(...(on as readonly [number, number]));
       await expect(host.getByText(`${name} waves.`)).toBeVisible();
     }
+
+    // The bed holds two: the third, here the host, stands and is told, and neither of them moves.
+    await share({ name: 'Bed', at: [0, 0], size: [3, 4] }, [guest, other], friends);
+    const theirs = () => Promise.all(friends.map((figure) => drawn(figure)));
+    const there = await theirs();
+    await pick(host, 'Bed: sit down');
+    await expect(host.locator('.corner__said')).toContainText(/taken/i, { timeout: 10_000 });
+    await expect(scene(host)).not.toHaveAttribute('data-seated', /.*/);
+    expect(await theirs()).toEqual(there);
     await Promise.all([guest, other, host].map((p) => p.context().close()));
   });
 });

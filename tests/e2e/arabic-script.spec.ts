@@ -358,7 +358,7 @@ test.describe('the slate (#41)', () => {
         await page.getByRole('button', { name: 'Check' }).click();
         await expect(
           page.getByText(
-            /Good shape!|Not quite the shape|outside|dots|looks like another|dot too many|too small/,
+            /Good shape!|Not quite the shape|outside|dots|could be read as another|dot too many|too small/,
           ),
         ).toBeVisible();
         await page.getByRole('button', { name: 'Next' }).click();
