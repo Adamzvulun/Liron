@@ -1,10 +1,12 @@
 // Which cards an Arabic game of Pairs deals (#1914): up to six, each a recording and its Arabic.
 // Words, or with fewer than six of them, letters, each with a word that starts with it. Never
-// both in one game, and no two cards of a game may be right for one card. Not echo/pairs.ts, which is the well's sound pairs.
+// both in one game, and no two cards of a game may be right for one card. Not echo/pairs.ts,
+// which is the well's sound pairs.
 import type { Item } from '../../../core/content/schema.ts';
 import { coreWordsFrom, shuffle } from '../core/coreWords.ts';
 import { LETTERS, lettersOf, type Letter } from '../letters.ts';
 import { askable, latinOf, saysStart } from '../lesson/questions.ts';
+import { dropGroups } from '../phrases/hebrew.ts';
 import { metIds, type ArabicProgress } from '../progress.ts';
 import { spokenHebrew, wordsFrom, type Word } from '../words.ts';
 
@@ -64,8 +66,24 @@ export function soundKey(latin: string): string {
   );
 }
 
-/** A word may give two ways to say it ("a, b"): each counts. */
-const soundsOf = (latin: string) => latin.split(/[,;/]/).map(soundKey).filter(Boolean);
+/**
+ * The keys of every way a romanization may be read. It may give two ("a, b"). Brackets hold a
+ * sound that may be left out (tál(a)t), another form or a note: read without them, with them, and
+ * a bracketed word alone (a key of under 3 letters is a note, such as (m)).
+ */
+function soundsOf(latin: string): string[] {
+  const groups: string[] = [];
+  const without = dropGroups(latin, (g) => {
+    groups.push(g);
+    return false;
+  });
+  const keys = (s: string) => s.split(/[,;/]/).map(soundKey).filter(Boolean);
+  return [
+    ...keys(without),
+    ...keys(latin.replace(/[()]/g, '')),
+    ...groups.flatMap(keys).filter((k) => k.length > 2),
+  ];
+}
 
 interface WordCard {
   pair: GamePair;
@@ -103,42 +121,56 @@ interface LetterCard {
   pair: GamePair;
   letter: Letter;
   word: Word;
+  /** The first sound of each way the recording's word may be read. */
+  starts: string[];
 }
 
 /** A letter's sounds: its own IPA (`ʔ / aː`) and those the deck's speaker gives it (ث as s). */
 const letterSounds = (l: Letter) => [...l.sound.split('/'), ...(l.saidAs ?? [])].map(soundKey);
 
-/** Whether either recording could be taken for the other letter's. */
+/**
+ * Whether the two can't share a game: one letter, or either recording could be taken for the
+ * other's letter, by the letters' sounds or by how the two words really start (ض said as ز).
+ */
 function sameLetter(a: LetterCard, b: LetterCard): boolean {
   const mine = letterSounds(a.letter);
   return (
+    a.letter === b.letter ||
     letterSounds(b.letter).some((s) => mine.includes(s)) ||
+    a.starts.some((s) => b.starts.includes(s)) ||
     saysStart(a.letter, b.word) ||
     saysStart(b.letter, a.word)
   );
 }
 
-/** One card a letter you've met: a lesson word that starts with it, as the Listen questions ask. */
+/**
+ * For each letter you've met, the lesson words that start with it, as the Listen questions ask:
+ * the letters in random order, so the first of a letter's words that fits is a random one.
+ */
 function letterCards(
   items: readonly Item[],
   known: ReadonlySet<string>,
   rand: () => number,
 ): LetterCard[] {
   const words = shuffle(askable(wordsFrom(items), known), rand);
-  return LETTERS.flatMap((letter) => {
-    const word = words.find((w) => w.letters[0]?.id === letter.id && latinOf(w));
-    if (!word) return [];
-    const latin = latinOf(word);
-    const pair = {
-      id: letter.id,
-      audio: word.audio,
-      arabic: letter.letter,
-      latin,
-      hebrew: spokenHebrew(word),
-      meaning: `${letter.nameLatin}, as in ${latin} (${word.meaning})`,
-    };
-    return [{ pair, letter, word }];
-  });
+  return shuffle(LETTERS, rand).flatMap((letter) =>
+    words.flatMap((word) => {
+      if (word.letters[0]?.id !== letter.id) return [];
+      const latin = latinOf(word);
+      const starts = soundsOf(latin).map((k) => k.charAt(0));
+      // No romanization: nothing to write, and no telling how it starts.
+      if (!starts.length) return [];
+      const pair = {
+        id: letter.id,
+        audio: word.audio,
+        arabic: letter.letter,
+        latin,
+        hebrew: spokenHebrew(word),
+        meaning: `${letter.nameLatin}, as in ${latin} (${word.meaning})`,
+      };
+      return [{ pair, letter, word, starts }];
+    }),
+  );
 }
 
 /** As many as fit, up to six, taking each card that clashes with none before it. */
@@ -179,7 +211,7 @@ export function dealGame(
     ),
   });
   if (words.length === MOST) return game('words', words);
-  const letters = most(shuffle(letterCards(items, known, rand), rand), sameLetter);
+  const letters = most(letterCards(items, known, rand), sameLetter);
   if (letters.length >= FEWEST) return game('letters', letters);
   if (words.length >= FEWEST) return game('words', words);
   // Name the nearer of the two.

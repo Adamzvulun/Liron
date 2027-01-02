@@ -99,6 +99,13 @@ describe('which words an Arabic game of Pairs deals (#1914)', () => {
     ['ع and a catch', ['عَلَم', '3alam'], ['أَلَم', 'ʔalam']],
     ['ح and ه', ['حَبّ', 'ɧabb'], ['هَبّ', 'habb']],
     ['one of two ways to say it', ['قَلْب', 'qalb, ʔalb'], ['أَلْب', 'alb']],
+    ['a doubled letter', ['سِتّ', 'sitt'], ['صِت', 'sit']],
+    ['a final h', ['نَبِيه', 'nabih'], ['نَبِي', 'nabi']],
+    ['e and i', ['بِن', 'bin'], ['بَيْن', 'ben']],
+    ['o and u', ['دُم', 'dum'], ['دَوْم', 'dom']],
+    ['a sound in brackets that may be left out', ['تَلَت', 'tál(a)t'], ['طَلْت', 'talt']],
+    ['a bracketed sound that may be said', ['تَلَت', 'tál(a)t'], ['طَلَت', 'talat']],
+    ['a second form in brackets', ['قَهْوَة', 'gahwa (ʔahwe)'], ['أَهْوَ', 'ahwi']],
   ])('never deals both of two words with %s', (_, a, b) => {
     const words = [a, b, ...PLAIN.slice(2, 5)];
     for (let seed = 0; seed < 30; seed++) {
@@ -113,6 +120,11 @@ describe('which words an Arabic game of Pairs deals (#1914)', () => {
     expect(soundKey('šams')).not.toBe(soundKey('sams'));
     expect(soundKey('xāl')).not.toBe(soundKey('ɣāl'));
     expect(soundKey('xāl')).not.toBe(soundKey('ɧāl'));
+  });
+
+  it('takes a bracketed letter or two as a note, not as a word of its own', () => {
+    const words: Said[] = [['بَاب', 'bāb (m)'], ['دَم', 'damm (m)'], ...PLAIN.slice(2, 4)];
+    expect(ids(play(words))).toHaveLength(4);
   });
 
   it('passes over a word that blocks two others when that leaves too few', () => {
@@ -131,8 +143,9 @@ describe('the letters of an Arabic game of Pairs (#1914)', () => {
   // Reviewed lesson words' places in the deck, one to a letter, with no romanization of ours.
   const LISTED = [...REVIEW.words].filter(([, w]) => !w.latin).map(([id]) => id);
   const STARTS = LETTERS.filter((l) => !['ا', 'ة', 'ى', 'لا'].includes(l.letter));
-  /** A word that starts with each letter, said as the letter's name. */
-  const lessonDeck = STARTS.map((l, i) => item(LISTED[i] ?? '', [`${l.letter}ب`, l.nameLatin]));
+  /** A word that starts with each letter, said as the deck writes that letter. */
+  const SAYS = 'btŧjɧxdđrzsšʂɖʈʐ3ɣfqklmnhwyʔ';
+  const lessonDeck = STARTS.map((l, i) => item(LISTED[i] ?? '', [`${l.letter}ب`, `${SAYS[i]}ab`]));
   const deal = (p: ArabicProgress, items = lessonDeck, seed = 1) =>
     dealGame(p, items, seeded(seed));
   /** Met the cards of every lesson up to `n`. */
@@ -159,9 +172,9 @@ describe('the letters of an Arabic game of Pairs (#1914)', () => {
       id: 'letter:beh',
       audio: `deck/${LISTED[0]}.mp3`,
       arabic: 'ب',
-      latin: 'bāʾ',
+      latin: 'bab',
       hebrew: expect.stringMatching(/[א-ת]/),
-      meaning: `bāʾ, as in bāʾ (${REVIEW.words.get(LISTED[0] ?? '')?.gloss})`,
+      meaning: `bāʾ, as in bab (${REVIEW.words.get(LISTED[0] ?? '')?.gloss})`,
     });
   });
 
@@ -194,9 +207,42 @@ describe('the letters of an Arabic game of Pairs (#1914)', () => {
   it('keeps apart a letter and a word that starts with a sound it can be said with', () => {
     // ظ is said z: a word of ج that starts z can't sit beside it.
     const words = (['ظ', 'ج', 'ب', 'ن'] as const).map((c, i) =>
-      item(LISTED[i] ?? '', [`${c}ب`, c === 'ج' ? 'zab' : c === 'ظ' ? 'ʐab' : 'ma']),
+      item(LISTED[i] ?? '', [
+        `${c}ب`,
+        c === 'ج' ? 'zab' : c === 'ظ' ? 'ʐab' : c === 'ب' ? 'ba' : 'na',
+      ]),
     );
     expect(deal(after(8), words)).toEqual({ missing: 1, of: 'letters' });
+  });
+
+  /** A lesson word for each letter of `words`, in order. */
+  const lessonWords = (...words: Said[]) => words.map((w, i) => item(LISTED[i] ?? '', w));
+
+  it('keeps apart two letters whose words really start with one sound', () => {
+    // ض said as ز: not a sound either letter lists.
+    const words = lessonWords(['ضب', 'ʐab'], ['زب', 'zab'], ['بب', 'bab'], ['نب', 'nab']);
+    for (let seed = 0; seed < 30; seed++)
+      expect(deal(after(8), words, seed)).toEqual({ missing: 1, of: 'letters' });
+  });
+
+  it('takes another of a letter’s words when one starts like another letter’s', () => {
+    const words = lessonWords(
+      ['ضب', 'ʐab'],
+      ['ضد', 'ɖad'],
+      ['زب', 'zab'],
+      ['بب', 'bab'],
+      ['نب', 'nab'],
+    );
+    for (let seed = 0; seed < 30; seed++) {
+      // ض and ز share no listed sound, so all four fit by way of ضد.
+      const got = dealt(deal(after(8), words, seed));
+      expect(got.map((p) => p.latin).sort()).toEqual(['bab', 'nab', 'zab', 'ɖad']);
+    }
+  });
+
+  it('asks no letter with a word that has no romanization', () => {
+    const words = lessonWords(['بب', 'bab'], ['نب', 'nab'], ['تب', 'tab'], ['يب', '']);
+    expect(deal(after(1), words)).toEqual({ missing: 1, of: 'letters' });
   });
 
   it('deals words once six fit, and letters until then, never both', () => {
