@@ -92,6 +92,7 @@ export function subjectApi<State extends object>(
   wire: WireApi = NO_WIRE,
   choice: SendChoice | null = null,
   onContracts: (ids: string[]) => void = () => {},
+  finishPairs: ProgressStore['finishPairs'] = (key) => store.finishPairs(key),
 ): SubjectApi<State> {
   const packs = new Map<string, Promise<{ items: Item[]; lessons: Lesson[] }>>();
   // The private media each loaded pack names: a subject may only link files its own content names
@@ -942,6 +943,7 @@ export function subjectApi<State extends object>(
       return partner.voice(regular, text);
     },
     voiceOn: () => partner?.voiceOn?.().catch(() => false) ?? Promise.resolve(false),
+    finishPairs: (key) => sending(() => finishPairs(key)),
     rounds,
     wire,
   };

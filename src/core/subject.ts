@@ -351,6 +351,11 @@ export interface SubjectApi<State extends object = Record<string, unknown>> {
    * friend, or answer a friend's challenge with it.
    */
   rounds: RoundsApi;
+  /**
+   * Reports a finished game of Pairs (#1913): the day’s first pays, and the purse in the HUD
+   * follows. The same key again answers as it did and pays nothing more.
+   */
+  finishPairs(key: string): Promise<{ paid: number }>;
   /** A live line to a friend (task 3.6, ADR 0046): your key's edges out, theirs in. */
   wire: WireApi;
 }

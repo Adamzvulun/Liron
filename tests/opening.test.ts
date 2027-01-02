@@ -23,6 +23,7 @@ const AFTER_A_PRESS = [
   'singer is',
   'On the air',
   'Declining…',
+  'Checking your gold…',
   'for the speaker…',
 ];
 
