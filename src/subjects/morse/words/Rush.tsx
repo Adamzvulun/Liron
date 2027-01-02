@@ -50,6 +50,10 @@ export function Rush({
   useRound(typed !== '' || calls.length > 0);
   const [flash, setFlash] = useState<RushCall | null>(null);
   const player = useRef<MorsePlayer | null>(null);
+  // A reloaded page has had no press, and the browser holds all sound until one (#1394).
+  const [asleep, setAsleep] = useState(
+    () => globalThis.navigator?.userActivation?.hasBeenActive === false,
+  );
   const started = useRef(0);
 
   useEffect(() => {
@@ -62,7 +66,10 @@ export function Rush({
     const p = (player.current ??= new MorsePlayer());
     void p
       .play(current.call, { charWpm: current.wpm })
-      .then((pb) => pb.done)
+      .then((pb) => {
+        if (live) setAsleep(false);
+        return pb.done;
+      })
       // No sound (the browser refused it) mustn't leave the call unanswerable.
       .catch(() => {})
       .then(() => live && setListening(false));
@@ -131,6 +138,19 @@ export function Rush({
         <div className="lesson__copied words__typed" aria-live="off" data-testid="copied">
           {typed ? (
             <span>{typed}</span>
+          ) : asleep && listening ? (
+            // The press wakes the sound (core/audio.ts); asking again is for one that only clicks.
+            <span className="words__play">
+              <Button
+                onClick={() =>
+                  void (player.current ??= new MorsePlayer())
+                    .unlock()
+                    .catch((e: unknown) => console.warn('Couldn’t start the sound', e))
+                }
+              >
+                Play the call
+              </Button>
+            </span>
           ) : (
             <span className="lesson__hint">
               {listening ? 'Listen to the whole call…' : 'Your copy appears here'}

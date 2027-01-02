@@ -18,7 +18,7 @@ async function run(page: Page, start: 'Begin' | 'Next run') {
   // Held from here: the pause after the line, when the last keys still count, ends when this says.
   await page.clock.pauseAt(Date.now() + 60_000 * (before + 1));
   await page.getByRole('button', { name: start }).click();
-  await expect(page.getByLabel('Run')).toBeVisible();
+  await expect(page.getByLabel('Run', { exact: true })).toBeVisible();
   await expect.poll(async () => (await morseRuns(page, DIT)).length).toBeGreaterThan(before);
   const codes = (await morseRuns(page, DIT)).at(-1) ?? [];
   const played = codes.map((c) => BY_CODE.get(c) ?? `?${c}`);
@@ -66,6 +66,9 @@ test.describe('the Koch gate (review item 7)', () => {
     await expect(page.getByLabel('1 of 2 runs at 90%')).toBeVisible();
     await expect(page.getByText('One more run at 90% lights the next lamp.')).toBeVisible();
     await expect.poll(() => lastState(calls)?.recent).toEqual([1]);
+    // The road’s late words hold taps for a moment (#1412): they come before the clock is held
+    // again, or the moment never passes and “Next run” is swallowed (#1394).
+    await expect(page.getByText('The First Two Sounds')).toBeVisible();
 
     await run(page, 'Next run');
     await expect(page.getByText('Two in a row! U is next.')).toBeVisible();

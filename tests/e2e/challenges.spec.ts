@@ -98,6 +98,8 @@ test.describe('the Arena', () => {
       await expect(page.getByText(/^Call 1 of 25 · /)).toBeVisible({ timeout: 10_000 });
       // The same tab, with a short rush for the test.
       await page.goto('/signal-tower?open=rush&run=short');
+      // A page opened by its address has had no press, and plays nothing until one (#1394).
+      await page.keyboard.press('Enter');
       await rush(page);
       await expect(page.getByRole('status').filter({ hasText: 'answered' })).toContainText(
         /You answered Basma’s challenge: Basma 534, you \d+\./,

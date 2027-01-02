@@ -59,8 +59,24 @@
   color: var(--cream-soft);
 }
 
-.words__typed span:not(.lesson__hint) {
+.words__typed span:not(.lesson__hint, .words__play) {
   letter-spacing: 0.14em;
+}
+
+/* “Play the call”, while the browser holds the sound (#1394): in the middle of the copy box, and
+   no taller than its one row on a short screen. */
+.words__play {
+  margin: auto;
+  letter-spacing: 0;
+}
+
+.lesson__run .lesson__copied:has(.words__play) {
+  align-content: center;
+
+  .btn {
+    min-height: 44px;
+    padding-block: 2px;
+  }
 }
 
 .lesson__key--aux.words__agn,

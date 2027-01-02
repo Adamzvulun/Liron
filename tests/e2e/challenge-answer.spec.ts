@@ -101,6 +101,8 @@ async function player(page: Page, kind: Kind = 'rush', name = 'Basma') {
 
 /** Plays a short rush, every call right. */
 async function rush(page: Page) {
+  // A page opened by its address has had no press, and plays nothing until one (#1394).
+  await page.keyboard.press('Enter');
   for (let i = 1; i <= 3; i++) {
     await expect(page.getByText(new RegExp(`^Call ${i} of 3 · .* · type the call$`))).toBeVisible({
       timeout: 10_000,
