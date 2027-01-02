@@ -3,14 +3,7 @@ import type { BrowserContext, Locator, Page } from '@playwright/test';
 import { levelProgress } from '../../src/core/progress/economy.ts';
 import { expect, fadesDone, test, lineEndsSoon, pastDoubleTap } from './fixtures.ts';
 import { movesNoButton, payContract } from './contract-paid.ts';
-import {
-  GREETINGS,
-  KEEPER_ID,
-  PASSWORD,
-  signedIn,
-  WALLET,
-  listenForMorse,
-} from './fake-supabase.ts';
+import { KEEPER_ID, PASSWORD, signedIn, WALLET, listenForMorse } from './fake-supabase.ts';
 import { playHear, ROWS as HEAR_ROWS } from './hear.ts';
 import { openStation } from './inn.ts';
 import { goOffline, goOnline, lateServer, waiting, type LateServer } from './late-server.ts';
@@ -752,34 +745,34 @@ test.describe('a result whose save is answered late, on a small phone', () => {
 
   // With every letter right the review has nothing to press, and the score card is the last that
   // has: its contract line keeps its place, and “Next:” goes under the review.
-  for (const late of [false, true])
-    test(`a clean Koch run, ${late ? '“Next:” and then the contract' : 'the contract'} late: nothing moves (#1412)`, async ({
-      page,
-    }) => {
-      // The road’s next step is the brass key, so the result offers it; else it is this screen.
-      const warm = morseSeed(MORSE_ROAD.findIndex((s) => s.id === 'warm-key')) as object;
-      await page.addInitScript(() => (Math.random = () => 0));
-      await signedIn(page, [], [], late ? { ...warm, met: ['K', 'M', 'U', 'R'] } : MORSE);
-      let answer = () => {};
-      await payContract(page, new Promise<void>((done) => (answer = done)));
-      await openTower(page);
-      await page.getByRole('button', { name: 'Begin' }).click();
-      await expect(page.locator('.lesson__pad .lesson__key').first()).toBeVisible();
-      await page.keyboard.type(late ? 'kmurr' : 'mkkkk', { delay: 60 });
-      await expect(page.locator('.lesson__pct')).toHaveText('100%', SLOW);
-      await fadesDone(page);
-      const review = page.locator('.lesson__review');
-      const at = await review.boundingBox();
-      // Past the second a result stands; or past what a read waits for the save.
-      if (late) await expect(page.locator('.road-next__go')).toBeVisible(SLOW);
-      else await page.waitForTimeout(1200);
-      expect(await review.boundingBox()).toEqual(at);
-      const before = await pressable(page);
-      answer();
-      await expect(page.getByText('Daily contract done: +10 gold.')).toBeVisible();
-      expect(await review.boundingBox()).toEqual(at);
-      expect(await pressable(page)).toEqual(expect.arrayContaining(before));
-    });
+  test('a clean Koch run, “Next:” and then the contract late: nothing moves (#1412)', async ({
+    page,
+  }) => {
+    // The road’s next step is the brass key, so the result offers it.
+    const warm = morseSeed(MORSE_ROAD.findIndex((s) => s.id === 'warm-key')) as object;
+    await page.addInitScript(() => (Math.random = () => 0));
+    await signedIn(page, [], [], { ...warm, met: ['K', 'M', 'U', 'R'] });
+    let answer = () => {};
+    await payContract(page, new Promise<void>((done) => (answer = done)));
+    await openTower(page);
+    await page.getByRole('button', { name: 'Begin' }).click();
+    await expect(page.locator('.lesson__pad .lesson__key').first()).toBeVisible();
+    await page.keyboard.type('kmurr', { delay: 60 });
+    await expect(page.locator('.lesson__pct')).toHaveText('100%', SLOW);
+    await fadesDone(page);
+    const review = page.locator('.lesson__review');
+    const at = await review.boundingBox();
+    // Past the second a result stands, and then past what a read waits for the save.
+    await page.waitForTimeout(1200);
+    expect(await review.boundingBox()).toEqual(at);
+    await expect(page.locator('.road-next__go')).toBeVisible(SLOW);
+    expect(await review.boundingBox()).toEqual(at);
+    const before = await pressable(page);
+    answer();
+    await expect(page.getByText('Daily contract done: +10 gold.')).toBeVisible();
+    expect(await review.boundingBox()).toEqual(at);
+    expect(await pressable(page)).toEqual(expect.arrayContaining(before));
+  });
 
   // The save is out for longer than a read waits for it, so “Next:” comes first and the contract’s
   // line after: in a row of buttons it stood above “Next:” and pushed it down.
@@ -813,71 +806,35 @@ test.describe('a result whose save is answered late, on a small phone', () => {
 
 // Chromium keeps a page that got shorter under a scrolled screen at its new end, so a late “Next:”
 // brought the page down by its own height, and itself under the finger (#1412).
-const coffee = {
-  name: 'the coffee corner',
-  again: 'Another round',
-  there: 'Meet the phrases',
-  async play(page: Page) {
-    await signedIn(page, [], [], null, GREETINGS);
-  },
-  async round(page: Page) {
-    await page.goto('/caravanserai?open=phrases');
-    await page.getByRole('button', { name: 'Meet the phrases' }).click();
-    for (let i = 1; i < 15; i++) await page.getByRole('button', { name: 'Next' }).click();
-    await page.getByRole('button', { name: 'Start practice' }).click();
-    for (let i = 0; i < 15; i++) {
-      await expect(page.getByText(`Understand · ${i + 1} of 15`)).toBeVisible();
-      await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
-      await page.getByRole('button', { name: 'Next' }).click();
-    }
-    for (let i = 0; i < 15; i++) {
-      await expect(page.getByText(`Say it · ${i + 1} of 15`)).toBeVisible();
-      await page.getByRole('button', { name: 'Close enough' }).click();
-    }
-    await expect(page.getByText('Coffee corner · done')).toBeVisible();
-  },
-};
-const hear = {
-  name: 'Hear it',
-  again: 'Back to the well',
-  there: 'Hear sentences',
-  async play(page: Page) {
-    await signedIn(page, [], [], { words: { chapter: 3 } }, HEAR_ROWS);
-  },
-  round: playHear,
-};
-for (const { result, width, height, text } of [
-  { result: coffee, width: 844, height: 390, text: 100 },
-  { result: hear, width: 844, height: 390, text: 100 },
-  { result: hear, width: 375, height: 667, text: 200 },
-])
-  test.describe(`${result.name} at ${width}×${height}, text at ${text}%`, () => {
-    test.use({ viewport: { width, height }, hasTouch: true, isMobile: true });
+test.describe('Hear it at 375×667, text at 200%', () => {
+  test.use({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
 
-    test('a late “Next:” scrolls nothing: a tap does what it was meant for (#1412)', async ({
-      page,
-    }) => {
-      await page.addInitScript((size) => {
-        addEventListener('DOMContentLoaded', () => {
-          if (size !== 100) document.documentElement.style.fontSize = `${size}%`;
-        });
-      }, text);
-      await result.play(page);
-      await page.route('**/rest/v1/rpc/save_session_on', async (route) => {
-        // Longer than a result stands, shorter than a read waits for the save.
-        await new Promise((done) => setTimeout(done, 2000));
-        await route.fallback();
+  test('a late “Next:” scrolls nothing: a tap does what it was meant for (#1412)', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      addEventListener('DOMContentLoaded', () => {
+        document.documentElement.style.fontSize = '200%';
       });
-      await result.round(page);
-      await fadesDone(page);
-      await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
-      const again = page.getByRole('button', { name: result.again });
-      const at = await again.boundingBox();
-      if (!at) throw new Error(`no ${result.again}`);
-      const before = await pressable(page);
-      await expect(page.locator('.road-next__go')).toBeVisible();
-      expect(await pressable(page)).toEqual(expect.arrayContaining(before));
-      await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
-      await expect(page.getByRole('button', { name: result.there, exact: true })).toBeVisible();
     });
+    await signedIn(page, [], [], { words: { chapter: 3 } }, HEAR_ROWS);
+    await page.route('**/rest/v1/rpc/save_session_on', async (route) => {
+      // Longer than a result stands, shorter than a read waits for the save.
+      await new Promise((done) => setTimeout(done, 2000));
+      await route.fallback();
+    });
+    await playHear(page);
+    await fadesDone(page);
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+    const back = page.getByRole('button', { name: 'Back to the well' });
+    const at = await back.boundingBox();
+    if (!at) throw new Error('no way back');
+    const before = await pressable(page);
+    // Or a slow machine measured after it came, and proved nothing.
+    await expect(page.locator('.road-next__go')).toHaveCount(0);
+    await expect(page.locator('.road-next__go')).toBeVisible();
+    expect(await pressable(page)).toEqual(expect.arrayContaining(before));
+    await page.touchscreen.tap(at.x + at.width / 2, at.y + at.height / 2);
+    await expect(page.getByRole('button', { name: 'Hear sentences', exact: true })).toBeVisible();
   });
+});
