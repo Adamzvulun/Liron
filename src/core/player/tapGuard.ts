@@ -20,7 +20,8 @@ export function ignoredTap(
   }
   // For the first second the stall is seen no price takes a press.
   return (
-    e.timeStamp - at.seen.current < FIRST_LOOK_MS && !!(e.target as Element).closest('.market__buy')
+    e.timeStamp - at.seen.current < FIRST_LOOK_MS &&
+    !!(e.target as Element).closest('.market__buy, .bet__put')
   );
 }
 
