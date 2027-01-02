@@ -55,7 +55,7 @@ No picking a match, no pasting words, no setting the timing.
    **Fix this word.** Anyone who hears it differently can correct it. Songs are shared, so the fix is for everyone. It's kept in the song's history, can be undone, and the line is explained again.
 8. **Keep this line.** Up to 10 lines per song become review cards (FSRS item `song:<videoId>:<line>`). A card:
    - plays that line from the video (`seekTo` and play, stopping at the next line's time, inside YouTube's player);
-   - shows the line with one word missing, and 4 choices;
+   - shows the line with one word missing, and 4 choices: the song’s words most like it (#1856);
    - later, two words missing.
 9. **Your songbook.** Every song you've opened, with how many of its words you know, as a share (*"You know 34% of Habaytak bel sayf"*). It grows as you learn, which is the point.
 10. **If it's a little off.** A timing nudge (−/+ 0.5 s) is there for anyone who wants it. It's never needed to start.
@@ -89,7 +89,7 @@ Gemini's free tier is sometimes busy: it answers "high demand" (503). Part 2 of 
 10. The shared songbook (`songs`) shall hold, per video: the title, the lines, their times, the source (LRCLIB or heard), the explanations and the state (*listening*, *ready*, *failed*). Every signed-in player can read it (Adam, 2026-11-23), and only the server function writes it. Each player's own `songbook` rows hold which songs they've opened, their nudge and their kept lines.
 11. Song lyrics shall never be put in `content/`, in git or in tests.
 12. A player shall be able to start **5 new songs a day**. Opening a ready song costs nothing. Game-wide, the system shall stop sending new videos to Gemini at 7 hours of video in a day (a bounded bill, and under the free tier's 8 if billing lapses). Over the limit: "The singer is resting. Your songbook is open; new songs tomorrow."
-13. *Keep this line* shall add an FSRS item `song:<videoId>:<line>`, at most 10 per song. Its review shall play the line through the player, and shall be graded like the other choice drills (first try Good, second Hard, otherwise Again), as a result in the `listen` skill.
+13. *Keep this line* shall add an FSRS item `song:<videoId>:<line>`, at most 10 per song. Its review shall play the line through the player and ask for a hidden word (one the line doesn’t show again, if it has such a word) among 4: the three others are the song’s words most like it (the same article, then length, then first letter), none in the line and none a second spelling that sounds the same. It shall be graded like the other choice drills (first try Good, second Hard, otherwise Again), as a result in the `listen` skill.
 14. When the player's script setting is Hebrew letters, the Latin shall be shown through `latinToHebrew`.
 15. The events shall be `song-open`, `song-line-kept` and `song-review`, with one daily contract ("Sing along: keep 2 lines", 15 gold).
 16. The LRCLIB requests shall name the game (`User-Agent: Waymark (…)`), go one at a time, and honor `Retry-After`. When a title in two scripts finds nothing, LRCLIB is searched once more by its Latin words (3 s, not after a `Retry-After` wait), and only a record whose title or artist names every one of those words counts (#654).
