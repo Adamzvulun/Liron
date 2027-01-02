@@ -99,12 +99,21 @@ test('the callsign rush opens with a digit, and saves its score', async ({ page 
   await pressAsItAppears(page, 'type the call', 'k');
   await page.getByRole('button', { name: 'Start the rush' }).click();
 
+  const keysTop = () =>
+    page.locator('.lesson__pad').evaluate((el) => el.getBoundingClientRect().top + scrollY);
+  let first = 0;
   for (let i = 1; i <= 3; i++) {
     await expect(
       page.getByText(new RegExp(`^Call ${i} of 3 · \\d+ wpm · score \\d+ · type the call$`)),
     ).toBeVisible({
       timeout: 10_000,
     });
+    // The keys don't move down when the first "you copied" line comes (#1413).
+    if (i === 1) first = await keysTop();
+    if (i === 2) {
+      await expect(page.getByText(/you copied K5/)).toBeVisible();
+      expect.soft(await keysTop(), 'the keys, under the first "you copied"').toBe(first);
+    }
     if (i === 1) await expect(page.getByTestId('copied')).toHaveText('K');
     else await page.keyboard.press('k');
     await page.keyboard.press('5');

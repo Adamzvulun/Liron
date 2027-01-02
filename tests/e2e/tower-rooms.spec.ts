@@ -200,6 +200,8 @@ test.describe('trials, lamps and the end of the road (#1005)', () => {
     await gate.click();
     await expect(page.getByRole('heading', { name: 'The Gatekeeper' })).toBeVisible();
     await expect(page.getByText('50 characters · 90% to pass · +50 XP')).toBeVisible();
+    // Said once, not again in the trial's words above it (#1413).
+    await expect.soft(page.getByText(/90%/)).toHaveCount(1);
     await page.getByRole('button', { name: 'Face the trial' }).click();
     await expect(page.getByText(/Listening/)).toBeVisible();
     await toHall(page).click();

@@ -1,5 +1,5 @@
 import { MORSE_CHARS } from '../../src/subjects/morse/code.ts';
-import { expect, lineEndsSoon, test } from './fixtures.ts';
+import { expect, lineEndsSoon, pastDoubleTap, test } from './fixtures.ts';
 import { signedIn, type SubjectCall } from './fake-supabase.ts';
 
 const ALL = MORSE_CHARS.map((c) => c.char);
@@ -31,6 +31,10 @@ test.describe('The Long Copy in the Codebook (#509)', () => {
     // Nothing of the line shows until it has ended.
     await expect(page.getByText('What did it say?')).toBeVisible({ timeout: 60_000 });
     await expect(page.locator('fieldset')).toHaveCount(3);
+    // Its buttons are in the card with the questions, not floating above and below it (#1413).
+    const card = page.locator('.lesson__card').filter({ has: page.getByText('What did it say?') });
+    for (const name of [/^Hear it again/, /^Leave$/])
+      await expect.soft(card.getByRole('button', { name })).toHaveCount(1);
     for (const fieldset of await page.locator('fieldset').all()) {
       await expect(fieldset.getByRole('radio')).toHaveCount(4);
       await fieldset.getByRole('radio').first().check({ force: true });
@@ -55,5 +59,14 @@ test.describe('The Long Copy in the Codebook (#509)', () => {
       p_skill: 'head-copy',
       p_item: 'long-copy:25',
     });
+    // A press on a main button's very top edge is not lost (#1413).
+    await expect(page.getByRole('button', { name: /^Next: / })).toBeVisible();
+    await pastDoubleTap(page);
+    const more = page.getByRole('button', { name: 'Another line' });
+    await more.scrollIntoViewIfNeeded();
+    const box = await more.boundingBox();
+    if (!box) throw new Error('no button');
+    await page.mouse.click(box.x + box.width / 2, box.y + 0.5);
+    await expect(page.getByText(/25 wpm · listening…/)).toBeVisible();
   });
 });
