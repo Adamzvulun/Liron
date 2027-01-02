@@ -24,19 +24,19 @@
         "text": "I KEPT THE HOUR FORTY WINTERS = THE LIGHT IS BACK ON MY SIDE TOO = IS SHE THERE ?",
         "questions": [
           {
-            "ask": "How long has the far voice kept the hour?",
-            "answer": "Forty winters",
-            "wrong": ["Four winters", "Forty nights"]
+            "ask": "What has the far voice kept?",
+            "answer": "The hour",
+            "wrong": ["The key", "The log"]
           },
           {
             "ask": "What is back on its side?",
             "answer": "The light",
-            "wrong": ["The boat", "The bell"]
+            "wrong": ["The snow", "The fog"]
           },
           {
             "ask": "What does it ask?",
             "answer": "Whether she is there",
-            "wrong": ["Whether you are awake", "Whether the tea is warm"]
+            "wrong": ["Whether she is well", "Whether she remembers"]
           }
         ],
         "reply": "SHE IS HERE = PLEASE WAIT"
@@ -52,17 +52,17 @@
           {
             "ask": "What went out of the bay?",
             "answer": "The ice",
-            "wrong": ["The fog", "The boats"]
+            "wrong": ["The tide", "The fog"]
           },
           {
             "ask": "Where did it see your lamp from?",
             "answer": "The rocks",
-            "wrong": ["The hill", "A boat"]
+            "wrong": ["The cliffs", "The pier"]
           },
           {
             "ask": "What should you tell her?",
             "answer": "The tea is still warm",
-            "wrong": ["The ice is gone", "The lamp is out"]
+            "wrong": ["The tea has gone cold", "The door was left open"]
           }
         ],
         "reply": "I WILL TELL HER = SHE IS HERE"
@@ -78,7 +78,7 @@
           {
             "ask": "How many ships passed?",
             "answer": "Three",
-            "wrong": ["Two", "Five"]
+            "wrong": ["Four", "Five"]
           },
           {
             "ask": "Which ship called for you by name?",
@@ -88,7 +88,7 @@
           {
             "ask": "What does it ask?",
             "answer": "Whether you heard it",
-            "wrong": ["Whether she is there", "Where the ships went"]
+            "wrong": ["Whether you saw them", "Whether you answered"]
           }
         ],
         "reply": "WE HEARD IT = ALL WELL HERE"
@@ -114,7 +114,7 @@
           {
             "ask": "What does it ask for?",
             "answer": "Her initials",
-            "wrong": ["The weather", "Your name"]
+            "wrong": ["Her callsign", "Her birthday"]
           }
         ],
         "reply": "SHE WILL SEND THEM HERSELF"
@@ -130,7 +130,7 @@
           {
             "ask": "What did the far voice find?",
             "answer": "Her last log page",
-            "wrong": ["A letter", "An old photo"]
+            "wrong": ["Her first letter", "Her old postcard"]
           },
           {
             "ask": "Where was it?",
@@ -138,9 +138,9 @@
             "wrong": ["In a coat", "Under the key"]
           },
           {
-            "ask": "What does the page say?",
+            "ask": "What is written on it?",
             "answer": "I will answer tomorrow",
-            "wrong": ["The light is out", "Come home"]
+            "wrong": ["I will be back by spring", "I will call at midnight"]
           }
         ],
         "reply": "SHE IS COMING TO THE KEY"
@@ -154,19 +154,19 @@
         "text": "THE GULLS ARE BACK ON THE PIER = MY DAUGHTER RUNS THE STATION NOW = I STILL TAKE THE NINE PAST",
         "questions": [
           {
-            "ask": "What is back on the pier?",
+            "ask": "What is back?",
             "answer": "The gulls",
-            "wrong": ["The boats", "The nets"]
+            "wrong": ["The seals", "The herons"]
+          },
+          {
+            "ask": "Where are they now?",
+            "answer": "On the pier",
+            "wrong": ["On the slipway", "On the sea wall"]
           },
           {
             "ask": "Who runs the far station now?",
             "answer": "Its daughter",
-            "wrong": ["Its son", "Its brother"]
-          },
-          {
-            "ask": "What does the far voice still take?",
-            "answer": "The nine past",
-            "wrong": ["The morning boat", "The night off"]
+            "wrong": ["Its niece", "Its apprentice"]
           }
         ],
         "reply": "WE KEEP IT TOO = SHE IS HERE"

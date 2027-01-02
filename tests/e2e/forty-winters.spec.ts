@@ -25,7 +25,7 @@ const ghost = {
   radio: { call: 'W1AW', name: 'ADAM', qth: 'HAIFA', contacts: 10, cleanFast: true },
 };
 const REPLY = 'SHE IS HERE = PLEASE WAIT';
-const ANSWERS = ['Forty winters', 'The light', 'Whether she is there'];
+const ANSWERS = ['The hour', 'The light', 'Whether she is there'];
 
 const saves = (page: Page) => {
   const sent: SaveSessionArgs[] = [];
@@ -134,18 +134,18 @@ test.describe('Forty Winters, the Silent Beacon’s finale', () => {
       const sent = saves(page);
       await signedIn(page, [], [], ghost);
       await page.goto('/signal-tower?open=beacon&run=short');
-      await hearAndAnswer(page, ['Four winters', ...ANSWERS.slice(1)]);
+      await hearAndAnswer(page, ['The key', ...ANSWERS.slice(1)]);
       await keyText(page, REPLY);
       await expect(page.getByRole('heading', { name: 'Not tonight' })).toBeVisible({
         timeout: 10_000,
       });
-      await expect(page.getByText('it said: Forty winters')).toBeVisible();
+      await expect(page.getByText('it said: The hour')).toBeVisible();
       await expect.poll(() => sent.length).toBe(1);
       expect(sent[0]?.p_events).toEqual([]);
       // Again, and the far voice sends another message: a retry is never a memory test.
       await page.getByRole('button', { name: 'Listen again' }).click();
       await page.getByRole('button', { name: 'I have it' }).click({ timeout: 20_000 });
-      await expect(page.getByText('How long has the far voice kept the hour?')).toHaveCount(0);
+      await expect(page.getByText('What has the far voice kept?')).toHaveCount(0);
     },
   );
 });
