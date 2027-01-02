@@ -83,6 +83,9 @@ export interface GearItem {
   earn?: string;
 }
 
+/** What the Wardrobe says of a treasure nothing sells yet. */
+const NOT_SOLD = 'A treasure, not for sale yet';
+
 /**
  * Every piece of gear. Starter items can be worn now; the others show how they're earned.
  * An empty slot shows the plain clothes underneath (linen shirt, trousers, shoes).
@@ -404,6 +407,42 @@ export const GEAR: readonly GearItem[] = [
     name: 'Innkeeper’s pen',
     starter: false,
     earn: 'Pass The Stranger at the Gate, the Caravanserai’s finale',
+  },
+  // Rare clothes (#1955): treasures, never in chests or the day’s wares (ADR 0079).
+  {
+    id: 'thobe',
+    slot: 'torso',
+    name: 'Embroidered thobe',
+    starter: false,
+    earn: NOT_SOLD,
+  },
+  {
+    id: 'star-coat',
+    slot: 'torso',
+    name: 'Star coat',
+    starter: false,
+    earn: NOT_SOLD,
+  },
+  {
+    id: 'field-radio',
+    slot: 'back',
+    name: 'Field radio',
+    starter: false,
+    earn: NOT_SOLD,
+  },
+  {
+    id: 'parasol',
+    slot: 'hand',
+    name: 'Tasseled parasol',
+    starter: false,
+    earn: NOT_SOLD,
+  },
+  {
+    id: 'inlaid-drum',
+    slot: 'hand',
+    name: 'Inlaid drum',
+    starter: false,
+    earn: NOT_SOLD,
   },
 ];
 

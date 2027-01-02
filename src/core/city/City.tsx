@@ -9,7 +9,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
-import { AVATAR_BOX } from '../avatar/paint.ts';
+import { AVATAR_BOX, isTall } from '../avatar/paint.ts';
 import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
 import { Link } from '../Link.tsx';
 import { cameFrom, navigate } from '../router.ts';
@@ -225,6 +225,11 @@ export function City({
   const narrow = useMedia('(max-width: 899px)');
   const sideways = strip ? STRIP_FRIEND_SPOTS : SHORT_FRIEND_SPOTS;
   const seats = pan ? FRIEND_SPOTS : short ? sideways : computerSeats(scale, roomy);
+  const youAt = {
+    left: AVATAR_SPOT.x - (AVATAR_BOX.width / 2) * AVATAR_SPOT.scale,
+    top: AVATAR_SPOT.feetY - AVATAR_BOX.feetY * AVATAR_SPOT.scale,
+    ...(walk && { transform: `translate(${walk.dx}px, ${walk.dy}px)` }),
+  };
   // Turning the phone takes four friends off the square: focus on one of them goes to the heading.
   const heading = useRef<HTMLHeadingElement>(null);
   const leaving = useCallback((friend: HTMLAnchorElement | null) => {
@@ -433,8 +438,19 @@ export function City({
                     top: spot.feetY - AVATAR_BOX.feetY * FRIEND_SCALE,
                   }}
                 >
+                  {isTall(f.look) && (
+                    <Avatar
+                      look={f.look}
+                      aloft
+                      shadow={false}
+                      className="city__aloft"
+                      width={AVATAR_BOX.width * FRIEND_SCALE}
+                      height={(AVATAR_BOX.height + 10) * FRIEND_SCALE}
+                    />
+                  )}
                   <Avatar
                     look={f.look}
+                    aloft={isTall(f.look) ? false : undefined}
                     shadow
                     width={AVATAR_BOX.width * FRIEND_SCALE}
                     height={(AVATAR_BOX.height + 10) * FRIEND_SCALE}
@@ -467,18 +483,27 @@ export function City({
                 />
               </button>
             )}
+            {/* Apart from you, so what you hold up passes under the signs. */}
+            {isTall(look) && (
+              <Avatar
+                look={look}
+                aloft
+                shadow={false}
+                className={`city__aloft city__aloft--you${walk ? ' city__figure--walking' : ''}`}
+                width={AVATAR_BOX.width * AVATAR_SPOT.scale}
+                height={(AVATAR_BOX.height + 10) * AVATAR_SPOT.scale}
+                style={youAt}
+              />
+            )}
             <div className="city__avatar" role="img" aria-label="Your character">
               <Avatar
                 look={look}
+                aloft={isTall(look) ? false : undefined}
                 shadow
                 className={`city__figure${walk ? ' city__figure--walking' : ''}`}
                 width={AVATAR_BOX.width * AVATAR_SPOT.scale}
                 height={(AVATAR_BOX.height + 10) * AVATAR_SPOT.scale}
-                style={{
-                  left: AVATAR_SPOT.x - (AVATAR_BOX.width / 2) * AVATAR_SPOT.scale,
-                  top: AVATAR_SPOT.feetY - AVATAR_BOX.feetY * AVATAR_SPOT.scale,
-                  ...(walk && { transform: `translate(${walk.dx}px, ${walk.dy}px)` }),
-                }}
+                style={youAt}
               />
             </div>
           </div>

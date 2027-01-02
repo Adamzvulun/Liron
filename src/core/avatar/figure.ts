@@ -57,6 +57,10 @@ interface Views {
 /** pieces/<gear id>.json: one shape for every build, or one a build. */
 export type Piece = {
   places?: Record<string, Place>;
+  /** Hand gear: the arms it draws itself, raised or bent, in place of the bare arm and its sleeve. */
+  pose?: LimbName[];
+  /** On its own (the Market), seen from behind: what it is shows there (the radio's dial). */
+  thing?: 'back';
   /** A hat: the hair worn under it, by the hair worn; one that isn't listed stays as it is. */
   hair?: Partial<Record<HairId, HairId>>;
   /** The bare figure's shapes this piece hides whole (art/people/pieces/_covers.py): by their place in each list. */
@@ -81,6 +85,9 @@ export interface FigureOptions {
   pet?: boolean;
   /** Seen from the front. */
   sit?: boolean;
+  /** The square paints what is held up apart, to lay it under everyone (#1955): `true` is only
+   * the hand gear's layers off the limbs, `false` all but those; left out, everything. */
+  aloft?: boolean | undefined;
   /** Degrees each limb, or the head, is turned on its own point. */
   turns?: Partial<Record<LimbName | 'head', number>>;
 }
@@ -196,14 +203,16 @@ export function paintPet(
 /** The inside of a shoe with no foot in it. */
 const LINING = '#6A3C1C';
 
-/** A worn piece on its own, with no body: seen from the front, average build (the Market, #1045).
+/** A worn piece on its own, with no body: from the front (or as `thing` says), average build (#1045).
  * In the data's pixels, not stood in the avatar's box; '' if it draws nothing. */
 export function paintThing(look: Look, id: string, piece: Piece): string {
   // Where a piece shows the wearer (a sandal, a slipper), a thing shows its inside.
   const paint = painter(look, { ...piece.places, skin: { color: LINING } });
-  const { front } = viewsOf(piece, 'average');
-  const art = layersOf('front')
-    .map((name) => paint(front[name]))
+  const side = piece.thing ?? 'front';
+  const view = viewsOf(piece, 'average')[side];
+  const art = layersOf(side)
+    .filter((name) => !piece.pose?.includes(name as LimbName))
+    .map((name) => paint(view[name]))
     .join('');
   return art && `<g stroke-linejoin="round" stroke-linecap="round">${wear(id, art)}</g>`;
 }
@@ -219,6 +228,7 @@ export function paintFigure(
     pet = true,
     sit = false,
     turns = {},
+    aloft,
   }: FigureOptions = {},
 ): string {
   const sitting = sit && side === 'front';
@@ -249,6 +259,9 @@ export function paintFigure(
   const hat = look.gear.head ? pieces[look.gear.head] : undefined;
   const hair = hat?.hair?.[look.hair] ?? look.hair;
   const onHead = look.scarf ? head.scarf : head.hairs[hair];
+  const posed: string[] = worn.some((w) => w.slot === 'hand')
+    ? (pieces[look.gear.hand ?? '']?.pose ?? [])
+    : [];
   const base: Partial<Record<string, Shape[]>> = {
     behind: !look.scarf && side === 'front' ? head.hairs[hair]?.behind : undefined,
     body: bare('body', body.body[side]),
@@ -264,24 +277,24 @@ export function paintFigure(
   for (const limb of ['legL', 'legR', 'armL', 'armR'] as const) {
     const part = limb === 'armL' && held ? held.armL : body[limb][side];
     // The arm that holds the pole wears no piece, so nothing hides it.
+    if (posed.includes(limb)) continue; // the hand gear's own arm: no bare one, and it doesn't swing
     base[limb] = held && limb === 'armL' ? part.shapes : bare(limb, part.shapes);
     points[limb] = part.turn;
   }
   if (sitting)
     Object.assign(base, { legL: bare('legL', body.sit.legL), legR: bare('legR', body.sit.legR) });
 
-  // The pole arm is drawn in a shirt; it takes the cloth and trim of the sleeve it stands in for.
-  const torso = held && look.gear.torso ? pieces[look.gear.torso] : undefined;
+  // A pole's or a piece's own arm is drawn in a shirt; it takes the cloth and trim of the sleeve it
+  // stands in for.
+  const torso = look.gear.torso ? pieces[look.gear.torso] : undefined;
   const sleeve = torso && viewsOf(torso, look.build).front.armL;
   const cloth = sleeve?.find((s) => s.place !== 'ink' && !s.place.startsWith('wear_'))?.place;
   const trim = sleeve?.find((s) => s.place.startsWith('wear_'))?.place ?? cloth;
-  const dressedArm =
+  const sleeves: Record<string, Place> =
     cloth && trim && torso?.places?.[cloth]
-      ? painter(look, {
-          shirt: torso.places[cloth],
-          cuff: torso.places[trim] ?? torso.places[cloth],
-        })
-      : paint;
+      ? { shirt: torso.places[cloth], cuff: torso.places[trim] ?? torso.places[cloth] }
+      : {};
+  const dressedArm = painter(look, sleeves);
 
   const [dx = 0, dy = 0] = body.sit.move;
   const layers = layersOf(sitting ? 'sit' : held ? 'pole' : side).map((name) => {
@@ -289,8 +302,13 @@ export function paintFigure(
     const moved = sitting && !leg;
     // The hanging arm's sleeves would be painted over the arm that holds the pole.
     const poleArm = !!held && name === 'armL';
-    let art = (poleArm ? dressedArm : paint)(base[name]);
-    for (const { id, slot, views, paint: dress } of poleArm ? [] : worn) {
+    const limb = leg || name === 'armL' || name === 'armR';
+    let art = aloft ? '' : (poleArm ? dressedArm : paint)(base[name]);
+    for (const { id, slot, views, paint: plain } of poleArm ? [] : worn) {
+      const arm = posed.includes(name);
+      if (arm && slot !== 'hand') continue;
+      if (aloft !== undefined && (slot === 'hand' && !limb) !== aloft) continue;
+      const dress = arm ? painter(look, { ...pieces[id]?.places, ...sleeves }) : plain;
       const own = sitting ? views.sit?.[name] : undefined;
       // Sitting legs are another shape altogether: a standing one is never laid over them.
       const shapes = own ?? (sitting && leg ? undefined : views[side][name]);
@@ -316,8 +334,9 @@ export function paintFigure(
   });
 
   // The ground's shadow: the sun is upper left, so it falls to the lower right.
-  const ground = shadow
-    ? `<ellipse cx="34" cy="-6" rx="88" ry="13" fill="${INK}" opacity=".18" class="figure-shadow"/><ellipse cx="4" cy="4" rx="62" ry="12" fill="${INK}" opacity=".25" class="figure-shadow"/>`
-    : '';
+  const ground =
+    shadow && !aloft
+      ? `<ellipse cx="34" cy="-6" rx="88" ry="13" fill="${INK}" opacity=".18" class="figure-shadow"/><ellipse cx="4" cy="4" rx="62" ry="12" fill="${INK}" opacity=".25" class="figure-shadow"/>`
+      : '';
   return stand(ground + layers.join(''), flip);
 }

@@ -60,7 +60,8 @@ describe('avatar looks', () => {
     const pack = catalogue as {
       items: { id: string; data: { kind: string; slot?: string; milestone?: object } }[];
     };
-    const gear = pack.items.filter((i) => i.data.kind === 'gear');
+    // A treasure with a slot is worn too (#1955).
+    const gear = pack.items.filter((i) => i.data.slot);
     expect(gear.map((i) => [i.id, i.data.slot]).sort()).toEqual(
       GEAR.filter((g) => !g.starter)
         .map((g) => [g.id, g.slot])
