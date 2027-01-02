@@ -1,9 +1,10 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import home from '../content/core/home.json';
 import { HALF_H, HALF_W } from '../src/core/home/corner/grid.ts';
+import type { Moving } from '../src/core/home/corner/pictures.ts';
 import { GRAND_IDS } from '../src/core/home/layouts.fixture.ts';
 
 // The corner view's furniture (#1017): every script in art/corner/pieces/ has its pictures, drawn
@@ -32,6 +33,7 @@ type Listing = {
   states: string[];
   size?: number[];
   views: Record<string, { file: string; box: [number, number, number, number] }>;
+  moving?: Moving;
   hash: string;
 };
 const listing = (name: string): Listing => {
@@ -46,7 +48,25 @@ const STATES: Record<string, string[]> = {
   'home-lamp-tree': ['lit'],
   'home-letterbox': ['mail'],
   'home-shelf': ['trophies'],
+  'home-shadow-theater': ['lit'],
+  'home-gramophone': ['playing'],
+  'home-telegraph': ['lit'],
+  'home-moonflower': ['open'],
+  'home-songbird': ['singing'],
 };
+
+/** The rare things (#1957). */
+const RARE = [
+  'home-sky-clock',
+  'home-railway',
+  'home-shadow-theater',
+  'home-gramophone',
+  'home-telegraph',
+  'home-telescope',
+  'home-moonflower',
+  'home-songbird',
+];
+const weight = (file: string) => statSync(join(pictures, file)).size;
 
 /** Stage units a floor picture may pass its squares by, left, right and below: the ink line and a lip. */
 const OVER = 10;
@@ -54,6 +74,38 @@ const OVER = 10;
 describe("the corner view's furniture (#1017)", () => {
   it('draws each of the grand pieces (#1908)', () => {
     expect(names).toEqual(expect.arrayContaining(GRAND_IDS));
+  });
+
+  it.each(RARE)('draws %s, no picture over 12 kB (the train’s over 40)', (name) => {
+    expect(names).toContain(name);
+    const { views, moving } = listing(name);
+    const { train, planets = [], ...still } = moving ?? {};
+    const all = [...Object.values(views), ...Object.values(still), ...planets];
+    for (const { file } of all) expect(weight(file), file).toBeLessThanOrEqual(12_000);
+    if (train) expect(weight(train.file), train.file).toBeLessThanOrEqual(40_000);
+  });
+
+  it('draws the sky clock’s planets apart, each at rest on its ring', () => {
+    const { moving } = listing('home-sky-clock');
+    expect(moving?.over).toBeDefined();
+    expect(moving?.planets?.map((p) => p.rest)).toEqual([205, 85, 325, 155]);
+    for (const { ring } of moving?.planets ?? []) {
+      const [, , rx = 0, ry = 0] = ring;
+      expect(rx).toBeGreaterThan(0);
+      expect(ry / rx).toBeCloseTo(0.5, 2);
+    }
+  });
+
+  it('draws the train in 24 frames, each inside its file', () => {
+    const { train } = listing('home-railway').moving ?? {};
+    expect(train?.frames).toHaveLength(24);
+    const [W = 0, H = 0] = train?.size ?? [];
+    for (const { from, box } of train?.frames ?? []) {
+      const [x = 0, y = 0] = from;
+      const [, , w = 0, h = 0] = box;
+      expect(x + w).toBeLessThanOrEqual(W);
+      expect(y + h).toBeLessThanOrEqual(H);
+    }
   });
 
   it('has a script for every piece', () => {
