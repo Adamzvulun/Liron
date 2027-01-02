@@ -158,8 +158,8 @@ function ShadowCard({
   const [takes, setTakes] = useState(0);
   useRound(index > 0 || takes > 0);
   const [shadowing, setShadowing] = useState(false);
-  /** What couldn't play: the speaker alone, or it and your take together. */
-  const [broken, setBroken] = useState<false | 'speaker' | 'both'>(false);
+  /** What couldn't play, for “Try again”: its speed, and your take if both were asked. */
+  const [broken, setBroken] = useState<false | { speed: number; mine?: string }>(false);
   /** The speaker of this press of Shadow has started to sound. */
   const [sounding, setSounding] = useState(false);
   /** Which press of Shadow is on: Stop before the microphone opens, or leaving, ends it. */
@@ -174,7 +174,7 @@ function ShadowCard({
   const hear = async (speed: number, mine?: string) => {
     // Unsaid as a new try starts, so a second failure is a new notice and is read out.
     setBroken(false);
-    const what = mine ? 'both' : 'speaker';
+    const what = { speed, mine };
     const news = {
       start: () => {
         setBroken(false);
@@ -254,8 +254,7 @@ function ShadowCard({
                 // This button goes: the keyboard goes to the card’s play button.
                 const card = e.currentTarget.closest('.wood-board');
                 moveFocus(card?.querySelector('.arabic__compare button') ?? null);
-                if (broken === 'both') void hear(takeRate, rec.url ?? undefined);
-                else void hear(rate);
+                void hear(broken.speed, broken.mine);
               }}
             >
               Try again
@@ -267,11 +266,13 @@ function ShadowCard({
         <p className="arabic__note" aria-live="polite">
           {/* Nothing while the browser asks: no speaker plays yet (#1708). */}
           {rec.state !== 'starting' &&
-            (!sounding
-              ? 'Waiting for the speaker…'
-              : rec.state === 'recording'
+            (rec.state === 'recording'
+              ? sounding
                 ? 'Recording: speak along with the speaker.'
-                : 'Speak along with the speaker.')}
+                : 'Recording: waiting for the speaker…'
+              : sounding
+                ? 'Speak along with the speaker.'
+                : 'Waiting for the speaker…')}
         </p>
       )}
       {!shadowing && takes === 0 && (

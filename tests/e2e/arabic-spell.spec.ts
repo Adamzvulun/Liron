@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import { expect, test, pastDoubleTap } from './fixtures.ts';
 import { GREETINGS, lessonWord, signedIn, type SaveSessionArgs } from './fake-supabase.ts';
 import { doubleOntoResult, secondTap } from './second-tap.ts';
 import { SLATE_IDS } from '../../src/subjects/arabic/ranks.ts';
@@ -57,7 +57,8 @@ test.describe('Spell it (#519)', () => {
     await expect(box).toHaveValue('');
     for (const c of wrong) await keys.getByRole('button', { name: c, exact: true }).click();
     await expect(box).toHaveValue(wrong);
-    await page.getByRole('button', { name: 'Check' }).click();
+    // A double tap on “Check” spends one try, not two (#1412).
+    await page.getByRole('button', { name: 'Check' }).dblclick();
     await expect(
       page.getByText('Not quite. Here is the spelling, letter by letter.'),
     ).toBeVisible();
@@ -75,6 +76,7 @@ test.describe('Spell it (#519)', () => {
     );
     // Second try, right: Hard.
     await box.fill(first);
+    await pastDoubleTap(page);
     await page.getByRole('button', { name: 'Check' }).click();
     await expect(page.getByText('Right this time.')).toBeVisible();
     await page.getByRole('button', { name: 'Next' }).click();

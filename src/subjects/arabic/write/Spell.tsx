@@ -1,5 +1,5 @@
 import { useRound } from '../../../core/ui/leaveRound.ts';
-import { guardPage } from '../../../core/player/useDialogFocus.ts';
+import { guardPage, guardTap } from '../../../core/player/useDialogFocus.ts';
 import { useEffect, useMemo, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
@@ -155,6 +155,8 @@ export function Spell({ api }: { api: SubjectApi }) {
 
   const check = () => {
     if (!word || shown?.kind === 'done' || (shown === null && sound.deaf([word.audio]))) return;
+    // The second of a double tap on “Check” spends no try.
+    guardTap();
     const wrong = shown?.kind === 'wrong';
     if (isSpelledRight(word.arabic, typed)) setShown({ kind: 'done', tries: wrong ? 2 : 1 });
     else setShown(wrong ? { kind: 'done', tries: null } : { kind: 'wrong' });

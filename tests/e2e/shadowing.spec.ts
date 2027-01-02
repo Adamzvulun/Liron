@@ -150,6 +150,7 @@ test('a recording that can’t play is said, is no take, and Try again keeps the
   await pastDoubleTap(page);
   await page.getByRole('button', { name: /^● Shadow at/ }).click();
   await expect.poll(() => played(page)).toEqual(['speaker at 0.75']);
+  await expect(page.getByText('Recording: waiting for the speaker…')).toBeVisible();
   const speakAlong = page.getByText('Recording: speak along with the speaker.');
   await expect(speakAlong).toHaveCount(0);
   await page.evaluate(() => (window as unknown as Speaker).sound?.());
@@ -172,4 +173,18 @@ test('a recording that can’t play is said, is no take, and Try again keeps the
   await page.getByRole('button', { name: 'Try again' }).click();
   // The speaker alone is asked for first in either case: wait for both.
   await expect.poll(async () => (await played(page)).sort()).toEqual(['speaker at 0.75', 'you']);
+
+  // After a failed “Speaker” it plays the take’s speed again, not the next take’s.
+  await page.evaluate(() => ((window as unknown as Speaker).speaker = 'broken'));
+  await pastDoubleTap(page);
+  await back.getByRole('button', { name: '▶ Speaker' }).click();
+  await expect(alert.filter({ hasText: 'This recording couldn’t play.' })).toBeVisible();
+  await page.evaluate(() => {
+    const w = window as unknown as Speaker;
+    w.speaker = undefined;
+    w.played = [];
+  });
+  await pastDoubleTap(page);
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect.poll(() => played(page)).toEqual(['speaker at 0.75']);
 });
