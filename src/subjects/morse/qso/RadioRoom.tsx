@@ -96,7 +96,6 @@ export function RadioRoom({ api, onFar }: { api: SubjectApi; onFar?: () => void 
   const afresh = useAfresh();
   const [progress, setProgress] = useState<MorseProgress | null>(null);
   const [failed, setFailed] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
   const [stage, setStage] = useState<Stage>({ kind: 'room' });
   useRound(stage.kind === 'contact' && stage.at > 0);
   const audio = useDeskAudio();
@@ -124,10 +123,8 @@ export function RadioRoom({ api, onFar }: { api: SubjectApi; onFar?: () => void 
     events: readonly { kind: string }[] = [],
   ) => {
     setProgress(next);
-    reportRadio(api, next, res, seconds, events).then(
-      () => setSaveFailed(false),
-      () => setSaveFailed(true),
-    );
+    // NotSaved says a save that did not go.
+    reportRadio(api, next, res, seconds, events).catch(() => {});
   };
 
   const station = stationOf(progress.radio);
@@ -219,7 +216,8 @@ export function RadioRoom({ api, onFar }: { api: SubjectApi; onFar?: () => void 
 
   return (
     <section className="lesson send qso" aria-label="The Radio Room">
-      {saveFailed && <NotSaved api={api} />}
+      {/* Always there: a send with no answer has not failed yet (#1887). */}
+      <NotSaved api={api} />
       {!roomOpen(progress) ? (
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">On the air</p>

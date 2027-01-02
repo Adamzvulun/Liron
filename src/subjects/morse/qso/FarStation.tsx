@@ -129,14 +129,16 @@ export function FarStation({ api, onRoom }: { api: SubjectApi; onRoom?: () => vo
 
   return (
     <section className="lesson send qso" aria-label="The Radio Room">
-      {saveFailed &&
-        (replay ? (
+      {/* Always there, outside a replay: a send with no answer has not failed yet (#1887). */}
+      {replay ? (
+        saveFailed && (
           <p className="lesson__warning" role="alert">
             {REPLAY_NOT_SAVED}
           </p>
-        ) : (
-          <NotSaved api={api} />
-        ))}
+        )
+      ) : (
+        <NotSaved api={api} />
+      )}
       {stage.kind === 'intro' && (
         <Intro ready={farOpen(progress)} passed={farPassed(progress)} onBegin={begin} />
       )}

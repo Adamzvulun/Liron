@@ -1,10 +1,18 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import type { SaveStatus, SubjectApi } from '../subject.ts';
 import { guardTap, holdTaps } from '../player/useDialogFocus.ts';
 import { Button } from './Button.tsx';
 import { claimed as anyClaim, subscribeClaims } from './savesClaim.ts';
 import { DialogPanel } from './Panel.tsx';
 import { moveFocus } from './screenFocus.ts';
+import { leaveSpot, placeNotice, unstyle, useNoticeSpot } from './noticeSpot.ts';
 import './notSaved.css';
 
 // Each is drawn as a `lesson__warning`, below (tests/save-warnings.test.ts).
@@ -37,8 +45,10 @@ export function NotSaved({
       api.watchSaves((now) => {
         setStatus(now);
         if (now && now !== 'saved' && now !== 'newest') setWaited(true);
+        // Saved while a result’s box stood in for this one: that one says so.
+        else if (now === 'saved' && !result && anyClaim()) setWaited(false);
       }),
-    [api],
+    [api, result],
   );
   // The next screen may show its box elsewhere: the second of a double tap presses nothing there.
   useEffect(() => (result ? guardTap : undefined), [result]);
@@ -59,19 +69,61 @@ export function NotSaved({
   // it, a finger already on its way there presses nothing; on a box that was up, it takes nothing.
   const waiting = status === 'saved' || status === 'newest' ? null : status;
   const canSend = waiting === 'kept' || waiting === 'open';
-  const box = useRef<HTMLDivElement>(null);
+  const warning = useRef<HTMLDivElement>(null);
   const wasUp = useRef(false);
   useEffect(() => {
-    if (result && canSend && !wasUp.current) holdTaps(box.current);
+    if (result && canSend && !wasUp.current) holdTaps(warning.current);
     wasUp.current = !!waiting;
   }, [result, canSend, waiting]);
 
+  // On a desk with a spot for it, the message is laid over the spot at each draw.
+  const spot = useNoticeSpot();
+  const placed = useRef<{ box: HTMLElement; spot: HTMLElement } | null>(null);
+  useLayoutEffect(() => {
+    const box = warning.current ?? (saved ? line.current : null);
+    const was = placed.current;
+    // The room is handed back only when the message or its desk goes (noticeSpot.ts).
+    if (was && (!box || was.spot !== spot)) leaveSpot(was.box, was.spot);
+    // “It’s saved now.” takes the warning’s place: the old box only loses its styles.
+    else if (was && was.box !== box) unstyle(was.box);
+    placed.current = box && spot ? { box, spot } : null;
+    if (!box || !spot) return;
+    const place = () => placeNotice(box, spot);
+    place();
+    // A new screen size fits anew, once the desk has let go of its height.
+    let frame = 0;
+    let width = window.innerWidth;
+    const resized = () => {
+      // Only a new width wraps the words anew: a phone’s bars coming and going keep the room.
+      if (window.innerWidth !== width) delete spot.dataset.tallest;
+      // Kept here too: the message may not be drawn again before the next resize.
+      width = window.innerWidth;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(place);
+    };
+    window.addEventListener('resize', resized);
+    // What stands over the spot may change its height after this.
+    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+    for (const el of spot.parentElement?.children ?? []) if (el !== spot) watch?.observe(el);
+    return () => {
+      window.removeEventListener('resize', resized);
+      cancelAnimationFrame(frame);
+      watch?.disconnect();
+    };
+  });
+  useLayoutEffect(
+    () => () => {
+      const was = placed.current;
+      if (was) leaveSpot(was.box, was.spot);
+    },
+    [],
+  );
   if (claimed && !result) return null;
   const late = result ? ' not-saved--late' : '';
   return (
     <>
       {waiting && (
-        <div className={`lesson__warning not-saved${late}`} ref={box}>
+        <div className={`lesson__warning not-saved${late}`} ref={warning}>
           <p role="alert">{LINES[waiting]}</p>
           {canSend && (
             <Button

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Button } from '../../../core/ui/Button.tsx';
 import type { FinaleQuestion } from './fortyWinters.ts';
 import './qso.css';
@@ -10,6 +10,7 @@ export function Ask({
   onDone,
   onPick,
   busy,
+  children,
 }: {
   message: { questions: readonly FinaleQuestion[] };
   choices: string[][];
@@ -18,6 +19,8 @@ export function Ask({
   onPick?: () => void;
   /** The answers are on their way: pressing again does nothing. */
   busy?: boolean;
+  /** More buttons, in a row of their own under “Answer it”, which stays in the middle (#1412). */
+  children?: ReactNode;
 }) {
   // Focus moves to the questions when they appear, so a screen reader announces them.
   const heading = useRef<HTMLParagraphElement>(null);
@@ -67,6 +70,7 @@ export function Ask({
           Answer it
         </Button>
       </div>
+      {children && <div className="lesson__actions qso__more">{children}</div>}
     </form>
   );
 }

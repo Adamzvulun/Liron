@@ -322,7 +322,7 @@ function Round({
         </p>
         <ComboLine feedback={feedback} />
       </div>
-      <div className="lesson__pad" aria-label="Letter keys">
+      <div className="lesson__pad" role="group" aria-label="Letter keys">
         {chars.map((c) => (
           <button key={c} type="button" className="lesson__key" onClick={() => press.current(c)}>
             {c}

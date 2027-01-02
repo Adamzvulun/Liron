@@ -177,6 +177,9 @@ test.describe('The Radio Room on the air (E16)', () => {
       told: [],
     });
     await expect(page.getByText(/Turn 1 of 8 · Marta, a schoolteacher · 15 wpm/)).toBeVisible();
+    // Each button's name holds the words seen on it, for voice control (WCAG 2.5.3, #1413).
+    for (const name of [/AGN again/i, /QRS slower/i])
+      await expect.soft(page.getByRole('button', { name })).toBeVisible();
 
     // QRS, even while she sends: 5 wpm slower, and no slower than 10.
     await page.getByRole('button', { name: /QRS/ }).click();
@@ -223,6 +226,28 @@ test.describe('The Radio Room on the air (E16)', () => {
     expect(heard.replace(/ /g, '')).toMatch(/^[A-Z0-9]{3,}$/);
     await expect(page.getByText('MARTA answered: FB ON UR NEWS, GL')).toBeVisible();
     await expect(page.getByText('+5 XP')).toBeVisible();
+    // On the smallest phone at 200% text the log breaks between words, and no label runs into
+    // what was copied (#1413).
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await page.evaluate(() => document.fonts.ready);
+    const broken = await page.locator('.qso__log li > *').evaluateAll((cells) => {
+      const found: string[] = [];
+      for (const cell of cells) {
+        if (cell.scrollWidth > cell.clientWidth) found.push(`spills: ${cell.textContent}`);
+        for (const node of cell.childNodes) {
+          if (node.nodeType !== Node.TEXT_NODE) continue;
+          for (const word of (node.textContent ?? '').matchAll(/\S+/g)) {
+            const range = document.createRange();
+            range.setStart(node, word.index);
+            range.setEnd(node, word.index + word[0].length);
+            if (range.getClientRects().length > 1) found.push(`broken: ${word[0]}`);
+          }
+        }
+      }
+      return found;
+    });
+    expect.soft(broken).toEqual([]);
     await expect.poll(() => sent.length).toBe(2);
     expect(sent[1]?.p_xp).toBe(5);
     expect(sent[1]?.p_events).toEqual([{ kind: 'qso', count: 1 }]);

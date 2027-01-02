@@ -8,6 +8,7 @@ import {
   dailyChest,
   levelForXp,
   STREAK_GEM_EVERY,
+  CHESTS_A_DAY,
   rewardsFor,
   streakFrom,
   xpForLevel,
@@ -166,6 +167,13 @@ describe('chests to buy (#1897, ADR 0079)', () => {
         [ADAM],
       ),
     ).toEqual([{ id: got.id, source: 'market', source_key: key(1), opened: true, today: true }]);
+  });
+
+  it('sells as many a day as the screen says', async () => {
+    await purse(10_000);
+    expect((await onSale()).left).toBe(CHESTS_A_DAY);
+    for (let i = 0; i < CHESTS_A_DAY; i++) await buy('wooden', key(i));
+    await expect(buy('wooden', key(CHESTS_A_DAY))).rejects.toThrow(/enough for today/);
   });
 
   it('refuses the fourth chest of the day, whatever the kinds; the next day sells three', async () => {

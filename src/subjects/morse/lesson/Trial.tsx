@@ -148,7 +148,7 @@ export function Trial({
           <p className="lesson__kicker">Chapter {chapter.number} · Trial</p>
           <h2 className="lesson__title">{trial.name}</h2>
           {before ? (
-            // The trial's own words name the mark and the gate.
+            // Played again, there is no gate to open and no mark to pass.
             <p>{trial.chars} characters. Type or tap each one as you hear it.</p>
           ) : (
             <>

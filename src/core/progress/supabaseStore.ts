@@ -3,9 +3,11 @@ import type { Db } from '../auth/db.ts';
 import type {
   Award,
   Chest,
+  ChestContents,
   Contract,
   DayResult,
   MarketStall,
+  MyBet,
   ProgressStore,
   Today,
 } from './store.ts';
@@ -50,6 +52,7 @@ interface TodayRow {
   goal_reached_now?: boolean;
   chest_gold?: number;
   chest_gems?: number;
+  bet_paid?: number;
 }
 
 const toToday = (r: TodayRow): Today => ({
@@ -67,6 +70,29 @@ const toDayResult = (r: TodayRow): DayResult => ({
   goalReachedNow: r.goal_reached_now ?? false,
   chestGold: r.chest_gold ?? 0,
   chestGems: r.chest_gems ?? 0,
+  betPaid: r.bet_paid ?? 0,
+});
+
+interface BetRow {
+  price: number;
+  pays: number;
+  starts: MyBet['starts'];
+  goal: number;
+  bet: (Omit<NonNullable<MyBet['bet']>, 'firstDay'> & { first_day: string }) | null;
+}
+
+const toBet = (r: BetRow): MyBet => ({
+  price: r.price,
+  pays: r.pays,
+  starts: r.starts,
+  goal: r.goal,
+  bet: r.bet && {
+    state: r.bet.state,
+    goal: r.bet.goal,
+    firstDay: r.bet.first_day,
+    today: r.bet.today,
+    days: r.bet.days,
+  },
 });
 
 interface AwardRow {
@@ -91,6 +117,32 @@ const toAward = (r: AwardRow): Award => ({
   levelBefore: r.level_before,
   level: r.level,
   today: toDayResult(r.today),
+});
+
+interface ChestRow {
+  kind: string;
+  gold: number;
+  gems: number;
+  item: string | null;
+  item_gold: number;
+  shield: boolean;
+  shield_gold: number;
+  wallet?: { gold: number; gems: number; streak_shields: number };
+}
+
+const toChest = (r: ChestRow): ChestContents => ({
+  kind: r.kind,
+  gold: r.gold,
+  gems: r.gems,
+  item: r.item,
+  itemGold: r.item_gold,
+  shield: r.shield,
+  shieldGold: r.shield_gold,
+  wallet: r.wallet && {
+    gold: r.wallet.gold,
+    gems: r.wallet.gems,
+    shields: r.wallet.streak_shields,
+  },
 });
 
 /**
@@ -157,30 +209,21 @@ export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): Progre
       }));
     },
     async openChest(id) {
-      const r = await call<{
-        kind: string;
-        gold: number;
-        gems: number;
-        item: string | null;
-        item_gold: number;
-        shield: boolean;
-        shield_gold: number;
-        wallet?: { gold: number; gems: number; streak_shields: number };
-      }>('open_chest', { p_chest: id }, 'open the chest');
-      return {
-        kind: r.kind,
-        gold: r.gold,
-        gems: r.gems,
-        item: r.item,
-        itemGold: r.item_gold,
-        shield: r.shield,
-        shieldGold: r.shield_gold,
-        wallet: r.wallet && {
-          gold: r.wallet.gold,
-          gems: r.wallet.gems,
-          shields: r.wallet.streak_shields,
-        },
-      };
+      return toChest(await call<ChestRow>('open_chest', { p_chest: id }, 'open the chest'));
+    },
+    async buyChest(kind, key) {
+      // Two calls, one try (ADR 0079): the purchase answers nothing, so that what was rolled
+      // can’t be made to fail it, and then the chest is read.
+      await call('buy_chest', { p_kind: kind, p_key: key }, 'buy the chest');
+      let r: (ChestRow & { id: string; left: number }) | null;
+      try {
+        r = await call('bought_chest', { p_key: key }, 'read the chest you bought');
+      } catch (e) {
+        // The chest is paid: even a no here isn’t the purchase refused, so the try stays open.
+        throw e instanceof Refused ? new Error(e.message) : e;
+      }
+      if (!r) throw new Error("Couldn't read the chest you bought: nothing came back");
+      return { ...toChest(r), id: r.id, left: r.left };
     },
     async market() {
       return call<MarketStall>('market_today', {}, 'open the Market');
@@ -192,6 +235,18 @@ export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): Progre
         'buy it',
       );
       return { gold: r.wallet.gold, gems: r.wallet.gems, shields: r.wallet.streak_shields };
+    },
+    async myBet() {
+      return toBet(await call<BetRow>('my_bet', {}, 'read your bet'));
+    },
+    async placeBet(key) {
+      const r = await call<
+        BetRow & { wallet: { gold: number; gems: number; streak_shields: number } }
+      >('place_bet', { p_key: key }, 'place the bet');
+      return {
+        ...toBet(r),
+        wallet: { gold: r.wallet.gold, gems: r.wallet.gems, shields: r.wallet.streak_shields },
+      };
     },
     async saveSession(subjectId, session) {
       const r = await call<{

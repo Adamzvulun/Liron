@@ -15,8 +15,8 @@ import { LineInput } from '../chat/LineInput.tsx';
 import { FitWord } from '../ArabicText.tsx';
 import { lineInHebrew, MAX_LINES, typesHebrew } from '../chat/innChat.ts';
 import { Pad } from '../write/Slate.tsx';
-import { glyphGrid } from '../write/glyph.ts';
-import { dilate, FREE_PASS, scoreTrace, type TraceScore } from '../write/trace.ts';
+import { glyphGrid, prepareShapes, rivalsOf } from '../write/glyph.ts';
+import { judgeInk, missText, type Verdict as InkVerdict } from '../write/trace.ts';
 import {
   FINALE_STORY,
   finaleOpen,
@@ -31,6 +31,7 @@ import {
   afterFinale,
   reportFinale,
   STORY_LINES,
+  STRANGERS,
   storyPassed,
   yourLines,
   type PageLine,
@@ -369,7 +370,8 @@ function NameSlate({
   tries: number;
   onDone: (ok: boolean) => void;
 }) {
-  const [score, setScore] = useState<TraceScore | null>(null);
+  const [score, setScore] = useState<InkVerdict | null>(null);
+  useEffect(() => prepareShapes(STRANGERS.map((s) => s.arabic)), []);
   return (
     <div className="lesson__card wood-board arabic__slate">
       <p className="lesson__kicker">The slate · part 2 of 3</p>
@@ -387,7 +389,8 @@ function NameSlate({
         onCheck={(ink) => {
           const shape = glyphGrid(stranger.arabic);
           if (!shape) return;
-          setScore(scoreTrace(shape, dilate(shape, 4), ink, FREE_PASS));
+          const names = STRANGERS.map((s) => s.arabic);
+          setScore(judgeInk(shape, ink, 'free', rivalsOf(stranger.arabic, names)));
         }}
         onClear={() => setScore(null)}
       />
@@ -399,7 +402,7 @@ function NameSlate({
                 Good: <bdi lang="ar">{stranger.arabic}</bdi>. The stranger nods.
               </>
             ) : (
-              'The stranger tilts their head. That isn’t quite their name.'
+              `The stranger tilts their head. That isn’t quite their name. ${missText(score, 'name')}`
             )}
           </p>
           <Button onClick={() => onDone(score.passed)} autoFocus>

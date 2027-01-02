@@ -107,6 +107,10 @@
   accent-color: var(--cream);
 }
 
+.qso__more {
+  margin-top: var(--space-3);
+}
+
 .qso__log {
   display: grid;
   gap: 6px;
@@ -206,7 +210,23 @@
 
   /* A long question left its answer a letter or two wide. */
   .qso__log li {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
+  }
+
+  /* Half each; a word too long for its half takes the next line whole (#1413). */
+  .qso__log li > * {
+    flex: 1 1 calc(50% - 6px);
+    max-width: 100%;
+  }
+
+  .qso__log li > small {
+    flex-grow: 0;
+    margin-inline-start: auto;
+  }
+
+  .qso__log li > strong {
+    overflow-wrap: break-word; /* `anywhere` would let the half squeeze a word apart */
   }
 }
 
