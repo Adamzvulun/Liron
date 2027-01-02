@@ -140,13 +140,6 @@ async function toSayButton(page: Page) {
   await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
 }
 const sayItButton = (page: Page) => page.getByRole('button', { name: 'Say it yourself' });
-// Two of the four screens with a microphone button: the recorder behind all four is one.
-async function openSayIt(page: Page) {
-  await toSayButton(page);
-  await sayItButton(page).click();
-  // Record comes where “Say it yourself” was: a player’s pause, or it is a double tap (#1412).
-  await pastDoubleTap(page);
-}
 const recordYourself = (page: Page) => page.getByRole('button', { name: '● Record yourself' });
 
 async function openInn(page: Page) {
@@ -304,10 +297,16 @@ test.describe('a double tap on a phone', () => {
 });
 
 // The button under a held Enter turns into another one (#1412).
-test('a held Enter on “Stop” ends the take and starts no other', async ({ page }) => {
+test('a held Enter records nothing on “Say it yourself”, and on “Stop” ends the take and starts no other', async ({
+  page,
+}) => {
   await fakeSafari(page);
   await longSpeaker(page);
-  await openSayIt(page);
+  await toSayButton(page);
+  await pastDoubleTap(page);
+  await heldEnter(page, sayItButton(page));
+  await expect(recordYourself(page)).toBeFocused();
+  expect(await recorded(page), 'nothing was recorded').toEqual([]);
   await recordYourself(page).click();
   await expect.poll(() => recorded(page)).toEqual(['start']);
   await heldEnter(page, stopButton(page));

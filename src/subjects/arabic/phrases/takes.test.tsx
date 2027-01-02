@@ -257,7 +257,16 @@ describe('a word said in a lesson (#1794)', () => {
     const html = view(heard('نعم بطيخ شمام', 'نعم'), { word: true });
     expect(html).toContain('> heard<');
     expect(html).not.toContain(miss);
-    expect(html).toContain(phrase);
+    expect(html).not.toContain(phrase);
+    expect(html).not.toContain('Not quite yet');
+    expect(html).toContain(
+      'Your word was heard, with something else around it. Say it once, by itself, or go on.',
+    );
+  });
+
+  it('names the marks for one word, and a phrase’s as before', () => {
+    expect(view(heard('نعم', 'نعم'), { word: true })).toContain('aria-label="Your word"');
+    expect(view(heard('نعم', 'نعم'))).toContain('aria-label="Your phrase, word by word"');
   });
 
   it('says none of it once understood', () => {

@@ -2,8 +2,10 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it } from 'vitest';
 import grammar from '../../../../content/arabic/grammar.json' with { type: 'json' };
+import { journeyRows } from '../../../core/road/journey.ts';
+import { ARABIC_ROAD, ARABIC_ROAD_CHAPTERS } from '../road.ts';
 import { GRAMMAR_CARDS } from './grammarCards.ts';
-import { GrammarCardView, TaleView } from './WordLessons.tsx';
+import { ChapterOfRoad, GrammarCardView, TaleView } from './WordLessons.tsx';
 
 const html = (node: React.ReactElement) => renderToStaticMarkup(node);
 
@@ -17,6 +19,11 @@ it('numbers a grammar card and a tale as the hall does', () => {
   );
   expect(grammar).toContain('Grammar · chapter 4');
   expect(html(<TaleView tale={tale as never}>{null}</TaleView>)).toContain('Chapter 4 · a tale');
+});
+
+it('gives the innkeeper’s table the journey’s total of chapters', () => {
+  const journey = journeyRows(ARABIC_ROAD, ARABIC_ROAD_CHAPTERS, () => false, 0);
+  expect(html(<ChapterOfRoad wordChapter={2} />)).toBe(`chapter 3 of\u00a0${journey.chapters}`);
 });
 
 const strings = (v: unknown): string[] =>

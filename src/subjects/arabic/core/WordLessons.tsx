@@ -16,6 +16,7 @@ import { endsSentence, longChoices, seeded } from '../lesson/questions.ts';
 import { guardPage, guardTap } from '../../../core/player/useDialogFocus.ts';
 import { ArabicText, FitWord } from '../ArabicText.tsx';
 import { hallChapter, regularStatus, type Regular } from '../questline.ts';
+import { FINALE_CHAPTER } from '../road.ts';
 import { ChestWaits, SkippedResult } from '../lesson/SkippedResult.tsx';
 import { useAudio } from '../lesson/useAudio.ts';
 import { SoundNotice } from '../lesson/Sound.tsx';
@@ -92,6 +93,11 @@ const sessionSize = () =>
   typeof location !== 'undefined' && new URLSearchParams(location.search).get('run') === 'short'
     ? 3
     : undefined;
+
+/** Where a word chapter stands on the road, with the total the journey gives. */
+export function ChapterOfRoad({ wordChapter }: { wordChapter: number }) {
+  return `chapter ${hallChapter(wordChapter)} of\u00a0${FINALE_CHAPTER}`;
+}
 
 /**
  * The innkeeper's table (#160): the word path's lessons. Meet a session's new words, then
@@ -358,9 +364,7 @@ export function WordLessons({
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">
             The innkeeper’s table ·{' '}
-            {w.done
-              ? 'every chapter'
-              : `chapter ${hallChapter(chapterNo)} of\u00a0${hallChapter(WORD_CHAPTERS.length)}`}
+            {w.done ? 'every chapter' : <ChapterOfRoad wordChapter={chapterNo} />}
           </p>
           <h2 className="lesson__title">{w.done ? 'Keep them fresh' : chapter.title}</h2>
           <p>

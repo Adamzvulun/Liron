@@ -508,17 +508,20 @@ function Marks({
   tries: boolean;
   word: boolean;
 }) {
-  // Not a word heard among others Groq wrote: that one keeps the phrases’ words.
   const missedWord = word && !verdict.understood && verdict.words.some((w) => !w.heard);
   return (
     <>
-      {/* Beside a lesson’s “Not quite: it was…”, a missed word’s would read as a wrong answer. */}
-      {!missedWord && (
+      {/* Beside a lesson’s “Not quite: it was…”, a miss here would read as a wrong answer. */}
+      {(!word || verdict.understood) && (
         <p className={`arabic__heard ${verdict.understood ? 'is-right' : 'is-wrong'}`}>
           {verdict.understood ? 'Understood ✓' : 'Not quite yet'}
         </p>
       )}
-      <ul className="arabic__marks" dir="rtl" aria-label="Your phrase, word by word">
+      <ul
+        className="arabic__marks"
+        dir="rtl"
+        aria-label={word ? 'Your word' : 'Your phrase, word by word'}
+      >
         {verdict.words.map((w, i) => (
           <li key={i} className={w.heard ? 'is-right' : 'is-wrong'}>
             <bdi lang="ar" dir="rtl" className="arabic__heard-ar">
@@ -543,7 +546,9 @@ function Marks({
             ? 'That’s three tries. Go on, and come back to it later.'
             : missedWord
               ? 'Not caught this time. Groq can miss a single word, even one said well. Hear it again and retry, or go on.'
-              : 'Hear the speaker and record again, or go on.'}
+              : word
+                ? 'Your word was heard, with something else around it. Say it once, by itself, or go on.'
+                : 'Hear the speaker and record again, or go on.'}
         </p>
       )}
     </>
