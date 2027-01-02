@@ -151,13 +151,51 @@
   font-size: var(--text-xl);
 }
 
+/* The status line's two endings stand unseen under the one shown, so nothing below moves as it
+   changes (#1413). */
+.words__status {
+  display: grid;
+}
+
+.words__status > span,
+.words__status::before,
+.words__status::after {
+  grid-area: 1 / 1;
+}
+
+.words__status::before {
+  content: attr(data-one);
+  visibility: hidden;
+}
+
+.words__status::after {
+  content: attr(data-other);
+  visibility: hidden;
+}
+
 .lesson__card .words__flash {
   margin: 8px 0 0;
   font-weight: 800;
 }
 
 .words__last {
+  display: grid;
   container-type: inline-size;
+}
+
+/* The widest result line a real call gives stands unseen under the row, so the keys don’t move when the first comes (#1413).
+   shortcut: a call typed longer than any real one can still add a line; cap the box if that is seen. */
+.words__last > *,
+.words__last::before {
+  grid-area: 1 / 1;
+}
+
+.words__last::before {
+  content: 'WW0WWW: you copied WW0WWW · slower';
+  margin-top: 8px;
+  font-size: var(--text-lg);
+  font-weight: 800;
+  visibility: hidden;
 }
 
 /* The mark sits beside the line, where it never changes the row’s height. */
@@ -178,8 +216,8 @@
   margin-inline-start: var(--space-2);
 }
 
-/* Large text, too narrow for both: the mark has its own line, and its room is held, unseen,
-   after every result and before the first (with the line’s), so no result moves a key. */
+/* Large text, too narrow for both: the mark has its own line. The long line held above is a line
+   taller than “✓ faster”, so only the mark’s own space is short. */
 @container (width < 13.5rem) {
   .words__row {
     flex-direction: column;
@@ -190,21 +228,8 @@
     margin-inline-start: 0;
   }
 
-  .words__row > div:only-child::before {
-    content: 'K5K ✓ faster';
-  }
-
-  .words__row > div:only-child::before,
-  .words__row > div:empty::after {
-    display: block;
-    margin-top: 8px;
-    font-size: var(--text-lg);
-    font-weight: 800;
-    visibility: hidden;
-  }
-
-  .words__row > div:empty::after {
-    content: 'Combo ×1';
+  .words__last::before {
+    padding-bottom: 8px;
   }
 }
 
