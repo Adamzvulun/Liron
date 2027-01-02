@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, fadesDone, lineEndsSoon, roundOver, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 import { openStation } from './inn.ts';
+import { onlyStrip } from './strip.ts';
 import { lateServer, waiting, type LateServer } from './late-server.ts';
 import { ADAM, playArabic, startArabic, WORDS } from './two-accounts.ts';
 
@@ -163,9 +164,10 @@ test('Arabic, small screen: with the save out the way on is there, and leaving l
   await saysItWaits(page, KEPT);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
 
-  // Its place is below the fold here, so it waits at the bottom edge until scrolled to.
-  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
-  await expect(alarm(page)).toBeInViewport({ ratio: 1 });
+  // Its place is below the fold here, so only its first line waits at the bottom edge.
+  await onlyStrip(page);
+  await expect(alarm(page)).toBeInViewport();
+  await expect(alarm(page)).not.toBeInViewport({ ratio: 1 });
   // The keyboard’s focus comes out from under it (WCAG 2.4.11): “Next:” is put right there first.
   await page.getByRole('button', { name: 'Practice again' }).focus();
   await next(page).evaluate((el) =>
@@ -306,5 +308,114 @@ test('a slow save says nothing, a failed one says it once, and a hung one that f
     await expect(savedNow).toBeVisible();
     await expect(page.getByText(NOT_SAVED)).toHaveCount(0);
     expect(server.applied).toHaveLength(4);
+  });
+});
+
+for (const text of ['100%', '200%'])
+  test(`the stuck box shows its first line only, and “Save now” by keyboard brings all of it: text ${text} (#1887)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const server = lateServer();
+    server.setState(ADAM, 'morse', { unlocked: 2, met: ['K', 'M'] });
+    await page.clock.install();
+    await signedIn(page);
+    await server.use(page);
+    server.refuseSaves = true;
+    await page.goto('/signal-tower?open=recognition&run=short');
+    await page.addStyleTag({ content: `html { font-size: ${text} }` });
+    await page.getByRole('button', { name: 'Start round' }).click();
+    await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
+    await page.getByLabel('Letter keys').getByRole('button', { name: 'K', exact: true }).click();
+    await roundOver(page);
+    await expect(alarm(page)).toHaveText(KEPT);
+    await fadesDone(page);
+    await onlyStrip(page);
+
+    await saveNow(page).evaluate((el) => {
+      const all = [...document.querySelectorAll<HTMLElement>('main button')];
+      all[all.indexOf(el as HTMLElement) - 1]?.focus({ preventScroll: true });
+    });
+    await page.keyboard.press('Tab');
+    await expect(saveNow(page)).toBeFocused();
+    await expect(page.locator('.not-saved--late:not(p)')).toBeInViewport({ ratio: 1 });
+  });
+
+test('in the Radio Room, the lobby and a copy turn move no button for a save that waits (#1887)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  const server = lateServer();
+  server.setState(ADAM, 'morse', {
+    unlocked: 41,
+    rankTrials: ['lamp-signal', 'far-station'],
+    sending: { drills: 20, ditMs: 60 },
+  });
+  await listen(page);
+  await page.clock.install();
+  await signedIn(page);
+  await server.use(page);
+  await page.goto('/signal-tower?open=radio');
+  server.hangSaves = true;
+  await page.getByLabel('Your name on the air').fill('ADAM');
+  await page.getByLabel('Your town (QTH)').fill('HAIFA');
+  await page.getByRole('button', { name: 'Get my callsign' }).click();
+
+  const tryAgain = page.getByRole('button', { name: 'Try again' });
+  const at = async (name: string) => {
+    await fadesDone(page);
+    return page
+      .getByRole('button', { name, exact: true })
+      .first()
+      .evaluate((b) => Math.round(b.getBoundingClientRect().y + scrollY));
+  };
+  /** Still out, then refused, then through: `name` stays where it was. */
+  const waits = async (name: string) => {
+    const before = await at(name);
+    await page.clock.runFor(17_000);
+    await expect(alarm(page)).toContainText('still sending it');
+    expect(await at(name), `${name}, still sending`).toBe(before);
+    server.refuseSaves = true;
+    server.answer();
+    await expect(tryAgain).toBeVisible();
+    await expect(page.getByText(NOT_SAVED)).toHaveCount(1);
+    expect(await at(name), `${name}, failed`).toBe(before);
+    server.refuseSaves = false;
+    await tryAgain.click();
+    await expect(page.getByRole('status').filter({ hasText: SAVED })).toBeVisible();
+    expect(await at(name), `${name}, saved`).toBe(before);
+  };
+  await test.step('the lobby', () => waits('Answer NILS'));
+
+  await test.step('a copy turn, and on to the key', async () => {
+    server.hangSaves = true;
+    await page.getByRole('button', { name: 'Change name or town' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await page.getByRole('button', { name: 'Answer NILS' }).click();
+    const before = await at('Over');
+    await page.clock.runFor(17_000);
+    await expect(alarm(page)).toContainText('still sending it');
+    expect(await at('Over'), 'Over, still sending').toBe(before);
+    server.refuseSaves = true;
+    server.answer();
+    await expect(tryAgain).toBeVisible();
+    expect(await at('Over'), 'Over, failed').toBe(before);
+    // The same box goes on to the desk: said once.
+    const came = (await said(page)).unsaved.came;
+    await page
+      .locator('.not-saved')
+      .first()
+      .evaluate((el) => Object.assign(el, { same: true }));
+    await page.getByLabel('Their call').fill('X');
+    await page.getByRole('button', { name: 'Over', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Done' })).toBeVisible();
+    await expect(page.getByText(NOT_SAVED)).toHaveCount(1);
+    expect(
+      await page
+        .locator('.not-saved')
+        .first()
+        .evaluate((el) => 'same' in el),
+    ).toBe(true);
+    expect((await said(page)).unsaved).toEqual({ came, most: 1 });
   });
 });

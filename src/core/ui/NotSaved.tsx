@@ -26,15 +26,20 @@ const LINES = {
 /**
  * What a screen says when a round didn't get through (#1698), or has had no answer for a while
  * (#1887): that it waits, a way to send it now if it isn't on its way, and that it got through once
- * it has. Its box is the hall's own warning. `result`: the one after a result’s buttons.
+ * it has. Its box is the hall's own warning. `result`: the one after a result’s buttons. `after`:
+ * a screen’s own, standing after its controls as a result’s does.
  */
 export function NotSaved({
   api,
   result = false,
+  after = false,
 }: {
   api: Pick<SubjectApi, 'watchSaves' | 'saveNow'>;
   result?: boolean;
+  after?: boolean;
 }) {
+  // Standing after everything there is to press.
+  const late = result || after;
   const claimed = useSyncExternalStore(subscribeClaims, anyClaim, () => false);
   const [status, setStatus] = useState<SaveStatus>(null);
   // Only what was seen waiting is later said to be saved.
@@ -72,9 +77,20 @@ export function NotSaved({
   const warning = useRef<HTMLDivElement>(null);
   const wasUp = useRef(false);
   useEffect(() => {
-    if (result && canSend && !wasUp.current) holdTaps(warning.current);
+    if (late && canSend && !wasUp.current) holdTaps(warning.current);
     wasUp.current = !!waiting;
-  }, [result, canSend, waiting]);
+  }, [late, canSend, waiting]);
+
+  // Stuck at the bottom edge, only its top shows: the edge is set by how tall it is (notSaved.css).
+  useLayoutEffect(() => {
+    const box = warning.current ?? (saved ? line.current : null);
+    if (!late || !box || typeof ResizeObserver === 'undefined') return;
+    const watch = new ResizeObserver(() =>
+      box.style.setProperty('--tall', `${box.offsetHeight}px`),
+    );
+    watch.observe(box);
+    return () => watch.disconnect();
+  });
 
   // On a desk with a spot for it, the message is laid over the spot at each draw.
   const spot = useNoticeSpot();
@@ -119,11 +135,11 @@ export function NotSaved({
     [],
   );
   if (claimed && !result) return null;
-  const late = result ? ' not-saved--late' : '';
+  const stands = late ? ' not-saved--late' : '';
   return (
     <>
       {waiting && (
-        <div className={`lesson__warning not-saved${late}`} ref={warning}>
+        <div className={`lesson__warning not-saved${stands}`} ref={warning}>
           <p role="alert">{LINES[waiting]}</p>
           {canSend && (
             <Button
@@ -143,7 +159,7 @@ export function NotSaved({
       )}
       {/* Always there, so a screen reader says the text when it comes. */}
       <p
-        className={saved ? `lesson__warning not-saved not-saved--done${late}` : 'visually-hidden'}
+        className={saved ? `lesson__warning not-saved not-saved--done${stands}` : 'visually-hidden'}
         role="status"
         ref={line}
       >

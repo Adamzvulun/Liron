@@ -23,3 +23,12 @@ it('has one box, after its button', () => {
   expect(done.match(/<i>box/g)).toHaveLength(1);
   expect(done).toMatch(/Back to the songbook.*box-after/);
 });
+
+it('says what the review earned with a failed save too, so nothing moves', () => {
+  // The third state is true: no flag of a save that failed may hide the line.
+  page.states = [[{ item: 'song:x:1' }], [[null]], true];
+  const done = renderToStaticMarkup(
+    <SongReview api={{} as SubjectApi} db={{} as Db} onClose={() => {}} />,
+  );
+  expect(done).toContain('class="arabic__xp">+');
+});

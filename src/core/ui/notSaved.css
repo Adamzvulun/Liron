@@ -19,14 +19,14 @@ p.not-saved.not-saved--done {
   color: var(--cream-soft);
 }
 
-/* On a result (NextStep.tsx) it stands after everything there is to press, so it moves none of it,
-   and waits at the bottom edge of the screen until the page is scrolled to it (#1887). */
+/* After everything there is to press (a result, and a room’s turn or card), so it moves none of
+   it. Until the page is scrolled to its place it waits at the bottom edge with only its border and
+   first line showing: less than a button is tall, so it hides none (#1887). */
 .not-saved.not-saved--late {
+  --strip: 2.25rem;
   position: sticky;
-  bottom: 0; /* on the edge itself: nothing shows under it */
+  bottom: calc(var(--strip) - var(--tall, var(--strip)));
   margin-bottom: 0;
-  border-bottom-right-radius: 0;
-  border-bottom-left-radius: 0;
   z-index: 1;
   align-self: stretch;
   grid-column: 1 / -1;
@@ -34,21 +34,7 @@ p.not-saved.not-saved--done {
   background: var(--board);
 }
 
-/* The narrowest phone with text at 200%: stuck, the box would take two thirds of the screen. */
-@media (max-width: 11em) {
-  .not-saved.not-saved--late {
-    position: static;
-  }
-}
-
 /* The keyboard's focus scrolls clear of it (WCAG 2.4.11). */
 html:has(.not-saved--late) {
-  scroll-padding-bottom: 11rem;
-}
-
-/* A short screen held sideways: as low as its button’s 44 px allow. */
-@media (max-height: 500px) {
-  .lesson__warning.not-saved.not-saved--late {
-    padding-block: 2px;
-  }
+  scroll-padding-bottom: 2.25rem;
 }

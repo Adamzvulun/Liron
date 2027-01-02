@@ -214,10 +214,18 @@ export function RadioRoom({ api, onFar }: { api: SubjectApi; onFar?: () => void 
     setStage({ kind: 'result', contact: s.contact, wpm: s.wpm, copies, reads, result, cleanFast });
   };
 
+  // On a keying turn the desk has a spot for it; elsewhere it stands after what there is to press.
+  const keying =
+    stage.kind === 'contact' &&
+    !stage.waiting &&
+    contactSteps(stage.contact)[stage.at]?.kind !== 'hear';
+  // Always there: a send with no answer has not failed yet (#1887). One key, so the same one goes
+  // from the end to the desk and is not said again.
+  const saves = <NotSaved key="saves" api={api} after={!keying} />;
+
   return (
     <section className="lesson send qso" aria-label="The Radio Room">
-      {/* Always there: a send with no answer has not failed yet (#1887). */}
-      <NotSaved api={api} />
+      {keying && saves}
       {!roomOpen(progress) ? (
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">On the air</p>
@@ -271,6 +279,7 @@ export function RadioRoom({ api, onFar }: { api: SubjectApi; onFar?: () => void 
           onRename={() => setStage({ kind: 'setup' })}
         />
       )}
+      {!keying && saves}
     </section>
   );
 }

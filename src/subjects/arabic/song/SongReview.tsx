@@ -416,7 +416,6 @@ function CardView({
 export function SongReview({ api, db, onClose }: { api: SubjectApi; db: Db; onClose: () => void }) {
   const [cards, setCards] = useState<Card[] | 'failed' | null>(null);
   const [all, setAll] = useState<Tries[][]>([]);
-  const [saveFailed, setSaveFailed] = useState(false);
   const [waiting, setWaiting] = useState(false);
   const [started] = useState(() => lessonNow());
   const heading = useRef<HTMLParagraphElement>(null);
@@ -455,10 +454,8 @@ export function SongReview({ api, db, onClose }: { api: SubjectApi; db: Db; onCl
         events: [{ kind: 'song-review' }],
         at: new Date(),
       })
-      .then(
-        () => undefined,
-        () => setSaveFailed(true),
-      );
+      // NotSaved says a save that did not go.
+      .catch(() => {});
 
   const next = (tries: Tries[]) => {
     const got = [...all, tries];
@@ -516,7 +513,7 @@ export function SongReview({ api, db, onClose }: { api: SubjectApi; db: Db; onCl
               {right} / {cards.length}
             </p>
             <p>Lines sung back right.</p>
-            {!saveFailed && <p className="arabic__xp">+{songXp(all)} XP</p>}
+            <p className="arabic__xp">+{songXp(all)} XP</p>
           </>
         )}
         <Button kind="plain" onClick={onClose}>

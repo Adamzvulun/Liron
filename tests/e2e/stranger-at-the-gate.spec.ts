@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { openStation } from './inn.ts';
 import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
+import { onlyStrip } from './strip.ts';
 import { secondTap } from './second-tap.ts';
 import { movesNoButton, payContract } from './contract-paid.ts';
 import { readBook, storyteller, writeName } from './writing-pad.ts';
@@ -350,4 +351,20 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
         .toBe(0);
     },
   );
+});
+
+test('on a small phone, the finale’s failed save hides no button (#1887)', async ({ page }) => {
+  test.setTimeout(90_000);
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
+  await table(page, PASS);
+  await toStory(page, 6);
+  await page.route('**/rest/v1/rpc/save_session_on', (route) =>
+    route.fulfill({ status: 500, json: { message: 'down' } }),
+  );
+  await page.getByRole('button', { name: 'That’s my story' }).click();
+  await expect(page.getByRole('alert').filter({ hasText: 'Not saved yet' })).toBeVisible();
+  await onlyStrip(page);
 });
