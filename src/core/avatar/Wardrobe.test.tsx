@@ -103,5 +103,43 @@ it('says it is trying only of the pieces that were pressed for', async () => {
   first.forEach((one) => one());
   await new Promise((done) => setTimeout(done));
   expect(draw().line).toContain('Trying again…');
-  down.splice(0).forEach((one) => one());
+  // Nothing is left on its way for the next test: a try that joined asks once more.
+  while (down.length) {
+    down.splice(0).forEach((one) => one());
+    await new Promise((done) => setTimeout(done));
+  }
+});
+
+it('hands on the keyboard when what failed once more arrives by itself (#1907)', async () => {
+  kept.slots = [];
+  vi.spyOn(console, 'error').mockImplementation(() => {});
+  let down = true;
+  const body = { ok: true, json: async () => ({}) };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => (down ? Promise.reject(new Error('down')) : body)),
+  );
+  vi.stubGlobal('requestAnimationFrame', () => 0);
+  const needs = shapesOf({ ...DEFAULT_LOOK, gear: { head: 'kufi' } });
+  const look = { ...DEFAULT_LOOK, gear: { head: 'kufi' } };
+  await shapes.load(needs);
+  const focus = vi.fn();
+  const button = {};
+  vi.stubGlobal('document', { activeElement: button });
+  const tree = () => {
+    kept.next = 0;
+    return all(Wardrobe({ look, owned: ['kufi'], name: '', onSave: async () => true }));
+  };
+  const [root] = tree();
+  const again = tree().find((el) => el.props.children === 'Try again') as El;
+  (again.props.ref as { current: unknown }).current = button;
+  ((root as El).props.ref as { current: unknown }).current = {
+    querySelector: (what: string) => (what === 'input:checked' ? null : { focus }),
+  };
+  (again.props.onClick as (e: unknown) => void)({ detail: 0 });
+  await new Promise((done) => setTimeout(done));
+  expect(focus).not.toHaveBeenCalled();
+  down = false;
+  await shapes.load(needs);
+  await vi.waitFor(() => expect(focus).toHaveBeenCalledTimes(1));
 });

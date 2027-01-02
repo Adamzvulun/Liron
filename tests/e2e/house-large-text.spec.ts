@@ -278,6 +278,18 @@ test(
         });
       await expect.poll(inSight).toBe(true);
     }
+    // It fails once more, then arrives by itself: the keyboard still lands on the choice (#1907).
+    kufi.fail();
+    await arrive();
+    await again.focus();
+    await page.keyboard.press('Enter');
+    await expect(said).toContainText('couldn’t be loaded');
+    await expect(again).not.toHaveAttribute('aria-busy', 'true');
+    await expect(again).toBeFocused();
+    kufi.mend();
+    kufi.release();
+    await expect(again).toHaveCount(0, { timeout: 35_000 });
+    await expect(panel.getByRole('radio', { name: 'Average' })).toBeFocused();
     // With a change to save, the keyboard lands on Save.
     await panel.locator('label', { hasText: 'Walking staff' }).click();
     await tryByKeyboard(staff);
