@@ -738,6 +738,43 @@
   position: absolute;
 }
 
+/* All under the recorder’s buttons: a row of its own, which the script keeps from getting shorter
+   (#1902). With nothing to show and no height kept it isn’t a box at all. */
+.arabic__under {
+  flex-basis: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.arabic__under:not([style]):empty,
+.arabic__under:not([style]):has(> .arabic__say-check:only-child:empty) {
+  display: contents;
+}
+
+/* A new take is being made: the last answer keeps its room, unseen and unread (#1902). */
+.arabic__say-check.is-old :is(.arabic__heard, .arabic__marks, .arabic__note) {
+  visibility: hidden;
+}
+
+/* Room for the words that stand here at other times (`data-room`), so nothing moves when they
+   change: both in one cell, the other unseen and unread. */
+.arabic__room {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+}
+
+.arabic__room > *,
+.arabic__room::after {
+  grid-area: 1 / 1;
+}
+
+.arabic__room::after {
+  content: attr(data-room);
+  visibility: hidden;
+}
+
 .arabic__ask {
   display: grid;
   gap: 8px;
