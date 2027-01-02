@@ -57,7 +57,8 @@ describe('the long divan (#1908)', () => {
   it('seats three friends in three places along its long run', () => {
     const def = FURNITURE_PIECES.find((d) => d.id === 'home-divan');
     const on = def && seatOn({ id: def.id, at: [2, 2], facing: 'right' }, def);
-    if (!on) throw new Error('no divan seat');
+    expect(on).toBeTruthy();
+    if (!on) return;
     const places: Places = new Map();
     const xs = ['a', 'b', 'c'].map((who) => sitAt(places, who, on)[0]);
     expect(new Set(xs).size).toBe(3);
