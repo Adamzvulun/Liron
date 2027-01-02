@@ -355,6 +355,48 @@ describe('supabaseStore mapping', () => {
     expect((await none.myBet()).bet).toBeNull();
   });
 
+  it('throws the dice and then reads the throw; a refused read isn’t a refused throw', async () => {
+    const table = { closed: null, minutes: 16, goal: 15, rounds_left: 9, down: -10 };
+    const row = {
+      dice: [5, 3],
+      bet: 'over',
+      stake: 10,
+      paid: 20,
+      wallet: { gold: 60, gems: 1, streak_shields: 2 },
+      table,
+    };
+    const calls: [string, unknown][] = [];
+    let read: { error: unknown; data: unknown } = { error: null, data: row };
+    const s = supabaseStore({
+      rpc: (fn: string, args: unknown) => {
+        calls.push([fn, args]);
+        const said = fn === 'throw_dice' ? { error: null, data: null } : read;
+        return Promise.resolve({ ...said, status: said.error ? 400 : 200 });
+      },
+    } as never);
+    const seen = { closed: null, minutes: 16, goal: 15, roundsLeft: 9, down: -10 };
+    await expect((async () => s.throwDice('k', 'over', 10))()).resolves.toEqual({
+      ...row,
+      wallet: { gold: 60, gems: 1, shields: 2 },
+      table: seen,
+    });
+    expect(calls).toEqual([
+      ['throw_dice', { p_key: 'k', p_bet: 'over', p_stake: 10 }],
+      ['dice_thrown', { p_key: 'k' }],
+    ]);
+    read = { error: null, data: table };
+    expect(await s.myDice()).toEqual(seen);
+    for (const said of [
+      { error: { code: '22023', message: 'no' }, data: null },
+      { error: null, data: null },
+    ]) {
+      read = said;
+      const failed = await s.throwDice('k', 'over', 10).catch((e: unknown) => e);
+      expect(failed).toBeInstanceOf(Error);
+      expect(failed).not.toBeInstanceOf(Refused);
+    }
+  });
+
   it('reads the ledger in pages until a short page comes back', async () => {
     const full = Array.from({ length: 1000 }, (_, i) => ({ day: `d${i}`, minutes: 1 }));
     const froms: number[] = [];
