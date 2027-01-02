@@ -73,6 +73,9 @@ describe('the bet’s card', () => {
     expect(html).toContain('This bet keeps 15 minutes.');
     expect(html).not.toContain('<button');
     expect(card({ ...offer, bet: running })).not.toContain('This bet keeps');
+    expect(card({ ...offer, bet: running })).not.toContain('start tomorrow');
+    const early = { ...running, firstDay: '2027-01-07' };
+    expect(card({ ...offer, bet: early })).toContain('The seven days start tomorrow.');
     // The number of days is the answer’s.
     const five = card({ ...offer, bet: { ...running, days: [true, true, true, false, false] } });
     expect(five).toContain('Day 3 of 5, done');

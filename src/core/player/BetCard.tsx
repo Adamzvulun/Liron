@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { BET_DAYS } from '../progress/economy.ts';
 import type { MyBet } from '../progress/store.ts';
 import { Button } from '../ui/Button.tsx';
@@ -32,6 +32,8 @@ export function BetCard({
 }) {
   const [said, setSaid] = useState('');
   const guard = useTapGuard(true);
+  // It pushes the chests down as it arrives, also on a page opened here: taps wait a moment.
+  useLayoutEffect(() => guard.move(), [guard.move]);
   const heading = useRef<HTMLHeadingElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const pressed = useRef(false);
@@ -75,6 +77,7 @@ export function BetCard({
             <p className="panel__note">
               Reach {minutes(bet.goal)} a day, {inWords(days)} days running, and get {pays} gold
               back.
+              {bet.firstDay > bet.today && ` The ${inWords(days)} days start tomorrow.`}
             </p>
             {goal !== bet.goal && (
               <p className="panel__note">
