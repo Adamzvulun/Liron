@@ -1,5 +1,5 @@
 import { useRound } from '../../../core/ui/leaveRound.ts';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { lessonNow } from '../../../core/pause.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import {
@@ -13,15 +13,16 @@ import {
   type ArabicProgress,
 } from '../progress.ts';
 import { endsSentence, longChoices, seeded } from '../lesson/questions.ts';
-import { guardPage } from '../../../core/player/useDialogFocus.ts';
+import { guardPage, guardTap } from '../../../core/player/useDialogFocus.ts';
 import { ArabicText, FitWord } from '../ArabicText.tsx';
-import { regularStatus, type Regular } from '../questline.ts';
+import { hallChapter, regularStatus, type Regular } from '../questline.ts';
+import { FINALE_CHAPTER } from '../road.ts';
 import { ChestWaits, SkippedResult } from '../lesson/SkippedResult.tsx';
 import { useAudio } from '../lesson/useAudio.ts';
 import { SoundNotice } from '../lesson/Sound.tsx';
 import { useSound, type Play } from '../lesson/useSound.ts';
 import { DECK } from '../words.ts';
-import { Compare } from '../phrases/Compare.tsx';
+import { Compare, type Saving } from '../phrases/Compare.tsx';
 import {
   coreWordsFrom,
   loadOwnSentences,
@@ -93,6 +94,11 @@ const sessionSize = () =>
     ? 3
     : undefined;
 
+/** Where a word chapter stands on the road, with the total the journey gives. */
+export function ChapterOfRoad({ wordChapter }: { wordChapter: number }) {
+  return `chapter ${hallChapter(wordChapter)} of\u00a0${FINALE_CHAPTER}`;
+}
+
 /**
  * The innkeeper's table (#160): the word path's lessons. Meet a session's new words, then
  * practice them with the words due and the words you know: hear it, read it, or recall it.
@@ -125,6 +131,8 @@ export function WordLessons({
   const [stage, setStage] = useState<Stage>({ kind: 'start' });
   const [started, setStarted] = useState(0);
   const [size] = useState(sessionSize);
+  /** Here, not with a word: a quick “Next” mustn’t ask about recordings again. */
+  const savingRef = useRef<Promise<unknown>>(Promise.resolve());
 
   useEffect(() => {
     let live = true;
@@ -356,7 +364,7 @@ export function WordLessons({
         <div className="lesson__card wood-board lesson__start">
           <p className="lesson__kicker">
             The innkeeper’s table ·{' '}
-            {w.done ? 'every chapter' : `chapter ${chapterNo} of\u00a0${WORD_CHAPTERS.length}`}
+            {w.done ? 'every chapter' : <ChapterOfRoad wordChapter={chapterNo} />}
           </p>
           <h2 className="lesson__title">{w.done ? 'Keep them fresh' : chapter.title}</h2>
           <p>
@@ -455,7 +463,8 @@ export function WordLessons({
                     className="arabic__book-card"
                     onClick={() => setStage({ kind: 'book', open: c })}
                   >
-                    <span className="arabic__book-chapter">Chapter {c.chapter}</span> {c.title}
+                    <span className="arabic__book-chapter">Chapter {hallChapter(c.chapter)}</span>{' '}
+                    {c.title}
                   </button>
                 </li>
               ))}
@@ -529,7 +538,8 @@ export function WordLessons({
                     className="arabic__book-card"
                     onClick={() => setStage({ kind: 'tales', open: t })}
                   >
-                    <span className="arabic__book-chapter">Chapter {t.chapter}</span> {t.title}
+                    <span className="arabic__book-chapter">Chapter {hallChapter(t.chapter)}</span>{' '}
+                    {t.title}
                   </button>
                 </li>
               ))}
@@ -564,6 +574,8 @@ export function WordLessons({
           count={stage.questions.length}
           play={play}
           pool={pool}
+          check={api}
+          savingRef={savingRef}
           before={stage.answers.map((a) => a.right)}
           onAnswered={(right) => advance(stage, [...stage.answers, { question: current, right }])}
           // A trial has no skip: only Try again, or leave.
@@ -699,7 +711,7 @@ function Words({ answers }: { answers: readonly WordAnswer[] }) {
 const softHyphens = (text: string) => text.replace('Congratulations', 'Congratu\u00adlations');
 
 /** A grammar card (#162): the rule in a few lines, then deck sentences that show it. */
-function GrammarCardView({
+export function GrammarCardView({
   card,
   play: rawPlay,
   children,
@@ -712,7 +724,7 @@ function GrammarCardView({
   const { play } = sound;
   return (
     <div className="lesson__card wood-board arabic__grammar">
-      <p className="lesson__kicker">Grammar · chapter {card.chapter}</p>
+      <p className="lesson__kicker">Grammar · chapter {hallChapter(card.chapter)}</p>
       <h2 className="lesson__title">{card.title}</h2>
       {card.points.map((p) => (
         <p key={p}>{p}</p>
@@ -847,11 +859,11 @@ function ShapeBadge({ word, pool }: { word: CoreWord; pool: readonly CoreWord[] 
 }
 
 /** A regular's tale (#491): our own lines, the English one tap away. */
-function TaleView({ tale, children }: { tale: Tale; children: ReactNode }) {
+export function TaleView({ tale, children }: { tale: Tale; children: ReactNode }) {
   const [english, setEnglish] = useState(false);
   return (
     <div className="lesson__card wood-board arabic__question">
-      <p className="lesson__kicker">Chapter {tale.chapter} · a tale</p>
+      <p className="lesson__kicker">Chapter {hallChapter(tale.chapter)} · a tale</p>
       <h2 className="lesson__title">{tale.title}</h2>
       <ol className="arabic__tale">
         {tale.lines.map((l) => (
@@ -916,17 +928,45 @@ function Sentence({ word, play }: { word: CoreWord; play: (path: string) => void
 
 /**
  * Say the word yourself (#195): optional, once you've met it. Record and compare with the
- * speaker; the recording stays in this tab (ADR 0013) and doesn't change your answer.
+ * speaker, and see whether you were heard (#1794). It doesn't change your answer.
  */
-function SayWord({ word, play }: { word: CoreWord; play: (path: string) => void }) {
+function SayWord({
+  word,
+  play,
+  check,
+  savingRef,
+}: {
+  word: CoreWord;
+  play: (path: string) => void;
+  check?: SubjectApi;
+  savingRef?: Saving;
+}) {
   const [open, setOpen] = useState(false);
   if (!open)
     return (
-      <Button kind="plain" className="arabic__say" onClick={() => setOpen(true)}>
+      <Button
+        kind="plain"
+        className="arabic__say"
+        onClick={() => {
+          // The recorder comes where this was: a held key or a second tap mustn’t record.
+          guardPage(true);
+          guardTap();
+          setOpen(true);
+        }}
+      >
         Say it yourself
       </Button>
     );
-  return <Compare audio={word.audio} target={word.arabic} play={play} />;
+  return (
+    <Compare
+      audio={word.audio}
+      target={word.arabic}
+      play={play}
+      check={check}
+      savingRef={savingRef}
+      word
+    />
+  );
 }
 
 function MeetWord({
@@ -986,6 +1026,8 @@ export function Ask({
   onAnswered,
   onSkip,
   test,
+  check,
+  savingRef,
 }: {
   question: WordQuestion;
   index: number;
@@ -998,6 +1040,9 @@ export function Ask({
   onSkip: (() => void) | undefined;
   /** The entrance test: an answer goes straight on, unmarked, and “I don’t know” is one. */
   test?: boolean;
+  /** For “Say it yourself”, which the entrance test never shows. */
+  check?: SubjectApi;
+  savingRef?: Saving;
 }) {
   const sound = useSound(rawPlay);
   const { play } = sound;
@@ -1098,7 +1143,7 @@ export function Ask({
           {picked === question.answer && <ComboMark before={before} />}
           {kind !== 'listen' && <SoundNotice sound={sound} />}
           <WordCard word={word} play={play} pool={pool} />
-          <SayWord key={word.deck} word={word} play={play} />
+          <SayWord key={word.deck} word={word} play={play} check={check} savingRef={savingRef} />
           <Button onClick={() => onAnswered(picked === question.answer)} autoFocus>
             Next
           </Button>

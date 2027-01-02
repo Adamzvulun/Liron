@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { functionSpeech, SpeechError, type SpeechProblem } from '../../../core/speech.ts';
 import { SingNote } from '../song/SongReview.tsx';
-import { CheckView } from './Compare.tsx';
+import { CheckView, Compare } from './Compare.tsx';
 import {
   countLine,
   notePhrase,
@@ -160,7 +160,7 @@ describe('offline', () => {
   });
 });
 
-const view = (state: Checked, more: { held?: boolean; tries?: boolean } = {}) =>
+const view = (state: Checked, more: { held?: boolean; tries?: boolean; word?: boolean } = {}) =>
   renderToStaticMarkup(<CheckView state={state} onRun={() => {}} {...more} />);
 
 describe('what a check shows', () => {
@@ -235,4 +235,69 @@ it('marks the words where the browser has no Array.with (Firefox 114)', () => {
   } finally {
     proto.with = real;
   }
+});
+
+describe('a word said in a lesson (#1794)', () => {
+  const miss = 'Not caught this time. Groq can miss a single word, even one said well.';
+  const phrase = 'Hear the speaker and record again';
+
+  it.each([
+    ['one word', 'شكرا', 'نعم'],
+    ['two words', 'شكرا', 'صباح الخير'],
+    ['nothing written', '', 'نعم'],
+  ])('says a miss of %s may be Groq’s, and not that it was wrong', (_, text, target) => {
+    const html = view(heard(text, target), { word: true });
+    expect(html).toContain(miss);
+    expect(html).toContain('not caught');
+    expect(html).not.toContain(phrase);
+    expect(html).not.toContain('Not quite yet');
+  });
+
+  it('never says “not caught” under a word marked heard', () => {
+    const html = view(heard('نعم بطيخ شمام', 'نعم'), { word: true });
+    expect(html).toContain('> heard<');
+    expect(html).not.toContain(miss);
+    expect(html).not.toContain(phrase);
+    expect(html).not.toContain('Not quite yet');
+    expect(html).toContain(
+      'Your word was heard, with something else around it. Say it once, by itself, or go on.',
+    );
+  });
+
+  it('names the marks for one word, and a phrase’s as before', () => {
+    expect(view(heard('نعم', 'نعم'), { word: true })).toContain('aria-label="Your word"');
+    expect(view(heard('نعم', 'نعم'))).toContain('aria-label="Your phrase, word by word"');
+  });
+
+  it('says none of it once understood', () => {
+    const html = view(heard('نعم', 'نعم'), { word: true, tries: true });
+    expect(html).toContain('Understood ✓');
+    expect(html).not.toContain(miss);
+    expect(html).not.toContain('three tries');
+  });
+
+  it('gives way to the three-tries line', () => {
+    const html = view(heard('شكرا', 'نعم'), { word: true, tries: true });
+    expect(html).toContain('That’s three tries.');
+    expect(html).not.toContain(miss);
+  });
+
+  it('adds no live region inside the lesson’s own', () => {
+    vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: () => {} } });
+    vi.stubGlobal('MediaRecorder', vi.fn());
+    const card = (word: boolean) =>
+      renderToStaticMarkup(
+        <Compare
+          audio="a"
+          target="نعم"
+          play={() => {}}
+          check={{} as never}
+          savingRef={{ current: null as never }}
+          word={word}
+        />,
+      );
+    expect(card(false)).toContain('aria-live');
+    expect(card(true)).toContain('arabic__say-check');
+    expect(card(true)).not.toContain('aria-live');
+  });
 });
