@@ -236,6 +236,8 @@ test('a recording that can’t play is said, is no take, Try again keeps the key
   await check.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const without = await middle();
   const speakerAgain = async () => {
+    // Or the wait below is answered by the play before this one.
+    await page.evaluate(() => ((window as unknown as Speaker).sound = undefined));
     await back.getByRole('button', { name: '▶ Speaker' }).click();
     await expect.poll(() => page.evaluate(() => !!(window as unknown as Speaker).sound)).toBe(true);
   };
