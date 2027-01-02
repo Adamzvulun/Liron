@@ -542,17 +542,8 @@ export function Market({
         </ul>
         <p className="panel__note market__dawn">{newWaresIn(new Date(now))}</p>
       </Panel>
-      {stall.chests && chests && (
-        <ChestShop
-          shop={stall.chests}
-          day={stall.day}
-          gold={gold}
-          gems={gems}
-          guard={guard}
-          {...chests}
-        />
-      )}
-      {/* Beside the board, not in it: it is a container, which can hold a fixed child inside. */}
+      {/* Beside the board, not in it: it is a container, which can hold a fixed child inside. Before
+          the chests: a bought chest’s scene, which may come while this is open, lies over it. */}
       {trying && (
         <TryOn
           ware={trying}
@@ -561,6 +552,16 @@ export function Market({
           reading={reading}
           onReread={reread}
           onClose={() => setTrying(null)}
+        />
+      )}
+      {stall.chests && chests && (
+        <ChestShop
+          shop={stall.chests}
+          day={stall.day}
+          gold={gold}
+          gems={gems}
+          guard={guard}
+          {...chests}
         />
       )}
     </>

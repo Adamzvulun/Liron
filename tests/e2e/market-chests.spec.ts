@@ -54,6 +54,8 @@ test.describe('chests to buy at the Market (#1898)', () => {
     async ({ page, isMobile }) => {
       await signedIn(page, [], [], null, [], { gold: 200, chestShop: { left: 3 } });
       const sent = sentKeys(page);
+      // The square first, so that Back has somewhere to leave the Market for.
+      await page.goto('/');
       await page.goto('/market');
 
       const board = chests(page);
@@ -120,14 +122,26 @@ test.describe('chests to buy at the Market (#1898)', () => {
       await expect(each.nth(2)).toContainText('2 more gems');
       expect(sent).toHaveLength(1);
 
-      // The way back: the top bar has the gold, the gem and the shield, with no reload.
-      await page.getByRole('link', { name: 'Back to the square' }).click();
-      await expect(page.getByRole('img', { name: 'Gold: 165' })).toBeVisible();
-      await expect(page.getByRole('img', { name: 'Gems: 3' })).toBeVisible();
+      // Another: Back closes its scene and stays at the Market, the keyboard on its chest.
+      await pastDoubleTap(page);
+      await buyWooden(page).click();
+      await expect(inside).toBeVisible();
+      await page.goBack();
+      await expect(inside).toHaveCount(0);
+      await expect(page).toHaveURL(/\/market$/);
+      await expect(buyWooden(page)).toBeFocused();
+      expect(sent).toHaveLength(2);
+
+      // Neither “Collect” nor that Back left a step behind: one more leaves. The top bar has the
+      // gold, the gems and the shields, with no reload.
+      await page.goBack();
+      await expect(page).not.toHaveURL(/market/);
+      await expect(page.getByRole('img', { name: 'Gold: 130' })).toBeVisible();
+      await expect(page.getByRole('img', { name: 'Gems: 4' })).toBeVisible();
       await expect(
         page
-          .getByRole('button', { name: /^Streak: 2 days, 1 streak shield/ })
-          .or(page.getByRole('img', { name: 'Streak: 2 days, 1 streak shield' })),
+          .getByRole('button', { name: /^Streak: 2 days, 2 streak shields/ })
+          .or(page.getByRole('img', { name: 'Streak: 2 days, 2 streak shields' })),
       ).toBeVisible();
     },
   );
@@ -221,43 +235,27 @@ test.describe('chests to buy at the Market (#1898)', () => {
     await buyWooden(page).click();
     await expect.poll(() => sent.length).toBe(2);
     expect(sent[1], 'the same press keeps its key').toBe(sent[0]);
+    // A ware is being tried on as the answers come: the chest opens over it, not under.
+    const tryOn = page.getByRole('dialog', { name: 'Red tarboosh' });
+    await page.getByRole('button', { name: 'Try it on: Red tarboosh' }).click();
+    await expect(tryOn).toBeVisible();
     answer();
 
     await expect(scene(page)).toContainText('+25 gold');
+    await expect(collect(page)).toBeFocused();
     await pastDoubleTap(page);
     await collect(page).click();
+    await expect(scene(page)).toHaveCount(0);
+    // Still there, with the keyboard in it.
+    await expect(tryOn.getByRole('button', { name: 'Back to the wares' })).toBeFocused();
+    // It lies where “Collect” did: a press there right away counts as the same double press.
+    await pastDoubleTap(page);
+    await tryOn.getByRole('button', { name: 'Back to the wares' }).click();
     // One scene, and 60 gold taken once, with 25 out of the chest.
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(purse(page, 25)).toBeVisible();
     await expect(chests(page)).toContainText(THREE_TOMORROW);
   });
-
-  test(
-    'Back closes an opened chest and stays at the Market; Collect leaves no step behind',
-    { tag: '@phone' },
-    async ({ page }) => {
-      test.skip(test.info().project.name !== 'phone', 'Back is the phone’s; one run is enough');
-      await signedIn(page, [], [], null, [], { gold: 200, chestShop: { left: 3 } });
-      await page.goto('/');
-      await page.goto('/market');
-
-      await buyWooden(page).click();
-      await expect(scene(page)).toBeVisible();
-      await page.goBack();
-      await expect(scene(page)).toHaveCount(0);
-      await expect(page).toHaveURL(/\/market$/);
-      await expect(buyWooden(page)).toBeFocused();
-
-      await pastDoubleTap(page);
-      await buyWooden(page).click();
-      await expect(scene(page)).toBeVisible();
-      await pastDoubleTap(page);
-      await collect(page).click();
-      await expect(scene(page)).toHaveCount(0);
-      await page.goBack();
-      await expect(page).not.toHaveURL(/market/);
-    },
-  );
 
   test('another tab bought the last one: plain words, and none left', async ({ page }) => {
     const chestShop = { left: 1 };
