@@ -185,6 +185,23 @@ export interface MarketStall {
   rare?: Ware[];
 }
 
+export interface Swap {
+  gave: string;
+  got: string;
+  fee: number;
+}
+
+/** The merchant’s stall today (#1949), as `merchant_today` says it. */
+export interface MerchantDay {
+  day: string;
+  /** Today’s swap, once made: one a day. */
+  swapped: Swap | null;
+  /** His three things, dearest first. */
+  things: { id: string; price: number; fee: number; owned: boolean }[];
+  /** Yours that he deals in, and why one can’t go right now. */
+  mine: { id: string; price: number; why: 'worn' | 'placed' | null }[];
+}
+
 /** The player's own profile fields the app shows. */
 export interface Profile {
   /** The name the player chose; empty until they choose one. */
@@ -256,6 +273,10 @@ export interface ProgressStore {
   buyChest(kind: string, key: string): Promise<BoughtChest>;
   /** Buys one of today's wares: the database takes the gold and gives the item, or refuses. */
   buyItem(id: string): Promise<{ gold: number; gems: number; shields: number }>;
+  /** The merchant at the Market today (#1949); refused by a database from before him. */
+  merchant(): Promise<MerchantDay>;
+  /** Yours for his, and the fee; the same pair again the same day takes nothing. */
+  swapItem(give: string, get: string): Promise<Swap & { gold: number }>;
   profile(): Promise<Profile>;
   setDisplayName(name: string): Promise<void>;
   setAvatar(look: Look): Promise<void>;
@@ -477,6 +498,12 @@ export function memoryStore(
     },
     async buyItem() {
       throw new Error('The Market sells only through the database');
+    },
+    async merchant() {
+      throw new Error('The merchant swaps only through the database');
+    },
+    async swapItem() {
+      throw new Error('The merchant swaps only through the database');
     },
     async saveSession(subjectId, s) {
       const answer = (duplicate: boolean, award: Award | null) => {

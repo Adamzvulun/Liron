@@ -92,6 +92,7 @@ The Market building sells 5 wares a day: 2 gear, 1 tunic dye, the streak shield 
 
 - The database checks the stock, the price and what you own, then takes the gold and gives the item in one go.
 - You can't buy what you own, or a shield while holding 2. A ware you can't afford yet says how much more gold you need.
+- Under the rare things stands [the merchant](#the-merchant)’s board (#1950): his three things, each with a “Choose” button that lists your things of that price. Before “Swap” you see what you give, what you get and the fee. There is no drawing of him and no countdown.
 
 ## Rare things
 The Market also sells the eight grand pieces of furniture (#1908) on their own board, “Rare things”, every day, to everyone, at a fixed price (#1909, #1910). They are never in the day’s wares or a chest, and can’t be given to a friend. Each is owned once, so a second try is refused and takes nothing.

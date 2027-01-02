@@ -1,13 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-  type FocusEvent,
-  type RefObject,
-} from 'react';
-import { WarePicture } from '../home/corner/WarePicture.tsx';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FocusEvent } from 'react';
 import type { Look } from '../avatar/looks.ts';
 import { shapes, useShapes } from '../avatar/shapes.ts';
 import {
@@ -16,6 +7,7 @@ import {
   WARE_GONE,
   type BoughtChest,
   type MarketStall,
+  type MerchantDay,
   type Ware,
 } from '../progress/store.ts';
 import { ChestShop } from './ChestShop.tsx';
@@ -24,7 +16,9 @@ import { Link } from '../Link.tsx';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { LATE_AFTER_MS, PlaceWait } from '../ui/PlaceWait.tsx';
-import { CoinIcon, ShieldIcon } from './icons.tsx';
+import { PictureLine, UNDRAWN, UNDRAWN_HOME, useLineOver, WareArt } from './boardArt.tsx';
+import { CoinIcon } from './icons.tsx';
+import { Merchant } from './Merchant.tsx';
 import { askAgain, newWaresIn, nextMidnight } from './newWares.ts';
 import {
   forHome,
@@ -39,50 +33,7 @@ import { TryOn, type Home } from './TryOn.tsx';
 import { useBackTidy } from '../ui/backStep.ts';
 import { parseLayout, STARTER, type RoomId } from '../home/layout.ts';
 import { GiftOffer, type Giving } from '../fellowship/GiftOffer.tsx';
-import { DyeCloth, WareThing } from './WareThing.tsx';
 import './market.css';
-
-/** The ware as a thing: the piece of gear, a dyed cloth, the shield, or the furniture in a room. */
-function WareArt({
-  ware,
-  look,
-  home,
-  onLost,
-}: {
-  ware: Ware;
-  look: Look;
-  home: Home;
-  onLost: () => void;
-}) {
-  // A rare thing stands bare, so it needs no room (#1910).
-  if (ware.kind === 'treasure')
-    return (
-      <WarePicture
-        id={ware.id}
-        home={STARTER}
-        onLost={onLost}
-        lazy
-        bare
-        className="market__room market__bare"
-      />
-    );
-  if (forHome(ware))
-    // Waits for your room, so your walls aren't swapped in over the starting ones.
-    return home === undefined ? (
-      <span className="market__room" />
-    ) : (
-      <WarePicture id={ware.id} home={home ?? STARTER} onLost={onLost} className="market__room" />
-    );
-  if (ware.kind === 'functional') {
-    return (
-      <span className="market__shield">
-        <ShieldIcon />
-      </span>
-    );
-  }
-  if (ware.kind === 'color') return <DyeCloth id={ware.id} />;
-  return <WareThing id={ware.id} look={look} />;
-}
 
 /** The words on a ware’s way to look before buying (#1280). */
 const lookWords = (w: Ware) =>
@@ -90,78 +41,7 @@ const lookWords = (w: Ware) =>
 
 const STILL_UNREAD = 'The stall couldn’t be read again. Check your connection.';
 
-/** Said of wares whose own drawing didn’t come. */
-const UNDRAWN = 'Some of the wares’ pictures couldn’t be loaded.';
-
-const UNDRAWN_HOME = 'The pictures for your house couldn’t be loaded. Check your connection.';
-
 const gp = (n: number) => n.toLocaleString('en-US');
-
-/**
- * The guards for a line about pictures over a list of things: as it comes, changes or goes, the
- * list moves. Returns whether the keyboard is on the line’s button.
- */
-function useLineOver(
-  says: string,
-  about: string | undefined,
-  list: RefObject<HTMLUListElement | null>,
-  move: () => void,
-) {
-  const lineWas = useRef('');
-  const pressedAgainRef = useRef(false);
-  const wasAbout = useRef(about);
-  // Before the next press is heard (a layout effect), so also at a press that changes them.
-  useLayoutEffect(() => {
-    const was = lineWas.current;
-    lineWas.current = says;
-    if (says) wasAbout.current = about;
-    if (was === says) return;
-    // A second tap right after isn’t a buy (#1305).
-    move();
-    // Still there: the focus stays on its button.
-    if (says) return;
-    // The keyboard was on the line's button: it goes to that ware.
-    if (pressedAgainRef.current && document.activeElement === document.body)
-      list.current
-        ?.querySelector<HTMLElement>(`[data-price="${wasAbout.current}"]`)
-        ?.focus({ preventScroll: true });
-    pressedAgainRef.current = false;
-  }, [says, about, list, move]);
-  return pressedAgainRef;
-}
-
-/** The line and its “Try again”. In the page before it has words, so they are said as they come. */
-function PictureLine({
-  says,
-  onRedraw,
-  pressedAgainRef,
-}: {
-  says: string;
-  onRedraw: () => void;
-  pressedAgainRef: RefObject<boolean>;
-}) {
-  return (
-    <p className="market__lost" role="status">
-      {says ? (
-        <>
-          {says}{' '}
-          <Button
-            kind="plain"
-            onClick={onRedraw}
-            // Reached but not pressed, it can still go under the keyboard: a late answer.
-            onFocus={() => (pressedAgainRef.current = true)}
-            // Left for elsewhere, a blank spot too; a tab switch keeps it.
-            onBlur={(e) => {
-              if (document.activeElement !== e.currentTarget) pressedAgainRef.current = false;
-            }}
-          >
-            Try again
-          </Button>
-        </>
-      ) : null}
-    </p>
-  );
-}
 
 /**
  * The Market's stall (#49): 5 wares a day, bought with gold. The database checks the stock, the
@@ -177,6 +57,8 @@ export function Market({
   giving,
   gems = null,
   chests,
+  onMerchant,
+  onSwap,
 }: {
   stall: MarketStall | null;
   look: Look;
@@ -189,6 +71,9 @@ export function Market({
   /** Gifts for friends (task 3.5); absent for a player with no friend. */
   giving?: Giving | null;
   gems?: number | null;
+  /** The merchant (#1950): his board shows when the database knows him. */
+  onMerchant?: () => Promise<MerchantDay>;
+  onSwap?: (give: string, get: string) => Promise<void>;
   /** Buying chests (#1898); the board shows when the database sells them. */
   chests?: {
     tries: Readonly<Record<string, string>>;
@@ -277,7 +162,7 @@ export function Market({
   // Another go at a room that couldn't be read is on its way.
   const [reading, setReading] = useState(false);
   const waresAtHome = !!stall?.wares.some(forHome);
-  const needsHome = waresAtHome || rare.length > 0;
+  const needsHome = waresAtHome || rare.length > 0 || !!onMerchant;
   useEffect(() => {
     if (!needsHome) return;
     let here = true;
@@ -645,6 +530,17 @@ export function Market({
             {rare.map((w) => item(w, rareDrawn, () => setRareLost(true)))}
           </ul>
         </Panel>
+      )}
+      {onMerchant && onSwap && (
+        <Merchant
+          stall={stall}
+          gold={gold}
+          look={look}
+          home={home}
+          purse={purse}
+          onRead={onMerchant}
+          onSwap={onSwap}
+        />
       )}
     </>
   );

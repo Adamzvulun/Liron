@@ -140,6 +140,10 @@
                 "text": "Grand pieces for your house, there every day at the same price. Save up for the one you want."
               },
               {
+                "title": "The merchant",
+                "text": "He brings three things a day. Give him one of yours of the same price and a little gold for one of his. One swap a day."
+              },
+              {
                 "title": "Chests",
                 "text": "Up to {chestsADay} a day to buy, with gold or, for the jeweled one, gems. Each shows its chances and opens as you buy it."
               }

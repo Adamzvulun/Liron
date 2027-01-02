@@ -426,6 +426,30 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       }
       return running;
     },
+    /** The merchant at the Market today (#1950). */
+    merchant: () => store.merchant(),
+    /**
+     * One of yours for one of his (#1950): the purse and the wardrobe follow the answer, then the
+     * Market is read again. Throws the database’s no, or that no answer came, after reading.
+     */
+    async swap(give: string, get: string): Promise<void> {
+      const ticket = ++purseTicket;
+      try {
+        const r = await store.swapItem(give, get);
+        const next: Partial<PlayerState> = {};
+        if (state.wallet && newerPurse(ticket, r.gold))
+          next.wallet = { ...state.wallet, gold: r.gold };
+        if (state.profile) {
+          const kept = state.profile.owned.filter((id) => id !== give && id !== get);
+          next.profile = { ...state.profile, owned: [...kept, get] };
+        }
+        set(next);
+        void reread();
+      } catch (e) {
+        await reread();
+        throw e;
+      }
+    },
     /**
      * Opens the roof (task 8.4): the database takes the gems and gives an empty roof. The purse
      * follows. Returns null, or why it couldn't be opened.

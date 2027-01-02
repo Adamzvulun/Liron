@@ -880,3 +880,71 @@
     font-size: var(--text-xl);
   }
 }
+
+/* The merchant (#1950): the fourth board, his three things side by side on a computer. */
+.merchant {
+  margin-top: var(--space-4);
+}
+
+.merchant__done {
+  font-weight: 800;
+}
+
+@media (min-width: 900px) {
+  .market__wares.merchant__things {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* The choosing list: a row for each of your things, all of it to press. */
+.merchant__mine {
+  align-self: stretch;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  text-align: left;
+}
+
+.merchant__mine legend {
+  padding: 0;
+  font-weight: 800;
+}
+
+.merchant__mine label {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.merchant__mine input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--gold);
+}
+
+.merchant__mine label:has(:disabled) {
+  color: var(--cream-soft);
+  cursor: default;
+}
+
+.merchant__why {
+  display: block;
+  margin-top: calc(-1 * var(--space-2));
+  padding-left: calc(20px + var(--space-3));
+  color: var(--cream-soft);
+  font-size: var(--text-md);
+}
+
+.merchant__deal {
+  align-self: stretch;
+  padding-top: var(--space-2);
+  border-top: 2px dashed var(--board-dash);
+  text-align: left;
+  font-weight: 700;
+}

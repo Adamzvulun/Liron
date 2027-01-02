@@ -305,6 +305,8 @@ test.describe('the merchant at the Market (#1950)', () => {
           .join('[\\s\\S]*'),
       ),
     );
+    // A press in a dialog’s first moment is taken for the one that opened it, and does nothing.
+    await pastDoubleTap(page);
     await page.keyboard.press('Enter');
 
     await expect(heard(page, SAYS.yours(HAT))).toBeVisible();

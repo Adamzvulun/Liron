@@ -88,6 +88,7 @@ Five wares are set out each day, the same for everyone.
 - **For your streak:** A streak shield.
 - **For your room:** Furniture, a wallpaper or a floor.
 - **Rare things:** Grand pieces for your house, there every day at the same price. Save up for the one you want.
+- **The merchant:** He brings three things a day. Give him one of yours of the same price and a little gold for one of his. One swap a day.
 - **Chests:** Up to 3 a day to buy, with gold or, for the jeweled one, gems. Each shows its chances and opens as you buy it.
 
 - You can also buy any of the day’s wares but the shield as a gift for a friend.

@@ -211,6 +211,12 @@ export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): Progre
       );
       return { gold: r.wallet.gold, gems: r.wallet.gems, shields: r.wallet.streak_shields };
     },
+    async merchant() {
+      return call('merchant_today', {}, 'see the merchant');
+    },
+    async swapItem(give, get) {
+      return call('swap_item', { p_give: give, p_get: get }, 'swap it');
+    },
     async saveSession(subjectId, session) {
       const r = await call<{
         duplicate: boolean;

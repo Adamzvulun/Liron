@@ -626,6 +626,13 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
     },
     [player],
   );
+  const swap = useCallback(
+    async (give: string, get: string) => {
+      await player.swap(give, get);
+      cue('reward');
+    },
+    [player],
+  );
   const openRoof = useCallback(async () => {
     const why = await player.openRoof();
     if (why === null) cue('reward');
@@ -1087,6 +1094,8 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                     gold={state.wallet?.gold ?? null}
                     onLoad={player.loadMarket}
                     onBuy={buy}
+                    onMerchant={player.merchant}
+                    onSwap={swap}
                     onRoom={readRoom}
                     giving={giving}
                     gems={state.wallet?.gems ?? null}

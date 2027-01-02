@@ -103,15 +103,18 @@ test.describe('accessibility (ADR 0051)', () => {
   });
 
   test('the Market: a ware tried on, and seen at home (#1280)', async ({ page }) => {
-    await signedIn(page, [], [], null, [], { gold: 10 });
+    // With the merchant's board and his choosing list (#1950).
+    await signedIn(page, [], [], null, [], { gold: 10, owned: ['home-cushion'], merchant: {} });
     await page.goto('/market');
+    await expect(page.getByRole('region', { name: 'The merchant' })).toBeVisible();
     for (const [opens, name] of [
       ['Try it on: Red tarboosh', 'Red tarboosh'],
       ['See it at home: Chair', 'Chair'],
+      ['Choose what to give for Straw sun hat', 'Swap for Straw sun hat'],
     ] as const) {
       await page.getByRole('button', { name: opens, exact: true }).click();
       const dialog = page.getByRole('dialog', { name });
-      await expect(dialog.getByRole('img')).toBeVisible();
+      await expect(dialog.getByRole(name.startsWith('Swap') ? 'radio' : 'img')).toBeVisible();
       expect(await problems(page)).toEqual([]);
       await page.keyboard.press('Escape');
       await expect(dialog).toHaveCount(0);

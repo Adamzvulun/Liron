@@ -46,7 +46,7 @@ export function wareNote(w: Ware): string {
 }
 
 /** Where a ware just bought is found, in the words of the screen that holds it (#1418). */
-export function whereIs(w: Ware): string {
+export function whereIs(w: Pick<Ware, 'id' | 'kind' | 'slot'> & Partial<Ware>): string {
   if (w.kind === 'treasure') return 'At your house, press Decorate.';
   if (w.kind === 'furniture') return 'At your house, press Decorate. It’s under “In the tray”.';
   if (w.kind === 'style') {
