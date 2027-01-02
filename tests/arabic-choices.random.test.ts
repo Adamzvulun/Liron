@@ -23,8 +23,10 @@ const words: CoreWord[] = WORD_CHAPTERS.flatMap((c) =>
     audio: '',
   })),
 );
-const kind = (w: CoreWord) => WORD_KINDS.get(w.deck);
-/** A sense of one gloss is a sense of the other, brackets aside, or they are listed as near-twins. */
+// `?.`: on the old code there are no kinds, and a case must fail at an expect, not crash.
+const kind = (w: CoreWord) => WORD_KINDS?.get(w.deck);
+/** Listed as near-twins; or a sense of one gloss is a sense of the other, and their notes agree. */
+const notes = (w: CoreWord) => (w.meaning.match(/\([^()]*\)/g) ?? []).join('').toLowerCase();
 const senses = (w: CoreWord) =>
   w.meaning
     .replace(/\([^()]*\)/g, '')
@@ -33,7 +35,12 @@ const senses = (w: CoreWord) =>
     .map((s) => s.trim().replace(/[.!?…]+$/, ''))
     .filter(Boolean);
 const twins = (a: CoreWord, b: CoreWord) =>
-  Boolean(WORD_TWINS.get(a.deck)?.has(b.deck)) || senses(a).some((s) => senses(b).includes(s));
+  Boolean(WORD_TWINS?.get(a.deck)?.has(b.deck)) ||
+  ((!notes(a) || !notes(b) || notes(a) === notes(b)) &&
+    senses(a).some((s) => senses(b).includes(s)));
+
+// Written out, so that this holds whatever the kinds file says.
+const NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 
 describe('any word, as far as you have reached', () => {
   it(
@@ -55,6 +62,23 @@ describe('any word, as far as you have reached', () => {
           if (apart.length >= 6) expect(shown.map(kind)).toEqual(shown.map(() => kind(word)));
         }),
         300,
+      );
+    },
+    caseTimeout,
+  );
+
+  it(
+    'stands three numbers beside a number from one to ten',
+    async () => {
+      const numbers = words.filter((w) => NUMBERS.includes(w.meaning));
+      await check(
+        fc.property(fc.constantFrom(...numbers), fc.integer(), (word, seed) => {
+          const pool = words.filter((w) => w.chapter <= word.chapter);
+          const [q] = wordQuestions([word], pool, seeded(seed), ['recall']);
+          const shown = (q?.choices ?? []).map((c) => pool.find((w) => w.arabic === c) as CoreWord);
+          expect(shown.map((w) => kind(w) ?? w.meaning)).toEqual(shown.map(() => 'number'));
+        }),
+        50,
       );
     },
     caseTimeout,

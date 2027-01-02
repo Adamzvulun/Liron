@@ -253,9 +253,15 @@ const senses = (meaning: string) => {
 /** Kept: every question reads the whole pool’s. */
 const SENSES = new Map<string, string[]>();
 
+/** A gloss’s notes: "(to a man)", "(father’s side)". */
+const notes = (meaning: string) => (meaning.match(/\([^()]*\)/g) ?? []).join('').toLowerCase();
+
 /** Two words that could both be right, or that show each other to be wrong. */
 function twins(a: CoreWord, b: CoreWord): boolean {
   if (a.meaning === b.meaning || WORD_TWINS.get(a.deck)?.has(b.deck)) return true;
+  // Two notes that differ tell the words apart (you, to a man or to a woman); one note alone doesn’t.
+  const [x, y] = [notes(a.meaning), notes(b.meaning)];
+  if (x && y && x !== y) return false;
   const theirs = senses(b.meaning);
   return senses(a.meaning).some((s) => theirs.includes(s));
 }

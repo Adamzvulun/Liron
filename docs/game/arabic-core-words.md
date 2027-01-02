@@ -416,7 +416,7 @@ Micro-stories made only of words you know: **the regulars' tales (#491, 2026-11-
   - **Recall:** see the meaning, pick the Arabic from 4, then hear it.
 - **The three wrong choices (#1855),** here, in the regulars’ trials and in the entrance test, make you know the word rather than rule the others out:
   - **of the same kind** (a number beside numbers, a verb beside verbs), this chapter’s first, then the chapters you’ve reached; with too few, a neighbor kind (a day beside months, a job beside people), then any. A word’s kind is in `content/arabic/word-kinds.json`, and a test fails when a word has none;
-  - **in Arabic (Recall), with look-alikes:** one that looks or sounds like the answer where there is one, and then the other two alike as well, so that the answer isn’t the one they all resemble;
+  - **in Arabic (Recall), with look-alikes:** sought only among the words that rank as near as the next one in line (the same kind and chapter, say), not wherever one exists: one that looks or sounds like the answer, and then the other two alike as well, so that the answer isn’t the one they all resemble;
   - **never a second right answer:** no word with the same Arabic or a shared sense, and no near-twin (`content/arabic/word-twins.json`) beside the answer or beside another choice.
   The [monthly check](milestone-check.md) still chooses by chapter alone, less the twins.
 - **Saving (ADR 0031):**

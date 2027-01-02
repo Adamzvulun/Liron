@@ -222,7 +222,8 @@ describe('wrong answers near the right one (#1855)', () => {
     if (!w) throw new Error(`no ${deck}`);
     return w;
   };
-  const kind = (w: CoreWord | undefined) => WORD_KINDS.get(w?.deck ?? '');
+  // `?.`: on the old code there are no kinds, and a test must fail at its expect, not crash.
+  const kind = (w: CoreWord | undefined) => WORD_KINDS?.get(w?.deck ?? '');
   /** The words behind a Read question’s wrong meanings, over many rounds. */
   const wrongs = (w: CoreWord, pool: readonly CoreWord[], score?: typeof sameChapter) =>
     Array.from({ length: 40 }, (_, s) => {
@@ -232,13 +233,16 @@ describe('wrong answers near the right one (#1855)', () => {
         .map((c) => pool.find((x) => x.meaning === c));
     });
 
-  it.each(['number', 'day of the week', 'month', 'family', 'verb'])(
-    'stands three of its own kind beside a %s',
-    (name) => {
-      const w = all.find((x) => kind(x) === name) as CoreWord;
-      for (const three of wrongs(w, all)) expect(three.map(kind)).toEqual([name, name, name]);
-    },
-  );
+  it.each([
+    ['number', 'pcav:3970'],
+    ['day of the week', 'pcav:4114'],
+    ['month', 'pcav:4130'],
+    ['family', 'pcav:0080'],
+    ['verb', 'pcav:0951'],
+  ])('stands three of its own kind beside a %s', (name, deck) => {
+    for (const three of wrongs(word(deck), all))
+      expect(three.map(kind)).toEqual([name, name, name]);
+  });
 
   it('never puts near-twins side by side, beside the answer or beside each other', () => {
     const [evening, tonight] = [word('pcav:4084'), word('pcav:4099')];
@@ -361,6 +365,13 @@ describe('each rule for the wrong answers, by itself (#1855)', () => {
       expect(three).toHaveLength(3);
       expect(three).not.toContain(b);
     }
+  });
+
+  it('keeps words apart whose notes differ', () => {
+    const pool = ['you (to a man)', 'you (to a woman)', 'we', 'they'].map((meaning) =>
+      make('verb', 1, { meaning }),
+    );
+    for (const three of beside(pool)) expect(three).toContain('you (to a woman)');
   });
 
   it('does not take two different notes for the same meaning', () => {
