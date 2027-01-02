@@ -67,6 +67,101 @@ test('a Morse copy run under way: Back asks first, the run goes on, Back again l
   await expect(wayBack(page, 'Tower hall')).toHaveCount(0);
 });
 
+test('Sending, with the key and with the lamp: Back asks once you have keyed, and leaves at once before that and on the result', async ({
+  page,
+}) => {
+  // Every letter met and every tower trial passed, so that the lamp is there to work.
+  const all = [...'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X'];
+  const listener = { unlocked: 41, met: all, trials: [1, 2, 3, 4, 5], ranks: ['listener'] };
+  await signedIn(page, [], [], listener);
+  await page.goto('/signal-tower');
+  await page.getByRole('tab', { name: /^Lamp room/ }).click();
+  const back = wayBack(page, 'Tower hall');
+  const pad = page.getByRole('button', { name: /Morse key/ });
+  const read = page.locator('.send__desk .send__read-text');
+  const asks = page.getByText(ASKS);
+  const button = (name: string) => page.getByRole('button', { name, exact: true });
+  const tap = async (name: string) => {
+    await pastDoubleTap(page);
+    await button(name).click();
+  };
+  /** From the hall to a desk with nothing keyed. */
+  const sit = async (...way: string[]) => {
+    await pastDoubleTap(page);
+    await page.getByRole('button', { name: /^Sending\b/ }).click();
+    for (const name of way) await tap(name);
+    await expect(pad).toBeVisible();
+    await pastDoubleTap(page);
+  };
+  const desk = () => sit('Sit at the key');
+  const lamp = () => sit('Trial · The Lamp Signal', 'Work the lamp');
+  const press = async () => {
+    await page.keyboard.press('Space', { delay: 80 });
+    await expect(read).toHaveText(/[A-Z0-9]/);
+  };
+  /** One press back, and the hall is there: no question on the way. */
+  const leftAtOnce = async () => {
+    await expect(rooms(page)).toBeVisible();
+    await expect(asks).toHaveCount(0);
+  };
+
+  // Nothing keyed yet: both ways back leave at once.
+  await desk();
+  await back.click();
+  await leftAtOnce();
+  await lamp();
+  await page.goBack();
+  await leftAtOnce();
+
+  // Keyed: the way back asks, and the line is still there.
+  await desk();
+  await press();
+  await back.click();
+  await expect(asks).toBeVisible();
+  await expect(pad).toBeVisible();
+  // Space with the focus left on the way back keys on, and takes the question back.
+  await pastDoubleTap(page);
+  await page.keyboard.press('Space', { delay: 80 });
+  await expect(asks).toHaveCount(0);
+  await expect(pad).toBeVisible();
+  // Meant this time, with the browser’s Back: once to be asked, again to leave.
+  await pastDoubleTap(page);
+  await page.goBack();
+  await expect(asks).toBeVisible();
+  await expect(read).toHaveText(/[A-Z0-9]/);
+  await pastDoubleTap(page);
+  await page.goBack();
+  await expect(rooms(page)).toBeVisible();
+  await expect(pad).toHaveCount(0);
+
+  // With the lamp, and the way back on the screen.
+  await lamp();
+  await press();
+  await back.click();
+  await expect(asks).toBeVisible();
+  await expect(pad).toBeVisible();
+  await pastDoubleTap(page);
+  await back.click();
+  await expect(rooms(page)).toBeVisible();
+  await expect(pad).toHaveCount(0);
+
+  // The result is saved: nothing to lose.
+  await desk();
+  await press();
+  await button('Done').click();
+  await expect(page.getByRole('heading', { name: 'Your fist' })).toBeVisible();
+  await pastDoubleTap(page);
+  await back.click();
+  await leftAtOnce();
+  await lamp();
+  await press();
+  await button('Done').click();
+  await expect(page.getByRole('heading', { name: /^The tower needs/ })).toBeVisible();
+  await pastDoubleTap(page);
+  await page.goBack();
+  await leftAtOnce();
+});
+
 test('200% text on a small phone: the question stays in sight, and no key moves', async ({
   page,
 }) => {

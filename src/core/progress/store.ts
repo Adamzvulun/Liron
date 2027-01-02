@@ -41,6 +41,33 @@ export interface DayResult extends Today {
   goalReachedNow: boolean;
   chestGold: number;
   chestGems: number;
+  /** Gold a won bet paid in this call, or 0 (#1911). */
+  betPaid: number;
+}
+
+/** The bet on yourself (#1911): the daily goal seven days running. */
+export interface MyBet {
+  price: number;
+  pays: number;
+  /** When the seven days of a bet placed now would start. */
+  starts: 'today' | 'tomorrow';
+  /** The player’s daily goal now, in minutes. */
+  goal: number;
+  /** The newest bet, if there ever was one. */
+  bet: {
+    state: 'on' | 'won' | 'lost';
+    /** The daily goal as it was at the bet. */
+    goal: number;
+    firstDay: string;
+    today: string;
+    /** For each of the seven days, whether its minutes reached the goal. */
+    days: boolean[];
+  } | null;
+}
+
+/** What placing a bet answers: the bet, and the purse after. */
+export interface PlacedBet extends MyBet {
+  wallet: { gold: number; gems: number; shields: number };
 }
 
 /** What one recorded award did: the wallet afterwards, what was earned, any level-up, today. */
@@ -170,9 +197,27 @@ export interface Ware {
   slot: string | null;
   rarity: string;
   price: number;
+  /** The lower price won by haggling (#1961), until it is used. */
+  now?: number;
   /** Owned already (a streak shield: holding 2, the most you can). */
   owned: boolean;
   affordable: boolean;
+}
+
+/** The day's haggle (#1961): its rules, and today's once it is done. */
+export interface Haggle {
+  prices: number;
+  need: number;
+  /** The percent off. */
+  off: number;
+  done: { item: string; won: boolean } | null;
+}
+
+/** A haggle's answer (#1961): `now` is the ware's lower price, null if lost. */
+export interface Haggled {
+  item: string;
+  won: boolean;
+  now: number | null;
 }
 
 /** The Market's stall today: 5 wares, the same for everyone. */
@@ -183,6 +228,8 @@ export interface MarketStall {
   chests?: ChestShop;
   /** The rare things, there every day (#1909), dearest first. Absent on a database from before. */
   rare?: Ware[];
+  /** Absent on a database from before haggling (#1961). */
+  haggle?: Haggle;
 }
 
 /** The player's own profile fields the app shows. */
@@ -254,8 +301,20 @@ export interface ProgressStore {
   market(): Promise<MarketStall>;
   /** Buys a chest and opens it (#1897); the same key again takes nothing. */
   buyChest(kind: string, key: string): Promise<BoughtChest>;
-  /** Buys one of today's wares: the database takes the gold and gives the item, or refuses. */
-  buyItem(id: string): Promise<{ gold: number; gems: number; shields: number }>;
+  /**
+   * Buys one of today's wares: the database takes the gold and gives the item, or refuses.
+   * `price` is what the player was shown: a ware that costs more by now is refused.
+   */
+  buyItem(id: string, price?: number): Promise<{ gold: number; gems: number; shields: number }>;
+  /**
+   * The day's haggle over one of the wares (#1961): `caught` of his prices. The database
+   * records it, or refuses; the same key again answers the same.
+   */
+  finishHaggle(key: string, item: string, caught: number): Promise<Haggled>;
+  /** The bet's rules and the newest bet (#1911); changes nothing. */
+  myBet(): Promise<MyBet>;
+  /** Places a bet: the database takes the gold, or refuses; the same key again takes nothing. */
+  placeBet(key: string): Promise<PlacedBet>;
   profile(): Promise<Profile>;
   setDisplayName(name: string): Promise<void>;
   setAvatar(look: Look): Promise<void>;
@@ -447,7 +506,13 @@ export function memoryStore(
       wallet.gold += chest.gold;
       wallet.gems += chest.gems;
     }
-    return { ...status(), goalReachedNow: now, chestGold: chest.gold, chestGems: chest.gems };
+    return {
+      ...status(),
+      goalReachedNow: now,
+      chestGold: chest.gold,
+      chestGems: chest.gems,
+      betPaid: 0,
+    };
   };
   const store: ProgressStore & {
     travel(days: number): void;
@@ -477,6 +542,16 @@ export function memoryStore(
     },
     async buyItem() {
       throw new Error('The Market sells only through the database');
+    },
+    async finishHaggle() {
+      throw new Error('The Market sells only through the database');
+    },
+    // Bets are placed and paid only by the database (bets tests).
+    async myBet() {
+      throw new Error('Bets are kept only in the database');
+    },
+    async placeBet() {
+      throw new Error('Bets are kept only in the database');
     },
     async saveSession(subjectId, s) {
       const answer = (duplicate: boolean, award: Award | null) => {

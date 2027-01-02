@@ -57,8 +57,12 @@ const watch = (page: Page, buttons: string[]) =>
         names.split('|').includes(b.textContent),
       );
     const box = (names: string) => {
-      const r = find(names)?.getBoundingClientRect();
-      return r && [r.x, r.y, r.width, r.height];
+      const b = find(names);
+      if (!b) return;
+      const r = b.getBoundingClientRect();
+      // Its own pressed-in look is no move: while it is held, its transform's drop is left out.
+      const dip = b.matches(':active') ? new DOMMatrix(getComputedStyle(b).transform).m42 : 0;
+      return [r.x, r.y - dip, r.width, r.height];
     };
     const base = buttons.map(box);
     const w: Watch = {
@@ -128,7 +132,8 @@ async function tap(page: Page, name: string) {
   await expect(button).toBeInViewport({ ratio: 1 });
   const box = await button.boundingBox();
   if (!box) throw new Error(`${name} is not drawn`);
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  // Held, as a finger does, so that frames are looked at while it is pressed, every time.
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2, { delay: 200 });
 }
 
 const gate = () => {

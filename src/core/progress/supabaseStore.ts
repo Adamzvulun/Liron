@@ -6,7 +6,9 @@ import type {
   ChestContents,
   Contract,
   DayResult,
+  Haggled,
   MarketStall,
+  MyBet,
   ProgressStore,
   Today,
 } from './store.ts';
@@ -51,6 +53,7 @@ interface TodayRow {
   goal_reached_now?: boolean;
   chest_gold?: number;
   chest_gems?: number;
+  bet_paid?: number;
 }
 
 const toToday = (r: TodayRow): Today => ({
@@ -68,6 +71,29 @@ const toDayResult = (r: TodayRow): DayResult => ({
   goalReachedNow: r.goal_reached_now ?? false,
   chestGold: r.chest_gold ?? 0,
   chestGems: r.chest_gems ?? 0,
+  betPaid: r.bet_paid ?? 0,
+});
+
+interface BetRow {
+  price: number;
+  pays: number;
+  starts: MyBet['starts'];
+  goal: number;
+  bet: (Omit<NonNullable<MyBet['bet']>, 'firstDay'> & { first_day: string }) | null;
+}
+
+const toBet = (r: BetRow): MyBet => ({
+  price: r.price,
+  pays: r.pays,
+  starts: r.starts,
+  goal: r.goal,
+  bet: r.bet && {
+    state: r.bet.state,
+    goal: r.bet.goal,
+    firstDay: r.bet.first_day,
+    today: r.bet.today,
+    days: r.bet.days,
+  },
 });
 
 interface AwardRow {
@@ -203,13 +229,33 @@ export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): Progre
     async market() {
       return call<MarketStall>('market_today', {}, 'open the Market');
     },
-    async buyItem(id) {
+    async buyItem(id, price) {
       const r = await call<{ wallet: { gold: number; gems: number; streak_shields: number } }>(
         'buy_item',
-        { p_item: id },
+        // Left out of the request when undefined.
+        { p_item: id, p_price: price },
         'buy it',
       );
       return { gold: r.wallet.gold, gems: r.wallet.gems, shields: r.wallet.streak_shields };
+    },
+    async finishHaggle(key, item, caught) {
+      return call<Haggled>(
+        'finish_haggle',
+        { p_key: key, p_item: item, p_caught: caught },
+        'finish the haggle',
+      );
+    },
+    async myBet() {
+      return toBet(await call<BetRow>('my_bet', {}, 'read your bet'));
+    },
+    async placeBet(key) {
+      const r = await call<
+        BetRow & { wallet: { gold: number; gems: number; streak_shields: number } }
+      >('place_bet', { p_key: key }, 'place the bet');
+      return {
+        ...toBet(r),
+        wallet: { gold: r.wallet.gold, gems: r.wallet.gems, shields: r.wallet.streak_shields },
+      };
     },
     async saveSession(subjectId, session) {
       const r = await call<{

@@ -51,6 +51,7 @@ describe.skipIf(!env.SIM)('a simulated player', () => {
       )[0] ?? { gold: 0, gems: 0 };
     let sessions = 0;
     let keys = 0;
+    let haggles = 0;
     let gold = 0;
     let gems = 0;
 
@@ -80,19 +81,32 @@ describe.skipIf(!env.SIM)('a simulated player', () => {
       await one('todays_contracts()');
     }
 
+    /**
+     * Haggle (#1961): every day over the dearest ware it lacks. It is taken to catch three of
+     * the prices on two days in three.
+     */
+    async function haggle(wares: { id: string; price: number; owned: boolean }[]) {
+      const [dearest] = wares.filter((w) => !w.owned).sort((a, b) => b.price - a.price);
+      if (!dearest) return;
+      const caught = haggles++ % 3 === 2 ? 2 : 3;
+      const key = createHash('md5').update(`${user}:haggle:${haggles}`).digest('hex');
+      await one('finish_haggle($1, $2, $3)', [key, dearest.id, caught]);
+    }
+
     /** Every ware it can afford, then rare things; then, if it buys them, chests with what’s left. */
     async function shop() {
       type Stall = {
-        wares: { id: string; price: number; owned: boolean; affordable: boolean }[];
+        wares: { id: string; price: number; now?: number; owned: boolean; affordable: boolean }[];
         rare: { id: string; price: number; owned: boolean; affordable: boolean }[];
         chests: { left: number; kinds: { kind: string; gold: number; gems: number }[] };
       };
       const stall = () => one<Stall>('market_today()');
+      await haggle((await stall()).wares);
       for (const { id } of (await stall()).wares) {
         const ware = (await stall()).wares.find((w) => w.id === id);
         if (!ware || ware.owned || !ware.affordable) continue;
         await one('buy_item($1)', [id]);
-        gold += ware.price;
+        gold += ware.now ?? ware.price;
       }
       // Rare things, cheapest first; what the next one costs is then kept back from chests.
       for (const thing of (await stall()).rare.reverse()) {

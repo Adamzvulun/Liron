@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test, fadesDone } from './fixtures.ts';
 import { ground, ratio } from './contrast.ts';
 import { emailLinkFragment, fakeSupabase, friendCard, signedIn } from './fake-supabase.ts';
-import { BASMA, MORSE, SCREENS, VIEWS } from './screens.ts';
+import { BASMA, BETS, MORSE, SCREENS, VIEWS } from './screens.ts';
 import { ROOF_STARTER, STARTER } from '../../src/core/home/layout.ts';
 
 // Every screen (the Caravanserai's views each with their own content, below) against WCAG 2.2 A and AA (2.2 since #691), with axe-core (ADR 0051). Adam, 2026-11-19: "not
@@ -239,6 +239,16 @@ test.describe('accessibility (ADR 0051)', () => {
       expect(await problems(page)).toEqual([]);
     });
   }
+
+  test('the bet on yourself, in each state (#1912)', async ({ page }) => {
+    for (const [, extras] of BETS) {
+      await signedIn(page, [], [], null, [], extras);
+      await page.goto('/notice-board');
+      await expect(page.getByRole('region', { name: 'A bet on yourself' })).toBeVisible();
+      expect(await problems(page)).toEqual([]);
+      await page.unrouteAll();
+    }
+  });
 
   for (const path of SCREENS) {
     test(`${path}`, async ({ page }) => {

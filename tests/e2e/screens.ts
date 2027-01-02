@@ -54,6 +54,14 @@ export const ECHO_ROWS = ['حسك', 'حشك', 'حسن', 'حكم', 'حشم', 'ه�
     },
   }),
 );
+// The echo well’s Shadowing: two words of the first chapter, each with its sentence.
+const SHADOW_ROWS = (pack.items[0]?.data.words ?? [])
+  .filter((w) => w.sentence)
+  .slice(0, 2)
+  .flatMap((w, i) => [
+    { ...deckWord(i + 1, ARABIC[i] ?? 'كلمة', w.gloss), item_id: w.deck },
+    { ...deckWord(i + 11, 'أيوه أنا جاهز', `sentence ${i + 1}`), item_id: w.sentence ?? '' },
+  ]);
 export const GUEST = { lesson: 8, done: true, guest: true, ranks: ['guest'] };
 const MET5 = ['letter:alef', 'letter:beh', 'letter:teh', 'letter:noon', 'letter:yeh'];
 export const VIEWS = [
@@ -92,6 +100,23 @@ export const VIEWS = [
 ];
 
 /** The addresses accessibility.spec.ts opens one by one. */
+/** The Notice Board’s bet card (#1912): offered, short of gold, on, and lost. */
+export const BETS: [string, Extras][] = (() => {
+  const bet = (state: 'on' | 'lost') => ({
+    state,
+    goal: 20,
+    first_day: '2026-11-02',
+    today: '2026-11-02',
+    days: [true, true, false, false, false, false, false],
+  });
+  return [
+    ['', { gold: 200, bet: {} }],
+    ['-short', { bet: {} }],
+    ['-on', { bet: { bet: bet('on') } }],
+    ['-lost', { gold: 200, bet: { bet: bet('lost') } }],
+  ];
+})();
+
 export const SCREENS = [
   '/',
   '/signal-tower',
@@ -457,6 +482,10 @@ const table: [name: string, open: Open][] = [
   ['notice-board', at('/notice-board', 'Word in the square')],
   ['notice-board-chest', at('/notice-board', /three contracts/, { chests: chest })],
   ['notice-board-done', at('/notice-board', /Daily goal done!/, DONE)],
+  ...BETS.map(([name, extras]): [string, Open] => [
+    `notice-board-bet${name}`,
+    at('/notice-board', 'A bet on yourself', extras),
+  ]),
   ['house', at('/house', 'In this room', ROOM)],
   ['house-new', at('/house', 'In this room', { state: null, fellowship: {} })],
   ['corner', corner(ROOM)],
@@ -530,6 +559,7 @@ const table: [name: string, open: Open][] = [
   ['keeper-player', keeper('People', /Level 3/, /^(DA\s*)?Dana\b/)],
   ['keeper-health', keeper('Health', /Database size/)],
   ['keeper-tools', keeper('Tools', 'Unlock everything')],
+  ['keeper-log', keeper('Log', 'Showing the latest 100')],
 
   // The Signal Tower: the hall, each floor, each station's first screen, then a step inside.
   ['tower', inRoom('/signal-tower', 'Ground floor', /^Instant Recognition/)],
@@ -645,6 +675,15 @@ const table: [name: string, open: Open][] = [
   [
     'arabic-echo-listen',
     arabic('echo', /Which sound/, { state: { lesson: 2 }, rows: ECHO_ROWS }, 'Listen'),
+  ],
+  [
+    'arabic-echo-shadow',
+    arabic(
+      'echo',
+      /^Shadowing · 1 of/,
+      { state: { words: { chapter: 3 } }, rows: SHADOW_ROWS },
+      'Shadow sentences',
+    ),
   ],
   [
     'arabic-song',

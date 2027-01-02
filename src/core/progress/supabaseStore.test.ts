@@ -11,7 +11,7 @@ const fail: Result = { data: null, error: { message: 'boom' } };
 // Checks error wrapping and row mapping, not query shape (every call gets the same answer);
 // the queries themselves are covered by supabase/tests.
 function fakeClient(opts: {
-  rpc?: (fn: string) => Result;
+  rpc?: (fn: string, args?: unknown) => Result;
   table?: (table: string, from: number) => Result;
   userId?: string;
 }) {
@@ -45,7 +45,7 @@ function fakeClient(opts: {
     return b;
   };
   return {
-    rpc: async (fn: string) => (opts.rpc ?? (() => fail))(fn),
+    rpc: async (fn: string, args?: unknown) => (opts.rpc ?? (() => fail))(fn, args),
     from,
     auth: {
       getSession: async () => ({
@@ -272,6 +272,7 @@ describe('supabaseStore mapping', () => {
         goalReachedNow: false,
         chestGold: 0,
         chestGems: 0,
+        betPaid: 0,
       },
     });
   });
@@ -296,6 +297,79 @@ describe('supabaseStore mapping', () => {
     );
     const got = (await s.skillRatings('arabic')).get('read');
     expect(got).toEqual({ rating: 1500.5, rd: 80, volatility: 0.06, games: 3, ratedAt: date });
+  });
+
+  it('reads a bet, places one, and says what a save paid it', async () => {
+    const row = {
+      price: 50,
+      pays: 75,
+      starts: 'today',
+      goal: 15,
+      bet: { state: 'on', goal: 15, first_day: '2027-01-04', today: '2027-01-06', days: [true] },
+    };
+    const wallet = { gold: 5, gems: 1, streak_shields: 2 };
+    const day = { day: '2027-01-06', bet_paid: 75 };
+    const s = supabaseStore(
+      fakeClient({
+        rpc: (fn) => ({
+          error: null,
+          data:
+            fn === 'place_bet'
+              ? { ...row, wallet }
+              : fn === 'set_daily_goal'
+                ? { ...day, wallet }
+                : row,
+        }),
+      }),
+    );
+    const bet = {
+      price: 50,
+      pays: 75,
+      starts: 'today',
+      goal: 15,
+      bet: { state: 'on', goal: 15, firstDay: '2027-01-04', today: '2027-01-06', days: [true] },
+    };
+    expect(await s.myBet()).toEqual(bet);
+    expect(await s.placeBet('k')).toEqual({ ...bet, wallet: { gold: 5, gems: 1, shields: 2 } });
+    expect((await s.setDailyGoal(15)).today.betPaid).toBe(75);
+    const none = supabaseStore(
+      fakeClient({ rpc: () => ({ error: null, data: { ...row, bet: null } }) }),
+    );
+    expect((await none.myBet()).bet).toBeNull();
+  });
+
+  it('finishes a haggle with the key, the ware and the count (#1961)', async () => {
+    const answer = { item: 'banner', won: true, now: 144 };
+    const calls: unknown[] = [];
+    const s = supabaseStore(
+      fakeClient({
+        rpc: (fn, args) => {
+          calls.push([fn, args]);
+          return { error: null, data: answer };
+        },
+      }),
+    );
+    expect(await s.finishHaggle('k', 'banner', 3)).toEqual(answer);
+    expect(calls).toEqual([['finish_haggle', { p_key: 'k', p_item: 'banner', p_caught: 3 }]]);
+  });
+
+  it('sends the price the player was shown with a buy, when there is one (#1961)', async () => {
+    const calls: unknown[] = [];
+    const wallet = { gold: 4, gems: 0, streak_shields: 1 };
+    const s = supabaseStore(
+      fakeClient({
+        rpc: (fn, args) => {
+          calls.push([fn, args]);
+          return { error: null, data: { wallet } };
+        },
+      }),
+    );
+    await s.buyItem('i1');
+    await s.buyItem('i1', 96);
+    expect(calls).toEqual([
+      ['buy_item', { p_item: 'i1' }],
+      ['buy_item', { p_item: 'i1', p_price: 96 }],
+    ]);
   });
 
   it('reads the ledger in pages until a short page comes back', async () => {

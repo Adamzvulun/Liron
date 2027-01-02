@@ -33,6 +33,8 @@ import { lessonAt, lessonNow } from '../../../core/pause.ts';
 import { KEYER_DIT_MS } from '../ranks.ts';
 import { useDeskAudio, type Audio } from './deskAudio.ts';
 import { NotSaved } from '../../../core/ui/NotSaved.tsx';
+import { noticeSpot } from '../../../core/ui/noticeSpot.ts';
+import { useRound } from '../../../core/ui/leaveRound.ts';
 import '../lesson/lesson.css';
 import './send.css';
 import { NextStep } from '../../../core/road/NextStep.tsx';
@@ -42,7 +44,7 @@ import { Button } from '../../../core/ui/Button.tsx';
 import { spaceIsForButton } from '../../../core/ui/spaceKey.ts';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { useAfresh } from '../../../core/road/roadHere.ts';
-import { guardTap } from '../../../core/player/useDialogFocus.ts';
+import { guardTap, tapHeldBack } from '../../../core/player/useDialogFocus.ts';
 import { isLost, moveFocus } from '../../../core/ui/screenFocus.ts';
 
 // The telegraph table (#35, #36, #37): key a short text with the space bar or the brass key,
@@ -119,8 +121,10 @@ export function SendDrill({
   const letters = unlockedChars(progress);
   const startDitMs = progress.sending.ditMs ?? START_DIT_MS;
 
+  // The second tap of a double tap on a way to the desk presses no button there.
   const begin = () => {
     if (afresh()) return;
+    guardTap();
     void audio()?.tone.unlock();
     setStage({ kind: 'keying', text: drillText(letters) });
   };
@@ -130,6 +134,7 @@ export function SendDrill({
     if (afresh()) return;
     const text = wordDrillText(letters);
     if (!text) return;
+    guardTap();
     void audio()?.tone.unlock();
     setStage({ kind: 'keying', text, words: true });
   };
@@ -137,6 +142,7 @@ export function SendDrill({
   const lampReady = lampOpen(progress, MORSE_CHARS.length);
   const beginLamp = () => {
     if (afresh()) return;
+    guardTap();
     void audio()?.tone.unlock();
     setStage({ kind: 'keying', text: lampText(), lamp: true });
   };
@@ -239,6 +245,7 @@ export function SendDrill({
       {stage.kind === 'keying' && (
         <Keying
           key={stage.text}
+          asks
           text={stage.text}
           startDitMs={startDitMs}
           audio={audio}
@@ -259,6 +266,20 @@ export function SendDrill({
   );
 }
 
+/** Says whether the text is longer than its window (send.css pads it then). */
+function measure(box: HTMLElement) {
+  const last = [...box.querySelectorAll<HTMLElement>('.send__char')].at(-1);
+  if (last) box.toggleAttribute('data-long', last.offsetTop + last.offsetHeight > box.clientHeight);
+}
+
+/** The row of the letter asked for on top of its window, or second where three rows show. */
+function follow(box: HTMLElement, here: HTMLElement, behavior?: ScrollBehavior) {
+  measure(box);
+  const row = here.offsetHeight + parseFloat(getComputedStyle(box).rowGap);
+  const top = here.offsetTop - (box.clientHeight > 3 * here.offsetHeight ? row : 0);
+  box.scrollTo({ top, behavior });
+}
+
 export function Keying({
   text,
   startDitMs,
@@ -267,6 +288,7 @@ export function Keying({
   free = false,
   onEdge,
   readLabel = 'The tower reads',
+  asks = false,
 }: {
   text: string;
   startDitMs: number;
@@ -285,8 +307,13 @@ export function Keying({
   onEdge?: (down: boolean, t: number) => void;
   /** What the reading above the strip is called. */
   readLabel?: string;
+  /** Leaving asks first once something is keyed. The radio rooms ask by their own turns. */
+  asks?: boolean;
 }) {
   const [marks, setMarks] = useState<Mark[]>([]);
+  /** 1 after the second half of a double tap keyed a mark: that one alone is nothing to lose. */
+  const [stray, setStray] = useState(0);
+  useRound(asks && marks.length > stray);
   const [downAt, setDownAt] = useState<number | null>(null);
   // A lesson’s clock stands still under the message form; the wire’s is the friend’s too, and runs.
   const live = !!onEdge;
@@ -305,14 +332,18 @@ export function Keying({
   const pad = useRef<HTMLButtonElement>(null);
   const words = useRef<HTMLParagraphElement>(null);
   const held = useRef(false);
+  // The one place that measures the desk, and always without a failed save’s room (.send__notice).
   const hold = useCallback(() => {
     // Not on the wire, whose words above can grow.
     const desk = pad.current?.parentElement;
     if (onEdge || held.current || !desk) return;
     held.current = true;
+    const room = desk.querySelector<HTMLElement>(':scope > .send__notice[data-filled]');
+    room?.removeAttribute('data-filled');
     // Sideways the key is as tall as the words beside it, so there the desk is what holds.
     const beside = getComputedStyle(desk).display === 'grid';
-    const boxes = [beside ? desk : pad.current, words.current].flatMap((el) =>
+    // The desk too, upright: a failed save that arrives takes its room from the text (send.css).
+    const boxes = [desk, beside ? null : pad.current, words.current].flatMap((el) =>
       el ? [[el, `${el.getBoundingClientRect().height}px`] as const] : [],
     );
     for (const [el, height] of boxes)
@@ -323,7 +354,21 @@ export function Keying({
         minHeight: height,
         maxHeight: height,
       });
+    if (!room) return;
+    room.dataset.filled = '';
+    // The taller window lost its scroll: the letter in hand is shown anew.
+    const text = words.current;
+    const here = text?.querySelector<HTMLElement>('.is-current');
+    if (text && here) follow(text, here, 'instant');
   }, [onEdge]);
+  // A failed save asks the desk to hold before it takes any room (noticeSpot), pressed or not.
+  const spot = useCallback(
+    (el: HTMLDivElement | null) => {
+      el?.addEventListener('notice', hold);
+      noticeSpot(el);
+    },
+    [hold],
+  );
   // A new text, or another screen size, fits anew.
   useEffect(() => {
     const letGo = () => {
@@ -453,24 +498,29 @@ export function Keying({
     const box = words.current;
     const letters = box?.querySelectorAll<HTMLElement>('.send__char');
     const here = letters?.[Math.min(decoded.next, letters.length - 1)];
-    const last = letters?.[letters.length - 1];
-    if (!box || !here || !last) return;
-    const measure = () =>
-      box.toggleAttribute('data-long', last.offsetTop + last.offsetHeight > box.clientHeight);
-    measure();
-    const follow = () => {
-      measure();
-      const row = here.offsetHeight + parseFloat(getComputedStyle(box).rowGap);
-      box.scrollTop = here.offsetTop - (box.clientHeight > 3 * here.offsetHeight ? row : 0);
-    };
+    if (!box || !here) return;
+    measure(box);
+    let height = box.clientHeight;
+    const again = () => follow(box, here);
     const seen =
       here.offsetTop >= box.scrollTop &&
       here.offsetTop + here.offsetHeight <= box.scrollTop + box.clientHeight;
-    const wait = setTimeout(follow, seen ? 300 : 0);
-    window.addEventListener('resize', follow);
+    const wait = setTimeout(again, seen ? 300 : 0);
+    window.addEventListener('resize', again);
+    // A failed save takes a row from the window (send.css): the letter asked for stays in it.
+    const watch =
+      typeof ResizeObserver === 'undefined'
+        ? null
+        : new ResizeObserver(() => {
+            if (box.clientHeight === height) return;
+            height = box.clientHeight;
+            again();
+          });
+    watch?.observe(box);
     return () => {
+      watch?.disconnect();
       clearTimeout(wait);
-      window.removeEventListener('resize', follow);
+      window.removeEventListener('resize', again);
     };
     // decoded.text: every letter read brings back a window the player scrolled.
   }, [decoded.next, decoded.text, text]);
@@ -503,6 +553,7 @@ export function Keying({
       kind="plain"
       onClick={() => {
         setMarks([]);
+        setStray(0);
         // On the wire the clock runs on: the friend's playback is timed by it.
         if (!onEdge) started.current = null;
       }}
@@ -561,6 +612,9 @@ export function Keying({
         <ReadText label={readLabel} decoded={decoded} />
       </p>
       <Strip marks={marks} downAt={downAt} now={now} />
+      {/* Where a failed save is said while you key. Not on the wire, nor with no line to copy,
+          whose desk has no row to give. */}
+      {!free && !onEdge && <div className="send__notice" ref={spot} />}
       <button
         ref={pad}
         type="button"
@@ -569,6 +623,8 @@ export function Keying({
         onPointerDown={(e) => {
           e.preventDefault();
           if (down.current !== null) return;
+          // Keyed all the same: a quick hand’s first press must not be lost.
+          if (!marks.length && tapHeldBack(e)) setStray(1);
           e.currentTarget.setPointerCapture(e.pointerId);
           pointer.current = e.pointerId;
           void audio()?.tone.unlock();

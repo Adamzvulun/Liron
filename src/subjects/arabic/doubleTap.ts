@@ -24,7 +24,8 @@ export const isSecondTap = (e: { timeStamp: number; clientX: number; clientY: nu
  * ScriptLesson.tsx). A button that answers is an `.arabic__choice` or stands in
  * `[data-answers]`. The other two are no answers, so the second tap after their own press is held
  * too: `[data-held]` is for a row that comes back under the finger when asking again fails at once
- * (#1410).
+ * (#1410), and for the writing pad’s buttons and verdict, which move under it when “Check” goes
+ * (#1916).
  * `event.detail` can't say this: on a touch screen it doesn't count taps reliably.
  */
 export function useNoDoubleTap() {

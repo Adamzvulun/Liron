@@ -26,6 +26,8 @@ vi.mock('../../../core/ui/screenFocus.ts', async (real) => ({
   ...(await real<object>()),
   moveFocus: focused,
 }));
+const round = vi.hoisted(() => vi.fn());
+vi.mock('../../../core/ui/leaveRound.ts', () => ({ useRound: round }));
 vi.mock('react', async (real) => {
   const react = await real<typeof import('react')>();
   const slot = (first: unknown) => {
@@ -45,10 +47,13 @@ vi.mock('react', async (real) => {
     useCallback: (f: () => void, d: unknown[]) => (kept.on ? f : react.useCallback(f, d)),
     useEffect: (f: () => void, d?: unknown[]) =>
       kept.on ? void kept.effects.push(f) : react.useEffect(f, d),
+    useLayoutEffect: (f: () => void, d?: unknown[]) =>
+      kept.on ? undefined : react.useLayoutEffect(f, d),
     useContext: (c: React.Context<unknown>) => (kept.on ? null : react.useContext(c)),
   };
 });
-const { Result, SendDrill } = await import('./SendDrill.tsx');
+const { Keying, Result, SendDrill } = await import('./SendDrill.tsx');
+const { guardTap } = await import('../../../core/player/useDialogFocus.ts');
 
 /** K, keyed three times over, with these dots and dashes. */
 function keyed(dit: number, dah: number): Decoded {
@@ -108,6 +113,139 @@ function tap() {
   window.dispatchEvent(click);
   return !click.defaultPrevented;
 }
+
+describe('leaving a sending drill asks first (#1413)', () => {
+  /** The desk after one press, as `useRound` last heard of it. */
+  function desk(extra: object) {
+    kept.on = true;
+    kept.slots = [];
+    const draw = () => {
+      kept.next = 0;
+      kept.effects = [];
+      round.mockClear();
+      return all(Keying({ text: 'K M', startDitMs: 60, audio: () => null, onDone() {}, ...extra }));
+    };
+    const fresh = draw();
+    const asked = () => round.mock.calls.at(-1)?.[0];
+    const before = asked();
+    // The first state is the marks keyed so far.
+    kept.slots[0] = [{ down: 0, up: 60 }];
+    draw();
+    const keyed = asked();
+    const over = fresh.find((el) => el.key === 'over')?.props.onClick as () => void;
+    over();
+    draw();
+    const after = asked();
+    kept.on = false;
+    return [before, keyed, after];
+  }
+
+  it('a drill asks once something is keyed, and not after Start over', () => {
+    expect(desk({ asks: true })).toEqual([false, true, false]);
+  });
+
+  it('the wire never asks, nor does a radio room’s turn, which has its own rule', () => {
+    expect(desk({ onEdge() {} })).toEqual([false, false, false]);
+    expect(desk({})).toEqual([false, false, false]);
+  });
+
+  it.each([
+    ['a drill', { kind: 'keying', text: 'K M' }],
+    ['a word drill', { kind: 'keying', text: 'MUSE SURE', words: true }],
+    ['the lamp', { kind: 'keying', text: 'LIVE YEAR', lamp: true }],
+  ])('%s is a desk that asks', (_, stage) => {
+    const never = () => new Promise<never>(() => {});
+    const api = { loadState: never, wire: { friends: never } } as unknown as SubjectApi;
+    const draw = () => {
+      kept.next = 0;
+      kept.effects = [];
+      return all(SendDrill({ api }));
+    };
+    kept.on = true;
+    kept.slots = [];
+    draw();
+    kept.slots[1] = { ...NEW_PROGRESS };
+    draw();
+    kept.slots[kept.slots.findIndex((v) => !!v && typeof v === 'object' && 'kind' in v)] = stage;
+    const keying = draw().find((el) => el.type === Keying);
+    kept.on = false;
+    expect(keying?.props.asks).toBe(true);
+  });
+});
+
+describe('a double tap on a way to the desk (#1413)', () => {
+  it('the second tap is keyed, and alone is nothing to ask about', () => {
+    const down = vi.fn();
+    const audio = () => ({ tone: { down, up() {}, unlock: async () => {} } }) as never;
+    kept.on = true;
+    kept.slots = [];
+    const draw = () => {
+      kept.next = 0;
+      kept.effects = [];
+      round.mockClear();
+      return all(Keying({ text: 'K M', startDitMs: 60, audio, onDone() {}, asks: true }));
+    };
+    const key = draw().find((el) => el.props['aria-label'] === 'Morse key: hold to key');
+    kept.on = false;
+    vi.spyOn(Event.prototype, 'timeStamp', 'get').mockReturnValue((now += 10_000));
+    expect(tap()).toBe(true);
+    guardTap();
+    kept.on = true;
+    (key?.props.onPointerDown as (e: object) => void)({
+      timeStamp: now + 100,
+      clientX: 200,
+      clientY: 500,
+      pointerId: 1,
+      preventDefault() {},
+      currentTarget: { setPointerCapture() {} },
+    });
+    expect(down).toHaveBeenCalledTimes(1);
+    const asked = (marks: number) => {
+      kept.slots[0] = Array.from({ length: marks }, () => ({ down: 0, up: 60 }));
+      draw();
+      return round.mock.calls.at(-1)?.[0];
+    };
+    expect([asked(1), asked(2)]).toEqual([false, true]);
+    kept.on = false;
+    vi.restoreAllMocks();
+  });
+});
+
+describe('the second tap of a double tap on a way to the desk presses nothing there', () => {
+  it.each([
+    ['Sit at the key', { kind: 'intro' }],
+    ['Key 5 words', { kind: 'intro' }],
+    ['Work the lamp', { kind: 'lamp-intro' }],
+  ])('after “%s”', (name, stage) => {
+    const never = () => new Promise<never>(() => {});
+    const api = { loadState: never, wire: { friends: never } } as unknown as SubjectApi;
+    const draw = () => {
+      kept.next = 0;
+      kept.effects = [];
+      return all(SendDrill({ api }));
+    };
+    kept.on = true;
+    kept.slots = [];
+    draw();
+    kept.slots[1] = { ...NEW_PROGRESS, unlocked: MORSE_CHARS.length };
+    draw();
+    kept.slots[kept.slots.findIndex((v) => !!v && typeof v === 'object' && 'kind' in v)] = stage;
+    const els = draw();
+    const press = (
+      name === 'Work the lamp'
+        ? els.find((el) => el.props.onBegin)?.props.onBegin
+        : els.find((el) => [el.props.children].flat().join('') === name)?.props.onClick
+    ) as () => void;
+    kept.on = false;
+    vi.spyOn(Event.prototype, 'timeStamp', 'get').mockReturnValue((now += 10_000));
+    expect(tap()).toBe(true);
+    kept.on = true;
+    press();
+    kept.on = false;
+    expect(tap()).toBe(false);
+    vi.restoreAllMocks();
+  });
+});
 
 describe('a double tap on a way between practice and the trial (#1737)', () => {
   const never = () => new Promise<never>(() => {});

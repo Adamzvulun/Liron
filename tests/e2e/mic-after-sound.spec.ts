@@ -168,6 +168,9 @@ test('after Morse, the Caravanserai records in the same visit, and sound plays t
 
   // Walk to the echo well with no reload.
   await page.getByRole('button', { name: '← Tower hall' }).click();
+  // Something is keyed, so the way back asks first (#1413): a second press leaves.
+  await pastDoubleTap(page);
+  await page.getByRole('button', { name: '← Tower hall' }).click();
   // Each next button may lie where the last one was: a player's pause between them.
   await pastDoubleTap(page);
   await page.getByRole('link', { name: '← Square' }).click();

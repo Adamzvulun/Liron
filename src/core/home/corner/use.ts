@@ -11,6 +11,7 @@ import {
 } from '../layout.ts';
 import { cellKey, type Cell } from '../path.ts';
 import { DEFS, faced } from '../uses.ts';
+import { isFull, type Places } from './friends.ts';
 import { floorPoint, HALF_H, HALF_W, GRIDS, type Pt } from './grid.ts';
 import { UNIT } from './walk.ts';
 import { WALL_PLACES } from './walls.ts';
@@ -59,6 +60,48 @@ export function besideSeat(
   return stands.sort((a, b) => far(a) - far(b))[0] ?? null;
 }
 
+/**
+ * The squares beside a full seat, the one to wait on first (#1694): one nobody stands on; then, by
+ * a seat for three or a deep one, an end of the sitters’ row before the front, and behind it last
+ * (who is behind it is hardly seen, who is in front hides the sitters); of equals, the nearest.
+ */
+export function toWaitOn<T extends { cell: Cell }>(
+  stands: readonly T[],
+  p: Placed,
+  holds: number,
+  far: (s: T) => number,
+  taken: (c: Cell) => boolean,
+): T[] {
+  // A seat for three lies along a row: its ends are on it, its front is the rows after. On a deep
+  // piece (`SPOT`) that is the row sat on, and the canopy bed hides who stands behind it.
+  const deep = SPOT[p.id]?.[1];
+  const row = isFloor(p) ? p.at[1] + Math.floor(deep ?? 0) : 0;
+  const along = holds >= 3 || deep !== undefined;
+  const rank = ([, y]: Cell) => (!along || y === row ? 0 : y > row ? 1 : 2);
+  const cost = (s: T) => [Number(taken(s.cell)), rank(s.cell), far(s)] as const;
+  return [...stands].sort((a, b) => {
+    const [x, y] = [cost(a), cost(b)];
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+  });
+}
+
+/**
+ * Which of the squares with a way to them you walk to: the nearest; to a full seat, where to wait,
+ * off those friends stand on (#1694).
+ */
+export function pickStand<T extends { cell: Cell; path?: readonly Cell[] | null }>(
+  stands: readonly T[],
+  p: Placed,
+  on: { id: string; holds: number } | null,
+  places: Places,
+  waiting: readonly Cell[],
+): T | undefined {
+  const far = (s: T) => s.path?.length ?? 0;
+  if (!on || !isFull(places, '', on)) return [...stands].sort((a, b) => far(a) - far(b))[0];
+  const theirs = new Set(waiting.map(cellKey));
+  return toWaitOn(stands, p, on.holds, far, (c) => theirs.has(cellKey(c)))[0];
+}
+
 /** The piece the gold button names: the one faced from `here` looking `dir`, or one stood by. */
 export function besideIn(layout: Layout, here: Cell, dir: Cell, grid = GRIDS.home): string | null {
   const blocked = blockedCells(layout, DEFS);
@@ -93,8 +136,10 @@ const HEIGHT: Readonly<Record<string, number>> = {
  * the canopy bed on its near edge, clear of the roof; the divan on its long run, right of the short. */
 const SPOT: Readonly<Record<string, Cell>> = {
   'home-canopy-bed': [2, 3.3],
-  'home-divan': [2.8, 0.85],
+  'home-divan': [2.7, 0.85],
 };
+/** Of a wide seat that holds fewer than its three: the canopy bed is a bed. */
+const HOLDS: Readonly<Record<string, number>> = { 'home-canopy-bed': 2 };
 /** In the sitting art: how high its seat is over its feet, and how far behind them. */
 const SAT = 62;
 const BACK_OF_FEET = 13;
@@ -111,7 +156,7 @@ const TURNED: Readonly<Record<string, Cell>> = {
 export function seatOn(
   p: Placed,
   def: PieceDef,
-): { id: string; feet: Pt; dir: Cell; step: Pt } | null {
+): { id: string; feet: Pt; dir: Cell; step: Pt; holds: number } | null {
   if (def.does !== 'sit' || !isFloor(p)) return null;
   // A saved turn with no picture is drawn facing the room, so it is sat on that way.
   const turned = def.turns?.some((t) => t === p.facing) ? TURNED[p.facing] : undefined;
@@ -124,9 +169,13 @@ export function seatOn(
   const front = dir[0] + dir[1] > 0;
   // Seen from the front the art's feet are before the body, to its mirrored side.
   const lean = front ? (dir[1] !== 0 ? -1 : 1) * BACK_OF_FEET * UNIT : 0;
-  // One place along the seat, for who else sits on it: toward the viewer, then away.
+  // One place along the seat, for who else sits on it: toward the viewer, then away. The bed
+  // holds two, the second toward the headboard: a third would sit across the footboard’s post.
   const [ax, ay]: Cell = [Math.abs(dir[1]), Math.abs(dir[0])];
-  const apart = ax * w + ay * d > 1 ? 0.6 : 0.35;
+  // The canopy bed’s goes that way too: to the other, the front post is drawn under the sitter.
+  const apart = bed || HOLDS[p.id] ? -0.9 : 0.9;
   const step: Pt = [(ax - ay) * HALF_W * apart, (ax + ay) * HALF_H * apart];
-  return { id: p.id, feet: [x + lean, y - (HEIGHT[p.id] ?? 48) + SAT * UNIT], dir, step };
+  const holds = HOLDS[p.id] ?? (bed ? 2 : ax * w + ay * d > 1 ? 3 : 1);
+  const feet: Pt = [x + lean, y - (HEIGHT[p.id] ?? 48) + SAT * UNIT];
+  return { id: p.id, feet, dir, step, holds };
 }

@@ -15,8 +15,8 @@ import { LineInput } from '../chat/LineInput.tsx';
 import { FitWord } from '../ArabicText.tsx';
 import { lineInHebrew, MAX_LINES, typesHebrew } from '../chat/innChat.ts';
 import { Pad } from '../write/Slate.tsx';
-import { glyphGrid } from '../write/glyph.ts';
-import { dilate, FREE_PASS, scoreTrace, type TraceScore } from '../write/trace.ts';
+import { glyphGrid, prepareShapes, rivalsOf } from '../write/glyph.ts';
+import { judgeInk, missText, type Verdict as InkVerdict } from '../write/trace.ts';
 import {
   FINALE_STORY,
   finaleOpen,
@@ -31,6 +31,7 @@ import {
   afterFinale,
   reportFinale,
   STORY_LINES,
+  STRANGERS,
   storyPassed,
   yourLines,
   type PageLine,
@@ -367,7 +368,8 @@ function NameSlate({
   tries: number;
   onDone: (ok: boolean) => void;
 }) {
-  const [score, setScore] = useState<TraceScore | null>(null);
+  const [score, setScore] = useState<InkVerdict | null>(null);
+  useEffect(() => prepareShapes(STRANGERS.map((s) => s.arabic)), []);
   return (
     <div className="lesson__card wood-board arabic__slate">
       <p className="lesson__kicker">The slate · part 2 of 3</p>
@@ -375,7 +377,8 @@ function NameSlate({
       <p className="finale__say">
         “My name is {stranger.latin}” · like <bdi lang="he">{stranger.hebrew}</bdi>
       </p>
-      <p className="arabic__note">
+      {/* “Try again” goes with its pad: the focus moves to which try this is. */}
+      <p className="arabic__note" ref={tries > 0 ? moveFocus : undefined}>
         Write it in Arabic letters, from memory. Try {tries + 1} of {NAME_TRIES}.
       </p>
       <Pad
@@ -385,19 +388,19 @@ function NameSlate({
         onCheck={(ink) => {
           const shape = glyphGrid(stranger.arabic);
           if (!shape) return;
-          setScore(scoreTrace(shape, dilate(shape, 4), ink, FREE_PASS));
+          const names = STRANGERS.map((s) => s.arabic);
+          setScore(judgeInk(shape, ink, 'free', rivalsOf(stranger.arabic, names)));
         }}
-        onClear={() => setScore(null)}
       />
       {score && (
-        <div className="arabic__feedback" aria-live="polite">
+        <div className="arabic__feedback" aria-live="polite" data-held>
           <p className={score.passed ? 'arabic__good' : 'arabic__bad'}>
             {score.passed ? (
               <>
                 Good: <bdi lang="ar">{stranger.arabic}</bdi>. The stranger nods.
               </>
             ) : (
-              'The stranger tilts their head. That isn’t quite their name.'
+              `The stranger tilts their head. That isn’t quite their name. ${missText(score, 'name')}`
             )}
           </p>
           <Button onClick={() => onDone(score.passed)} autoFocus>

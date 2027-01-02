@@ -16,7 +16,7 @@ Today `/admin` is its own page: a title, seven tabs in two rows on a phone, and 
    - b. A new place in the city (a building). More art and walking for a tool used daily; it would also show the place to players unless hidden.
    - c. Keep the page and only restyle it. Not what Adam asked.
 2. **Who sees the button:** `admin_listed()` (#841), already true only for an account in `admins`. Seeing it grants nothing: every read and act still needs `is_admin()` (listed and `aal2`), so the server rule of 0066 is unchanged.
-3. **Sections:** seven tabs become four: **Home** (what needs you, the numbers, the graphs), **People** (requests, then players), **Health** (errors, usage against the caps), **Tools** (message, test, the log). A bottom bar on a phone, a side rail on a wide screen.
+3. **Sections:** seven tabs become four: **Home** (what needs you, the numbers, the graphs), **People** (requests, then players), **Health** (errors, usage against the caps), **Tools** (message, test, the log). A bottom bar on a phone, a side rail on a wide screen. *Amended 2027-01-02 (#1415): the log is a section of its own, **Log**, so there are five.*
 4. **Graphs:** hand-written SVG, as today's chart, with a few shared pieces (axis, line, bars, a tap to read a value, a hidden table). No chart library: the needs are four small charts, and a library adds weight for every player for a page only Adam opens.
 5. **The account:** a second account per project, for keeping and testing; it also plays, so the Test tab's Unlock everything works on it (0066's plan, which dev skipped). Adam's learning account leaves `admins` on dev once the new one works.
 
