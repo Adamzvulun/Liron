@@ -114,9 +114,15 @@ describe('writing by hand (#41, #1848)', () => {
       return judge(asked, { ...ink(strokes.flat()), strokes });
     };
     expect([...'تيثش'].filter((l) => !joined(l).passed)).toEqual([]);
-    // Two dots are not ب’s one, nor ن’s.
-    expect(joined('ي', 'ب').passed).toBe(false);
-    expect(joined('ت', 'ن').passed).toBe(false);
+    // Two dots are not ب’s one, nor ن’s: each on its own body, so only the dots are wrong.
+    const two = (word: string, y: number) => {
+      const body = linesOf(word)[0] as Line;
+      const x = boxOf(word).x;
+      const strokes = [body, stroke(x - 17, y, x + 17, y)];
+      return judge(word, { ...ink(strokes.flat()), strokes });
+    };
+    expect(two('ب', boxOf('ب').y1 - 5)).toMatchObject({ passed: false, miss: 'extra-dots' });
+    expect(two('ن', boxOf('ن').y0 + 5)).toMatchObject({ passed: false, miss: 'extra-dots' });
   });
 
   it('fails a scribble, a single line, a speck and a tap', () => {
@@ -341,6 +347,72 @@ describe('writing by hand (#41, #1848)', () => {
     };
     const words = ['ا', 'ب', 'س', 'ن', 'ل', 'ط'];
     expect(words.filter((w) => !judge(w, broken(w)).passed)).toEqual([]);
+  });
+
+  type Line = [number, number][];
+  /** `n` pieces of one line, each starting where the last one ended. */
+  const pieces = (line: Line, n: number) => {
+    const full: Line = [line[0] as [number, number]];
+    const strokes = [full];
+    for (const p of line.slice(1)) extend(strokes, p);
+    return Array.from({ length: n }, (_, i) =>
+      full.slice(
+        Math.floor((i * (full.length - 1)) / n),
+        Math.floor(((i + 1) * (full.length - 1)) / n) + 1,
+      ),
+    );
+  };
+  const written = (strokes: Line[]) => ({ ...ink(strokes.flat()), strokes });
+
+  it('counts the dots of a letter written in many pieces: that many strokes aren’t coloring', () => {
+    const passed = Object.entries({ ق: 1, ث: 1, ش: 2 }).filter(([l, n]) => {
+      const body = linesOf(l)[0] as Line;
+      const top = Math.min(...body.map((p) => p[1]));
+      const taps = Array.from({ length: n }, (_, i): Line => [[boxOf(l).x + i * 30, top - 30]]);
+      return judge(l, written([...pieces(body, 13), ...taps])).passed;
+    });
+    expect(passed).toEqual([]);
+  });
+
+  it('keeps a touching dot apart from a body written in many pieces', () => {
+    const body = linesOf('ب')[0] as Line;
+    const x = boxOf('ب').x;
+    const under = Math.max(...body.filter((p) => Math.abs(p[0] - x) < 10).map((p) => p[1]));
+    const drawn = written([...pieces(body, 13), [[x, under + 18]]]);
+    expect(judge('ب', drawn)).toEqual({ passed: true });
+  });
+
+  // A finger slips a little as it taps, and that is no line carried on.
+  it.each([...'بنتز'])('takes a slipped tap as ’%s’s dot, close by or on the line’s end', (l) => {
+    const below = l === 'ب';
+    const body = linesOf(l)[0] as Line;
+    const x =
+      (linesOf(l)[1] as Line).reduce((a, p) => a + p[0], 0) / (linesOf(l)[1] as Line).length;
+    // The body's point by the dot, and the line drawn in two so that its last stroke ends there.
+    const near = body.filter((p) => Math.abs(p[0] - x) < 12);
+    const y = (below ? Math.max : Math.min)(...near.map((p) => p[1]));
+    const end = near.find((p) => p[1] === y) as [number, number];
+    const at = body.indexOf(end);
+    const halves = [body.slice(0, at + 1), body.slice(at).reverse()];
+    const tries = [0, 12, 20].flatMap((gap) =>
+      [0, 2, 4, 6].map((slip) => {
+        const taps = (l === 'ت' ? [-14, 14] : [0]).map((off): Line => {
+          const [u, v] = [end[0] + off, end[1] + (below ? gap : -gap)];
+          return slip ? stroke(u, v, u + slip, v) : [[u, v]];
+        });
+        return { gap, slip, verdict: judge(l, written([...halves, ...taps])) };
+      }),
+    );
+    // Never taken into the body; clear of the line, it passes.
+    expect(tries.filter((t) => t.verdict.miss === 'no-dots')).toEqual([]);
+    expect(tries.filter((t) => t.gap && !t.verdict.passed)).toEqual([]);
+  });
+
+  // By its font's size alone ص was judged as a name, and this one failed.
+  it('judges ص as one letter, not as a name', () => {
+    expect(judge('ص', draw('ص', fromMemory(49 * 977 + ('ص'.codePointAt(0) as number))))).toEqual({
+      passed: true,
+    });
   });
 
   it('takes a ق written with a small head', () => {

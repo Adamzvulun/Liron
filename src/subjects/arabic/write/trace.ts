@@ -510,13 +510,14 @@ interface Dot {
 
 /**
  * A line broken by a lifted finger is one line: a stroke that starts or ends where the one before
- * it did is joined to it, so its pieces aren't taken for dots. A tap joins nothing.
+ * it did is joined to it, so its pieces aren't taken for dots. A tap, which slips 6 px at most,
+ * joins nothing: a dot set on the end of a line is still a dot.
  */
 function joined(strokes: Point[][]) {
   const out: Point[][] = [];
   const ends = (s: Point[]) => [s[0] as Point, s.at(-1) as Point];
   const moved = (s: Point[]) =>
-    s.some(([x, y]) => Math.hypot(x - (s[0] as Point)[0], y - (s[0] as Point)[1]) > 2);
+    s.some(([x, y]) => Math.hypot(x - (s[0] as Point)[0], y - (s[0] as Point)[1]) > 6);
   for (const s of strokes) {
     const last = out.at(-1);
     if (
