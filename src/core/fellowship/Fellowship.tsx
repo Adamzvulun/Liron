@@ -1,4 +1,13 @@
-import { Fragment, useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { Button, ButtonLink } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
@@ -96,8 +105,17 @@ export function Fellowship({
 
   /** One action at a time: a double click mustn't spend two of the day's new codes. */
   const running = useRef(false);
+  // The answer to a request is said at the panel’s foot, which can be below the screen: it is
+  // brought into sight (#1411). The other answers’ buttons are far above it, and stay put.
+  const line = useRef<HTMLParagraphElement>(null);
+  const [answered, setAnswered] = useState(0);
+  // Braces: Chromium’s scrollIntoView returns a promise, which is no cleanup.
+  useLayoutEffect(() => {
+    if (answered) void line.current?.scrollIntoView({ block: 'nearest' });
+  }, [answered]);
+
   /** Runs an action, then reads the list again. */
-  const act = async (what: () => Promise<unknown>, done: string) => {
+  const act = async (what: () => Promise<unknown>, done: string, show = false) => {
     if (running.current) return false;
     running.current = true;
     try {
@@ -108,6 +126,7 @@ export function Fellowship({
       return false;
     } finally {
       running.current = false;
+      if (show) setAnswered((n) => n + 1);
     }
     await load();
     return true;
@@ -180,13 +199,14 @@ export function Fellowship({
                 act(
                   () => source.ask(code),
                   'Sent. If that code is right, they’ll see your request, and you’ll be friends when they accept.',
+                  true,
                 )
               }
               onNewCode={() =>
                 act(() => source.newCode(), 'You have a new code. The old one no longer works.')
               }
             />
-            <p className="fellowship__said" role="status">
+            <p ref={line} className="fellowship__said" role="status">
               {said}
             </p>
           </>
