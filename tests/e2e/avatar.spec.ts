@@ -429,14 +429,15 @@ test(
     test.skip(browserName !== 'chromium', 'the text size is a Chromium launch switch');
     // Its own browser and screen: the desktop project would only run the same work again.
     test.skip(test.info().project.name !== 'phone', 'brings its own phone screen');
-    test.setTimeout(120_000);
-    // 130%, 150% and 200% of the usual 16px. At 200% on the small phone (the issue’s own case)
-    // the block no longer sticks.
-    for (const [text, width, height] of [
-      [21, 390, 844],
-      [24, 390, 844],
-      [24, 412, 915],
-      [32, 375, 667],
+    test.setTimeout(150_000);
+    // 100%, 130%, 150% and 200% of the usual 16px. At 200% on the small phone (the issue’s own
+    // case) the block no longer sticks. `fails`: a save fails too, the tallest the block gets.
+    for (const [text, width, height, fails] of [
+      [16, 320, 568, true],
+      [21, 390, 844, false],
+      [24, 390, 844, true],
+      [24, 412, 915, false],
+      [32, 375, 667, false],
     ] as const) {
       const browser = await playwright.chromium.launch({
         ...launchOptions,
@@ -494,6 +495,17 @@ test(
       await expect.poll(() => again.evaluate(partly)).toBe(true);
       await line.evaluate((e) => e.scrollIntoView({ block: 'nearest' }));
       await expect.poll(() => line.evaluate(partly)).toBe(true);
+
+      if (fails) {
+        await page.route('**/rest/v1/profiles**', (route) =>
+          route.request().method() === 'PATCH' ? route.abort() : route.fallback(),
+        );
+        await save.click();
+        await expect(line).toContainText('Couldn’t save');
+        await back.focus();
+        const { hidden } = await hiddenOnTheWay(page, 'Tab');
+        expect.soft(hidden, `a failed save too, ${text}px, ${width}×${height}`).toEqual([]);
+      }
       await browser.close();
     }
   },

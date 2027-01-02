@@ -242,8 +242,16 @@ test(
     // By keyboard: it keeps its place, and a scroll made meanwhile stays.
     kufi.fail();
     await arrive();
-    const tryByKeyboard = async (file: typeof kufi, meanwhile?: () => Promise<void>) => {
+    // The app notes the scroll a frame after the button is reached.
+    const frame = () => page.evaluate(() => new Promise(requestAnimationFrame));
+    const tryByKeyboard = async (
+      file: typeof kufi,
+      meanwhile?: () => Promise<void>,
+      before?: () => Promise<void>,
+    ) => {
       await again.focus();
+      await frame();
+      await before?.();
       file.mend();
       await page.keyboard.press('Enter');
       await expect(panel).toContainText('Trying again…');
@@ -280,6 +288,12 @@ test(
       await expect(choice).toBeFocused();
       await expect.poll(inSight).toBe(true);
     }
+    // Scrolled between reaching the button and pressing it: that isn’t a scroll made meanwhile.
+    kufi.fail();
+    await arrive();
+    await tryByKeyboard(kufi, undefined, () => bags.scrollIntoViewIfNeeded());
+    await expect(choice).toBeFocused();
+    await expect.poll(inSight).toBe(true);
     // It fails once more, then arrives by itself: the keyboard still lands on the choice (#1907).
     kufi.fail();
     await arrive();
@@ -311,14 +325,32 @@ test(
     await expect(again).toHaveCount(0, { timeout: 35_000 });
     await expect(curls).toBeFocused();
     // By keyboard, waiting on “Try again” with nothing to save: on to a choice, never left on the
-    // whole Wardrobe.
+    // whole Wardrobe, and what you scrolled to meanwhile stays.
     kufi.fail();
     await arrive();
     await again.focus();
+    await frame();
+    await bags.scrollIntoViewIfNeeded();
+    const kept = await scrolled();
     kufi.mend();
     kufi.release();
     await expect(again).toHaveCount(0, { timeout: 35_000 });
     await expect(choice).toBeFocused();
+    await frame();
+    expect(await scrolled()).toBe(kept);
+    // A low screen is one ordinary page: reaching the button scrolls to it, which isn’t yours
+    // either. The choice comes into sight.
+    await page.setViewportSize({ width: 390, height: 500 });
+    kufi.fail();
+    await arrive();
+    await toEnd();
+    await page.evaluate(() => {
+      for (const el of document.querySelectorAll('.room-panel, .room-panel *')) el.scrollTop = 0;
+    });
+    await tryByKeyboard(kufi);
+    await expect(choice).toBeFocused();
+    await expect.poll(inSight).toBe(true);
+    await page.setViewportSize({ width: 390, height: 844 });
 
     // With a save on its way, “Save” can’t be pressed: the keyboard goes to the choice, and
     // stays there when the save lands. Back on the tab on a new day, the profile is read again

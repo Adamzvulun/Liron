@@ -165,7 +165,6 @@ export function Wardrobe({
   // last pressed it: it tells whether you scrolled meanwhile.
   const from = useRef<[Element, number][]>([]);
   const mark = () => {
-    from.current = [];
     for (let el = whole.current?.querySelector('input:checked') ?? null; el; el = el.parentElement)
       from.current.push([el, el.scrollTop]);
   };
