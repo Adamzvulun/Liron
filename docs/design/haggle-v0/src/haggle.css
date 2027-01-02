@@ -1,0 +1,419 @@
+/* Haggle (#1962). To be taken over whole: the screen's board, and what a ware at the stall gets. */
+
+/* ---- at the stall ---- */
+
+/* Under the price it is about. Words only, as the ways to look are. */
+.market__haggle {
+  padding-inline: var(--space-2);
+  border-width: 0;
+  font-size: var(--text-md);
+}
+
+.market__was {
+  color: var(--cream-soft);
+  font-weight: 700;
+}
+
+/* The line over the wares says one thing more: on a computer still on one line. */
+@media (min-width: 900px) {
+  .market:not(.rare) > .panel__note:first-of-type {
+    max-width: none;
+  }
+}
+
+/* ---- the screen ---- */
+
+.haggle {
+  container-type: inline-size;
+  width: min(100%, 34rem);
+  margin-inline: auto;
+}
+
+/* Lower on a computer, so the stalls show over it. A phone keeps its height for the number keys. */
+@media (min-width: 900px) and (min-height: 600px) {
+  .haggle {
+    margin-top: min(12svh, 8rem);
+  }
+}
+
+/* The board heads its own screen, as the stall's does (App.css). */
+.place-screen[data-place='market']:has(> .haggle) > .place-screen__title {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.haggle p {
+  margin: 0;
+}
+
+.haggle__ware {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space-2);
+  font-weight: 800;
+}
+
+.haggle__ware > span {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.haggle__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+/* The start and the end: in the middle. */
+.haggle__body--card {
+  justify-items: center;
+  text-align: center;
+}
+
+.haggle__body--card > .haggle__row {
+  justify-self: stretch;
+}
+
+.haggle__thing {
+  display: grid;
+  place-items: center;
+}
+
+/* ---- the five prices ---- */
+
+.haggle__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  font-weight: 800;
+}
+
+.haggle__marks {
+  display: flex;
+  gap: min(var(--space-2), 3cqi);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* To come: a dashed ring. Now: a whole one. Caught: a tick on green. Missed: a dash. */
+.haggle__mark {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  /* 28 px, growing with the text as far as five fit in a row. */
+  width: min(calc(28rem / 18), 15cqi);
+  aspect-ratio: 1;
+  border: 2px dashed var(--board-dash);
+  border-radius: 50%;
+}
+
+.haggle__mark.is-now {
+  border: 3px solid var(--cream);
+}
+
+.haggle__mark.is-caught {
+  border: 2px solid var(--board-line);
+  background: var(--green);
+}
+
+.haggle__mark.is-missed {
+  border: 2px solid var(--cream-soft);
+  background: var(--board-deep);
+}
+
+.haggle__sign {
+  flex: none;
+  width: 1em;
+  height: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---- what he says ---- */
+
+.haggle__hear {
+  justify-self: start;
+}
+
+.haggle__speaker {
+  flex: none;
+  width: 32px;
+  height: 24px;
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.haggle__speaker .wave {
+  fill: none;
+  opacity: 0;
+}
+
+.haggle__speaker.is-playing .wave {
+  opacity: 1;
+  animation: haggle-wave 600ms linear infinite;
+}
+
+.haggle__speaker.is-playing .wave + .wave {
+  animation-delay: 150ms;
+}
+
+@keyframes haggle-wave {
+  0%,
+  49% {
+    opacity: 1;
+  }
+
+  50%,
+  100% {
+    opacity: 0.25;
+  }
+}
+
+.haggle__row {
+  text-align: left;
+}
+
+/* One line: the switch stands level with its words. */
+.haggle__row > .settings__switch {
+  grid-row: auto;
+}
+
+/* The price in writing: the Arabic word and how it is said, or the dots and dashes. */
+.haggle__writing {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1) var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-small);
+  background: var(--board-deep);
+  color: var(--cream);
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+
+.haggle__writing :lang(ar) {
+  font-size: min(calc(36rem / 18), 20cqi);
+  line-height: 1.5;
+}
+
+/* A digit's five marks stay together; the digits wrap with large text. */
+.haggle__digit {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28em;
+  min-height: 1.8em;
+  /* A zero, the widest, is 5.6em and stays whole on the board. */
+  font-size: min(1em, 13cqi);
+}
+
+.haggle__digit > span {
+  box-sizing: border-box;
+  width: 0.36em;
+  height: 0.36em;
+  /* The words' color: a shadow fills it, and the ring stays where high contrast drops shadows. */
+  border: 1px solid;
+  box-shadow: inset 0 0 0 0.36em;
+  border-radius: 50%;
+}
+
+.haggle__digit > .dash {
+  width: 0.9em;
+  border-radius: 0;
+}
+
+/* ---- your answer ---- */
+
+/* The field and its button share a row, so what brings the field over the number keys brings the
+   button too. */
+.haggle__answer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-2);
+  align-items: center;
+}
+
+.haggle__answer > label {
+  grid-column: 1 / -1;
+  font-weight: 800;
+}
+
+.haggle__field {
+  min-width: 0;
+  /* Also room under it, where a browser brings only the field into sight. */
+  scroll-margin-block: calc(2 * var(--space-6)) var(--space-4);
+  font-size: var(--text-xl);
+  font-weight: 800;
+  text-align: center;
+}
+
+.haggle__answer > .haggle__empty {
+  grid-column: 1 / -1;
+  color: var(--coral);
+  font-weight: 700;
+}
+
+.haggle__empty:empty {
+  display: none;
+}
+
+/* Large text on a small phone: the button under the field, which keeps room for three figures, and
+   both still come over the keys. */
+@container (max-width: 8em) {
+  .haggle__answer {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .haggle__field {
+    scroll-margin-bottom: 5rem;
+  }
+}
+
+/* ---- right or not ---- */
+
+.haggle__told {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 2px solid var(--cream-soft);
+  border-radius: var(--radius-small);
+}
+
+.haggle__told.is-right {
+  border-color: var(--green);
+  background: var(--green);
+  color: var(--cream-pale);
+}
+
+.haggle__verdict {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  font-size: var(--text-xl);
+  font-weight: 800;
+  text-align: center;
+}
+
+/* ---- the end ---- */
+
+.haggle__price {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 var(--space-4);
+  font-weight: 800;
+}
+
+.haggle__price s {
+  color: var(--cream-soft);
+  font-size: var(--text-xl);
+}
+
+.haggle__price strong {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-3xl);
+  font-weight: 800;
+  line-height: 1.2;
+}
+
+.haggle__price svg {
+  flex: none;
+  width: 1em;
+  height: 1em;
+}
+
+.haggle__ways {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+/* Arabic or Morse, when both are learned. */
+.haggle__speaks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-self: stretch;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  text-align: left;
+
+  legend {
+    margin-bottom: var(--space-1);
+    font-weight: 800;
+  }
+
+  label {
+    display: flex;
+    flex: 1 1 8rem;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 46px;
+    padding: var(--space-1) var(--space-3);
+    border: 2px solid var(--board-dash);
+    border-radius: var(--radius-small);
+    background: var(--board-deep);
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  label:has(:checked) {
+    border-color: var(--cream);
+  }
+
+  label:has(:focus-visible) {
+    outline: 3px solid var(--gold);
+    outline-offset: 2px;
+  }
+
+  input {
+    flex: none;
+    width: 20px;
+    height: 20px;
+    margin: 0;
+    outline: none;
+    accent-color: var(--teal);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .haggle__speaker.is-playing .wave {
+    opacity: 1;
+  }
+}
+
+@media (forced-colors: active) {
+  .haggle__mark.is-now {
+    border-color: Highlight;
+  }
+
+  .haggle__writing {
+    border: 1px solid;
+  }
+}
