@@ -46,7 +46,7 @@ A card is 4:5, at least 72 px high, and no higher than lets every row fit. What 
 - Contrast: `--cream-pale` on `--teal` 4.5 to 1; `--cream` on `--board-deep` 14 to 1.
 - `.` `,` `?` `/` `=` have their name under them ("the comma"), open and found.
 - Writing: a dot is 1 unit, a dash 2.5, a gap 1. The longest sign, 17 units, fits at 320 px.
-- Arabic (#1914): the word in `--font-arabic` with room for the marks, smaller over 7 characters, and the meaning under a found pair, on two lines if need be. Open cards there take a red copy of `card-open.svg`.
+- Arabic has its own part, at the end.
 
 ## Motion
 
@@ -71,3 +71,50 @@ A card is 4:5, at least 72 px high, and no higher than lets every row fit. What 
 ## What the repo's tests will ask
 
 `design-scale`: `.pairs__letter` is a letter that is the exercise. `theme-colors`: add the two card pictures. In `pairs.css`, mend the address of `button-plain.svg`.
+
+## Arabic (#1914)
+
+The same table in the Caravanserai, with its own dark red. Pictures: [beside the approved screens](arabic-0-beside-approved.jpg); [the sign](arabic-1-sign.jpg); [start and too few](arabic-2-start.jpg); [the table, phone](arabic-3-table-phone.jpg), [320 px and large text](arabic-4-table-320.jpg), [computer](arabic-5-table-computer.jpg). To see it: the same command, `/arabic.html`; the addresses are in `shot-arabic.cjs`.
+
+**To take over:** [`mockup/arabic.css`](mockup/arabic.css) goes into `pairs.css` as one block before "The result", in place of its `.pairs__letter:lang(ar)` rule; `card-open-arabic.svg` goes to `src/core/art/` (`theme-colors`: `guild-arabic-ink`, `board-line`, `cream-pale`). Everything in it is for Arabic only, but `.pairs`, which puts the screen in a 760 px column in the courtyard as it is at the tower. It adds 8 card sizes to `design-scale`'s count for `pairs.css`, as Morse's do.
+
+### The sign
+
+| | Wide picture | Tall picture |
+|---|---|---|
+| Station point `pairs` | 1317, 770 | 400, 1181 |
+| Station point `well`, its sign moved right, off its middle | 1650, 769 (was 1590, 769) | 655, 1090, as it is |
+| Cards (`floor.svg`), center and width | none: `--cut: 0`, any point | 502, 1138; 116 |
+| Phone's tap box | | 430, 1106, 546, 1170 |
+
+- Last in order, after the echo well, and beside it in both pictures. Icon, cards and locked look are Morse's. Of the other signs only the echo well's moves, 40 px at 1280x720, still on its well.
+- On a computer no cards lie on the floor: the fountain's sign would cover them, and the sign is what is pressed. On a phone they are.
+- Notes: "Match words to their sounds"; with letters only, "Match words to their first letters"; locked, the too-few line.
+- At 1280x720 the sign is 8 px clear of the nearest milestone, 7 px of the echo well's sign, and its badge 2 px below the fountain's sign. At 1024x768 the badge overlaps the bottom of the fountain's sign by 13 px; no word is covered. `inn-rooms` doesn't check signs against signs at that size.
+- **In the tests:** `boxOnScreen` in `tests/room-boxes.ts` works out a thing's box from its sign's point, so with the well's sign moved by hand it would measure the well 40 px off. It must place the box from the picture's own numbers; that changes nothing for any other thing.
+
+### What a card shows
+
+| State | Sound card | Word or letter card |
+|---|---|---|
+| Open | speaker; with writing on, or when it can't play, the romanization and under it the Hebrew letters | the word with its marks, or the letter, larger |
+| Found | the same with the meaning under it; with writing on, the speaker moves to the top left, level with the tick | the word or letter, its meaning under it |
+
+| Line | Type | 320 px | 390 px | 1280 px |
+|---|---|---|---|---|
+| Arabic word, open | `--font-arabic`, line 1.5 | 36 | 47 | 61 |
+| Arabic letter, open | the same | 49 | 63 | 81 |
+| Word or letter, found | the same, line 1.25 | 24 | 31 | 40 |
+| Romanization and Hebrew, open | the app's font and `--font-hebrew`, 800, line 1.1 | 14 | 18 | 22 |
+| The same, found | line 1.05 | 12 | 16 | 21 |
+| Meaning | the app's font, 800, line 1.05 | 12 | 14 | 18 |
+
+- These are the most; `FitWord` makes a wider word smaller. Word, romanization, Hebrew and a word's meaning each go in one. A letter doesn't: that is how the style knows it.
+- **Open cards:** `#8F3524` (`--guild-arabic-ink`, the hall's own tabs and badges), cream `--cream-pale`: 7.2 to 1. Not `--red`, which passes too (5.5) but means a wrong answer in the lessons; `--guild-arabic` fails (4.0).
+
+### In the code
+
+- `Pair.sign` and `Pair.meaning` become `ReactNode`; the names a screen reader says stay strings. `.pairs__face` gets `data-lang={pair.lang}`.
+- `written`: `<span class="pairs__said">` with `<span><FitWord>latin</FitWord></span>` and `<span lang="he" dir="rtl"><FitWord>hebrew</FitWord></span>`.
+- **A word's meaning on the card:** split at ";", drop repeats, keep the first, and add more while all of it has at most 20 characters. A first one over 20 loses its bracketed note. `onCard` in `arabic.tsx` does it. Dictionary meanings run to 150 characters, which no card holds. Put `softHyphens` on it.
+- **A letter's meaning:** `<ArabicText>` of "bāʾ, as in باب (door)", with a no-break space in "as in" and the word's first meaning only. `deal.ts` has the romanization there today.
