@@ -99,6 +99,7 @@ export function Market({
     tries: Readonly<Record<string, string>>;
     buying: string | null;
     bought: BoughtChest | undefined;
+    covered: boolean;
     onBuy: (kind: string) => Promise<BoughtChest | string | null>;
     onCollect: () => void;
   };

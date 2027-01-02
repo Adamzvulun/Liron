@@ -1094,6 +1094,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                       tries: state.chestTries,
                       buying: state.chestBuying,
                       bought: state.bought[0],
+                      covered: wanting.celebration,
                       onBuy: buyChest,
                       onCollect: player.collectChest,
                     }}

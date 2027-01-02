@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useMessageOpen } from '../messages/open.ts';
 import { CHESTS_A_DAY, MAX_SHIELDS } from '../progress/economy.ts';
 import type { BoughtChest, ChestShop as Shop } from '../progress/store.ts';
 import { useBackStep } from '../ui/backStep.ts';
@@ -40,6 +41,7 @@ export function ChestShop({
   tries,
   buying,
   bought,
+  covered,
   onBuy,
   onCollect,
 }: {
@@ -54,9 +56,13 @@ export function ChestShop({
   /** The kind whose press is still waited for. */
   buying: string | null;
   bought: BoughtChest | undefined;
+  /** A celebration is up, drawn over the Market. */
+  covered: boolean;
   onBuy: (kind: string) => Promise<BoughtChest | string | null>;
   onCollect: () => void;
 }) {
+  // Under another window the scene would be unseen, yet Back would close it: it waits.
+  const formOpen = useMessageOpen();
   const [said, setSaid] = useState<{ kind: string; text: string; day: string } | null>(null);
   const list = useRef<HTMLUListElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -160,7 +166,9 @@ export function ChestShop({
           gold. On average, a chest bought with gold gives back less gold than it costs.
         </p>
       </Panel>
-      {bought && <BoughtScene key={bought.id} contents={bought} onDone={collect} />}
+      {bought && !covered && !formOpen && (
+        <BoughtScene key={bought.id} contents={bought} onDone={collect} />
+      )}
     </>
   );
 }

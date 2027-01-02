@@ -125,9 +125,29 @@ test.describe('chests to buy at the Market (#1898)', () => {
       expect(sent).toHaveLength(1);
 
       // Another: Back closes its scene and stays at the Market, the keyboard on its chest.
+      // The message form is opened while the answer is on its way: the chest waits for it to close.
+      let answer = () => {};
+      const held = new Promise<void>((res) => (answer = res));
+      await page.route('**/rpc/buy_chest', async (route) => {
+        await held;
+        await route.fallback();
+      });
       await pastDoubleTap(page);
       await buyWooden(page).click();
-      await expect(inside).toBeVisible();
+      await page.getByRole('button', { name: 'Report a problem or send an idea' }).click();
+      const form = page.getByRole('dialog', { name: 'Report a problem or send an idea' });
+      const words = form.getByRole('textbox', { name: 'Your message' });
+      await words.fill('Half a thought');
+      const added = page.waitForResponse('**/rpc/bought_chest');
+      answer();
+      await added;
+      // The count is the chest's: the app has it.
+      await expect(board).toContainText(left(1, 'one'));
+      await expect(inside).toHaveCount(0);
+      await expect(words).toHaveValue('Half a thought');
+      await page.goBack();
+      await expect(form).toHaveCount(0);
+      await expect(collect(page)).toBeFocused();
       await page.goBack();
       await expect(inside).toHaveCount(0);
       await expect(page).toHaveURL(/\/market$/);

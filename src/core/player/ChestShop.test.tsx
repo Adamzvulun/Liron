@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_LOOK } from '../avatar/looks.ts';
+import { setMessageOpen } from '../messages/open.ts';
 import { memoryStore, Refused, Unreachable, type BoughtChest } from '../progress/store.ts';
 import { supabaseStore } from '../progress/supabaseStore.ts';
 import { ChestShop } from './ChestShop.tsx';
@@ -25,6 +26,8 @@ type Shown = {
   left?: number;
   tries?: object;
   buying?: string;
+  bought?: BoughtChest;
+  covered?: boolean;
 };
 
 const board = (more: Shown) =>
@@ -37,7 +40,8 @@ const board = (more: Shown) =>
       guard={guard}
       tries={(more.tries ?? {}) as Record<string, string>}
       buying={more.buying ?? null}
-      bought={undefined}
+      bought={more.bought}
+      covered={more.covered ?? false}
       onBuy={async () => null}
       onCollect={() => {}}
     />,
@@ -82,6 +86,7 @@ describe('the chest board', () => {
             tries: {},
             buying: null,
             bought: undefined,
+            covered: false,
             onBuy: async () => null,
             onCollect: () => {},
           }}
@@ -89,6 +94,19 @@ describe('the chest board', () => {
       );
     expect(market({ left: 3, kinds: KINDS })).toContain('Buy Wooden chest for 60 gold');
     expect(market()).not.toContain('chest');
+  });
+
+  // Mounted under another window it would be unseen, and Back would close it.
+  it('opens a bought chest only when nothing is drawn over the Market', () => {
+    const bought = chest();
+    expect(board({ bought })).toContain('Chest opened');
+    expect(board({ bought, covered: true })).not.toContain('Chest opened');
+    setMessageOpen(true);
+    try {
+      expect(board({ bought })).not.toContain('Chest opened');
+    } finally {
+      setMessageOpen(false);
+    }
   });
 
   it('takes no tap right after something moved; keys work', () => {
