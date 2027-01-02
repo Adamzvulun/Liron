@@ -100,6 +100,23 @@ export const VIEWS = [
 ];
 
 /** The addresses accessibility.spec.ts opens one by one. */
+/** The Notice Board’s bet card (#1912): offered, short of gold, on, and lost. */
+export const BETS: [string, Extras][] = (() => {
+  const bet = (state: 'on' | 'lost') => ({
+    state,
+    goal: 20,
+    first_day: '2026-11-02',
+    today: '2026-11-02',
+    days: [true, true, false, false, false, false, false],
+  });
+  return [
+    ['', { gold: 200, bet: {} }],
+    ['-short', { bet: {} }],
+    ['-on', { bet: { bet: bet('on') } }],
+    ['-lost', { gold: 200, bet: { bet: bet('lost') } }],
+  ];
+})();
+
 export const SCREENS = [
   '/',
   '/signal-tower',
@@ -444,6 +461,10 @@ const table: [name: string, open: Open][] = [
   ['notice-board', at('/notice-board', 'Word in the square')],
   ['notice-board-chest', at('/notice-board', /three contracts/, { chests: chest })],
   ['notice-board-done', at('/notice-board', /Daily goal done!/, DONE)],
+  ...BETS.map(([name, extras]): [string, Open] => [
+    `notice-board-bet${name}`,
+    at('/notice-board', 'A bet on yourself', extras),
+  ]),
   ['house', at('/house', 'In this room', ROOM)],
   ['house-new', at('/house', 'In this room', { state: null, fellowship: {} })],
   ['corner', corner(ROOM)],
