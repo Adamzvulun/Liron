@@ -16,7 +16,7 @@ function subscribe(onChange: () => void) {
 /** The path left by the last `navigate`: `undefined` on a page that hasn’t moved yet. */
 export let cameFrom: string | null | undefined;
 let holding: (() => boolean | 'undoing') | null = null;
-/** True while a held Back is being stepped forward again: the hooks keep the entry it left. */
+/** True while a held Back or Forward is being undone: the hooks keep the entry it left. */
 let undoing = false;
 let lastPath = '/';
 let lastSearch = '';
@@ -43,7 +43,7 @@ export function hearFirst(hear: (e: PopStateEvent) => void) {
 
 /**
  * Asks `hold` about every Back and Forward first: true, and the app never hears of it. 'undoing':
- * nor does a redraw for another reason, until the step forward again has landed.
+ * nor does a redraw for another reason, until the step that undoes it has landed.
  */
 export function holdBack(hold: () => boolean | 'undoing') {
   holding = hold;

@@ -214,6 +214,34 @@ test('an answer that lands while a Back is being undone leaves the player and th
   await expect(gift(page).why).toHaveValue('lost a d');
 });
 
+test('Forward onto a step opened before asks too, keeps the words, and leaves nothing stuck', async ({
+  page,
+}) => {
+  await keeper(page);
+  await fromTheSquare(page);
+  await openTab(page, 'Tools');
+  await tools(page).getByLabel('Find a step').fill('M3.1');
+  await pastDoubleTap(page);
+  await tools(page)
+    .getByRole('link', { name: /^Open:/ })
+    .first()
+    .click();
+  await expect(room(page)).toHaveCount(0);
+  await page.goBack();
+  await message(page).fill('Maintenance ton');
+  const asked = await isAsked(page, () => page.goForward());
+  await asked.keep();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(message(page)).toHaveValue('Maintenance ton');
+  // A new entry still draws, and × still asks.
+  await openTab(page, 'People');
+  await inList(page, 2).click();
+  await expect(nameOf(page, 2)).toBeVisible();
+  const closing = await isAsked(page, () => close(page).click());
+  await closing.drop();
+  await onTheSquare(page);
+});
+
 test('a half-written gift or message is asked about on Back, the close button and Escape', async ({
   page,
 }) => {

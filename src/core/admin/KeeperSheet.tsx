@@ -42,8 +42,11 @@ export function KeeperSheet({
   const path = usePath();
   const level = levelOf(useHistoryState(), path);
   const atRef = useRef(level);
+  // The drawn entry's place in the history; undefined where the browser can't say.
+  const entryRef = useRef<number | undefined>(undefined);
   useEffect(() => {
     atRef.current = level;
+    entryRef.current = window.navigation?.currentEntry?.index;
   }, [level]);
   const goingRef = useRef<Room['goingRef']['current']>(null);
   const asksRef = useRef<Room['asksRef']['current']>(null);
@@ -125,7 +128,7 @@ export function KeeperSheet({
       </div>
       <div className="keeper__body">
         <ErrorBoundary inApp within>
-          <RoomContext.Provider value={{ atRef, goingRef, asksRef, leave, ask }}>
+          <RoomContext.Provider value={{ atRef, entryRef, goingRef, asksRef, leave, ask }}>
             <Admin client={client} lost={lost} services={services} />
           </RoomContext.Provider>
         </ErrorBoundary>
