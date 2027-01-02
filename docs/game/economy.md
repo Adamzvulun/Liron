@@ -107,6 +107,15 @@ The Market also sells chests for gold or gems ([ADR 0079](../decisions/0079-spen
 - Each try has a key. Sending it again takes nothing. The call that buys answers nothing; a second one reads what was in the chest (ADR 0079, rule 4).
 - **“Back” is the average for a player who owns everything and holds 2 shields,** the most a chest can pay in gold: gear and shields then turn into their price. A gold chest gives back less than it costs, also when its gems go into jeweled chests and their gold back into chests. A jeweled chest turns gems into gold. A test keeps this true (`supabase/tests/chests.random.test.ts`).
 
+## Trades between friends
+One of your things for one of a friend's ([#1947](https://github.com/Adamzvulun/Liron/issues/1947)). Things only: no gold, no gems. A yes moves both or neither.
+
+- **What can be traded:** gear, dyes, furniture, wallpapers, floors and rare things. Never a streak shield, and never anything with a milestone, however it was come by: the milestone would give it to you again.
+- **Not right now:** what you wear (the saved look), what stands or hangs in one of your rooms (walls and floor too), what you no longer have, what the other already owns, and anyone who isn't your friend.
+- All of it is checked when the offer is made and again at the yes.
+- **Three offers** in 24 hours, as gifts are counted. An offer is open for seven days. Taking it back doesn't give the try back.
+- **Coziness:** a thing that came by trade adds nothing to a room, so one thing passed round can't make several houses cozier. What a room has held stays held, and the same thing bought later counts.
+
 ## A bet on yourself
 You put down **50 gold** that you'll reach your daily goal **seven days running**. If you do, **75** comes back ([ADR 0079](../decisions/0079-spending-safely-and-chests-to-buy.md), #1911).
 
