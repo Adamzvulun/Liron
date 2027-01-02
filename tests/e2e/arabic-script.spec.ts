@@ -55,14 +55,20 @@ test.describe('Arabic script lessons (#38–#41)', () => {
     await expect(page.getByRole('list', { name: 'Its shapes' }).getByRole('listitem')).toHaveCount(
       4,
     );
-    for (let i = 0; i < 4; i++) await page.getByRole('button', { name: 'Next' }).click();
+    // A card at a time: a second press at once turns none (#1412).
+    const nextCard = async () => {
+      await pastDoubleTap(page);
+      await page.getByRole('button', { name: 'Next' }).click();
+    };
+    for (let i = 0; i < 4; i++) await nextCard();
     await expect(page.getByText('Like י', { exact: true })).toBeVisible();
     // Then lesson 1's vowel marks (#40): fatha, kasra, damma, each with its niqqud twin.
-    await page.getByRole('button', { name: 'Next' }).click();
+    await nextCard();
     await expect(page.getByText('Meet a vowel mark · 6 of 8')).toBeVisible();
     await expect(page.getByText(/fatḥa/)).toBeVisible();
-    await page.getByRole('button', { name: 'Next' }).click();
-    await page.getByRole('button', { name: 'Next' }).click();
+    await nextCard();
+    await nextCard();
+    await pastDoubleTap(page);
     await page.getByRole('button', { name: 'Start practice' }).click();
 
     // Practice: answer every question (the first choice), then see the result.
@@ -129,6 +135,8 @@ test.describe('Arabic script lessons (#38–#41)', () => {
     await heldEnter(page, named(page, 'Next'));
     for (let i = 2; i <= 8; i++) {
       await keptOn(page, `Meet a ${i <= 5 ? 'letter' : 'vowel mark'} · ${i} of 8`);
+      // Also from the last letter to the first mark, where the card is another component.
+      await expect(named(page, i < 8 ? 'Next' : 'Start practice')).toBeFocused();
       await enterOn(named(page, i < 8 ? 'Next' : 'Start practice'));
     }
     const choice = page.getByRole('group', { name: 'Choices' }).getByRole('button').first();
@@ -146,6 +154,53 @@ test.describe('Arabic script lessons (#38–#41)', () => {
     await endedOnHeading(page);
     await enterOn(named(page, 'Practice again'));
     await keptOn(page, 'Listen · 1 of 4');
+  });
+
+  test.describe('on a small phone', () => {
+    test.use({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
+
+    test('a quick double press on “Next” turns one letter card, by finger and by Enter (#1412)', async ({
+      page,
+    }) => {
+      await watchTaps(page);
+      await signedIn(page, [], [], null, WORDS);
+      await page.goto('/caravanserai?open=lesson');
+      await named(page, 'Start from the beginning').tap();
+      const next = named(page, 'Next');
+      const card = page.getByText(/^Meet a letter · \d of 8$/);
+      await expect(next).toBeVisible();
+      await pastDoubleTap(page);
+      await doublePress(page, next, true);
+      // Or the test proves nothing: the second tap met the next card’s “Next”.
+      expect(await lastTwoTaps(page)).toEqual(['Next', 'Next']);
+      await expect(card).toHaveText('Meet a letter · 2 of 8');
+      // A second press that is meant, a moment later, goes on.
+      await next.tap();
+      await expect(card).toHaveText('Meet a letter · 3 of 8');
+
+      await pastDoubleTap(page);
+      await next.focus();
+      const first = page.keyboard.press('Enter');
+      await page.waitForTimeout(120);
+      await Promise.all([first, page.keyboard.press('Enter')]);
+      // Long enough for what the second press did to show.
+      await page.waitForTimeout(600);
+      await expect(card).toHaveText('Meet a letter · 4 of 8');
+      await next.press('Enter');
+      await expect(card).toHaveText('Meet a letter · 5 of 8');
+
+      // From the letters to the marks “Next” is a new button: it has the focus, and a doubled
+      // press still turns one card.
+      await pastDoubleTap(page);
+      const doubled = page.keyboard.press('Enter');
+      await page.waitForTimeout(120);
+      await Promise.all([doubled, page.keyboard.press('Enter')]);
+      await page.waitForTimeout(600);
+      await expect(page.getByText('Meet a vowel mark · 6 of 8')).toBeVisible();
+      await expect(next).toBeFocused();
+      await next.press('Enter');
+      await expect(page.getByText('Meet a vowel mark · 7 of 8')).toBeVisible();
+    });
   });
 });
 

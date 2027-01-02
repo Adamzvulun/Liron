@@ -297,6 +297,8 @@ test('after a “Switch anyway” that couldn’t get through, the next press wa
 test('with both halls unsaved, the warning names both, then only what is left', async ({
   page,
 }) => {
+  // Two lessons and a round, and the first lesson’s cards turn no faster than a person’s (#1412).
+  test.slow();
   let down = true;
   await arrive(page, signOut, (route) => (down ? route.abort() : route.fallback()));
   await playLesson(page);
