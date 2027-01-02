@@ -75,6 +75,22 @@ describe('The Stranger at the Gate (tasks 4.2 and 4.3)', () => {
     }
   });
 
+  it('offers no page rather than a line a choice short', () => {
+    const page = (english: string[]) =>
+      guestPage(
+        english.map((_, i) => `w${i}`),
+        new Map(
+          english.map((e, i) => [`w${i}`, { word: `w${i}`, arabic: 'ا', latin: '', english: e }]),
+        ),
+        // Lines 1 to 4 make the page; 5 and 0 are left for the wrong answers.
+        () => 0,
+      );
+    const six = ['Cats sleep.', 'We bake bread.', 'Rain fell.', 'He swims.', 'Doors open.', 'Go.'];
+    expect(page(six)).toHaveLength(PAGE_LINES);
+    // Now one of the two left may also be right for a line of the page.
+    expect(page(['We bake fresh bread.', ...six.slice(1)])).toBeNull();
+  });
+
   it('counts the lines read right', () => {
     const page = guestPage(met, OWN_SENTENCES, () => 0.5) ?? [];
     const right = page.map((l) => l.english);

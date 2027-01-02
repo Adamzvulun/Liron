@@ -17,6 +17,31 @@ describe('wrong meanings (#1854)', () => {
     );
   });
 
+  it.each([
+    ['Could you open it?', 'Can you open it?'],
+    ['Mom sings at night.', 'Mother sings at night.'],
+    ['The kids draw boats.', 'The children draw boats.'],
+    ['We prefer the window.', 'We like the window.'],
+    ['This story sounds unbelievable.', 'This story sounds impossible.'],
+    ['Her soup smells delicious.', 'Her soup smells tasty.'],
+    ['My examination starts soon.', 'My exam starts soon.'],
+    ['His operation went well.', 'His surgery went well.'],
+    ['She recites poems nightly.', 'She reads poems nightly.'],
+    ['Our truck has a stick shift.', 'Our truck has a manual.'],
+  ])('never offers %s beside %s', (a, b) => {
+    expect(wrongMeanings(a, [b], 1, seeded(1))).toEqual([]);
+  });
+
+  it('counts a note’s words in a meaning’s length, since the player reads them', () => {
+    const short = ['Sit down.', 'Eat now.', 'Come in.'];
+    const long = ['Sit (to a guest at the door)', 'Eat (to a child at the table)'];
+    const right = 'Wait (to a friend at the door)';
+    for (let s = 1; s <= 20; s++)
+      expect(wrongMeanings(right, [...short, ...long], 2, seeded(s)).sort()).toEqual(
+        [...long].sort(),
+      );
+  });
+
   it('leaves out a sentence that is the right one with a word or two more', () => {
     const right = 'I’m full, thank you.';
     const near = ['No thank you, I’m full.'];

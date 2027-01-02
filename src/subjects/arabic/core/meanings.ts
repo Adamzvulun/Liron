@@ -8,17 +8,16 @@ const bare = (m: string) => m.replace(/\([^)]*\)/g, ' ').trim() || m;
 const words = (m: string) =>
   bare(m)
     .toLowerCase()
-    .replace(/’/g, "'")
+    .replace(/'/g, '’')
     // "twenty-five" is one word: it is not "five" with one more.
-    .match(/[\p{L}\p{N}'-]+/gu) ?? [];
+    .match(/[\p{L}\p{N}’-]+/gu) ?? [];
 
 /** Equal for two meanings that say the same, whatever the order, case and punctuation. */
-const FILLER = new Set(['a', 'an', 'the', 'so', 'because', 'some', 'very', 'is', "there's"]);
+const FILLER = new Set(['a', 'an', 'the', 'so', 'because', 'some', 'very', 'is', 'there’s']);
 // Two of our meanings' words for one thing, as the near pairs of the real sentences showed.
 const SAME: Record<string, string> = {
   could: 'can',
   mom: 'mother',
-  dad: 'father',
   kids: 'children',
   prefer: 'like',
   unbelievable: 'impossible',
@@ -63,7 +62,9 @@ function clashing(a: string, b: string): boolean {
 const COMMON = new Set(['a', 'an', 'the', 'to', 'of', 'in', 'on', 'at', 'is', 'are', 'and', 'it']);
 
 /** Short, middling or long: a class, not a distance from the answer, which would single it out. */
-const size = (m: string) => Math.min(2, Math.floor(words(m).length / 4));
+// Its notes count here: the player reads them.
+const size = (m: string) =>
+  Math.min(2, Math.floor((m.match(/[\p{L}\p{N}'’-]+/gu)?.length ?? 0) / 4));
 
 /**
  * `n` wrong meanings for `right` out of `others`: the same form first, then whatever `more` adds,
