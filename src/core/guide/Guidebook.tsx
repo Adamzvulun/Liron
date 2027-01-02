@@ -6,14 +6,13 @@ import {
   useState,
   useSyncExternalStore,
   type CSSProperties,
-  type MouseEvent,
 } from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
 import { BackLink } from '../ui/BackLink.tsx';
 import { Button, ButtonLink } from '../ui/Button.tsx';
 import { PlaceWait } from '../ui/PlaceWait.tsx';
 import { PLACE_PATHS } from '../city/layout.ts';
-import { cameFrom, navigate, useSearch } from '../router.ts';
+import { cameFrom, fromOf, navigate, useSearch } from '../router.ts';
 import { guardButtons, guardTap } from '../player/useDialogFocus.ts';
 import { isLost, moveFocus } from '../ui/screenFocus.ts';
 import type { GuideChapter, SubjectInfo } from '../subject.ts';
@@ -198,19 +197,18 @@ export function Guidebook({
   const open = (id: string) => {
     if (id === current) return focus('guidebook-page-title');
     const to = `${GUIDEBOOK_PATH}?page=${id}`;
-    const state = window.history.state as { fromContents?: boolean } | null;
-    if (found || state?.fromContents) return navigate(to, { replace: true, state });
+    if (found || fromOf(window.history.state) === GUIDEBOOK_PATH)
+      return navigate(to, { replace: true });
     // What the player saw was the contents, so they take this entry and the page is a new one.
     if (asked) navigate(GUIDEBOOK_PATH, { replace: true });
-    navigate(to, { state: { fromContents: true } });
+    navigate(to);
   };
-  // Back to the contents, leaving no page behind for Back: a step back if the contents are
-  // there, and if the page was opened by its link, the contents take its place.
+  // For the tour: the contents first, leaving no page behind for Back, as the sign does.
   const stepping = useRef(false);
-  const toContents = (then?: () => void) => {
-    if (!(window.history.state as { fromContents?: boolean } | null)?.fromContents) {
+  const toContents = (then: () => void) => {
+    if (fromOf(window.history.state) !== GUIDEBOOK_PATH) {
       navigate(GUIDEBOOK_PATH, { replace: true });
-      then?.();
+      then();
       return;
     }
     if (stepping.current) return;
@@ -219,17 +217,11 @@ export function Guidebook({
       'popstate',
       () => {
         stepping.current = false;
-        then?.();
+        then();
       },
       { once: true },
     );
     window.history.back();
-  };
-  const toSquare = (e: MouseEvent) => {
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    e.preventDefault();
-    toContents(() => navigate('/'));
-    guardTap();
   };
   // Until the guilds are in, the unseen links take their names from the guilds' places, so the
   // room they keep is the room the real ones need.
@@ -265,9 +257,14 @@ export function Guidebook({
   );
   return (
     <main className="place-screen place-screen--wide guidebook" data-ground="wood">
-      <BackLink href="/" onClick={toSquare}>
-        ← Back to the square
-      </BackLink>
+      {/* One way back (#996): from a page, the contents. */}
+      {reading ? (
+        <BackLink href={GUIDEBOOK_PATH} takesPlace>
+          ← All pages
+        </BackLink>
+      ) : (
+        <BackLink href="/" />
+      )}
       <MessageIcon />
       <div className="guidebook__book" data-open={page ? 'page' : 'list'}>
         {!wide && wait}
@@ -349,9 +346,6 @@ export function Guidebook({
             // Its links change the page under the finger: a double tap turns one (#1458).
             onClickCapture={guardButtons}
           >
-            <Button kind="quiet" className="guidebook__all" onClick={() => toContents()}>
-              ← All pages
-            </Button>
             <h2 id="guidebook-page-title" tabIndex={-1}>
               {page.title}
             </h2>

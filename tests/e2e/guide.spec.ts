@@ -186,7 +186,7 @@ function book(page: import('@playwright/test').Page) {
     title: (name: string) => shown.getByRole('heading', { name, exact: true }),
     // The links at the foot of a page: the one before and the one after.
     turn: page.getByRole('navigation', { name: 'Before and after' }),
-    all: page.getByRole('button', { name: '← All pages' }),
+    all: page.getByRole('link', { name: '← All pages' }),
     keeper: page.getByText('Kept by Nour, the lamplighter'),
   };
 }
@@ -214,22 +214,22 @@ test.describe('the Guidebook', () => {
     const shown = page.getByRole('article');
     await expect(shown.getByRole('heading', { name: 'The Signal Tower' })).toBeFocused();
     await expect(shown.getByRole('term').first()).toBeVisible();
-    if (await page.getByRole('button', { name: '← All pages' }).isVisible()) {
-      await page.getByRole('button', { name: '← All pages' }).click();
+    if (await page.getByRole('link', { name: '← All pages' }).isVisible()) {
+      await page.getByRole('link', { name: '← All pages' }).click();
     }
     // A page in parts: an opening line, titled parts and facts (#973).
     await pages.getByRole('button', { name: 'Your House' }).click();
     await expect(shown.getByRole('term').filter({ hasText: 'Cupboard' })).toBeVisible();
     await expect(shown.getByRole('listitem').first()).toContainText(/up to \d+ pieces/);
-    if (await page.getByRole('button', { name: '← All pages' }).isVisible()) {
-      await page.getByRole('button', { name: '← All pages' }).click();
+    if (await page.getByRole('link', { name: '← All pages' }).isVisible()) {
+      await page.getByRole('link', { name: '← All pages' }).click();
     }
     // Numbers are filled in from the code.
     await pages.getByRole('button', { name: 'Your streak' }).click();
     await expect(shown).toContainText(/costs \d+ gold/);
     await expect(shown).not.toContainText('{');
-    if (await page.getByRole('button', { name: '← All pages' }).isVisible()) {
-      await page.getByRole('button', { name: '← All pages' }).click();
+    if (await page.getByRole('link', { name: '← All pages' }).isVisible()) {
+      await page.getByRole('link', { name: '← All pages' }).click();
     }
     await pages.getByRole('button', { name: 'The Market' }).click();
     await shown.getByRole('link', { name: 'Take me there' }).click();

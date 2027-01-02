@@ -12,8 +12,9 @@ import { Avatar } from '../avatar/Avatar.tsx';
 import { AVATAR_BOX } from '../avatar/paint.ts';
 import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
 import { Link } from '../Link.tsx';
-import { cameFrom, navigate } from '../router.ts';
+import { cameFrom, navigate, poppedFrom } from '../router.ts';
 import { guardPage, guardTap } from '../player/useDialogFocus.ts';
+import { GUIDEBOOK_PATH } from '../guide/context.ts';
 import { firstSeen, isLost, moveFocus } from '../ui/screenFocus.ts';
 import { visitPath } from '../fellowship/fellowship.ts';
 import type { SubjectInfo } from '../subject.ts';
@@ -240,8 +241,14 @@ export function City({
   useEffect(() => {
     // A frame later: the stage has taken its size by then, and stays where the focus scrolls it.
     const frame = requestAnimationFrame(() => {
-      if (!cameFrom || !isLost(document.activeElement)) return;
-      moveFocus(city.current?.querySelector(`.city__place[href="${cameFrom}"]`) ?? firstSeen(null));
+      const from = cameFrom ?? poppedFrom;
+      if (!from || !isLost(document.activeElement)) return;
+      // The Guidebook is Nour’s; Settings, the gear’s.
+      const way =
+        from === GUIDEBOOK_PATH
+          ? '.city__nour'
+          : `.city__place[href="${from}"], .hud__gear[href="${from}"]`;
+      moveFocus(city.current?.querySelector(way) ?? firstSeen(null));
       // The key that came back, held or doubled, doesn’t go in again.
       guardPage();
     });

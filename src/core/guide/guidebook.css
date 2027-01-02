@@ -419,10 +419,6 @@
     box-shadow: inset 26px 0 26px -18px rgb(80 45 15 / 50%);
   }
 
-  .guidebook__all {
-    display: none;
-  }
-
   .guidebook__tiles img {
     height: 64px;
   }

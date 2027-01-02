@@ -30,7 +30,7 @@ export function WhatsNew({ player }: { player: Player }) {
   }, [first, mark]);
   return (
     <main className="place-screen whats-new-screen" data-ground="wood">
-      <BackLink href="/">← Back to the square</BackLink>
+      <BackLink href="/" />
       <MessageIcon />
       <Panel title="What’s new" as="h1" titleRef={title} className="settings whats-new">
         {since(NEWS.releases, first && lastHad(first)).map(({ minor, releases }) => (

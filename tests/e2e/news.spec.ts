@@ -25,7 +25,7 @@ const TITLE = 'What’s new – Waymark';
 const row = (page: Page) => page.getByRole('link', { name: 'What’s new', exact: true });
 const heading = (page: Page) => page.getByRole('heading', { level: 1, name: 'What’s new' });
 const settings = (page: Page) => page.getByRole('heading', { level: 1, name: 'Settings' });
-const back = (page: Page) => page.getByRole('link', { name: 'Back to the square' });
+const back = (page: Page) => page.getByRole('link', { name: 'Back to Settings' });
 
 async function openSettings(page: Page) {
   await signedIn(page);
@@ -101,8 +101,8 @@ test('by keyboard: Tab to the row, Enter, and back by the browser and by the pag
   await page.keyboard.press('Shift+Tab');
   await expect(back(page)).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page).toHaveURL(/\/$/);
-  await expect(page.getByRole('heading', { name: 'Signal Tower' })).toBeVisible();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(row(page)).toBeFocused();
 });
 
 test('signed out, the address asks to sign in and shows no news; signed in, the page follows', async ({

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type Ref } from 'react';
-import { guardTap } from './useDialogFocus.ts';
+import { guardPage, guardTap } from './useDialogFocus.ts';
+import { poppedFrom } from '../router.ts';
 import type { SendChoice } from '../speech.ts';
 import { DeleteDialog, type AccountSource } from '../account/DeleteDialog.tsx';
 import type { Switcher } from '../auth/accounts.ts';
@@ -125,6 +126,19 @@ export function SettingsPage({
   const storiesHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => onScreen('Settings'), []);
   useEffect(() => {
+    // Back from a screen a row here opened: that row again (#1678).
+    const row =
+      poppedFrom && document.querySelector<HTMLElement>(`.settings a[href="${poppedFrom}"]`);
+    if (row) {
+      // A frame later: the browser restores the old scroll after React has drawn.
+      const frame = requestAnimationFrame(() => {
+        row.focus({ preventScroll: true });
+        row.scrollIntoView({ block: 'nearest' });
+        // The key that came back, held or doubled, doesn’t go in again.
+        guardPage();
+      });
+      return () => cancelAnimationFrame(frame);
+    }
     // The quests list's link lands on “Your stories” (#1487).
     const to = window.location.hash === '#stories' ? storiesHeading.current : null;
     to?.scrollIntoView();
@@ -138,7 +152,7 @@ export function SettingsPage({
   const out = useWayOut(held);
   return (
     <main className="place-screen place-screen--wide" data-ground="wood">
-      <BackLink href="/">← Back to the square</BackLink>
+      <BackLink href="/" />
       <MessageIcon />
       <Panel title="Settings" as="h1" titleRef={title} className="settings">
         <div className="settings__columns">
