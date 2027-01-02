@@ -7,7 +7,8 @@
   gap: var(--space-2) var(--space-3);
 }
 
-.not-saved > p {
+/* Two classes, so that a card’s own space under a paragraph doesn’t leave a strip in the box. */
+.lesson__warning.not-saved > p[role='alert'] {
   flex: 1 1 16rem;
   margin: 0;
 }
@@ -22,7 +23,10 @@ p.not-saved.not-saved--done {
    and waits at the bottom edge of the screen until the page is scrolled to it (#1887). */
 .not-saved.not-saved--late {
   position: sticky;
-  bottom: var(--space-2);
+  bottom: 0; /* on the edge itself: nothing shows under it */
+  margin-bottom: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-left-radius: 0;
   z-index: 1;
   align-self: stretch;
   grid-column: 1 / -1;
@@ -33,4 +37,11 @@ p.not-saved.not-saved--done {
 /* The keyboard's focus scrolls clear of it (WCAG 2.4.11). */
 html:has(.not-saved--late) {
   scroll-padding-bottom: 11rem;
+}
+
+/* A short screen held sideways: as low as its button’s 44 px allow. */
+@media (max-height: 500px) {
+  .lesson__warning.not-saved.not-saved--late {
+    padding-block: 2px;
+  }
 }

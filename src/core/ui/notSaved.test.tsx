@@ -2,6 +2,8 @@
 // result's own box is the only one.
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
+import { memoryStore } from '../progress/store.ts';
+import { subjectApi } from '../progress/subjectApi.ts';
 import type { SaveStatus } from '../subject.ts';
 import { NotSaved } from './NotSaved.tsx';
 import { claimSaves } from './savesClaim.ts';
@@ -39,5 +41,32 @@ describe('the box for a save that waits', () => {
     expect(box('kept', true)).toContain('not-saved--late');
     release();
     expect(box('kept')).toContain('Not saved yet');
+  });
+});
+
+// The box lives with its result, so the next screen starts with none and asks the saves afresh.
+describe('a result left before the 15 s', () => {
+  it.each([
+    ['answered meanwhile: nothing on the next screen', true, false],
+    ['still out: the next screen says so', false, true],
+  ])('%s', async (_, answered, shown) => {
+    vi.useFakeTimers();
+    const store = memoryStore();
+    let answer = () => {};
+    const real = store.saveSession;
+    store.saveSession = async (...a) => {
+      await new Promise<void>((go) => (answer = go));
+      return real(...a);
+    };
+    const saves = subjectApi({ id: 'morse' }, store);
+    void saves.saveSession({ xp: 7 });
+    await vi.advanceTimersByTimeAsync(5_000);
+    if (answered) answer();
+    await vi.advanceTimersByTimeAsync(20_000);
+    let status: SaveStatus = null;
+    saves.watchSaves((s) => (status = s));
+    expect(box(status).includes('Not saved yet')).toBe(shown);
+    expect(box(status)).not.toContain('It’s saved now');
+    vi.useRealTimers();
   });
 });
