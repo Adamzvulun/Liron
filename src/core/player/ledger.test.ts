@@ -3,6 +3,7 @@ import type { SubjectInfo } from '../subject.ts';
 import {
   habitOf,
   habitRows,
+  keepUnits,
   KNOWN_DAYS,
   knownCount,
   loadLedger,
@@ -12,6 +13,18 @@ import {
 } from './ledger.ts';
 
 // Each test pins one definition in docs/game/ledger.md.
+
+describe('a number and its unit', () => {
+  it('never part at a line’s end, and nothing else is glued', () => {
+    expect(() => keepUnits('')).not.toThrow();
+    expect(keepUnits('Hear 20 of 20 wpm · write 3 of 31 letters · 1 review, 2 days, 8 lines')).toBe(
+      'Hear 20 of 20\u00a0wpm · write 3 of 31\u00a0letters · 1\u00a0review, 2\u00a0days, 8\u00a0lines',
+    );
+    expect(keepUnits('This week: 1 new character met, 12 words.')).toBe(
+      'This week: 1 new character met, 12\u00a0words.',
+    );
+  });
+});
 
 const card = (itemId: string, interval: number, reps: number) => ({ itemId, interval, reps });
 
