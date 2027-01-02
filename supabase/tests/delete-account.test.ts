@@ -70,6 +70,12 @@ beforeEach(async () => {
     [B, A],
   );
   await db.query(
+    `insert into trades (from_id, to_id, key, give, want)
+     values ($1, $2, gen_random_uuid(), 'tarboosh', 'sunhat'),
+            ($2, $1, gen_random_uuid(), 'vest', 'robe')`,
+    [B, A],
+  );
+  await db.query(
     `insert into homes (user_id, layout) select id, home_starter() from auth.users where id in ($1, $2)`,
     [B, C],
   );
@@ -183,6 +189,8 @@ describe('delete_my_account (#500)', () => {
     expect(await as(A, 'select my_notes()')).toEqual([]);
     expect(await as(A, 'select my_challenges()')).toEqual([]);
     expect(await as(A, 'select my_gifts()')).toEqual([]);
+    expect(await as(A, 'select my_trades()')).toEqual([]);
+    expect(await count('select 1 from trades')).toBe(0);
     expect(await as(A, 'select home_of($1)', [B])).toBeNull();
     // C is still a friend, and their room still opens.
     expect(await as(A, 'select home_of($1)', [C])).not.toBeNull();

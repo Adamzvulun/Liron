@@ -48,7 +48,7 @@ export function CornerHouse({
   // A save on its way is what both rooms go by, until it lands or fails (#1441).
   const coming = { home: usePending('home'), roof: usePending('roof') };
   // Read once: a climb starts the room afresh.
-  const extras = useExtras(room.onHeld, room.onNotes, room.onTrophies);
+  const extras = useExtras(room.onHeld, room.onNotes, room.onTrophies, room.traded);
   const { where, roof, asking, setAsking, climb } = roofs;
   const open = typeof roof === 'object' ? roof : null;
   const news = useNews(

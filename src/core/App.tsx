@@ -975,6 +975,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                 panels={housePanels(state.profile)}
                 owned={forRooms(state.profile)}
                 samples={marksFor(state.profile)}
+                traded={state.profile.traded}
                 onHeld={readHeld}
                 onNotes={readNotes}
                 onTrophies={player.loadAchievements}
