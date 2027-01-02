@@ -281,7 +281,7 @@ export async function doubleTapOnto(page: Page, first: Locator, second: string) 
 }
 
 /** A tap on a building of the square. */
-export async function enter(page: Page, place: 'Your House' | 'Market') {
+export async function enter(page: Page, place: 'Your House' | 'Market' | 'Signal Tower') {
   // An upright view hides a sign that isn't wholly in it (#1011): bring it in first.
   await page
     .locator('.city__plaque', { hasText: place })
