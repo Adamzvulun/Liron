@@ -259,7 +259,22 @@ test(
         await write(page, pad, ALIF, finger);
         await expect
           .soft(feedback.locator('.arabic__bad'), 'alif for ب')
-          .toHaveText(/another|different|other letter|looks like|shape|isn.t (a |the )?b/i);
+          .toHaveText(
+            'This could be read as another letter: ا. Look at the right one and try again.',
+          );
+        await expect.soft(feedback.locator('bdi[lang="ar"]')).toHaveText('ا');
+        // On a small phone it reads whole, and the way on can be reached (#1939).
+        const size = page.viewportSize() ?? { width: 1280, height: 720 };
+        await page.setViewportSize({ width: 320, height: 568 });
+        await verdict.scrollIntoViewIfNeeded();
+        await expect.soft(verdict).toBeInViewport({ ratio: 1 });
+        expect.soft(await verdict.evaluate((p) => p.scrollWidth <= p.clientWidth)).toBe(true);
+        await testInfo.attach('320x568', {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        });
+        await next.click({ trial: true });
+        await page.setViewportSize(size);
         await clear.click();
         await expect(feedback).toHaveCount(0);
         await write(page, pad, at(BOAT, 0.65, 95, 100), finger);
