@@ -94,6 +94,8 @@ const TAP = 22;
 const DASH = 75;
 /** Three dots in one stroke are no wider than this. */
 const CARET = 55;
+/** A finger slips this far as it taps: a tap this close to where a line stopped is inside it. */
+const SLIP = 6;
 /** Strokes whose ends are this close, in pixels, are one line. */
 const REJOIN = 16;
 /** More strokes than this is a shape colored in: its connected parts are read instead. */
@@ -517,23 +519,41 @@ interface Dot {
 /**
  * A line broken by a lifted finger is one line: a stroke that starts or ends where the one before
  * it did is joined to it, so its pieces aren't taken for dots. A tap, which slips 6 px at most,
- * joins nothing: a dot set on the end of a line is still a dot, unless `stubs`.
+ * joins nothing: a dot set on the end of a line is still a dot.
  */
-function joined(strokes: Point[][], stubs: boolean) {
+function joined(strokes: Point[][]) {
   const out: Point[][] = [];
   const ends = (s: Point[]) => [s[0] as Point, s.at(-1) as Point];
-  const longest = (s: Point[]) => Math.max(box(s.flat()).w, box(s.flat()).h);
   const moved = (s: Point[]) =>
-    s.some(([x, y]) => Math.hypot(x - (s[0] as Point)[0], y - (s[0] as Point)[1]) > 6);
+    s.some(([x, y]) => Math.hypot(x - (s[0] as Point)[0], y - (s[0] as Point)[1]) > SLIP);
   for (const s of strokes) {
     const last = out.at(-1);
     if (
       last &&
-      // `stubs`: a short piece that starts where a line stopped is the line's end, not a dot.
-      (stubs ? longest(last) > TAP : moved(s) && moved(last)) &&
+      moved(s) &&
+      moved(last) &&
       ends(s).some(([x, y]) => ends(last).some(([u, v]) => Math.hypot(x - u, y - v) <= REJOIN))
     )
       last.push(...s);
+    else out.push([...s]);
+  }
+  return out;
+}
+
+/**
+ * The strokes with each tiny one taken into the line drawn just before it, where it starts within a
+ * slip of where that line stopped: hidden in its end, or running on from it. Any farther is a dot
+ * the player can see.
+ */
+function endsTaken(strokes: Point[][]) {
+  const out: Point[][] = [];
+  const longest = (s: Point[]) => Math.max(box(s.flat()).w, box(s.flat()).h);
+  for (const s of strokes) {
+    const line = out.at(-1);
+    const [x, y] = s[0] as Point;
+    const [u, v] = line?.at(-1) ?? [Infinity, Infinity];
+    if (line && longest(s) <= TAP && longest(line) > TAP && Math.hypot(x - u, y - v) <= SLIP)
+      line.push(...s);
     else out.push([...s]);
   }
   return out;
@@ -544,7 +564,7 @@ function split(ink: Ink, tapsOnly: boolean, stubs = false): { body: Grid; dots: 
   const { size } = ink;
   const px = 320 / size;
   const own = ink.strokes;
-  const lines = own && joined(own, stubs);
+  const lines = own && joined(stubs ? endsTaken(own) : own);
   const colored = !lines || lines.length > STROKES;
   const strokes: Point[][] = colored
     ? parts(ink).map((part) =>

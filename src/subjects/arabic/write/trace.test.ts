@@ -491,6 +491,66 @@ describe('writing by hand (#41, #1848)', () => {
     expect(judge(l, drawn)).toEqual({ passed: true });
   });
 
+  /** One tap more, 12 px from `at`: above, below, left and right of it. */
+  const around = ([x, y]: [number, number]) =>
+    [
+      [x, y - 12],
+      [x, y + 12],
+      [x - 12, y],
+      [x + 12, y],
+    ] as Line;
+
+  // A tap the player can see is a dot, wherever it lies on the line: another letter’s, or one more.
+  it.each(SINGLE.filter((l) => !'بتثجخذزشضظغفقنيةء'.includes(l)))(
+    'fails %s with a dot near its line’s end or top',
+    (l) => {
+      const lines = linesOf(l) as Line[];
+      const line = lines[0] as Line;
+      const top = line.reduce((a, p) => (p[1] < a[1] ? p : a));
+      const passed = [line[0] as [number, number], line.at(-1) as [number, number], top]
+        .flatMap(around)
+        .flatMap((dot) =>
+          (['free', 'trace'] as const).filter(
+            (mode) => judge(l, written([...lines, [dot]]), mode).passed,
+          ),
+        );
+      expect(passed).toEqual([]);
+    },
+  );
+
+  it.each([...'بجخزغفن'])('fails %s with one dot more near its line’s end', (l) => {
+    const [body, ...dots] = linesOf(l) as Line[];
+    const line = body as Line;
+    const passed = around(line.at(-1) as [number, number]).filter(
+      (dot) => judge(l, written([...dots, line, [dot]])).passed,
+    );
+    expect(passed).toEqual([]);
+  });
+
+  // Written off one level, a name strays further than a letter, with no part of it left out.
+  it('takes a right name that strays, and not half of one or another name that does', () => {
+    const stepped = (name: string, down: number, at = 0, narrow = 1) => {
+      const cut = boxOf(name).x + at * boxOf(name).w;
+      return written(
+        (linesOf(name) as Line[]).map((line) =>
+          line.map(([x, y]): [number, number] =>
+            x > cut ? [x, y + down] : [cut + (x - cut) * narrow, y],
+          ),
+        ),
+      );
+    };
+    const right: [string, Ink][] = [
+      ['نور', stepped('نور', 36, 0.1, 0.8)],
+      ['سلمى', stepped('سلمى', 36)],
+      ['رامي', stepped('رامي', 36, 0, 0.8)],
+    ];
+    expect(right.filter(([n, g]) => !judge(n, g, 'free', NAMES).passed)).toEqual([]);
+    const half = (linesOf('هدى') as Line[]).flat().filter((p) => p[0] > boxOf('هدى').x);
+    expect(judgeInk(letter('هدى'), ink(half), 'free').passed).toBe(false);
+    const other = draw('سلمى', fromMemory(2 * 977 + ('س'.codePointAt(0) as number)));
+    expect(judgeInk(letter('هدى'), other, 'free').passed).toBe(false);
+  });
+
   // “Missing” is said only of a part with no ink near it.
   it('doesn’t call a whole letter’s odd shape missing', () => {
     // ل whole, its hook run out far to the left.
