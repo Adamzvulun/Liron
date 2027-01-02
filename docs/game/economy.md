@@ -131,20 +131,28 @@ You put down **50 gold** that you'll reach your daily goal **seven days running*
 - **Your day** is the one above. A day skipped by a change of time zone is a day missed. A change of time zone never moves your day back.
 - A round kept offline and saved on a later day counts for the later day, as it does for the daily goal.
 
+## Haggle
+Once a day a player haggles with the merchant over one of the day’s five wares that they don’t own ([ADR 0079](../decisions/0079-spending-safely-and-chests-to-buy.md), #1961). Rare things and chests are never haggled over.
+
+- He says **five prices; catching three wins.** That they were caught is the browser’s word, as it is for XP: the most it can give away is 90 gold a day.
+- **Won:** that ware costs **20% less** (48, 96, 144 or 360 gold) until your day ends, for one purchase: a second shield costs the full price. A gift stays at the full price.
+- **Lost:** the price stays, and that was today’s haggle. Leaving in the middle saves nothing.
+- The numbers 5, 3 and 20 are in `content/core/haggle.json`.
+
 ## A simulated player, 180 days
-Measured on 2027-01-02 in the real SQL (5 players, averaged). To run it again, about 2 minutes: `SIM=1 npx vitest run supabase/tests/simulated-player` (never part of `npm test` or the weekly run). Each day: 15 minutes and 150 XP in three sessions across both stories, the board’s contracts (the 25-minute one can’t be met), every earned chest opened, every ware they can afford bought, then every rare thing they can, cheapest first. “With chests” also buys up to 3 chests a day with what is left after keeping back the price of the cheapest rare thing not owned yet (a jeweled chest costs no gold, so it isn’t held back): jeweled first, then brass, then wooden. Trials, ranks, finales and world trips aren’t played, so there are no trial chests and no master contracts. “Gold in” is everything received, also what bought chests gave back.
+Measured on 2027-01-02 in the real SQL (5 players, averaged). To run it again, about 2 minutes: `SIM=1 npx vitest run supabase/tests/simulated-player` (never part of `npm test` or the weekly run). Each day: 15 minutes and 150 XP in three sessions across both stories, the board’s contracts (the 25-minute one can’t be met), every earned chest opened, a [haggle](#haggle) over the dearest ware they lack, won on two days in three, every ware they can afford bought, then every rare thing they can, cheapest first. “With chests” also buys up to 3 chests a day with what is left after keeping back the price of the cheapest rare thing not owned yet (a jeweled chest costs no gold, so it isn’t held back): jeweled first, then brass, then wooden. Trials, ranks, finales and world trips aren’t played, so there are no trial chests and no master contracts. “Gold in” is everything received, also what bought chests gave back.
 
 | Month | Without: gold in a day | Gems in a day | With chests: gold in a day | Gems in a day | Gold spent a day | Not yet owned at its end, without / with |
 |---|---|---|---|---|---|---|
-| 1 | 190 | 0.77 | 223 | 1.10 | 207 | 18 (16628 gold) / 14 (14776 gold) |
-| 2 | 191 | 0.40 | 219 | 0.55 | 199 | 6 (10812 gold) / 3 (8220 gold) |
-| 3 | 197 | 0.33 | 246 | 0.48 | 237 | 2 (5000 gold) / 1 (1800 gold) |
-| 4 | 213 | 0.54 | 659 | 1.67 | 494 | 0 / 0 |
-| 5 | 201 | 0.33 | 717 | 1.41 | 488 | 0 / 0 |
-| 6 | 203 | 0.19 | 652 | 1.24 | 496 | 0 / 0 |
+| 1 | 190 | 0.77 | 222 | 1.10 | 199 | 17 (16026 gold) / 13 (14326 gold) |
+| 2 | 191 | 0.40 | 220 | 0.55 | 208 | 5 (9948 gold) / 3 (7500 gold) |
+| 3 | 201 | 0.33 | 245 | 0.51 | 237 | 2 (5000 gold) / 0 (1200 gold) |
+| 4 | 213 | 0.54 | 683 | 1.76 | 502 | 0 / 0 |
+| 5 | 201 | 0.33 | 712 | 1.48 | 487 | 0 / 0 |
+| 6 | 203 | 0.19 | 662 | 1.32 | 492 | 0 / 0 |
 
-- **Owns everything** (every item but the shield and what only a rank or a finale gives): day 104 to 114 without bought chests, day 84 to 95 with them. Before the rare things it was day 51 to 72 and 30 to 33. The counts and their gold are averages.
-- **Gold left on day 180:** about 14,600 without, 17,900 with. Before the rare things it was 28,600 and 32,000: the eight take 14,000. At this pace bought chests don’t drain gold: three a day take little more than they give back once jeweled chests turn spare gems into gold.
+- **Owns everything** (every item but the shield and what only a rank or a finale gives): day 103 to 107 without bought chests, day 84 to 92 with them. Before the rare things it was day 51 to 72 and 30 to 33. The counts and their gold are averages.
+- **Gold left on day 180:** about 15,300 without, 18,600 with. Before the rare things it was 28,600 and 32,000: the eight take 14,000. At this pace bought chests don’t drain gold: three a day take little more than they give back once jeweled chests turn spare gems into gold.
 
 ## Coming later (not dropped)
 Achievements pay gems since #177 ([ADR 0035](../decisions/0035-ranks-and-achievements.md)). What's still to come is in [LATER.md](../process/LATER.md).

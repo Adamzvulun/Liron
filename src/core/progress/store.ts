@@ -197,9 +197,27 @@ export interface Ware {
   slot: string | null;
   rarity: string;
   price: number;
+  /** The lower price won by haggling (#1961), until it is used. */
+  now?: number;
   /** Owned already (a streak shield: holding 2, the most you can). */
   owned: boolean;
   affordable: boolean;
+}
+
+/** The day's haggle (#1961): its rules, and today's once it is done. */
+export interface Haggle {
+  prices: number;
+  need: number;
+  /** The percent off. */
+  off: number;
+  done: { item: string; won: boolean } | null;
+}
+
+/** A haggle's answer (#1961): `now` is the ware's lower price, null if lost. */
+export interface Haggled {
+  item: string;
+  won: boolean;
+  now: number | null;
 }
 
 /** The Market's stall today: 5 wares, the same for everyone. */
@@ -210,6 +228,8 @@ export interface MarketStall {
   chests?: ChestShop;
   /** The rare things, there every day (#1909), dearest first. Absent on a database from before. */
   rare?: Ware[];
+  /** Absent on a database from before haggling (#1961). */
+  haggle?: Haggle;
 }
 
 /** The player's own profile fields the app shows. */
@@ -283,6 +303,11 @@ export interface ProgressStore {
   buyChest(kind: string, key: string): Promise<BoughtChest>;
   /** Buys one of today's wares: the database takes the gold and gives the item, or refuses. */
   buyItem(id: string): Promise<{ gold: number; gems: number; shields: number }>;
+  /**
+   * The day's haggle over one of the wares (#1961): `caught` of his prices. The database
+   * records it, or refuses; the same key again answers the same.
+   */
+  finishHaggle(key: string, item: string, caught: number): Promise<Haggled>;
   /** The bet's rules and the newest bet (#1911); changes nothing. */
   myBet(): Promise<MyBet>;
   /** Places a bet: the database takes the gold, or refuses; the same key again takes nothing. */
@@ -513,6 +538,9 @@ export function memoryStore(
       throw new Error('The Market sells only through the database');
     },
     async buyItem() {
+      throw new Error('The Market sells only through the database');
+    },
+    async finishHaggle() {
       throw new Error('The Market sells only through the database');
     },
     // Bets are placed and paid only by the database (bets tests).

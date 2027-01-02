@@ -1917,6 +1917,13 @@ describe('reward chests (ADR 0033, #48)', () => {
 
   beforeEach(() => rows(`delete from daily_activity where user_id = $1`, [ADAM]));
 
+  it('haggles by the numbers in content/core/haggle.json (#1961)', async () => {
+    const pack = JSON.parse(
+      readFileSync(join(root, '..', 'content', 'core', 'haggle.json'), 'utf8'),
+    ) as { items: { data: object }[] };
+    expect(await rows(`select * from haggle_rules()`)).toEqual([pack.items[0]?.data]);
+  });
+
   it('holds exactly the drop tables in content/core/chests.json', async () => {
     const pack = JSON.parse(
       readFileSync(join(root, '..', 'content', 'core', 'chests.json'), 'utf8'),

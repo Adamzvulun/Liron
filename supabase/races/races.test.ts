@@ -860,3 +860,88 @@ describe('buying a rare thing (#1909)', () => {
     expect(waited).toBe(true);
   });
 });
+
+describe('haggling (#1961)', () => {
+  const haggle = (key: string): [string, unknown[]] => [
+    `select finish_haggle($1, 'streak-shield', 3)`,
+    [key],
+  ];
+  const buy: [string, unknown[]] = [`select buy_item('streak-shield')`, []];
+  async function haggler(gold: number) {
+    const uid = await player();
+    await rows(`update wallets set gold = $2 where user_id = $1`, [uid, gold]);
+    // The tests above may have changed the stall.
+    await rows(`create or replace function public.market_stock(p_day date) returns text[]
+      language sql stable set search_path = '' as $$ select array['streak-shield'] $$`);
+    return uid;
+  }
+  const saved = async (uid: string) => [
+    await one(`select gold from wallets where user_id = $1`, [uid]),
+    await one(`select count(*)::int from haggles where user_id = $1`, [uid]),
+  ];
+
+  it.each([true, false])('two haggles at once, a wallet row there: %s', async (wallet) => {
+    const uid = await haggler(0);
+    if (!wallet) await rows(`delete from wallets where user_id = $1`, [uid]);
+    const b = await overlap(
+      await as(uid),
+      haggle(randomUUID()),
+      await as(uid),
+      haggle(randomUUID()),
+    );
+    expect(b.answer).toBe('haggled today');
+    expect(await saved(uid)).toEqual([0, 1]);
+    expect(b.waited).toBe(true);
+  });
+
+  it('one key sent twice at once records one', async () => {
+    const uid = await haggler(0);
+    const b = await overlap(await as(uid), haggle(randomUUID()), await as(uid));
+    expect(b.answer).toBe('ok');
+    expect(await saved(uid)).toEqual([0, 1]);
+    expect(b.waited).toBe(true);
+  });
+
+  it('two shields at once after a win take 96 and 120', async () => {
+    const uid = await haggler(1000);
+    const client = await as(uid);
+    await client.query(...haggle(randomUUID()));
+    const b = await overlap(client, buy, await as(uid));
+    expect(b.answer).toBe('ok');
+    expect(await saved(uid)).toEqual([1000 - 96 - 120, 1]);
+    expect(b.waited).toBe(true);
+  });
+
+  it.each([
+    ['buy_item', buy],
+    ['buy_chest', [`select buy_chest('wooden', $1)`, [randomUUID()]]],
+    ['a save', [`select record_progress('morse', 0, 15)`, []]],
+  ] as [string, [string, unknown[]]][])('beside %s it doesn’t deadlock', async (_, other) => {
+    const uid = await haggler(1000);
+    const { waited, answers } = await paused(
+      'haggles',
+      'insert on haggles for each row',
+      await as(uid),
+      haggle(randomUUID()),
+      await as(uid),
+      other,
+    );
+    expect(answers).toEqual(['ok', 'ok']);
+    expect(waited).toBe(true);
+    expect(await one(`select gold >= 0 from wallets where user_id = $1`, [uid])).toBe(true);
+  });
+
+  it('beside buy_chest with gold for one, the purse stays at 0 or above', async () => {
+    const uid = await haggler(100);
+    await rows(`update chest_drops set gear_chance = 0, shield_chance = 0`);
+    const client = await as(uid);
+    await client.query(...haggle(randomUUID()));
+    const b = await overlap(client, buy, await as(uid), [
+      `select buy_chest('wooden', $1)`,
+      [randomUUID()],
+    ]);
+    expect(b.answer).toBe('too little gold');
+    expect(await saved(uid)).toEqual([4, 1]);
+    expect(b.waited).toBe(true);
+  });
+});

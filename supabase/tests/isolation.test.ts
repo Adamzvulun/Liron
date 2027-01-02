@@ -33,6 +33,7 @@ const PLAYER_TABLES: Record<string, string> = {
   chests: 'user_id',
   milestone_checks: 'user_id',
   bets: 'user_id',
+  haggles: 'user_id',
   owned_items: 'user_id',
   player_achievements: 'user_id',
   speech_checks: 'user_id',
@@ -118,6 +119,8 @@ const CALLABLE: Record<string, string> = {
   'bought_chest(p_key uuid)': 'only a chest the caller bought; changes nothing',
   'my_bet()': 'only the caller’s newest bet and goal; changes nothing',
   'place_bet(p_key uuid)': 'the caller’s own purse pays the fixed price for their own bet',
+  'finish_haggle(p_key uuid, p_item text, p_caught integer)':
+    'the caller’s own haggle, once a day; moves no gold',
   'buy_item(p_item text)': 'spends the caller’s own gold; one of each item',
   'can_invite()': 'whether the caller may make invite links (ADR 0052)',
   'chat_lines_per_day()': 'a constant',
@@ -326,6 +329,8 @@ async function seed(id: string) {
        values ($1, 'morse', '2026-11-02', '{2,1,0,2,1,0}', 60)`,
     `insert into bets (user_id, key, goal_minutes, first_day)
        values ($1, gen_random_uuid(), 15, '2026-11-02')`,
+    `insert into haggles (user_id, day, key, item_id, won)
+       values ($1, '2026-11-02', gen_random_uuid(), ${one('items', 'id')}, true)`,
     `insert into owned_items (user_id, item_id, source) values ($1, ${one('items', 'id')}, 'market')`,
     `insert into player_achievements (user_id, achievement_id)
        values ($1, ${one('achievements', 'id')})`,

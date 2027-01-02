@@ -6,6 +6,7 @@ import type {
   ChestContents,
   Contract,
   DayResult,
+  Haggled,
   MarketStall,
   MyBet,
   ProgressStore,
@@ -235,6 +236,13 @@ export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): Progre
         'buy it',
       );
       return { gold: r.wallet.gold, gems: r.wallet.gems, shields: r.wallet.streak_shields };
+    },
+    async finishHaggle(key, item, caught) {
+      return call<Haggled>(
+        'finish_haggle',
+        { p_key: key, p_item: item, p_caught: caught },
+        'finish the haggle',
+      );
     },
     async myBet() {
       return toBet(await call<BetRow>('my_bet', {}, 'read your bet'));

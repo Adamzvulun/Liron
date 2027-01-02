@@ -1,0 +1,17 @@
+{
+  "subject": "core",
+  "source": "waymark",
+  "license": "Our own (written for Waymark)",
+  "items": [
+    {
+      "id": "haggle",
+      "subject": "core",
+      "type": "haggle",
+      "data": {
+        "prices": 5,
+        "need": 3,
+        "off": 20
+      }
+    }
+  ]
+}

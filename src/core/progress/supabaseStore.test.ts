@@ -11,7 +11,7 @@ const fail: Result = { data: null, error: { message: 'boom' } };
 // Checks error wrapping and row mapping, not query shape (every call gets the same answer);
 // the queries themselves are covered by supabase/tests.
 function fakeClient(opts: {
-  rpc?: (fn: string) => Result;
+  rpc?: (fn: string, args?: unknown) => Result;
   table?: (table: string, from: number) => Result;
   userId?: string;
 }) {
@@ -45,7 +45,7 @@ function fakeClient(opts: {
     return b;
   };
   return {
-    rpc: async (fn: string) => (opts.rpc ?? (() => fail))(fn),
+    rpc: async (fn: string, args?: unknown) => (opts.rpc ?? (() => fail))(fn, args),
     from,
     auth: {
       getSession: async () => ({
@@ -336,6 +336,21 @@ describe('supabaseStore mapping', () => {
       fakeClient({ rpc: () => ({ error: null, data: { ...row, bet: null } }) }),
     );
     expect((await none.myBet()).bet).toBeNull();
+  });
+
+  it('finishes a haggle with the key, the ware and the count (#1961)', async () => {
+    const answer = { item: 'banner', won: true, now: 144 };
+    const calls: unknown[] = [];
+    const s = supabaseStore(
+      fakeClient({
+        rpc: (fn, args) => {
+          calls.push([fn, args]);
+          return { error: null, data: answer };
+        },
+      }),
+    );
+    expect(await s.finishHaggle('k', 'banner', 3)).toEqual(answer);
+    expect(calls).toEqual([['finish_haggle', { p_key: 'k', p_item: 'banner', p_caught: 3 }]]);
   });
 
   it('reads the ledger in pages until a short page comes back', async () => {
