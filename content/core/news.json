@@ -1,6 +1,33 @@
 {
   "releases": [
     {
+      "version": "2.12.0",
+      "groups": [
+        {
+          "title": "Say a word, and hear back",
+          "lines": [
+            "In the word lessons, “Say it yourself” can now tell you whether Groq heard your word. If you said yes to sending recordings, each one is checked when you stop.",
+            "It changes no answer, level, XP or coins, and you can go on at any time.",
+            "When you record again, “Record again”, “Speaker” and “You” now stay where they are."
+          ]
+        },
+        {
+          "title": "Fewer presses by mistake",
+          "lines": [
+            "In the Arabic letter lessons, “Next” pressed twice by mistake now turns one card, not two.",
+            "On a result, “Next: …” that comes late now goes below the buttons, so none of them moves under your finger."
+          ]
+        },
+        {
+          "title": "More small things",
+          "lines": [
+            "The innkeeper’s table, its grammar book and its tales now number chapters as the hall does.",
+            "Signed out, a link from an email that couldn’t be checked now says so, with “Try again”."
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.11.1",
       "groups": [
         {
