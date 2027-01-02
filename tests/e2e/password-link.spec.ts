@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test, watchForCrashes } from './fixtures.ts';
-import { emailLinkFragment, fakeSupabase } from './fake-supabase.ts';
+import { emailLinkFragment, fakeSupabase, PASSWORD } from './fake-supabase.ts';
 
 // An emailed invite or reset link ends with its password (#1797): a reload doesn't lose it, a
 // link that failed doesn't ask later, and once set it isn't asked again.
@@ -21,6 +21,9 @@ async function isNotAsked(page: Page) {
   await expect(asks(page)).toHaveCount(0);
   await expect(square(page)).toBeVisible();
 }
+
+/** Every address in the tab’s history, as the browser holds it. */
+const entries = (page: Page) => page.evaluate(() => navigation.entries().map((e) => e.url ?? ''));
 
 async function save(page: Page) {
   await page.getByLabel('New password', { exact: true }).fill('a long new password');
@@ -48,10 +51,25 @@ test('“Set your password” stays through a reload and a new tab, and is gone 
       ? route.fulfill({ status: 500, json: {} })
       : route.fallback(),
   );
+  // The first check of the link fails: it stays in the address, and a reload takes it in (#1894).
+  let busy = true;
+  await page.route('**/auth/v1/user', (route) => {
+    if (!busy || route.request().method() !== 'GET') return route.fallback();
+    busy = false;
+    return route.fulfill({ status: 503, json: {} });
+  });
   // A page before the link, so there is history to go back through.
   await page.goto('/welcome/');
   await page.goto(`/${emailLinkFragment('invite')}`);
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  await expect(page).toHaveURL(/#access_token=/);
+  await page.reload();
   await expect(asks(page)).toBeVisible();
+  // Then no entry holds its token, and none was added (#1894).
+  expect(await entries(page)).toEqual([
+    expect.stringMatching(/\/welcome\/$/),
+    expect.stringMatching(/\/#$/),
+  ]);
 
   await page.reload();
   await isAsked(page);
@@ -77,11 +95,9 @@ test('“Set your password” stays through a reload and a new tab, and is gone 
   await page.reload();
   await isNotAsked(page);
 
-  // Back to the link's own entry, which auth-js takes in again.
+  // Back passes the link by.
   await page.goBack();
-  await expect(page).toHaveURL(/#access_token=/);
-  await page.reload();
-  await isNotAsked(page);
+  await expect(page).toHaveURL(/\/welcome\/$/);
 
   // A new link asks, and Sign out is the way out of it: no ask is left behind.
   const next = await newTab(page);
@@ -91,4 +107,60 @@ test('“Set your password” stays through a reload and a new tab, and is gone 
   await expect(next).toHaveURL(/\/welcome\//);
   await next.goto('/');
   await expect(next).toHaveURL(/\/welcome\//);
+
+  // A link that can't be checked, and the password instead: its token leaves the address and
+  // Back (#1917). A page before it, as above.
+  const last = await newTab(page);
+  await last.route('**/auth/v1/user', (route) => route.fulfill({ status: 503, json: {} }));
+  await last.goto('/welcome/');
+  await last.goto(`/${emailLinkFragment('recovery').replace('.c2ln', '.bGFzdA')}`);
+  // Until the player signs in, a reload can still take the link in (#1894).
+  await expect(last.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+  await expect(last).toHaveURL(/#access_token=/);
+  await last.getByLabel('Email').fill('adam@example.com');
+  await last.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await last.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await isNotAsked(last);
+  await expect(last).not.toHaveURL(/access_token/);
+  expect((await entries(last)).filter((url) => url.includes('access_token'))).toEqual([]);
+});
+
+// Said on the sign-in page and tried again from there; no answer and 429 are unit tests (#1917).
+test('signed out, a link that couldn’t be checked says so, and “Try again” leads on', async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name === 'phone', 'the screen decides none of it');
+  await fakeSupabase(page);
+  // First no connection, then a busy service, then it answers.
+  let service: 'unreachable' | 'busy' | 'up' = 'unreachable';
+  await page.route('**/auth/v1/user', (route) => {
+    if (service === 'unreachable') return route.abort();
+    if (service === 'busy') return route.fulfill({ status: 503, json: {} });
+    return route.fallback();
+  });
+  await page.goto(`/${emailLinkFragment('recovery')}`);
+  // Announced: in a live region. Of the words, only that they speak of the link.
+  const said = page
+    .getByRole('alert')
+    .or(page.getByRole('status'))
+    .filter({ hasText: /\blink\b/i });
+  const again = page.getByRole('button', { name: 'Try again' });
+  await expect(said).toBeVisible();
+
+  service = 'busy';
+  await again.focus();
+  const answered = page.waitForResponse('**/auth/v1/user');
+  await page.keyboard.press('Enter');
+  await answered;
+  await expect(said).toBeVisible();
+  await expect(again).toBeFocused();
+
+  service = 'up';
+  // Enter alone, nothing focused anew: only a keyboard still on “Try again” gets on. Repeated,
+  // since a press while the last check is still being read does nothing.
+  await expect(async () => {
+    await page.keyboard.press('Enter');
+    await expect(asks(page)).toBeVisible({ timeout: 1000 });
+  }).toPass({ timeout: 10_000 });
+  await expect(page.getByText('Enter a new password for adam@example.com.')).toBeVisible();
 });

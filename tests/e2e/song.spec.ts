@@ -715,6 +715,32 @@ test('a kept line comes back as a card, is sung back, and its save says the cont
   expect(saved?.p_reviews).toMatchObject([{ item: `song:${ID}:1`, rating: 2 }]);
 });
 
+test('a review of kept lines under way asks before it is left (#1416)', async ({ page }) => {
+  const { song } = await setup(page);
+  keepLine(song);
+  song.songbook_lines.push({ video_id: ID, line: 0 });
+  await page.goto('/caravanserai?open=song');
+  await page.getByRole('button', { name: 'Sing back your kept lines' }).click();
+  const back = page.getByRole('button', { name: '← Caravanserai' });
+  const asks = page.getByText(/go back again to leave/i);
+  const choices = page.locator('.arabic__choice:not(:disabled)');
+  const next = page.getByRole('button', { name: 'Next' });
+
+  // One wrong or right pick on the first line is already something to lose.
+  await choices.first().click();
+  await back.click();
+  await expect(asks).toBeVisible();
+  // A second pick finishes the line, if the first was a miss.
+  if (!(await next.isVisible())) await choices.first().click();
+  await next.click();
+  await expect(page.getByText('line 2 of 2')).toBeVisible();
+
+  // Nothing picked on the second line: the first is still unsaved.
+  await pastDoubleTap(page);
+  await back.click();
+  await expect(asks).toBeVisible();
+});
+
 test('a review that can’t save says it is kept, and the next lesson’s save sends it first (#1318)', async ({
   page,
 }) => {

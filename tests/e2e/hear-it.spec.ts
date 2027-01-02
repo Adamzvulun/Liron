@@ -1,18 +1,10 @@
 import { expect, test } from './fixtures.ts';
-import { deckWord, signedIn, type SaveSessionArgs, type SubjectCall } from './fake-supabase.ts';
-import pack from '../../content/arabic/hear-sentences.json' with { type: 'json' };
+import { signedIn, type SaveSessionArgs, type SubjectCall } from './fake-supabase.ts';
+import { ENGLISH, IDS, ROWS, TEXT } from './hear.ts';
 
-// Hear it at the echo well (#504). Made-up deck-like sentences under the ids of the first four
-// sentences of the list (content/arabic/hear-sentences.json), not the deck's own.
-const IDS = (pack.items[0]?.data.sentences ?? []).filter((s) => s.chapter <= 3).map((s) => s.deck);
-const TEXT = ['أنا جاهز اليوم', 'لا مش هلأ والله', 'وين رايح هلق', 'شو بدك تاكل'];
-const ENGLISH = ['I am ready today', 'not now by God', 'where are you going', 'what do you eat'];
-const ROWS = IDS.map((id, i) => ({
-  ...deckWord(i + 1, TEXT[i] ?? '', ENGLISH[i] ?? ''),
-  item_id: id,
-}));
 const ARABIC = /[؀-ۿ]/;
 
+// Hear it at the echo well (#504).
 test('hear four sentences, pick meanings, put words in order, and the round is saved', async ({
   page,
 }) => {

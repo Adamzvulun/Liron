@@ -701,7 +701,7 @@ function Credits() {
   return (
     <>
       <p className="panel__note">
-        The Arabic word path after chapter 113 uses{' '}
+        The Arabic word path after chapter 114 uses{' '}
         <a
           href="https://sites.google.com/nyu.edu/palestine-lexicon"
           target="_blank"

@@ -1,6 +1,53 @@
 {
   "releases": [
     {
+      "version": "2.12.0",
+      "groups": [
+        {
+          "title": "Say a word, and hear back",
+          "lines": [
+            "In the word lessons, “Say it yourself” can now tell you whether Groq heard your word. If you said yes to sending recordings, each one is checked when you stop.",
+            "It changes no answer, level, XP or coins, and you can go on at any time.",
+            "When you record again, “Record again”, “Speaker” and “You” now stay where they are."
+          ]
+        },
+        {
+          "title": "Fewer presses by mistake",
+          "lines": [
+            "In the Arabic letter lessons, “Next” pressed twice by mistake now turns one card, not two.",
+            "On a result, “Next: …” that comes late now goes below the buttons, so none of them moves under your finger."
+          ]
+        },
+        {
+          "title": "More small things",
+          "lines": [
+            "The innkeeper’s table, its grammar book and its tales now number chapters as the hall does.",
+            "Signed out, a link from an email that couldn’t be checked now says so, with “Try again”."
+          ]
+        }
+      ]
+    },
+    {
+      "version": "2.11.1",
+      "groups": [
+        {
+          "title": "Leaving a round",
+          "lines": [
+            "In both halls, leaving most rounds halfway now asks first, instead of dropping your answers without a word."
+          ]
+        },
+        {
+          "title": "Smaller fixes in 2.11.1",
+          "lines": [
+            "On a phone with very large text, the names of a hall’s two rooms no longer print over each other.",
+            "A Morse lesson now spells out “words per minute”, and the key that skips a letter now says “Skip”.",
+            "If the Arabic start test placed you past the first lessons, the story no longer says that you can’t read the signs.",
+            "After a link from an invite or password email, pressing Back no longer shows an address that could sign someone in."
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.11.0",
       "groups": [
         {

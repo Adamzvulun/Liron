@@ -17,7 +17,7 @@ test('Settings credit Maknuune and its license', async ({ page }) => {
     'https://creativecommons.org/licenses/by-sa/4.0/',
   );
   await expect(credits).toContainText(
-    'The Arabic word path after chapter 113 uses Maknuune, an open dictionary of Palestinian Arabic by Dibas, Khairallah, Habash, Sadi, Sairafy, Sarabta and Ardah (WANLP 2022), under CC BY-SA 4.0: filtered, ranked and reformatted (the ranking counts words in the Levanti dataset), and read by a made voice.',
+    'The Arabic word path after chapter 114 uses Maknuune, an open dictionary of Palestinian Arabic by Dibas, Khairallah, Habash, Sadi, Sairafy, Sarabta and Ardah (WANLP 2022), under CC BY-SA 4.0: filtered, ranked and reformatted (the ranking counts words in the Levanti dataset), and read by a made voice.',
   );
   await expect(credits).toContainText(
     'The fonts are Rakkas, Alegreya Sans, Noto Naskh Arabic and Noto Sans Hebrew, under the SIL Open Font License.',

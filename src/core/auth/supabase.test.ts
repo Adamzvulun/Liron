@@ -135,6 +135,7 @@ describe('an emailed link', () => {
     const link = `access_token=${jwt('adam')}&refresh_token=r&expires_in=3600&token_type=bearer`;
     vi.stubGlobal('window', {
       location: new URL(`https://app.example/#${link}&type=invite`),
+      history: { state: null, replaceState: () => {} },
       addEventListener: () => {},
       removeEventListener: () => {},
     });
@@ -145,7 +146,121 @@ describe('an emailed link', () => {
     expect(stored.get(NAME)).toContain(jwt('adam'));
   });
 
-  // auth-js leaves the link in history: Back and a reload open it again (#1797).
+  /** A page opened by a link, and what it writes over its history entry's address. */
+  const byLink = async () => {
+    const href = `https://app.example/?a=1#access_token=${jwt('adam')}&refresh_token=r&expires_in=3600&token_type=bearer&type=invite`;
+    const written = vi.fn();
+    vi.stubGlobal('window', {
+      location: new URL(href),
+      history: {
+        state: { kept: true },
+        // The mark of `openedByLink` names no address.
+        replaceState: (state: unknown, _: string, url?: string) => url && written(state, url),
+      },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    });
+    vi.stubGlobal('document', { visibilityState: 'visible' });
+    await open();
+    await db.auth.getSession(); // the link has been taken in, or refused
+    return written;
+  };
+
+  it('is written over in its history entry once the service knows its token (#1894)', async () => {
+    const written = await byLink();
+    expect(written.mock.calls).toEqual([[{ kept: true }, 'https://app.example/?a=1#']]);
+    // The same token on another request, and another token’s answer, write nothing.
+    written.mockClear();
+    await db.auth.updateUser({ password: 'x' });
+    await db.auth.getUser(jwt('someone-else'));
+    await db.auth.signOut();
+    expect(calls.map((c) => c.method)).toEqual(['GET', 'PUT', 'GET', 'POST']);
+    expect(written).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a busy service', () => new Response('{}', { status: 503 })],
+    ['a refusal', () => new Response('{}', { status: 403 })],
+    [
+      'an answer that breaks off',
+      () => new Response(new ReadableStream({ pull: (c) => c.error(new Error('cut')) })),
+    ],
+    ['no connection', () => Promise.reject(new TypeError('offline'))],
+  ])('stays in the address after %s, for a reload (#1894)', async (_, answer) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const asked = vi.fn(answer);
+    vi.stubGlobal('fetch', asked);
+    const written = await byLink();
+    expect(asked).toHaveBeenCalled();
+    expect(written).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
+  /** What the sign-in page would say of the link the page opened by (#1917). */
+  const unchecked = async () => (await import('./linkError.ts')).linkUnchecked?.();
+
+  it.each([
+    [429, 'busy'],
+    [503, 'busy'],
+    [403, ''],
+    [200, ''],
+  ])('says of a check answered %i: “%s” (#1917)', async (status, why) => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const asked = vi.fn(async () => new Response(JSON.stringify(session().user), { status }));
+    vi.stubGlobal('fetch', asked);
+    await byLink();
+    expect(asked).toHaveBeenCalled();
+    expect(await unchecked()).toBe(why);
+    vi.restoreAllMocks();
+  });
+
+  it('gives up on a check with no answer in time, and says so (#1917)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const limit = new AbortController();
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(limit.signal);
+    vi.stubGlobal(
+      'fetch',
+      (_: unknown, init?: RequestInit) =>
+        new Promise((_, refuse) => {
+          init?.signal?.addEventListener('abort', () => refuse(new Error('aborted')));
+        }),
+    );
+    const opened = byLink();
+    await vi.waitFor(() => expect(timeout).toHaveBeenCalledWith(10_000));
+    limit.abort();
+    expect(await opened).not.toHaveBeenCalled();
+    expect(await unchecked()).toBe('offline');
+    vi.restoreAllMocks();
+  });
+
+  it('sets no time limit on the check behind a sign-in (#1917)', async () => {
+    stored.set(NAME, JSON.stringify(session()));
+    const timeout = vi.spyOn(AbortSignal, 'timeout');
+    await byLink();
+    expect(calls.some((c) => c.url.endsWith('/auth/v1/user'))).toBe(true);
+    expect(timeout).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+  });
+
+  it('drops the unchecked link once a password signs in, not on a wrong one (#1917)', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    let right = false;
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL) =>
+      String(input).includes('/auth/v1/user')
+        ? new Response('{}', { status: 503 })
+        : new Response(JSON.stringify(session(1)), { status: right ? 200 : 400 }),
+    );
+    const written = await byLink();
+    const signIn = () => db.auth.signInWithPassword({ email: 'adam@example.com', password: 'p' });
+    await signIn();
+    expect(written).not.toHaveBeenCalled();
+    right = true;
+    await signIn();
+    expect(written.mock.calls).toEqual([[{ kept: true }, 'https://app.example/?a=1#']]);
+    vi.restoreAllMocks();
+  });
+
+  // A link whose check failed stays in history: a reload opens it again (#1797).
   it('asks no more when its history entry is met again after the password is set', async () => {
     const hash = `#access_token=${jwt('adam')}&refresh_token=r&type=recovery`;
     let state: unknown = null;

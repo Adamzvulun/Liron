@@ -1,3 +1,4 @@
+import { useRound } from '../../../core/ui/leaveRound.ts';
 import { FitWord } from '../ArabicText.tsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { newRecording } from '../../../core/audio.ts';
@@ -249,6 +250,8 @@ export function InnChat({ api }: { api: SubjectApi }) {
   /** Saves a chat held open with no connection, if the screen is left before it is over. */
   const held = useRef<(() => void) | null>(null);
   useEffect(() => () => held.current?.(), []);
+  // Not while held offline: leaving saves that chat (`held`, above), so nothing is lost.
+  useRound(stage.kind === 'chat' && !stage.ended && !stage.offline && linesOf(stage.turns) > 0);
   // The line box and Try again take each other's place: a focus lost with one goes to the other.
   const offline = stage.kind === 'chat' && Boolean(stage.offline) && !stage.ended;
   const wasOffline = useRef(false);

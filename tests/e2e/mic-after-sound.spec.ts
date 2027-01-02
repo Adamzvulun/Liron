@@ -124,20 +124,22 @@ const GUEST = { lesson: 8, done: true, guest: true, ranks: ['guest'] };
 async function sayItHeard(page: Page, text: string) {
   await page.route('**/api/understood', (r) => r.fulfill({ json: { text, left: 29 } }));
 }
-// Two of the four screens with a microphone button: the recorder behind all four is one.
-async function openSayIt(page: Page) {
+/** To an answered word of a lesson, where “Say it yourself” is. */
+async function toSayButton(page: Page) {
   await signedIn(
     page,
     [],
     [],
     { ...GUEST, words: { chapter: 1, cards: ['grammar:no-is'], met: WORDS.map((w) => w.deck) } },
     WORD_ROWS,
+    // Already answered: the question about recordings (#1791) would scroll the card under a tap.
+    { recordings: { send_recordings: false } },
   );
   await page.goto('/caravanserai?open=words&run=short');
   await page.getByRole('button', { name: 'Start a session' }).click();
   await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
-  await page.getByRole('button', { name: 'Say it yourself' }).click();
 }
+const sayItButton = (page: Page) => page.getByRole('button', { name: 'Say it yourself' });
 const recordYourself = (page: Page) => page.getByRole('button', { name: '● Record yourself' });
 
 async function openInn(page: Page) {
@@ -193,6 +195,9 @@ test('after Morse, the Caravanserai records in the same visit, and sound plays t
   await pastDoubleTap(page);
   await shadowButton(page).click();
   await expect.poll(async () => (await takes(page)).at(-1)).toBe('start play-and-record');
+  await page.getByRole('button', { name: '← Caravanserai' }).click();
+  // A take is dropped here, so the way back asks first (#1416): a second press leaves.
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: '← Caravanserai' }).click();
   await expect.poll(() => sessionType(page)).toBe('playback');
   await expect.poll(() => live(page), 'leaving lets the microphone go').toBe(0);
@@ -261,15 +266,18 @@ const stopButton = (page: Page) => page.getByRole('button', { name: '■ Stop' }
 test.describe('a double tap on a phone', () => {
   test.use({ viewport: { width: 375, height: 667 }, hasTouch: true, isMobile: true });
 
-  test('Say it yourself: on Stop, it leaves the recording stopped and the take kept', async ({
+  test('Say it yourself: it records nothing; on Stop, it leaves the recording stopped and the take kept', async ({
     page,
   }) => {
     await fakeSafari(page);
     await longSpeaker(page);
     await watchTaps(page);
-    await openSayIt(page);
-    // The mic button may lie where the last press was.
+    await toSayButton(page);
     await pastDoubleTap(page);
+    await doublePress(page, sayItButton(page), true, { gap: 250 });
+    // The second tap met the button that records, and nothing was recorded.
+    expect(await lastTwoTaps(page)).toEqual(['Say it yourself', '● Record yourself']);
+    expect(await recorded(page)).toEqual([]);
     await recordYourself(page).tap();
     await expect.poll(() => recorded(page)).toEqual(['start']);
     await pastDoubleTap(page);
@@ -289,10 +297,16 @@ test.describe('a double tap on a phone', () => {
 });
 
 // The button under a held Enter turns into another one (#1412).
-test('a held Enter on “Stop” ends the take and starts no other', async ({ page }) => {
+test('a held Enter records nothing on “Say it yourself”, and on “Stop” ends the take and starts no other', async ({
+  page,
+}) => {
   await fakeSafari(page);
   await longSpeaker(page);
-  await openSayIt(page);
+  await toSayButton(page);
+  await pastDoubleTap(page);
+  await heldEnter(page, sayItButton(page));
+  await expect(recordYourself(page)).toBeFocused();
+  expect(await recorded(page), 'nothing was recorded').toEqual([]);
   await recordYourself(page).click();
   await expect.poll(() => recorded(page)).toEqual(['start']);
   await heldEnter(page, stopButton(page));

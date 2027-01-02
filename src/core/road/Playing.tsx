@@ -1,8 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { StepBack } from '../city/PlaceScreen.tsx';
 import { StationPicture } from '../places/StationPicture.tsx';
 import type { PlaceId } from '../places/pictures.ts';
 import { guardPage } from '../player/useDialogFocus.ts';
+import { LeaveRound } from '../ui/LeaveRound.tsx';
+import { staysInRound } from '../ui/leaveRound.ts';
 import type { SubjectApi } from '../subject.ts';
 import { focusStation } from '../ui/screenFocus.ts';
 import { PlayingAgainContext, type replayApi, type Replay } from './replay.ts';
@@ -39,6 +41,9 @@ export function Playing({
   const [guarded] = useState(() => guard(api, replay.state));
   const [lesson] = useState(() => replay.render);
   const value = useMemo(() => ({ back, again, opened, first }), [back, again, opened, first]);
+  const stepBack = useCallback(() => {
+    if (!staysInRound()) back();
+  }, [back]);
   useEffect(() => {
     // A key that opened this, held or doubled, takes nothing in it.
     guardPage();
@@ -47,7 +52,9 @@ export function Playing({
   return (
     <>
       {place && <StationPicture place={place} />}
-      <StepBack to={to} onBack={back} />
+      <StepBack to={to} onBack={stepBack} />
+      {/* A replay drops its minutes and answers when left (#1416); the keeper's copy saves nothing. */}
+      {!opened && <LeaveRound />}
       {/* The keeper's copy claims no XP (road.css). No box round the lesson: send.css sizes
           main’s own child. */}
       <p className={opened ? 'playing-again playing-opened' : 'playing-again'}>{line}</p>

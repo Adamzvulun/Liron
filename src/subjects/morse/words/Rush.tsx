@@ -1,3 +1,4 @@
+import { useRound } from '../../../core/ui/leaveRound.ts';
 import { Xp } from '../../../core/player/Xp.tsx';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { unlockedChars, type MorseProgress } from '../lesson/progress.ts';
@@ -43,6 +44,7 @@ export function Rush({
   }));
   const [listening, setListening] = useState(true);
   const [typed, setTyped] = useState('');
+  useRound(typed !== '' || calls.length > 0);
   const [flash, setFlash] = useState<RushCall | null>(null);
   const player = useRef<MorsePlayer | null>(null);
   const started = useRef(0);

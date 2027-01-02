@@ -5,6 +5,7 @@ import { reloadIfStale } from '../staleTab.ts';
 import { claimOf, deviceStorage, signedInId } from './accounts.ts';
 import { needsNewPassword, readSupabaseConfig, type SupabaseConfig } from './config.ts';
 import type { Db } from './db.ts';
+import { addressToken, CHECK_MS, linkNotChecked, linkUnchecked, passing } from './linkError.ts';
 import { forgetPasswordSet, passwordWasSet } from './passwordWish.ts';
 import { isOwn, linkForAnother, ownSession, pageFetch } from './pageAccount.ts';
 
@@ -23,9 +24,9 @@ export const waitingLink =
 // Read as the page opens: auth-js clears the fragment once the sign-in service has answered, which
 // can come before the app's first screen (#1780).
 /**
- * The token of the emailed link that opened the page and wants a password; '' for none. auth-js
- * leaves the link in the browser's history, so its entry is marked: met again (Back, then a
- * reload) once a password is set, it asks no more.
+ * The token of the emailed link that opened the page and wants a password; '' for none. A link
+ * whose check failed stays in the address (`linkFetch`), so its entry is marked: reloaded once a
+ * password is set, it asks no more.
  */
 export const openedByLink = ((): string => {
   const hash = globalThis.window?.location.hash ?? '';
@@ -58,6 +59,52 @@ function later<T>(load: () => Promise<T>, failed?: (e: unknown) => void): () => 
     }));
 }
 
+/** Writes the link over in its own history entry: no token in the address or behind Back. */
+function dropLink() {
+  const { href } = window.location;
+  window.history.replaceState(window.history.state, '', `${href.split('#')[0]}#`);
+}
+
+/**
+ * `pageFetch` for sign-in. Once the service has said whose the address's token is, the link is
+ * dropped (#1894). auth-js's `location.hash = ''` would keep that entry and add one; with the
+ * empty `#` already there it does neither. A check that fails, or gets no answer in time, leaves
+ * the link, which works once, for a reload, until a password signs in instead (#1917).
+ */
+const linkFetch: typeof fetch = async (input, init) => {
+  const url = String(input);
+  const token = addressToken();
+  const checks =
+    !!token &&
+    init?.method === 'GET' &&
+    url.endsWith('/auth/v1/user') &&
+    new Headers(init.headers).get('Authorization') === `Bearer ${token}`;
+  if (!checks) {
+    const answer = await pageFetch(input, init);
+    const password = url.includes('/auth/v1/token?grant_type=password');
+    if (answer.ok && password && linkUnchecked()) {
+      await answer.clone().json();
+      dropLink();
+    }
+    return answer;
+  }
+  try {
+    // Signed out only. Signed in, there is no place to say it, and giving up would open the square
+    // on the stored sign-in without a word or “Set your password”: it waits, with no limit.
+    const signal = signedInId() ? init.signal : AbortSignal.timeout(CHECK_MS);
+    const answer = await pageFetch(input, { ...init, signal });
+    if (answer.ok) {
+      // Read first: an answer that breaks off throws here, and the link stays.
+      await answer.clone().json();
+      dropLink();
+    } else if (passing(answer.status)) linkNotChecked(token, 'busy');
+    return answer;
+  } catch (e) {
+    linkNotChecked(token, 'offline');
+    throw e;
+  }
+};
+
 const storagePart = loadAgain(() => import('@supabase/storage-js'));
 
 // What `createClient` of @supabase/supabase-js does with its parts (ADR 0072). Read its
@@ -77,7 +124,7 @@ function connect({ url, publishableKey: key }: SupabaseConfig): Db {
     detectSessionInUrl: true,
     skipAutoInitialize: waitingLink !== '',
     flowType: 'implicit',
-    fetch: pageFetch,
+    fetch: linkFetch,
   });
 
   /** The player's token, renewed first if it has run out; the key when signed out. */

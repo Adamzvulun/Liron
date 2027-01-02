@@ -1,3 +1,4 @@
+import { useRound } from '../../../core/ui/leaveRound.ts';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { FitWord } from '../ArabicText.tsx';
 import { lessonNow } from '../../../core/pause.ts';
@@ -113,10 +114,15 @@ export function ScriptLesson({
   // As in the word lessons: a card that takes its button with it hands the focus to the new title.
   const view =
     stage && 'index' in stage ? `${stage.kind} ${stage.index}` : (stage?.kind ?? 'start');
+  const was = useRef(view);
   useEffect(() => {
     // A held key that changed the view presses nothing on the new one (#1412).
     if (view !== 'start') guardPage(true);
-    if (isLost(document.activeElement)) moveFocus(document.querySelector('section.lesson h2'));
+    // From the letters to the marks “Next” is a new button (another component): it keeps the focus.
+    const paged = was.current === `meet ${Number(view.slice('meet '.length)) - 1}`;
+    was.current = view;
+    const to = paged ? '.arabic__meet > .btn:last-child' : 'section.lesson h2';
+    if (isLost(document.activeElement)) moveFocus(document.querySelector(to));
   }, [view]);
 
   useEffect(() => {
@@ -225,10 +231,13 @@ export function ScriptLesson({
 
   const meetIndex = stage?.kind === 'meet' ? stage.index : -1;
   const meetCard = cards[meetIndex];
-  const nextCard = () =>
-    meetIndex + 1 < cards.length
-      ? setStage({ kind: 'meet', index: meetIndex + 1 })
-      : startPractice();
+  const nextCard = () => {
+    // The second of a double press, by tap or key, turns no second card (#1412).
+    guardTap();
+    guardPage();
+    if (meetIndex + 1 < cards.length) setStage({ kind: 'meet', index: meetIndex + 1 });
+    else startPractice();
+  };
 
   const current = stage?.kind === 'practice' ? stage.questions[stage.index] : undefined;
   return (
@@ -272,6 +281,14 @@ export function ScriptLesson({
           onTest={offers && notBegun(progress) ? onTest : undefined}
         />
       )}
+      {/* “Next” keeps the focus, so the new card is told here. There before it has words. */}
+      <p className="visually-hidden" role="status">
+        {meetCard && meetIndex > 0 && (
+          <>
+            New card, {meetIndex + 1} of {cards.length}: <Ar>{meetCard.name}</Ar>
+          </>
+        )}
+      </p>
       {meetCard && isMark(meetCard) && (
         <MeetMark
           mark={meetCard}
@@ -706,6 +723,11 @@ export function Practice({
   // The last fade: no choices. Read it aloud, hear it, and say whether you had it (index 0).
   const aloud = question.kind === 'read' && question.script === 'say';
   const [heardIt, setHeardIt] = useState(false);
+  useRound(!test && (index > 0 || picked !== null)); // the entrance test says to leave any time
+  // “Hear it again” takes the focus in its place: not for that press, still held.
+  useEffect(() => {
+    if (heardIt) guardPage(true);
+  }, [heardIt]);
   // “Next” takes the focus: not for the Enter that answered, still held (#1412).
   useEffect(() => {
     if (picked !== null) guardPage(true);
@@ -809,7 +831,12 @@ export function Practice({
               </>
             ) : (
               <>
-                <button type="button" className="arabic__listen" onClick={() => play(word.audio)}>
+                <button
+                  type="button"
+                  className="arabic__listen"
+                  onClick={() => play(word.audio)}
+                  autoFocus
+                >
                   ▶ Hear it again
                 </button>
                 <p className="arabic__note">

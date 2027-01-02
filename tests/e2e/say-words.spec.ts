@@ -42,12 +42,14 @@ test('after answering, you can say the word and hear yourself next to the speake
   await page.getByRole('button', { name: 'Start a session' }).click();
   await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
   await page.getByRole('button', { name: 'Say it yourself' }).click();
+  // Record comes where “Say it yourself” was: a player’s pause, or it is a double tap (#1412).
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: '● Record yourself' }).click();
   await pastDoubleTap(page);
   await page.getByRole('button', { name: '■ Stop' }).click();
   await expect(page.getByRole('button', { name: '▶ You' })).toBeVisible();
   await expect(page.getByRole('button', { name: '▶ Speaker' })).toBeVisible();
-  // The word path has no Groq check, and nothing is uploaded.
+  // A silent take or an unanswered question (#1794): no button to press, and nothing is uploaded.
   await expect(page.getByRole('button', { name: 'Would they understand me?' })).toHaveCount(0);
   expect(uploads).toEqual([]);
   // Saying it is optional: the session goes on.
