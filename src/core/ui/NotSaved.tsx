@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { SaveStatus, SubjectApi } from '../subject.ts';
 import { Button } from './Button.tsx';
 import { DialogPanel } from './Panel.tsx';
 import { moveFocus } from './screenFocus.ts';
+import { leaveSpot, placeNotice, unstyle, useNoticeSpot } from './noticeSpot.ts';
 import './notSaved.css';
 
 /**
@@ -35,10 +36,53 @@ export function NotSaved({ api }: { api: SubjectApi }) {
     if (saved && lost.current && line.current) moveFocus(line.current);
   }, [saved]);
 
+  // On a desk with a spot for it, the message is laid over the spot at each draw.
+  const warning = useRef<HTMLDivElement>(null);
+  const spot = useNoticeSpot();
+  const placed = useRef<{ box: HTMLElement; spot: HTMLElement } | null>(null);
+  useLayoutEffect(() => {
+    const box = warning.current ?? (saved ? line.current : null);
+    const was = placed.current;
+    // The room is handed back only when the message or its desk goes (noticeSpot.ts).
+    if (was && (!box || was.spot !== spot)) leaveSpot(was.box, was.spot);
+    // “It’s saved now.” takes the warning’s place: the old box only loses its styles.
+    else if (was && was.box !== box) unstyle(was.box);
+    placed.current = box && spot ? { box, spot } : null;
+    if (!box || !spot) return;
+    const place = () => placeNotice(box, spot);
+    place();
+    // A new screen size fits anew, once the desk has let go of its height.
+    let frame = 0;
+    let width = window.innerWidth;
+    const resized = () => {
+      // Only a new width wraps the words anew: a phone’s bars coming and going keep the room.
+      if (window.innerWidth !== width) delete spot.dataset.tallest;
+      // Kept here too: the message may not be drawn again before the next resize.
+      width = window.innerWidth;
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(place);
+    };
+    window.addEventListener('resize', resized);
+    // What stands over the spot may change its height after this.
+    const watch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(place);
+    for (const el of spot.parentElement?.children ?? []) if (el !== spot) watch?.observe(el);
+    return () => {
+      window.removeEventListener('resize', resized);
+      cancelAnimationFrame(frame);
+      watch?.disconnect();
+    };
+  });
+  useLayoutEffect(
+    () => () => {
+      const was = placed.current;
+      if (was) leaveSpot(was.box, was.spot);
+    },
+    [],
+  );
   return (
     <>
       {(status === 'kept' || status === 'open') && (
-        <div className="lesson__warning not-saved">
+        <div className="lesson__warning not-saved" ref={warning}>
           <p role="alert">
             {status === 'kept'
               ? 'Not saved yet. It’s kept on this device, and Waymark tries again by itself.'
