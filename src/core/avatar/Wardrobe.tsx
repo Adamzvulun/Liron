@@ -179,7 +179,7 @@ export function Wardrobe({
       shapes.ready(needs) ? done() : void shapes.whenHere(needs, done),
     );
     // Only the newest press moves it, and not while a piece picked since keeps the button up.
-    if (tries.current !== mine || !shapes.ready(shapesOf(current.current))) return;
+    if (tries.current !== mine || shapes.missing(shapesOf(current.current))) return;
     if (document.activeElement !== again.current) return;
     const next = whole.current?.querySelector<HTMLElement>(
       '.wardrobe__actions button:first-child:enabled, input:checked',

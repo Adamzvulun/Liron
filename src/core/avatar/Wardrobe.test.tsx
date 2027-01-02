@@ -1,7 +1,7 @@
 // The mirror’s “Try again” (#1694), run without a DOM.
 import type { ReactElement, ReactNode } from 'react';
 import { expect, it, vi } from 'vitest';
-import { DEFAULT_LOOK } from './looks.ts';
+import { DEFAULT_LOOK, GEAR } from './looks.ts';
 import { shapes, shapesOf } from './shapes.ts';
 import { Wardrobe } from './Wardrobe.tsx';
 
@@ -110,36 +110,114 @@ it('says it is trying only of the pieces that were pressed for', async () => {
   }
 });
 
-it('hands on the keyboard when what failed once more arrives by itself (#1907)', async () => {
+const gear = (id: string) => GEAR.find((g) => g.id === id) as (typeof GEAR)[number];
+
+/**
+ * A look with one gear piece that didn’t come, and the keyboard on its “Try again”. A file arrives
+ * once it is `up`, never answers while it is `slow`, and fails otherwise. Pieces stay loaded from
+ * one test to the next, so each test loses its own.
+ */
+async function lose(piece: string, second = piece) {
   kept.slots = [];
   vi.spyOn(console, 'error').mockImplementation(() => {});
-  let down = true;
-  const body = { ok: true, json: async () => ({}) };
+  const up = new Set([DEFAULT_LOOK.build, 'head']);
+  const slow = new Set<string>();
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => (down ? Promise.reject(new Error('down')) : body)),
+    vi.fn(async (url: string) => {
+      const id = /([\w-]+)\.json/.exec(url)?.[1] ?? '';
+      if (slow.has(id)) return new Promise(() => {});
+      if (!up.has(id)) throw new Error('down');
+      return { ok: true, json: async () => ({}) };
+    }),
   );
   vi.stubGlobal('requestAnimationFrame', () => 0);
-  const needs = shapesOf({ ...DEFAULT_LOOK, gear: { head: 'kufi' } });
-  const look = { ...DEFAULT_LOOK, gear: { head: 'kufi' } };
-  await shapes.load(needs);
-  const focus = vi.fn();
   const button = {};
-  vi.stubGlobal('document', { activeElement: button });
+  const page = { activeElement: button as object };
+  vi.stubGlobal('document', page);
+  const { slot } = gear(piece);
+  const look = { ...DEFAULT_LOOK, gear: { [slot]: piece } };
   const tree = () => {
     kept.next = 0;
-    return all(Wardrobe({ look, owned: ['kufi'], name: '', onSave: async () => true }));
+    const owned = [piece, second];
+    return all(Wardrobe({ look, owned, name: '', onSave: async () => true }));
   };
-  const [root] = tree();
-  const again = tree().find((el) => el.props.children === 'Try again') as El;
+  await shapes.load(shapesOf(look));
+  const focus = vi.fn();
+  const first = tree();
+  const again = first.find((el) => el.props.children === 'Try again') as El;
   (again.props.ref as { current: unknown }).current = button;
-  ((root as El).props.ref as { current: unknown }).current = {
+  ((first[0] as El).props.ref as { current: unknown }).current = {
     querySelector: (what: string) => (what === 'input:checked' ? null : { focus }),
   };
-  (again.props.onClick as (e: unknown) => void)({ detail: 0 });
-  await new Promise((done) => setTimeout(done));
-  expect(focus).not.toHaveBeenCalled();
-  down = false;
-  await shapes.load(needs);
-  await vi.waitFor(() => expect(focus).toHaveBeenCalledTimes(1));
+  const settled = () => new Promise((done) => setTimeout(done));
+  return {
+    up,
+    slow,
+    page,
+    focus,
+    settled,
+    /** By keyboard. */
+    press: () => (again.props.onClick as (e: unknown) => void)({ detail: 0 }),
+    pick: (id: string) => {
+      const { name } = gear(id);
+      const option = tree().find((el) => el.props.label === name) as El;
+      (option.props.onChange as () => void)();
+      // What `useShapes` does for a piece just picked.
+      return shapes.load([id]);
+    },
+    /** The lost piece comes by itself. */
+    async arrive() {
+      up.add(piece);
+      await shapes.load(shapesOf(look));
+      await settled();
+    },
+  };
+}
+
+it('hands on the keyboard when what failed once more arrives by itself (#1907)', async () => {
+  const wardrobe = await lose('kufi');
+  wardrobe.press();
+  await wardrobe.settled();
+  expect(wardrobe.focus).not.toHaveBeenCalled();
+  await wardrobe.arrive();
+  expect(wardrobe.focus).toHaveBeenCalledTimes(1);
+});
+
+it('hands it on once after two presses that both failed', async () => {
+  const wardrobe = await lose('wrap');
+  wardrobe.press();
+  await wardrobe.settled();
+  wardrobe.press();
+  await wardrobe.settled();
+  await wardrobe.arrive();
+  expect(wardrobe.focus).toHaveBeenCalledTimes(1);
+});
+
+it('stays on the button while a piece picked since is still failing', async () => {
+  const wardrobe = await lose('satchel', 'staff');
+  wardrobe.press();
+  await wardrobe.settled();
+  await wardrobe.pick('staff');
+  await wardrobe.arrive();
+  expect(wardrobe.focus).not.toHaveBeenCalled();
+});
+
+it('leaves a keyboard that has gone elsewhere where it is', async () => {
+  const wardrobe = await lose('sirwal');
+  wardrobe.press();
+  await wardrobe.settled();
+  wardrobe.page.activeElement = {};
+  await wardrobe.arrive();
+  expect(wardrobe.focus).not.toHaveBeenCalled();
+});
+
+it('hands it on when the button goes with a piece picked since still loading', async () => {
+  const wardrobe = await lose('boots', 'cloak');
+  wardrobe.up.add('boots');
+  wardrobe.slow.add('cloak');
+  wardrobe.press();
+  void wardrobe.pick('cloak');
+  await wardrobe.settled();
+  expect(wardrobe.focus).toHaveBeenCalledTimes(1);
 });
