@@ -144,6 +144,19 @@ test.describe('the Fellowship in Your House', () => {
       320,
     );
     if (process.env.SHOT) await panel.screenshot({ path: process.env.SHOT });
+
+    // The smallest phone with text at 200% (the root is 112.5% of the browser's size, so 225%):
+    // the code box shows its example, and a code as it is typed, whole (#1411).
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await page.evaluate(() => document.fonts.ready);
+    const input = panel.getByLabel('Add a friend');
+    for (const code of ['ABCD-EFGH', 'K7QM-4RXA']) {
+      await input.fill(code);
+      // Wider than its box, it is cut, and slides under the caret.
+      const cut = await input.evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect.soft(cut, `${code}: pixels out of sight`).toBeLessThanOrEqual(0);
+    }
   });
 });
 
@@ -531,8 +544,8 @@ test.describe('leaving a note says in sight what became of it', () => {
     const { box, phrases } = await letterboxAt(page, PHONE, (route) =>
       route.fulfill({ json: null }),
     );
-    /** Pixels that change by 3:1 as the keyboard’s focus comes, in lines of 1px around it. */
-    const ringOn = async (i: number) => {
+    /** Phrase `i` and around it, with the keyboard’s focus on it and without. */
+    const shots = async (i: number) => {
       const phrase = phrases.nth(i);
       const focus = async () => {
         await phrases.nth(i - 1).focus();
@@ -542,19 +555,26 @@ test.describe('leaving a note says in sight what became of it', () => {
       await focus();
       await page.mouse.move(0, 0);
       const r = await rect(phrase);
-      const clip = { x: r.x - 8, y: r.y - 8, width: r.width + 16, height: r.height + 16 };
+      const clip = { x: r.x - 16, y: r.y - 16, width: r.width + 32, height: r.height + 32 };
       const on = await pixels(phrase, clip);
       // The dialog keeps the focus, so it is sent to the way back, far from the phrase.
       await box
         .locator('.room-panel__close')
         .evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
       const off = await pixels(phrase, clip);
+      const scale = on.width / clip.width;
+      /** The pixels of a 1px line around it. */
+      const line = 2 * (r.width + r.height) * scale * scale;
+      return { on, off, line };
+    };
+    /** Pixels that change by 3:1 as the keyboard’s focus comes, in lines of 1px around it. */
+    const ringOn = async (i: number) => {
+      const { on, off, line } = await shots(i);
       let changed = 0;
       for (let p = 0; p < on.data.length; p += 4) {
         if (ratio(on.data.slice(p, p + 3), off.data.slice(p, p + 3)) >= 3) changed++;
       }
-      const scale = on.width / clip.width;
-      return changed / (2 * (r.width + r.height) * scale * scale);
+      return changed / line;
     };
     // The measure itself: a phrase not pressed shows its focus today.
     expect(await ringOn(3)).toBeGreaterThanOrEqual(1);
@@ -562,6 +582,19 @@ test.describe('leaving a note says in sight what became of it', () => {
     await page.keyboard.press('Enter');
     await seenAt(box, phrases.nth(1), SENT);
     expect(await ringOn(1)).toBeGreaterThanOrEqual(1);
+    // High contrast drops the brass: focus still adds a line of its own, and doesn’t only move
+    // the pressed phrase’s ring further out (#1411).
+    await page.emulateMedia({ forcedColors: 'active' });
+    const { on, off, line } = await shots(1);
+    /** Pixels that stand 3:1 from the ground, which this scheme paints white. */
+    const ink = ({ data }: typeof on) => {
+      let n = 0;
+      for (let p = 0; p < data.length; p += 4) {
+        if (ratio(data.slice(p, p + 3), [255, 255, 255]) >= 3) n++;
+      }
+      return n;
+    };
+    expect((ink(on) - ink(off)) / line, 'lines of 1px that focus adds').toBeGreaterThanOrEqual(1);
   });
 
   const reopen = async (page: Page, box: Locator) => {
