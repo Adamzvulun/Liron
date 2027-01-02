@@ -561,6 +561,8 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   useEffect(() => {
     if (atBoard && loaded) void player.loadBet();
   }, [player, loaded, atBoard]);
+  // Forgotten on the way out, so that a return reads it like a first visit.
+  useEffect(() => (atBoard ? () => player.leaveBet() : undefined), [player, atBoard]);
   const moved = useRef(false);
   useEffect(() => {
     // Again on every move: a session in a hall may have finished one.

@@ -257,6 +257,28 @@ describe('placing a bet', () => {
     }
   });
 
+  it('puts no card back on a board that was left while a press was on its way', async () => {
+    const { player, answers, state } = await shop();
+    let answer = () => {};
+    answers.push(() => new Promise((done) => (answer = () => done(placed()))));
+    const pressed = player.placeBet();
+    player.leaveBet?.();
+    answer();
+    expect(await pressed).toBeNull();
+    expect(state().bet).toBeNull();
+    expect(state()).toMatchObject({ betTry: null, betting: false });
+    expect(state().wallet?.gold).toBe(10);
+    // Lost instead: the key is kept, and the return asks with it.
+    await player.loadBet();
+    answers.push(async () => {
+      player.leaveBet?.();
+      throw new Unreachable('lost');
+    });
+    expect(await player.placeBet()).toBe(BET_UNANSWERED);
+    expect(state().bet).toBeNull();
+    expect(state().betTry).not.toBeNull();
+  });
+
   it('has no card when the database says it has no such function', async () => {
     const rpc = async () => ({
       data: null,

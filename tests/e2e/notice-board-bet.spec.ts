@@ -39,6 +39,8 @@ async function betDesk(page: Page, extras: Extras & { gold: number }) {
     /** The key of each press, as sent. */
     sent: [] as string[],
     hold: Promise.resolve(),
+    /** Keeps `my_bet`'s answer back. */
+    held: Promise.resolve(),
     drop: false,
     down: false,
   };
@@ -49,9 +51,10 @@ async function betDesk(page: Page, extras: Extras & { gold: number }) {
     goal: extras.today?.goal_minutes ?? TODAY.goal_minutes,
     bet: desk.bet,
   });
-  await page.route('**/rest/v1/rpc/my_bet', (route) =>
-    desk.down ? route.abort('connectionreset') : route.fulfill({ json: answer() }),
-  );
+  await page.route('**/rest/v1/rpc/my_bet', async (route) => {
+    await desk.held;
+    return desk.down ? route.abort('connectionreset') : route.fulfill({ json: answer() });
+  });
   await page.route('**/rest/v1/rpc/place_bet', async (route) => {
     const { p_key } = route.request().postDataJSON() as { p_key: string };
     desk.sent.push(p_key);
@@ -184,6 +187,35 @@ test.describe('a bet on yourself, on the Notice Board (#1912)', () => {
     await expect(putDown(page)).toBeEnabled();
     await expect(board).toContainText('Put down 50 gold, and get 75 back.');
     expect(desk.sent).toHaveLength(1);
+  });
+
+  test('left and come back to: no old offer to press while the new one is read', async ({
+    page,
+  }) => {
+    const extras = { gold: 200 } as Extras & { gold: number };
+    await signedIn(page, [], [], null, [], extras);
+    const desk = await betDesk(page, extras);
+    await page.goto('/notice-board');
+    await expect(card(page)).toContainText('Your goal now is 15 minutes.');
+
+    await go(page, '/');
+    await page.getByRole('button', { name: /^Daily goal/ }).click();
+    const goals = page.getByRole('group', { name: 'Daily goal' });
+    await goals.getByRole('button', { name: '30 minutes a day', exact: true }).click();
+    await expect(goals.getByText('Saved: 30 minutes a day')).toBeVisible();
+    await page.keyboard.press('Escape');
+    // The fake's `set_daily_goal` answers without keeping it; the database keeps it.
+    extras.today = { ...TODAY, goal_minutes: 30 };
+
+    let answer = () => {};
+    desk.held = new Promise<void>((done) => (answer = done));
+    await go(page, '/notice-board');
+    await expect(page.getByRole('region', { name: 'Quests' })).toBeVisible();
+    await expect(putDown(page)).toHaveCount(0);
+    answer();
+    await expect(card(page)).toContainText('Your goal now is 30 minutes.');
+    await expect(putDown(page)).toBeEnabled();
+    expect(desk.sent).toHaveLength(0);
   });
 
   test('a held Enter, a lost answer and a double tap: one bet, the gold taken once', async ({

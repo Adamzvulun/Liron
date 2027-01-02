@@ -165,6 +165,8 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
   // A read of the bet that a newer read or a placed bet has passed is dropped.
   let betTicket = 0;
   let betPresses = 0;
+  // The board was left: nothing puts a card back until `loadBet` opens it again.
+  let betLeft = false;
   const showBet = (bet: MyBet) =>
     // A bet seen on, with no press waited for, ends the try: its key must not reach the next bet.
     set({ bet, ...(bet.bet?.state === 'on' && !state.betting && { betTry: null }) });
@@ -181,7 +183,7 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
   const rereadBet = async () => {
     const show = takePurse();
     await Promise.all([
-      loadBet(),
+      !betLeft && loadBet(),
       store.wallet().then(
         (w) => show(w.gold),
         (e: unknown) => console.warn('bet: purse not read', e),
@@ -447,7 +449,16 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
         done();
       }
     },
-    loadBet,
+    loadBet() {
+      betLeft = false;
+      return loadBet();
+    },
+    /** The board was left: an offer read before the goal changed must not be there to press. */
+    leaveBet() {
+      betLeft = true;
+      betTicket++;
+      set({ bet: null });
+    },
     /**
      * Places the bet (#1912). The key is made at the press and kept until an answer comes, so
      * pressing again never takes the gold twice. Returns why it didn’t, BET_UNANSWERED, or null
@@ -469,7 +480,7 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
         // Another press of this try was answered first.
         if (state.betTry !== key) return null;
         betTicket++;
-        const next: Partial<PlayerState> = { bet, betTry: null };
+        const next: Partial<PlayerState> = { betTry: null, ...(!betLeft && { bet }) };
         if (newerPurse(ticket, wallet.gold) && state.wallet)
           next.wallet = { ...state.wallet, gold: wallet.gold, gems: wallet.gems };
         set(next);
