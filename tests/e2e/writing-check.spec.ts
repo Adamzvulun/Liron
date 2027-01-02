@@ -1,8 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
 import own from '../../content/arabic/own-sentences.json' with { type: 'json' };
 import questline from '../../content/arabic/questline.json' with { type: 'json' };
-import { expect, test } from './fixtures.ts';
+import { expect, pastDoubleTap, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
+import { goesOnIn, speck } from './writing-pad.ts';
 
 // Writing by hand (#1848): letters drawn as a person draws them, one line down the middle of
 // each stroke, not the font's filled shape. From memory, where and how big don't matter.
@@ -255,8 +256,27 @@ test(
       await expect(page.getByText(`letter ${i} of 2 · from memory`)).toBeVisible();
       const pad = page.getByLabel('Write the letter here');
       if (beh) {
+        // On a small phone “Next” is there with the whole of its focus ring (#1945): after a short
+        // miss and after the longest, on a page the player hasn’t scrolled.
+        const size = page.viewportSize() ?? { width: 1280, height: 720 };
+        await page.setViewportSize({ width: 360, height: 640 });
+        const ringFits = async (after: string) => {
+          await expect(feedback).toBeVisible();
+          const under = await next.evaluate((b) => innerHeight - b.getBoundingClientRect().bottom);
+          // The ring reaches 6 px past its button (button.css).
+          expect.soft(under, `px under “Next” after ${after}`).toBeGreaterThanOrEqual(6);
+        };
+        await page.evaluate(() => scrollTo(0, 0));
+        await speck(pad);
+        await page.getByRole('button', { name: 'Check' }).click();
+        await ringFits('a speck');
+        await pastDoubleTap(page);
+        await clear.click();
+        await expect(feedback).toHaveCount(0);
+        await page.evaluate(() => scrollTo(0, 0));
         // Another letter than the one asked for, then ب with its dot left out.
         await write(page, pad, ALIF, finger);
+        await ringFits('another letter');
         await expect
           .soft(feedback.locator('.arabic__bad'), 'alif for ب')
           .toHaveText(
@@ -264,7 +284,6 @@ test(
           );
         await expect.soft(feedback.locator('bdi[lang="ar"]')).toHaveText('ا');
         // On a small phone it reads whole, and the way on can be reached (#1939).
-        const size = page.viewportSize() ?? { width: 1280, height: 720 };
         await page.setViewportSize({ width: 320, height: 568 });
         await verdict.scrollIntoViewIfNeeded();
         await expect.soft(verdict).toBeInViewport({ ratio: 1 });
@@ -275,6 +294,8 @@ test(
         });
         await next.click({ trial: true });
         await page.setViewportSize(size);
+        // Else “Clear” can stand where “Check” just was, and the press is taken for a double tap.
+        await pastDoubleTap(page);
         await clear.click();
         await expect(feedback).toHaveCount(0);
         await write(page, pad, at(BOAT, 0.65, 95, 100), finger);
@@ -294,6 +315,39 @@ test(
     await expect(page.getByText('4 / 4')).toBeVisible();
   },
 );
+
+test('the slate by keyboard: after “Next”, and on its end card, the keyboard goes on in the lesson (#1945)', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  const met = ['letter:alef', 'letter:beh'];
+  await signedIn(page, [], [], { lesson: 1, streak: 0, met, done: false, sessions: 1 });
+  await page.goto('/caravanserai?open=write');
+  const slate = page.getByRole('region', { name: 'The slate' });
+  const next = page.getByRole('button', { name: 'Next', exact: true });
+  const shows = [
+    'letter 1 of 2 · trace it',
+    'letter 1 of 2 · from memory',
+    'letter 2 of 2 · trace it',
+    'letter 2 of 2 · from memory',
+    'The slate · done',
+  ];
+  for (const [i, now] of shows.slice(0, -1).entries()) {
+    await expect(page.getByText(now)).toBeVisible();
+    // Only the writing is by mouse: the pad takes no keys.
+    await speck(page.locator('.arabic__pad'));
+    await pastDoubleTap(page);
+    await page.getByRole('button', { name: 'Check' }).press('Enter');
+    await expect(next).toBeFocused();
+    await pastDoubleTap(page);
+    await page.keyboard.press('Enter');
+    const then = shows[i + 1] ?? '';
+    await expect(page.getByText(then)).toBeVisible();
+    // The end card’s way on comes a moment after the card.
+    if (then === 'The slate · done') await expect(slate.locator('.road-next__go')).toBeVisible();
+    await goesOnIn(page, slate, then);
+  }
+});
 
 test('the finale: another name fails, then the stranger’s written small and off center passes (#1848)', async ({
   page,

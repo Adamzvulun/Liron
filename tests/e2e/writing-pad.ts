@@ -97,3 +97,21 @@ export const inkOn = (pad: Locator) =>
     for (let i = 3; i < d.length; i += 4) if ((d[i] ?? 0) > 200) n++;
     return n;
   });
+
+/**
+ * The keyboard’s place (#1945): in `lesson`, not on the page itself, and on a control of it or one
+ * Tab short of one. Soft, so a journey tells every place it was lost.
+ */
+export async function goesOnIn(page: Page, lesson: Locator, when: string) {
+  const within = () =>
+    lesson.evaluate((el) =>
+      el.contains(document.activeElement) ? 'in the lesson' : document.activeElement?.tagName,
+    );
+  await expect
+    .configure({ soft: true })
+    .poll(within, `${when}: the keyboard’s place`)
+    .toBe('in the lesson');
+  const control = lesson.locator(':is(button, a[href], input):focus');
+  if (!(await control.count())) await page.keyboard.press('Tab');
+  await expect.soft(control, `${when}: the keyboard goes on to a control`).toBeVisible();
+}
