@@ -137,6 +137,8 @@ async function openSayIt(page: Page) {
   await page.getByRole('button', { name: 'Start a session' }).click();
   await page.getByRole('group', { name: 'Choices' }).getByRole('button').first().click();
   await page.getByRole('button', { name: 'Say it yourself' }).click();
+  // Record comes where “Say it yourself” was: a player’s pause, or it is a double tap (#1412).
+  await pastDoubleTap(page);
 }
 const recordYourself = (page: Page) => page.getByRole('button', { name: '● Record yourself' });
 

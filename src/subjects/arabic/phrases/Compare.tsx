@@ -36,8 +36,8 @@ const ANSWERS = [
 ] as const;
 
 /**
- * Record yourself and play it back beside the speaker. With `check` (meeting a phrase and Say it)
- * a take with sound in it goes to Groq once the learner said yes to that (#1791), or when they
+ * Record yourself and play it back beside the speaker. With `check` (meeting a phrase, Say it and
+ * the word lessons) a take with sound in it goes to Groq once the learner said yes to that (#1791), or when they
  * press the check; otherwise nothing leaves the browser.
  */
 export function Compare({
@@ -47,6 +47,7 @@ export function Compare({
   check,
   savingRef,
   onChecked,
+  word = false,
 }: {
   /** The speaker's recording (a private media path). */
   audio: string;
@@ -58,6 +59,8 @@ export function Compare({
   savingRef?: Saving;
   /** Each checked take of this phrase: was it understood. */
   onChecked?: (understood: boolean) => void;
+  /** One word in a lesson (#1794), even a two-word one: opened by a press, inside a live region. */
+  word?: boolean;
 }) {
   const rec = useRecorder();
   const said = useRef<HTMLDivElement>(null);
@@ -70,7 +73,12 @@ export function Compare({
     replacingRef.current = replacing;
   }, [replacing]);
   if (rec.state === 'unsupported')
-    return <p className="arabic__note">Say it aloud, then play the speaker again to compare.</p>;
+    return (
+      // The button that opened a word’s recorder is gone: the focus comes here.
+      <p className="arabic__note" tabIndex={-1} ref={word ? focusIt : undefined}>
+        Say it aloud, then play the speaker again to compare.
+      </p>
+    );
   return (
     <div className="arabic__compare">
       {rec.state === 'recording' ? (
@@ -83,6 +91,7 @@ export function Compare({
           className="arabic__rec"
           // Not `disabled`: the keyboard keeps its place while the microphone starts (#1708).
           busy={rec.state === 'starting'}
+          autoFocus={word}
           onClick={() => void rec.start()}
         >
           ● {rec.url ? 'Record again' : 'Record yourself'}
@@ -100,7 +109,13 @@ export function Compare({
       )}
       {check && savingRef && (
         // Here before there is a take, so a screen reader is already listening.
-        <div className="arabic__say-check" aria-live="polite" tabIndex={-1} ref={said}>
+        // The lesson’s feedback around a word is live already: two would read the marks twice.
+        <div
+          className="arabic__say-check"
+          aria-live={word ? undefined : 'polite'}
+          tabIndex={-1}
+          ref={said}
+        >
           {rec.url && rec.blob && (
             <SayCheck
               key={rec.url}
@@ -112,6 +127,7 @@ export function Compare({
               replacingRef={replacingRef}
               held={replacing}
               tries={threeTries(takes)}
+              word={word}
               onResult={(result) => {
                 setTakes((t) => noteTake(t, rec.url ?? '', result));
                 if (result.kind === 'heard') onChecked?.(result.verdict.understood);
@@ -133,6 +149,8 @@ export function Compare({
     </div>
   );
 }
+
+const focusIt = (el: HTMLElement | null) => el?.focus();
 
 const PROBLEMS: Record<SpeechProblem, string> = {
   'site-limit':
@@ -176,6 +194,7 @@ function SayCheck({
   replacingRef,
   held,
   tries,
+  word,
   onResult,
 }: {
   audio: Blob;
@@ -186,6 +205,7 @@ function SayCheck({
   replacingRef: RefObject<boolean>;
   held: boolean;
   tries: boolean;
+  word: boolean;
   onResult: (result: Checked) => void;
 }) {
   const [step, setStep] = useState<'reading' | 'silent' | ReturnType<typeof stepAfterRead>>(
@@ -338,6 +358,7 @@ function SayCheck({
         was={retried ? 'offline' : undefined}
         held={held}
         tries={tries}
+        word={word}
         onResult={onResult}
       />
     );
@@ -411,6 +432,7 @@ export function UnderstoodCheck({
   was,
   held = false,
   tries = false,
+  word = false,
   onResult,
 }: {
   audio: Blob;
@@ -422,6 +444,7 @@ export function UnderstoodCheck({
   /** A new take is being made: nothing is sent. */
   held?: boolean;
   tries?: boolean;
+  word?: boolean;
   onResult?: (result: Checked) => void;
 }) {
   const [state, setState] = useState<Checked>(auto ? { kind: 'checking', was } : { kind: 'ready' });
@@ -468,18 +491,33 @@ export function UnderstoodCheck({
   return (
     // On a phrase’s card the box around it is already read out, and was there before (#1793).
     <div className="arabic__check" aria-live={hint ? 'polite' : undefined} tabIndex={-1} ref={box}>
-      <CheckView state={state} hint={hint} held={held} tries={tries} onRun={run} />
+      <CheckView state={state} hint={hint} held={held} tries={tries} word={word} onRun={run} />
     </div>
   );
 }
 
 /** Each word of the phrase, heard or not caught, then what was written and what to do next. */
-function Marks({ verdict, heard, tries }: { verdict: Verdict; heard: string; tries: boolean }) {
+function Marks({
+  verdict,
+  heard,
+  tries,
+  word,
+}: {
+  verdict: Verdict;
+  heard: string;
+  tries: boolean;
+  word: boolean;
+}) {
+  // Not a word heard among others Groq wrote: that one keeps the phrases’ words.
+  const missedWord = word && !verdict.understood && verdict.words.some((w) => !w.heard);
   return (
     <>
-      <p className={`arabic__heard ${verdict.understood ? 'is-right' : 'is-wrong'}`}>
-        {verdict.understood ? 'Understood ✓' : 'Not quite yet'}
-      </p>
+      {/* Beside a lesson’s “Not quite: it was…”, a missed word’s would read as a wrong answer. */}
+      {!missedWord && (
+        <p className={`arabic__heard ${verdict.understood ? 'is-right' : 'is-wrong'}`}>
+          {verdict.understood ? 'Understood ✓' : 'Not quite yet'}
+        </p>
+      )}
       <ul className="arabic__marks" dir="rtl" aria-label="Your phrase, word by word">
         {verdict.words.map((w, i) => (
           <li key={i} className={w.heard ? 'is-right' : 'is-wrong'}>
@@ -503,7 +541,9 @@ function Marks({ verdict, heard, tries }: { verdict: Verdict; heard: string; tri
         <p className="arabic__note">
           {tries
             ? 'That’s three tries. Go on, and come back to it later.'
-            : 'Hear the speaker and record again, or go on.'}
+            : missedWord
+              ? 'Not caught this time. Groq can miss a single word, even one said well. Hear it again and retry, or go on.'
+              : 'Hear the speaker and record again, or go on.'}
         </p>
       )}
     </>
@@ -517,12 +557,14 @@ export function CheckView({
   hint = false,
   held = false,
   tries = false,
+  word = false,
   onRun,
 }: {
   state: Checked;
   hint?: boolean;
   held?: boolean;
   tries?: boolean;
+  word?: boolean;
   onRun: () => void;
 }) {
   const checking = state.kind === 'checking';
@@ -539,7 +581,7 @@ export function CheckView({
         </p>
       )}
       {state.kind === 'heard' && !hint && (
-        <Marks verdict={state.verdict} heard={state.heard} tries={tries} />
+        <Marks verdict={state.verdict} heard={state.heard} tries={tries} word={word} />
       )}
       {/* While it is checked again the words keep their room, so the button doesn’t jump. */}
       {problem && (
