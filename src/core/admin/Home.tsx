@@ -3,7 +3,8 @@ import { supabase } from '../auth/supabase.ts';
 import { Chart } from './charts.tsx';
 import type { ErrorGroup } from './Errors.tsx';
 import { LoadFailed } from './LoadFailed.tsx';
-import { Progress } from './Progress.tsx';
+import { ProgressView } from './Progress.tsx';
+import { useRoads } from './useRoads.ts';
 import { change, needs, weeks } from './home-needs.ts';
 import type { Usage } from './usage-rows.ts';
 import type { TABS } from './gate.ts';
@@ -26,7 +27,10 @@ const sum = (days: Day[], key: 'minutes' | 'joined') => days.reduce((t, d) => t 
 type Loaded<T> = T | null | 'error';
 type Source = 'numbers' | 'requests' | 'messages' | 'errors' | 'limits';
 
-/** The strip, the tiles and the graphs; a source still loading shows Checking…, and one that failed says so. */
+/**
+ * The strip, the tiles and the graphs; a source still loading shows Checking…, and one that failed
+ * says so. With nothing at all loaded (`down`), that is said once, for all of Home.
+ */
 export function HomeView({
   data,
   waiting,
@@ -36,9 +40,11 @@ export function HomeView({
   go,
   now,
   retry,
+  down,
 }: {
-  /** Asks for a failed source again. */
-  retry?: Partial<Record<Source, () => void>>;
+  /** Asks for a failed source again; `all` for every read on Home. */
+  retry?: Partial<Record<Source | 'all', () => void>>;
+  down?: boolean;
   data: Loaded<Overview>;
   waiting: Loaded<number>;
   /** Open messages. */
@@ -99,22 +105,25 @@ export function HomeView({
       ))}
     </section>
   );
+  const pressed = (again?: () => void) =>
+    again &&
+    (() => {
+      setAsked(true);
+      again();
+    });
+  // The same box as below, so the keyboard keeps its place when the button goes.
+  if (down)
+    return (
+      <div className="admin-home">
+        <LoadFailed onRetry={pressed(retry?.all)}>Couldn’t load Home.</LoadFailed>
+      </div>
+    );
   if (data === null || data === 'error')
     return (
       <div className="admin-home">
         {(data || asked) && need}
         {data ? (
-          <LoadFailed
-            onRetry={
-              retry?.numbers &&
-              (() => {
-                setAsked(true);
-                retry.numbers?.();
-              })
-            }
-          >
-            Couldn’t load the numbers.
-          </LoadFailed>
+          <LoadFailed onRetry={pressed(retry?.numbers)}>Couldn’t load the numbers.</LoadFailed>
         ) : (
           <p className="place__loading" role="status">
             Counting…
@@ -247,9 +256,14 @@ export function Home({
   const [data, askData] = useRpc<Overview>('admin_overview', round);
   const [usage, askUsage] = useRpc<Usage>('admin_usage', round);
   const [errors, askErrors] = useRpc<ErrorGroup[]>('admin_errors', round, { p_days: 1 });
+  const [roads, askRoads] = useRoads(round);
+  const down = [data, waiting, messages, errors, usage, roads].every((x) => x === 'error');
+  const askRequests = () => recount('requests');
+  const askMessages = () => recount('messages');
   return (
     <>
       <HomeView
+        down={down}
         data={data}
         waiting={waiting}
         messages={messages}
@@ -263,13 +277,17 @@ export function Home({
                 numbers: askData,
                 errors: askErrors,
                 limits: askUsage,
-                requests: () => recount('requests'),
-                messages: () => recount('messages'),
+                requests: askRequests,
+                messages: askMessages,
+                all: () =>
+                  [askData, askErrors, askUsage, askRequests, askMessages, askRoads].forEach(
+                    (ask) => ask(),
+                  ),
               }
             : undefined
         }
       />
-      <Progress round={round} />
+      {!down && <ProgressView roads={roads} onRetry={supabase ? askRoads : undefined} />}
     </>
   );
 }

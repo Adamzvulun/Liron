@@ -40,11 +40,16 @@ export function KeeperSheet({
     sheet.current?.querySelector<HTMLElement>('[data-autofocus]')?.focus();
   }, []);
   const path = usePath();
-  const level = levelOf(useHistoryState(), path);
+  const state = useHistoryState();
+  const level = levelOf(state, path);
   const atRef = useRef(level);
+  // The drawn entry's place in the history; undefined where the browser can't say.
+  const entryRef = useRef<number | undefined>(undefined);
   useEffect(() => {
     atRef.current = level;
-  }, [level]);
+    entryRef.current = window.navigation?.currentEntry?.index;
+    // `state` too: the Back button's menu can jump between two entries of one level.
+  }, [level, state]);
   const goingRef = useRef<Room['goingRef']['current']>(null);
   const asksRef = useRef<Room['asksRef']['current']>(null);
   const leave = (to: 0 | 1) => {
@@ -125,7 +130,7 @@ export function KeeperSheet({
       </div>
       <div className="keeper__body">
         <ErrorBoundary inApp within>
-          <RoomContext.Provider value={{ atRef, goingRef, asksRef, leave, ask }}>
+          <RoomContext.Provider value={{ atRef, entryRef, goingRef, asksRef, leave, ask }}>
             <Admin client={client} lost={lost} services={services} />
           </RoomContext.Provider>
         </ErrorBoundary>

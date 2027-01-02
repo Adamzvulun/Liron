@@ -1,7 +1,7 @@
 import type { Db } from '../auth/db.ts';
 
-/** The keeper's four sections (#913); each stacks the panels built before them. */
-export const TABS = ['Home', 'People', 'Health', 'Tools'] as const;
+/** The keeper's five sections (#913, the Log's own since #1415). */
+export const TABS = ['Home', 'People', 'Health', 'Tools', 'Log'] as const;
 
 /** Asks the database (is_admin, #839). Anything but a clear yes, an error included, is no. */
 export async function isAdmin(client: Pick<Db, 'rpc'>): Promise<boolean> {

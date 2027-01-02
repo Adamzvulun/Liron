@@ -29,6 +29,8 @@ export const openPlayer = (id: string) => {
 export interface Room {
   /** How deep the drawn page is. */
   atRef: { current: number };
+  /** That page's history entry. */
+  entryRef: { current: number | undefined };
   /** A step of our own under way: 'leaving', or the level a Back was undone to ask about. */
   goingRef: { current: 'leaving' | 0 | 1 | null };
   /** Set by the room's chunk (Leaving.tsx): true when it asks first. */
