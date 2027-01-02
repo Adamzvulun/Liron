@@ -75,7 +75,7 @@ const fromTheSquare = async (page: Page) => {
 };
 const openRoom = async (page: Page) => {
   await purseKey(page).click();
-  await expect(room(page).getByRole('tab')).toHaveCount(4);
+  await expect(room(page).getByRole('tab')).toHaveCount(5);
 };
 const openTab = (page: Page, name: 'Home' | 'People' | 'Tools') =>
   room(page).getByRole('tab', { name }).click();

@@ -414,6 +414,8 @@ test(
     const tab = page.getByRole('tab', { name: 'Home' });
     await tabTo(page, tab);
     await page.keyboard.press('End');
+    await expect(page.getByRole('tab', { name: 'Log' })).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
     await expect(page.getByRole('tab', { name: 'Tools' })).toBeFocused();
     await tabTo(page, find(page));
     await page.keyboard.type('lamp');

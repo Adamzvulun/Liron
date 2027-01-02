@@ -508,6 +508,7 @@ const table: [name: string, open: Open][] = [
   ['keeper-player', keeper('People', /Level 3/, /^(DA\s*)?Dana\b/)],
   ['keeper-health', keeper('Health', /Database size/)],
   ['keeper-tools', keeper('Tools', 'Unlock everything')],
+  ['keeper-log', keeper('Log', 'Showing the latest 100')],
 
   // The Signal Tower: the hall, each floor, each station's first screen, then a step inside.
   ['tower', inRoom('/signal-tower', 'Ground floor', /^Instant Recognition/)],
