@@ -10,7 +10,7 @@ const MODAL = '[aria-modal="true"]';
  * A second Enter or Space this soon after a dialog opened or closed was meant for what opened or
  * closed it. A press swallowed for it starts the time again, so a mashed key takes a pause.
  */
-const DOUBLE_PRESS_MS = 400;
+export const DOUBLE_PRESS_MS = 400;
 let changedAt = -Infinity;
 /** The clock an event’s `timeStamp` is on. */
 const now = () => new Event('now').timeStamp;
@@ -47,6 +47,9 @@ if (typeof document !== 'undefined') {
 }
 /** The last click of a finger or mouse, and the one a dialog closed by. */
 type Tap = { at: number; x: number; y: number; within?: number; again?: true };
+/** Until then no tap or click in `heldIn` presses anything (`holdTaps`). */
+let heldUntil = -Infinity;
+let heldIn: Element | null = null;
 let lastTap: Tap | null = null;
 let closedBy: Tap | null = null;
 /**
@@ -61,7 +64,10 @@ function tapped(e: MouseEvent) {
     if (e.type === 'click') lastTap = null;
     return;
   }
-  if (
+  if (e.timeStamp < heldUntil && (!heldIn || heldIn.contains(e.target as Node))) {
+    e.preventDefault();
+    e.stopPropagation();
+  } else if (
     closedBy &&
     e.timeStamp - closedBy.at < 500 &&
     Math.hypot(e.clientX - closedBy.x, e.clientY - closedBy.y) < (closedBy.within ?? 40)
@@ -115,6 +121,15 @@ function pageUp(e: KeyboardEvent) {
 }
 
 /**
+ * For what arrives by itself and moves the buttons in `within`: a tap or click there just after
+ * presses nothing.
+ */
+export const holdTaps = (within: Element | null = null) => {
+  heldIn = within;
+  heldUntil = now() + DOUBLE_PRESS_MS;
+};
+
+/**
  * For what a tap closes or leaves that is no dialog, a card or a screen: the same, under it.
  * `within` is how near the second tap must land, for a screen with targets closer than usual.
  */
@@ -136,7 +151,8 @@ export function guardButtons(e: { target: EventTarget }) {
  * still held, so a quick player’s next fresh press is taken.
  */
 export function guardPage(heldOnly = false) {
-  heard = heldOnly ? '' : lastKey;
+  // “Held only” takes nothing away from a full guard set a moment before (a lesson’s new card).
+  if (!heldOnly || now() - changedAt >= DOUBLE_PRESS_MS) heard = heldOnly ? '' : lastKey;
   if (!heldOnly) changedAt = now();
   // A Space clicks when let go: one held across the change clicks nothing (#1708).
   if (spaceDown) spaceHeldBack = true;
