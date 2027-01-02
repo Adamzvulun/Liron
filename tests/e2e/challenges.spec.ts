@@ -96,6 +96,9 @@ test.describe('the Arena', () => {
       await forYou.getByRole('button', { name: 'Take it on' }).click();
       await expect(page).toHaveURL(/\/signal-tower\?open=rush$/);
       await expect(page.getByText(/^Call 1 of 25 · /)).toBeVisible({ timeout: 10_000 });
+      // The score to beat, and whose it is, are on the screen as the calls start (#1414, 43).
+      await expect(page.getByRole('main')).toContainText('Basma');
+      await expect(page.getByRole('main')).toContainText('534');
       // The same tab, with a short rush for the test.
       await page.goto('/signal-tower?open=rush&run=short');
       await rush(page);

@@ -92,20 +92,43 @@ for (const way of WAYS) {
     }
     expect(await held(settings)).toEqual([ADAM, KEEPER_ID]);
 
+    // As the warning goes, “Forget Keeper” moves up to where “Switch anyway” was: a tap aimed at
+    // that button in the same moment forgets no account (#1414).
+    let tapped: Promise<void> | undefined;
+    if (way.press.startsWith('Switch')) {
+      const anyway = button(settings, way.anyway);
+      await anyway.evaluate((b) => b.scrollIntoView({ block: 'center' }));
+      const box = await anyway.boundingBox();
+      if (!box) throw new Error('no button to measure');
+      // Watched from before the save, so the tap follows at once.
+      tapped = settings
+        .waitForFunction(
+          (label) => [...document.querySelectorAll('button')].every((b) => b.textContent !== label),
+          way.anyway,
+          { polling: 'raf', timeout: 25_000 },
+        )
+        .then(() => settings.mouse.click(box.x + box.width / 2, box.y + box.height / 2));
+    }
+
     // Back in the first tab, the connection returns: the next round sends the kept one too.
     net.up = true;
     await go(page, '/');
     await playShortRound(page);
     await expect.poll(() => net.saved).toBe(2);
+    if (tapped) {
+      await tapped;
+      // Nothing happening can't be waited on: give a press a moment to land.
+      await settings.waitForTimeout(300);
+      expect(await held(settings)).toEqual([ADAM, KEEPER_ID]);
+    }
     await expect(settings.getByText(WARNING(way.doing))).toHaveCount(0);
     await button(settings, way.press).click();
     await expect.poll(() => held(settings).catch(() => null)).toEqual(way.after);
   });
 }
 
-test('a second tap while the other tabs are being asked doesn’t forget the other account', async ({
-  page,
-}) => {
+/** Settings in a browser that answers about other tabs only at `answer()`. */
+async function slowToAnswer(page: Page) {
   await page.clock.install();
   await besideKeeperInHall(page);
   // On the prototype: Safari's engine doesn't keep a method put on `navigator.locks` itself (#1453).
@@ -120,9 +143,31 @@ test('a second tap while the other tabs are being asked doesn’t forget the oth
   await toSettings(page);
   // The clock stands still, so the wait for the answer doesn't run out by itself (#1425).
   await page.clock.pauseAt(Date.now() + 60_000);
+  return () => page.evaluate(() => (window as unknown as { answer: () => void }).answer());
+}
+
+test('a second tap while the other tabs are being asked doesn’t forget the other account', async ({
+  page,
+}) => {
+  const answer = await slowToAnswer(page);
   await button(page, 'Switch to Keeper').click();
   await button(page, 'Forget Keeper').click();
   expect(await held(page)).toEqual([ADAM, KEEPER_ID]);
-  await page.evaluate(() => (window as unknown as { answer: () => void }).answer());
+  await answer();
   await expect.poll(() => held(page).catch(() => null)).toEqual([KEEPER_ID, ADAM]);
+});
+
+test('“Sign out” says it’s on its way while the browser is slow to answer, and leaving Settings calls it off (#1414, 124)', async ({
+  page,
+}) => {
+  const answer = await slowToAnswer(page);
+  await button(page, 'Sign out').click();
+  await expect(button(page, 'Sign out')).toHaveAccessibleDescription('Signing out…');
+  await page.getByRole('link', { name: '← Back to the square' }).click();
+  await expect(page).toHaveURL(/:\d+\/$/);
+  await answer();
+  // Nothing happening can't be waited on: signing out takes a moment, so give it one.
+  await page.waitForTimeout(1000);
+  await expect(page).toHaveURL(/:\d+\/$/);
+  expect(await held(page)).toEqual([ADAM, KEEPER_ID]);
 });
