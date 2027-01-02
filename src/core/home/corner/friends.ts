@@ -26,6 +26,11 @@ export function seatAll<T>(
 /** Who has which place on which seat, you as ''. */
 export type Places = Map<string, { seat: string; place: number }>;
 
+/** Every place on the seat is somebody else’s. */
+export const isFull = (places: Places, who: string, on: { id: string; holds: number }) =>
+  places.get(who)?.seat !== on.id &&
+  [...places.values()].filter((v) => v.seat === on.id).length >= on.holds;
+
 /**
  * Where `who` sits on a seat others may share (#1387): the first place free, kept while they sit,
  * so nobody jumps as another sits down or gets up. The first is the seat's middle. null: the seat

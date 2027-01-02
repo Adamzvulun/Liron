@@ -11,7 +11,7 @@ import {
 import type { Cell } from '../path.ts';
 import { STEPS, thingName } from '../uses.ts';
 import { floorPoint, GRIDS } from './grid.ts';
-import { besideIn, besideSeat, seatOn } from './use.ts';
+import { besideIn, besideSeat, seatOn, toWaitOn } from './use.ts';
 
 const def = (id: string) => DEFS.get(id) as PieceDef;
 const DEFS = new Map([...STARTER_PIECES, ...FURNITURE_PIECES].map((d) => [d.id, d]));
@@ -133,4 +133,47 @@ it('walks a square a press by WASD, as by the arrows (#1807)', () => {
   expect([STEPS.w, STEPS.a, STEPS.s, STEPS.d]).toEqual(
     ['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight'].map((key) => STEPS[key]),
   );
+});
+
+describe('the square to wait on by a full seat (#1694)', () => {
+  const bench = floor('home-bench', 2, 6);
+  const at = (...cells: Cell[]) => cells.map((cell, far) => ({ cell, far }));
+  const order = (holds: number, cells: Cell[], taken: string = '') =>
+    toWaitOn(
+      at(...cells),
+      bench,
+      holds,
+      (s) => s.far,
+      (c) => c.join() === taken,
+    ).map((s) => s.cell.join());
+
+  it('is an end of a seat for three, then its front, then behind it, however near', () => {
+    expect(() => order(3, [])).not.toThrow();
+    expect(
+      order(3, [
+        [3, 5],
+        [3, 7],
+        [5, 6],
+      ]),
+    ).toEqual(['5,6', '3,7', '3,5']);
+  });
+
+  it('is the nearest by a smaller seat, and never one somebody stands on while another is free', () => {
+    expect(
+      order(1, [
+        [3, 5],
+        [5, 6],
+      ]),
+    ).toEqual(['3,5', '5,6']);
+    expect(
+      order(
+        3,
+        [
+          [5, 6],
+          [3, 5],
+        ],
+        '5,6',
+      ),
+    ).toEqual(['3,5', '5,6']);
+  });
 });

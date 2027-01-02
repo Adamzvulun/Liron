@@ -59,6 +59,28 @@ export function besideSeat(
   return stands.sort((a, b) => far(a) - far(b))[0] ?? null;
 }
 
+/**
+ * The squares beside a full seat, the one to wait on first (#1694): one nobody stands on; then, by
+ * a seat for three, an end before the front, and behind it last (who is behind it is hardly seen,
+ * who is in front hides the sitters); of equals, the nearest.
+ */
+export function toWaitOn<T extends { cell: Cell }>(
+  stands: readonly T[],
+  p: Placed,
+  holds: number,
+  far: (s: T) => number,
+  taken: (c: Cell) => boolean,
+): T[] {
+  // A seat for three lies along a row: its ends are on it, its front is the rows after.
+  const row = isFloor(p) ? p.at[1] : 0;
+  const rank = ([, y]: Cell) => (holds < 3 || y === row ? 0 : y > row ? 1 : 2);
+  const cost = (s: T) => [Number(taken(s.cell)), rank(s.cell), far(s)] as const;
+  return [...stands].sort((a, b) => {
+    const [x, y] = [cost(a), cost(b)];
+    return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+  });
+}
+
 /** The piece the gold button names: the one faced from `here` looking `dir`, or one stood by. */
 export function besideIn(layout: Layout, here: Cell, dir: Cell, grid = GRIDS.home): string | null {
   const blocked = blockedCells(layout, DEFS);
