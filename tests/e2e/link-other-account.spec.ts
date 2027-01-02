@@ -30,6 +30,12 @@ const setPassword = (page: Page) => page.getByRole('heading', { name: 'Set your 
 const didntOpen = (page: Page) => page.getByRole('heading', { name: 'This link didn’t open' });
 const offline = (page: Page) => page.getByText('Check your connection and try again.');
 
+/** No address in the tab’s history holds a token (#1894). */
+async function noToken(page: Page) {
+  const kept = await page.evaluate(() => navigation.entries().map((e) => e.url ?? ''));
+  expect(kept.filter((url) => url.includes('token'))).toEqual([]);
+}
+
 /** Signed in as Adam in `page`; returns a second tab of the same browser, not yet anywhere. */
 async function twoTabs(page: Page, stored: object | null = played) {
   await signedIn(page, [], [], stored, WORDS);
@@ -111,6 +117,7 @@ test(
 
     await button(other, 'Open the link anyway').click();
     await wentOn(page, other);
+    await noToken(other);
     expect(net.saved).toBe(0);
   },
 );
@@ -329,6 +336,7 @@ test('a refused link never signs anyone out or asks for a password, and says so 
   await button(other, 'Stay signed in').click();
   await expect(other).toHaveURL(/\/$/);
   await expect(other.getByRole('link', { name: 'Settings', exact: true })).toBeVisible();
+  await noToken(other);
   expect(await who(other)).toBe(ADAM);
 });
 
