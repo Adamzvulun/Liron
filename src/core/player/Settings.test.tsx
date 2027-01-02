@@ -1,4 +1,5 @@
 import type { ReactElement, ReactNode } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { SettingsPage } from './Settings.tsx';
 
@@ -132,4 +133,27 @@ it('says nothing of an old name save that fails after a newer one worked', async
   answers[2]?.(false);
   await last;
   expect(set).toHaveBeenLastCalledWith('Couldn’t save your name. Try again.');
+});
+
+it('keeps the switch’s room while the recordings answer is read, so no row below moves (#1394)', () => {
+  const choice = { read: () => new Promise<boolean>(() => {}), save: async () => {} };
+  const page = SettingsPage({
+    state: { profile: null } as Parameters<typeof SettingsPage>[0]['state'],
+    onNameChange: async () => true,
+    onSignOut: () => {},
+    recordings: choice,
+  });
+  // The page's recordings row, drawn as it is before its answer.
+  const find = (node: ReactNode): ReactElement | undefined => {
+    if (Array.isArray(node)) return node.map(find).find(Boolean);
+    const el = node as ReactElement<{ choice?: unknown; children?: ReactNode }> | null;
+    if (!el?.props) return undefined;
+    return el.props.choice === choice ? el : find(el.props.children);
+  };
+  const row = find(page) as ReactElement<object, (p: object) => ReactElement>;
+  // The hooks here hand back their first value: 'reading'.
+  const html = renderToStaticMarkup(row.type(row.props));
+  expect(html).toContain('class="settings__switch" aria-hidden="true"');
+  // Room only: an answer not read is never shown as a switch that is off.
+  expect(html).not.toContain('<input');
 });

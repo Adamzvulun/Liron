@@ -298,11 +298,23 @@ export function SliderRow({
 }
 
 /** Something to know, with nothing to press. */
-export function PlainRow({ title, note }: { title: string; note: ReactNode }) {
+export function PlainRow({
+  title,
+  note,
+  switchComing = false,
+}: {
+  title: string;
+  note: ReactNode;
+  /** A switch will stand here once its answer is read: its room is kept, so nothing moves (#1394). */
+  switchComing?: boolean;
+}) {
   return (
     <div className="settings__row">
       <strong>{title}</strong>
       <small className="settings__note">{note}</small>
+      {switchComing && (
+        <span className="settings__switch" aria-hidden="true" style={{ visibility: 'hidden' }} />
+      )}
     </div>
   );
 }

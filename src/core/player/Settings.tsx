@@ -327,6 +327,7 @@ function RecordingsRow({ choice }: { choice: SendChoice }) {
       <PlainRow
         title={RECORDINGS}
         note={on === 'reading' ? RECORDINGS_NOTE : 'Couldn’t check this. Reload to try again.'}
+        switchComing={on === 'reading'}
       />
     );
   const save = async (next: boolean) => {
