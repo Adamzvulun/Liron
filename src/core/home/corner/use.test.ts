@@ -159,6 +159,7 @@ describe('the square to wait on by a full seat (#1694)', () => {
   });
 
   it('is the nearest by a smaller seat, and never one somebody stands on while another is free', () => {
+    expect(() => order(1, [[3, 5]])).not.toThrow();
     expect(
       order(1, [
         [3, 5],
