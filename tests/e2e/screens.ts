@@ -330,6 +330,14 @@ const CHALLENGED: Seed = {
   },
 };
 
+/** At the merchant (#1950): a worn hat, a free chair and a free clock; each price shows a state. */
+const MERCHANT: Seed = {
+  merchant: {},
+  gold: 500,
+  owned: ['tarboosh', 'home-chair', 'home-clock'],
+  avatar: { gear: { head: 'tarboosh' } },
+};
+
 const guidePage =
   (id: string, title: string): Open =>
   async (page) => {
@@ -506,6 +514,19 @@ const table: [name: string, open: Open][] = [
   ['market-rare', at('/market', 'Rare things', { rareShop: true, gold: 1060 })],
   ['market-first-visit', at('/market', /About The Market/, { guideSeen: [] })],
   ['market-rich', at('/market', /99,999 gold/, { ...DONE, chestShop: { left: 3 } })],
+  ['market-merchant', at('/market', 'The merchant', MERCHANT)],
+  [
+    'market-merchant-choosing',
+    at('/market', 'Swap for Straw sun hat', MERCHANT, 'Choose what to give for Straw sun hat'),
+  ],
+  [
+    'market-merchant-done',
+    at('/market', /done for today/, {
+      ...MERCHANT,
+      owned: ['sunhat'],
+      merchant: { swapped: { gave: 'home-chair', got: 'sunhat', fee: 10 } },
+    }),
+  ],
   ['arena', at('/arena', /both scores/i)],
   ['arena-challenged', at('/arena', /^For you$/, CHALLENGED)],
   [

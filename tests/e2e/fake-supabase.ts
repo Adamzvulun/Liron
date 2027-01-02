@@ -96,8 +96,8 @@ export interface Extras {
   /** Item ids the player owns. */
   owned?: string[];
   /**
-   * `buy_item`, `give_item`, `buy_chest` or `bought_chest`: done the first time, but the answer
-   * never arrives.
+   * `buy_item`, `give_item`, `buy_chest`, `bought_chest` or `swap_item`: done the first time, but
+   * the answer never arrives.
    */
   lose?: string[];
   /** Overrides for today's status, e.g. shields held. */
@@ -111,6 +111,14 @@ export interface Extras {
   chestShop?: { left: number };
   /** Rare things at the Market (#1909); absent, the database doesn't know them yet. */
   rareShop?: boolean;
+  /**
+   * The merchant at the Market (#1949); absent, the database doesn't know him yet. He brings
+   * `things` (MERCHANT unless given), dearest first; a swap sets `swapped` and changes `owned`.
+   * A test that keeps the object can change it, as another tab or a new day would.
+   */
+  merchant?: { things?: string[]; swapped?: Swap | null };
+  /** The day the Market's reads name, if not TODAY's: a test turns it. */
+  day?: string;
   /** Who is signed in, if not Adam (task 9.1: two friends, one in each page). */
   me?: { id: string; name: string };
   /** Gold in the wallet at the start, instead of WALLET's. */
@@ -227,6 +235,30 @@ const RARE = itemData.items
   })
   .sort((a, b) => b.price - a.price || a.id.localeCompare(b.id));
 
+/** What the merchant brings (#1949): one thing of each of his prices, none of the day's wares. */
+export const MERCHANT = ['coat', 'home-table', 'sunhat'];
+
+/** A swap as `merchant_today` says it. */
+export interface Swap {
+  gave: string;
+  got: string;
+  fee: number;
+}
+
+/** His fee by price, and the kinds he deals in, as the database has them (#1949). */
+const FEES: Record<number, number> = { 60: 10, 180: 30, 450: 75 };
+const DEALS = ['gear', 'color', 'furniture', 'style'];
+const GOODS = new Map(
+  itemData.items.map((i) => [
+    i.id,
+    i.data as { kind?: string; price?: number; milestone?: object },
+  ]),
+);
+const priceOf = (id: string) => GOODS.get(id)?.price ?? 0;
+/** The fee for a thing he deals in; undefined for any other. */
+const feeOf = (id: string) =>
+  DEALS.includes(GOODS.get(id)?.kind ?? '') ? FEES[priceOf(id)] : undefined;
+
 /** The chests for sale (#1897), in the order `market_today` lists them. */
 export const CHESTS_FOR_SALE = [
   { kind: 'wooden', gold: 60, gems: 0 },
@@ -325,6 +357,24 @@ export async function fakeSupabase(
     (extras.today?.streak_shields ?? TODAY.streak_shields) +
     bought.filter((b) => b === 'streak-shield').length;
   const gemsHeld = () => extras.gems ?? WALLET.gems;
+  const mine = () => [...(extras.owned ?? []), ...bought.filter((b) => b !== 'streak-shield')];
+  const day = () => extras.day ?? TODAY.day;
+  /** Why a thing can't go right now: the database's `trade_hold`, over what the test holds. */
+  const holds = (id: string) => {
+    if (GOODS.get(id)?.kind === 'functional') return 'shield';
+    if (GOODS.get(id)?.milestone) return 'earned';
+    if (!mine().includes(id)) return 'gone';
+    const look = extras.avatar as { dye?: string; gear?: Record<string, string> } | undefined;
+    if (look?.dye === id || Object.values(look?.gear ?? {}).includes(id)) return 'worn';
+    const inRoom = (room?: Layout) =>
+      !!room &&
+      (room.pieces.some((p) => p.id === id) ||
+        id === `wallpaper-${room.wallpaper}` ||
+        id === `floor-${room.floor}`);
+    return [extras.home, extras.roof].some((r) => inRoom(r as Layout | undefined))
+      ? 'placed'
+      : null;
+  };
   // The chest each key bought: the same key again answers with it and takes nothing.
   const chestByKey = new Map<string, { id: string; kind: string }>();
   const board = () => {
@@ -709,7 +759,7 @@ export async function fakeSupabase(
       };
       return route.fulfill({
         json: {
-          day: TODAY.day,
+          day: day(),
           wares: STALL.map((w) => ({
             ...w,
             owned:
@@ -728,6 +778,61 @@ export async function fakeSupabase(
           }),
         },
       });
+    }
+    // The merchant (#1949). No such function, as PostgREST answers for an old database.
+    if (/^\/rest\/v1\/rpc\/(merchant_today|swap_item)$/.test(url.pathname) && !extras.merchant) {
+      return route.fulfill({ status: 404, json: { code: 'PGRST202', message: 'no function' } });
+    }
+    if (url.pathname === '/rest/v1/rpc/merchant_today') {
+      return route.fulfill({
+        json: {
+          day: day(),
+          swapped: extras.merchant?.swapped ?? null,
+          things: (extras.merchant?.things ?? MERCHANT).map((id) => ({
+            id,
+            price: priceOf(id),
+            fee: feeOf(id),
+            owned: mine().includes(id),
+          })),
+          mine: mine()
+            .map((id) => ({ id, price: priceOf(id), why: holds(id) }))
+            .filter((m) => feeOf(m.id) && [null, 'worn', 'placed'].includes(m.why))
+            .sort((a, b) => b.price - a.price || a.id.localeCompare(b.id)),
+        },
+      });
+    }
+    if (url.pathname === '/rest/v1/rpc/swap_item') {
+      const { p_give, p_get } = route.request().postDataJSON() as { p_give: string; p_get: string };
+      const shop = extras.merchant as NonNullable<Extras['merchant']>;
+      const done = shop.swapped;
+      const fee = feeOf(p_get) ?? 0;
+      // In the database's order.
+      const why = done
+        ? done.gave === p_give && done.got === p_get
+          ? null
+          : 'one-a-day'
+        : !(shop.things ?? MERCHANT).includes(p_get)
+          ? 'not-here'
+          : GOODS.has(p_give) && feeOf(p_give) !== fee
+            ? 'other-price'
+            : (holds(p_give) ??
+              (mine().includes(p_get) ? 'owned' : board().gold < fee ? 'gold' : null));
+      if (why) {
+        return route.fulfill({
+          status: 400,
+          json: { code: 'P0001', hint: why, message: `swap refused: ${why}` },
+        });
+      }
+      if (!done) {
+        const at = bought.indexOf(p_give);
+        if (at >= 0) bought.splice(at, 1);
+        // A new array: a test's own list stays as it was.
+        extras.owned = [...(extras.owned ?? []).filter((id) => id !== p_give), p_get];
+        spent += fee;
+        shop.swapped = { gave: p_give, got: p_get, fee };
+      }
+      if (loses('swap_item')) return route.abort('connectionreset');
+      return route.fulfill({ json: { ...shop.swapped, gold: board().gold } });
     }
     if (url.pathname === '/rest/v1/rpc/buy_item') {
       const { p_item } = route.request().postDataJSON() as { p_item: string };
