@@ -67,11 +67,25 @@ const sounds = (w: string) => {
 
 // Coarse on purpose: the article, then length, then the first letter. A finer likeness makes the
 // answer the one most like the other three, which a player can pick without listening.
+// Read from the word as written: `key` makes إلك and ألبي look as if they began with the article.
+// Marks and stretching go first, and a lyric's الك is too short to be ال and a word.
+const hasArticle = (w: string) =>
+  /^[اٱ]ل../.test(
+    w
+      .normalize('NFC')
+      .replace(/[^ء-ؿف-يٱ]/g, '')
+      .replace(/(.)\1{2,}/g, '$1'),
+  );
+
 function likeness(answer: string) {
-  const parts = (w: string) => [w.startsWith('ال'), w.length, w.replace(/^ال/, '')[0]] as const;
-  const [article, length, first] = parts(key(answer));
+  const parts = (w: string) => {
+    const k = key(w);
+    const article = hasArticle(w);
+    return [article, k.length, k[article ? 2 : 0]] as const;
+  };
+  const [article, length, first] = parts(answer);
   return (w: string) => {
-    const [a, n, f] = parts(key(w));
+    const [a, n, f] = parts(w);
     return (a === article ? 100 : 0) - 2 * Math.abs(n - length) + (f === first ? 1 : 0);
   };
 }

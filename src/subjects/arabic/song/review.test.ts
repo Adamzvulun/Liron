@@ -86,6 +86,40 @@ describe('the wrong words beside the answer (#1856)', () => {
     );
   });
 
+  const plain = ['قلم', 'قصر', 'قطف'];
+  const withArticle = ['الورد', 'البيت', 'الباب'];
+
+  it.each([
+    ['إلك', 'a hamza under the alef'],
+    ['الك', 'the hamza left out'],
+    ['إلكم'.normalize('NFD'), 'the hamza as a separate mark'],
+    ['الككك', 'a stretched end'],
+    ['الكـ', 'a tatweel after it'],
+  ])('don’t take %s for a word with the article: %s', (answer) => {
+    const others = ['الليل', 'القمر', 'الحب', ...plain];
+    expect(beside(answer, others)).toEqual([...plain].sort());
+  });
+
+  it.each([
+    ['الحب', 'as it is'],
+    ['اَلْحُب', 'with vowel marks'],
+    ['الـحب', 'with a tatweel'],
+    ['ااالحب', 'with a stretched alef'],
+    ['ٱلحب', 'with a wasla'],
+  ])('take %s for a word with the article: %s', (answer) => {
+    expect(beside(answer, [...plain, ...withArticle])).toEqual([...withArticle].sort());
+  });
+
+  it('read the first letter after the article', () => {
+    const same = ['القلم', 'القصر', 'القطف'];
+    expect(beside('القمر', [...withArticle, ...same])).toEqual([...same].sort());
+  });
+
+  it('read the first letter of a word like الك from its alef', () => {
+    const alef = ['اسم', 'انا', 'امل'];
+    expect(beside('الك', ['كرم', 'كلب', 'كنز', ...alef])).toEqual([...alef].sort());
+  });
+
   it.each([
     ['a final alef written ى', 'رمى', 'رما'],
     ['a final ه sung as an a', 'كله', 'كلا'],
