@@ -13,7 +13,7 @@ Four ways to practice speaking and hearing, all in one new courtyard station, **
 | **Hear the difference** | Ear training on the sounds a Hebrew or English speaker mixes up | the deck's recordings |
 | **Shadowing** | Speak along with a sentence, at the same time as the speaker | the deck's sentences |
 | **Record and compare** | Say a word or a sentence, then hear yourself next to the speaker | the deck's words and sentences |
-| **Did it understand you?** | On a whole sentence: Groq writes down what it heard | your recording: on a press, or meeting or saying a phrase by itself after your yes |
+| **Did it understand you?** | On a whole sentence, a phrase or a word: Groq writes down what it heard | your recording: on a press, or by itself after your yes when meeting or saying a phrase or saying a word in a lesson |
 
 There's still **no pronunciation score** (ADR 0013). You judge yourself, and the judgement sets the review's grade, as on the Say it cards.
 
