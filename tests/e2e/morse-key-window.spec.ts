@@ -25,7 +25,7 @@ const listener = {
   sending: { drills: 0, ditMs: DIT },
 };
 
-test('a failed save is seen whole under the desk (375x548)', async ({ page }) => {
+test('a failed save is seen whole at the desk (375x548)', async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 548 });
   await signedIn(page, [], [], listener);
   await page.route('**/rest/v1/rpc/save_session_on', (route) =>

@@ -43,7 +43,7 @@ test('only the keeper gets in: not listed, a list that can’t be read, a check 
     mended = true;
     await pastDoubleTap(page);
     await again.click();
-    await expect(page.getByRole('tab')).toHaveCount(4);
+    await expect(page.getByRole('tab')).toHaveCount(5);
   });
 });
 
@@ -103,7 +103,7 @@ test('the code: asked for, a wrong one says so, one with a space opens the tabs;
   await pastDoubleTap(page);
   await sheet.getByRole('button', { name: 'Verify' }).click();
   // Done reloads the same sheet to the sections.
-  await expect(sheet.getByRole('tab')).toHaveCount(4);
+  await expect(sheet.getByRole('tab')).toHaveCount(5);
   await expect(page.getByRole('button', { name: 'Close the keeper’s room' })).toBeFocused();
   await expect(page.getByLabel('6-digit code')).toHaveCount(0);
 });
@@ -150,6 +150,14 @@ test(
   { tag: '@phone' },
   async ({ page }) => {
     await listed(page, true);
+    // Enough to scroll, on a computer too; the first read fails.
+    const row = { at: '2027-03-05T10:00:00Z', action: 'accept', note: null, target_name: 'Dana' };
+    let failing = true;
+    await page.route('**/rest/v1/rpc/admin_actions_list', (route) =>
+      route.fulfill(
+        failing ? { status: 500, json: {} } : { json: Array.from({ length: 100 }, () => row) },
+      ),
+    );
     await page.goto('/');
     const button = page.getByRole('button', { name: 'Keeper’s room' });
     // Both reachable on a phone and a desktop: a trial click fails if something covers one.
@@ -164,7 +172,7 @@ test(
     await button.click();
     const sheet = page.getByRole('dialog', { name: 'Keeper’s room' });
     await expect(sheet).toBeVisible();
-    await expect(sheet.getByRole('tab')).toHaveCount(4);
+    await expect(sheet.getByRole('tab')).toHaveCount(5);
     await expect(page.getByRole('button', { name: 'Close the keeper’s room' })).toBeFocused();
     await fadesDone(page);
     const { violations } = await new AxeBuilder({ page })
@@ -180,7 +188,37 @@ test(
     );
     await expect(page.getByRole('tabpanel', { name: 'People' })).toBeVisible();
     await page.keyboard.press('End');
+    const log = page.getByRole('tab', { name: 'Log' });
+    await expect(log).toBeFocused();
+    await expect(log).toHaveAttribute('aria-selected', 'true');
+    const panel = page.getByRole('tabpanel', { name: 'Log' });
+    const again = panel.getByRole('button', { name: 'Try again' });
+    await expect(again).toBeVisible();
+    failing = false;
+    await again.press('Enter');
+    const entry = 'Accepted a request';
+    await expect(panel.getByText(entry).first()).toBeVisible();
+    // Nothing in the log takes the focus, so the panel does, still after a retry: Tab, then scroll.
+    await expect(panel).toBeFocused();
+    await page.keyboard.press('Shift+Tab');
+    await expect(log).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(panel).toBeFocused();
+    await page.keyboard.press('End');
+    await expect.poll(() => panel.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+    const long = await new AxeBuilder({ page })
+      .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
+      .analyze();
+    expect(long.violations.map((v) => v.id)).toEqual([]);
+    await page.keyboard.press('Shift+Tab');
+    await expect(log).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
     await expect(page.getByRole('tab', { name: 'Tools' })).toBeFocused();
+    const tools = page.getByRole('tabpanel', { name: 'Tools' });
+    await expect(tools.getByLabel('Message', { exact: true })).toBeVisible();
+    await expect(tools.getByText(entry)).toHaveCount(0);
+    await page.keyboard.press('ArrowRight');
+    await expect(log).toBeFocused();
     await page.keyboard.press('ArrowRight');
     await expect(page.getByRole('tab', { name: 'Home' })).toBeFocused();
     // Tab stays inside the sheet.
@@ -200,7 +238,7 @@ test(
     await expect(button).toBeFocused();
     // The address opens the city with the sheet, and closing goes home.
     await page.goto('/admin');
-    await expect(sheet.getByRole('tab')).toHaveCount(4);
+    await expect(sheet.getByRole('tab')).toHaveCount(5);
     await page.getByRole('button', { name: 'Close the keeper’s room' }).click();
     await expect(sheet).toHaveCount(0);
     await expect(page).toHaveURL(/\/$/);
@@ -252,7 +290,7 @@ test('at 320 px every section is axe-clean and spills nothing sideways, at 200% 
       ],
     }),
   );
-  // Unbroken strings in Health and Tools too, so the walk checks real rows there, not empty states.
+  // Unbroken strings in Health and the Log too, so the walk checks real rows there, not empty states.
   const unbroken = 'somethingVeryLongIndeedThatNeverBreaksAnywhereInsideOneSingleWordOfText';
   await page.route('**/rest/v1/rpc/admin_errors', (route) =>
     route.fulfill({
@@ -301,8 +339,48 @@ test('at 320 px every section is axe-clean and spills nothing sideways, at 200% 
       ).violations.map((v) => v.id),
     ).toEqual([]);
   };
+  /** The five tabs: each label whole, on one line and inside its tab; no tab over another. */
+  const tabsHold = async (oneRow: boolean) => {
+    const tabs = sheet.getByRole('tab');
+    await expect(tabs).toHaveCount(5);
+    for (const tab of await tabs.all()) await expect(tab).toBeInViewport({ ratio: 1 });
+    const { cut, covered, rows } = await tabs.evaluateAll((all) => {
+      const boxes = all.map((el) => el.getBoundingClientRect());
+      return {
+        cut: all
+          .filter((el, i) => {
+            const label = [...el.childNodes].find((n) => n.nodeType === 3 && n.textContent?.trim());
+            const range = document.createRange();
+            range.selectNodeContents(label ?? el);
+            const lines = [...range.getClientRects()];
+            const box = boxes[i] as DOMRect;
+            return (
+              lines.length !== 1 ||
+              lines.some((l) => l.left < box.left - 0.5 || l.right > box.right + 0.5)
+            );
+          })
+          .map((el) => el.textContent),
+        covered: all
+          .filter((_, i) =>
+            boxes.some((b, j) => {
+              const a = boxes[i] as DOMRect;
+              return (
+                j !== i &&
+                Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+                Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5
+              );
+            }),
+          )
+          .map((el) => el.textContent),
+        rows: new Set(boxes.map((b) => Math.round(b.top))).size,
+      };
+    });
+    expect(cut, 'a tab’s label is cut').toEqual([]);
+    expect(covered, 'a tab covers another').toEqual([]);
+    if (oneRow) expect(rows, 'the tabs are on one row').toBe(1);
+  };
   const walk = async (withAxe: boolean) => {
-    for (const name of ['Home', 'People', 'Health', 'Tools']) {
+    for (const name of ['Home', 'People', 'Health', 'Tools', 'Log']) {
       await sheet.getByRole('tab', { name }).click();
       await expect(sheet.getByRole('tabpanel', { name })).toBeVisible();
       if (name === 'People') {
@@ -310,8 +388,8 @@ test('at 320 px every section is axe-clean and spills nothing sideways, at 200% 
         if (await back.isVisible()) await back.click();
         await expect(sheet.getByText('2 players').filter({ visible: true }).first()).toBeVisible();
       }
-      // Health and Tools stay mounted when hidden, so look only inside the open section.
-      if (name === 'Health' || name === 'Tools')
+      // Health and the Log stay mounted when hidden, so look only inside the open section.
+      if (name === 'Health' || name === 'Log')
         await expect(
           sheet.getByRole('tabpanel', { name }).getByText(unbroken).first(),
         ).toBeVisible();
@@ -324,9 +402,11 @@ test('at 320 px every section is axe-clean and spills nothing sideways, at 200% 
     expect(await spills(), 'a player’s page is wider than the screen').toBe(false);
     if (withAxe) await clean();
   };
+  await tabsHold(true);
   await walk(true);
   // The root is 112.5% of the browser's size, so twice that is 225%.
   await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+  await tabsHold(false);
   await walk(false);
   // In forced colors the room stays solid: nothing of the city shows through it (#1411).
   await page.emulateMedia({ forcedColors: 'active' });
@@ -474,21 +554,20 @@ test('Home shows the numbers, graphs and roads; a Needs you item opens Health; a
   await mailAxe(page);
 });
 
-test('Tools posts a message, asks before clearing it, lists the log, and axe is clean', async ({
+test('the Log is read each time it is shown; Tools posts and asks before clearing; axe is clean', async ({
   page,
 }) => {
   await asking(page, true);
+  const entries = [
+    {
+      at: '2027-03-05T10:00:00Z',
+      action: 'decline_request',
+      note: 'domain example.com',
+      target_name: null,
+    },
+  ];
   await page.route('**/rest/v1/rpc/admin_actions_list', (route) =>
-    route.fulfill({
-      json: [
-        {
-          at: '2027-03-05T10:00:00Z',
-          action: 'decline_request',
-          note: 'domain example.com',
-          target_name: null,
-        },
-      ],
-    }),
+    route.fulfill({ json: entries }),
   );
   const calls: string[] = [];
   for (const fn of ['admin_post_announcement', 'admin_clear_announcement']) {
@@ -498,11 +577,28 @@ test('Tools posts a message, asks before clearing it, lists the log, and axe is 
     });
   }
   await page.goto('/admin');
-  await page.getByRole('tab', { name: 'Tools' }).click();
-  const panel = page.getByRole('tabpanel', { name: 'Tools' });
-  await expect(panel).toContainText('decline_request');
-  await expect(panel).toContainText('domain example.com');
+  const show = async (name: string) => {
+    await pastDoubleTap(page);
+    await page.getByRole('tab', { name }).click();
+    return page.getByRole('tabpanel', { name });
+  };
+  const log = await show('Log');
+  await expect(log).toContainText('decline_request');
+  await expect(log).toContainText('domain example.com');
+  entries.unshift({
+    at: '2027-03-06T10:00:00Z',
+    action: 'service_rest',
+    note: 'Say it',
+    target_name: null,
+  });
+  const panel = await show('Tools');
   await expect(panel.getByRole('button', { name: 'Post' })).toBeDisabled();
+  await expect(panel).not.toContainText('domain example.com');
+  // Shown again, it is read again.
+  await show('Log');
+  await expect(log.getByText('Switched off')).toBeVisible();
+  await mailAxe(page);
+  await show('Tools');
   await panel.getByLabel('Message', { exact: true }).fill('Maintenance tonight');
   await expect(panel.getByText('19 of 280 characters')).toBeVisible();
   await panel.getByRole('button', { name: 'Post' }).click();

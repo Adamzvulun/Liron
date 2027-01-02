@@ -1,31 +1,14 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { openStation } from './inn.ts';
-import own from '../../content/arabic/own-sentences.json' with { type: 'json' };
-import questline from '../../content/arabic/questline.json' with { type: 'json' };
 import { signedIn, type SaveSessionArgs } from './fake-supabase.ts';
 import { secondTap } from './second-tap.ts';
 import { movesNoButton, payContract } from './contract-paid.ts';
+import { readBook, storyteller, writeName } from './writing-pad.ts';
 
 // The Stranger at the Gate (tasks 4.2 and 4.3, #334, #335; ADR 0047): the Long Road In's finale.
 // The partner function is mocked: the innkeeper's lines and the judge's verdict here are ours.
 // With Math.random at 0 the stranger is the first in content: نور, Nūr.
-const MEANING = new Map(own.items.map((i) => [i.data.arabic, i.data.english]));
-const regulars = questline.items.filter((i) => i.type === 'regular');
-const storyteller = {
-  lesson: 8,
-  done: true,
-  guest: true,
-  ranks: ['guest', 'traveler', 'neighbor', 'friend', 'local', 'storyteller'],
-  words: {
-    met: own.items.map((i) => i.data.word),
-    chapter: regulars.length + 1,
-    done: true,
-    // Every regular's trial faced, all of them.
-    trials: regulars.map((r) => r.data.number),
-  },
-  chat: { name: 'Sami', hebrew: false },
-};
 const PASS = { understood: true, answered: true, keptGoing: true, why: 'A real story, told well.' };
 const SHORT = { ...PASS, keptGoing: false, why: 'Single words: the story never got going.' };
 
@@ -52,63 +35,6 @@ async function table(page: Page, verdict: object) {
     await route.fulfill({ json: { text, left: 50 } });
   });
   return asked;
-}
-
-/** Reads every line of the guest book right. */
-async function readBook(page: Page) {
-  const lines = page.locator('fieldset');
-  await expect(lines).toHaveCount(4);
-  for (let i = 0; i < 4; i++) {
-    const arabic = (await lines.nth(i).locator('legend').innerText()).trim();
-    const english = MEANING.get(arabic);
-    if (!english) throw new Error(`no meaning for ${arabic}`);
-    await lines.nth(i).getByLabel(english, { exact: true }).check();
-  }
-  await page.getByRole('button', { name: 'Read it to them' }).click();
-}
-
-/** Writes `word` on the pad, cell by cell, from the glyph drawn in the page's own font. */
-async function writeName(page: Page, word: string) {
-  const pad = page.getByLabel('Write the letter here');
-  await expect(pad).toBeVisible();
-  const cells = await pad.evaluate(async (c: HTMLCanvasElement, w: string) => {
-    const font = `700 ${Math.round(c.width * 0.78)}px "Noto Naskh Arabic"`;
-    await document.fonts.load(font, w);
-    const off = document.createElement('canvas');
-    off.width = c.width;
-    off.height = c.height;
-    const g = off.getContext('2d');
-    if (!g) return [];
-    g.font = font;
-    const wide = g.measureText(w).width;
-    if (wide > c.width * 0.86)
-      g.font = `700 ${Math.round((c.width * 0.78 * c.width * 0.86) / wide)}px "Noto Naskh Arabic"`;
-    g.textAlign = 'center';
-    g.textBaseline = 'alphabetic';
-    const m = g.measureText(w);
-    const up = m.actualBoundingBoxAscent || c.width * 0.4;
-    const down = m.actualBoundingBoxDescent || 0;
-    g.fillText(w, c.width / 2, c.height / 2 + (up - down) / 2);
-    const n = 32;
-    const d = g.getImageData(0, 0, c.width, c.height).data;
-    const on = new Set<number>();
-    for (let y = 0; y < c.height; y++)
-      for (let x = 0; x < c.width; x++)
-        if ((d[(y * c.width + x) * 4 + 3] ?? 0) > 0)
-          on.add(Math.floor((y * n) / c.height) * n + Math.floor((x * n) / c.width));
-    return [...on].map((j) => [((j % n) + 0.5) / n, (Math.floor(j / n) + 0.5) / n]);
-  }, word);
-  const box = await pad.boundingBox();
-  if (!box) throw new Error('no pad');
-  for (const [x, y] of cells) {
-    const px = box.x + (x ?? 0) * box.width;
-    const py = box.y + (y ?? 0) * box.height;
-    await page.mouse.move(px, py);
-    await page.mouse.down();
-    await page.mouse.move(px + 1, py);
-    await page.mouse.up();
-  }
-  await page.getByRole('button', { name: 'Check' }).click();
 }
 
 /** Tells `n` lines of your story. */
@@ -201,14 +127,14 @@ test.describe('The Stranger at the Gate, the Long Road In’s finale', () => {
     await writeName(page, 'نور');
     const good = page.getByText('The stranger nods.', { exact: false });
     await expect(good).toBeVisible();
-    // The Arabic name's letters stand taller than the line, and the plate with them: Clear stays
-    // above it (#1217).
+    // The Arabic name's letters stand taller than the line, and the plate with them: it stays
+    // below the pad and its buttons (#1217).
     const overlap = await good.evaluate((line) => {
-      const clear = [...document.querySelectorAll('button')].find((b) => b.textContent === 'Clear');
+      const pad = document.querySelector('.arabic__pad-wrap');
       const words = document.createRange();
       words.selectNodeContents(line);
       const top = Math.min(...[...words.getClientRects()].map((r) => r.top));
-      return (clear?.getBoundingClientRect().bottom ?? Infinity) - top;
+      return (pad?.getBoundingClientRect().bottom ?? Infinity) - top;
     });
     expect(overlap).toBeLessThanOrEqual(0);
     await page.getByRole('button', { name: 'Write it in the book' }).click();

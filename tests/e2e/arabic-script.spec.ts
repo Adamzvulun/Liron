@@ -356,7 +356,11 @@ test.describe('the slate (#41)', () => {
         await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.66, { steps: 8 });
         await page.mouse.up();
         await page.getByRole('button', { name: 'Check' }).click();
-        await expect(page.getByText(/Good shape!|missing|outside|dots/)).toBeVisible();
+        await expect(
+          page.getByText(
+            /Good shape!|Not quite the shape|outside|dots|could be read as another|dot too many|too small/,
+          ),
+        ).toBeVisible();
         await page.getByRole('button', { name: 'Next' }).click();
       }
       await expect(page.getByText('The slate · done')).toBeVisible();

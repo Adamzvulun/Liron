@@ -102,7 +102,7 @@ const broken = async (page: Page, fn: string, json: unknown) => {
 
 const room = (page: Page) => page.getByRole('dialog', { name: 'Keeper’s room' });
 const panel = (page: Page, name: Tab) => room(page).getByRole('tabpanel', { name });
-type Tab = 'People' | 'Tools';
+type Tab = 'People' | 'Tools' | 'Log';
 
 const openRoom = async (page: Page, tab: Tab) => {
   await page.goto('/admin');
@@ -144,6 +144,128 @@ test('a load that failed says so, and Try again loads it', async ({ page }) => {
     here.getByRole('button', { name: /^Noa\b/ }).filter({ visible: true }),
   ).toBeVisible();
   await expect(here.getByText(/Couldn’t (load|check)/)).toHaveCount(0);
+
+  await test.step('Back from a “Try again” on a player leaves the keyboard on their name', async () => {
+    await broken(page, 'admin_player_progress', []);
+    const name = here.getByRole('button', { name: /^Noa\b/ }).filter({ visible: true });
+    await press(page, name);
+    await here.getByRole('button', { name: 'Try again' }).focus();
+    await page.goBack();
+    await expect(name).toBeFocused();
+    // The failed box gives its place up a moment after it goes: still on the name then.
+    await pastDoubleTap(page);
+    await expect(name).toBeFocused();
+  });
+
+  await test.step('the Log says so on its own section, and Try again loads it', async () => {
+    const entry = { at: '2027-03-05T10:00:00Z', action: 'accept', note: null, target_name: 'Noa' };
+    const mendLog = await broken(page, 'admin_actions_list', [entry]);
+    await goTab(page, 'Log');
+    const log = panel(page, 'Log');
+    await expect(log.getByRole('alert')).toContainText(/Couldn’t load/);
+    mendLog();
+    await press(page, log.getByRole('button', { name: 'Try again' }));
+    await expect(log.getByText('Accepted a request')).toBeVisible();
+    await expect(log.getByRole('alert')).toHaveCount(0);
+  });
+
+  // Home's six reads, each down or up as the test says.
+  const json: Record<string, unknown> = {
+    admin_overview: overview(3),
+    admin_requests: [],
+    admin_messages: [],
+    admin_errors: [],
+    admin_usage: usage(),
+    admin_progress: [],
+  };
+  const six = Object.keys(json).sort();
+  let down = six;
+  const asked: string[] = [];
+  for (const fn of six)
+    await rpc(page, fn, (route) => {
+      // Health asks for the errors too, over more days: only Home's ask is counted.
+      if (fn !== 'admin_errors' || route.request().postDataJSON().p_days === 1) asked.push(fn);
+      return down.includes(fn)
+        ? route.fulfill({ status: 500, json: { message: 'boom' } })
+        : route.fulfill({ json: json[fn] });
+    });
+  const home = room(page).getByRole('tabpanel', { name: 'Home' });
+  const alerts = home.getByRole('alert');
+  const oneAgain = home.getByRole('button', { name: 'Try again' });
+  const nothingLoaded = async () => {
+    down = six;
+    await page.goto('/admin');
+    // Health, hidden, has its own answers too: nothing of the first round is still on its way.
+    await expect(
+      page.locator('#admin-panel-Health').getByText(/Couldn’t load the (errors|limits)/),
+    ).toHaveCount(2);
+    await expect(alerts.first()).toBeVisible();
+    await expect(home.getByText(/Counting|Checking/)).toHaveCount(0);
+    await expect(alerts, 'said once').toHaveCount(1);
+    await expect(alerts).toContainText(/couldn’t/i);
+    await expect(oneAgain).toHaveCount(1);
+    await expect(home.getByText('Nothing needs you')).toHaveCount(0);
+  };
+  /** By keyboard. Gives back what was asked since. */
+  const tryAgain = async () => {
+    const before = asked.length;
+    await pastDoubleTap(page);
+    await oneAgain.press('Enter');
+    const since = () => asked.slice(before).sort();
+    await expect.poll(since, { message: 'each is asked once more' }).toEqual(six);
+    return since;
+  };
+  const roads = home.getByRole('table', { name: /Morse road/ });
+  const keyboardInTheRoom = () =>
+    expect
+      .poll(() => page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]')), {
+        message: 'the keyboard is still in the room',
+      })
+      .toBe(true);
+
+  await test.step('nothing on Home could be loaded: one Try again brings it all', async () => {
+    await nothingLoaded();
+    down = [];
+    const since = await tryAgain();
+    await expect(home.getByText('Nothing needs you right now.')).toBeVisible();
+    await expect(home.getByRole('img', { name: /Active players a day/ })).toBeVisible();
+    await expect(roads).toBeVisible();
+    await expect(alerts).toHaveCount(0);
+    await expect(oneAgain).toHaveCount(0);
+    await keyboardInTheRoom();
+    expect(since()).toEqual(six);
+  });
+
+  await test.step('one of them fails again: only that one says so', async () => {
+    await nothingLoaded();
+    down = ['admin_requests'];
+    await tryAgain();
+    await expect(home.getByRole('img', { name: /Active players a day/ })).toBeVisible();
+    await expect(roads).toBeVisible();
+    await expect(home.getByText(/Counting|Checking/)).toHaveCount(0);
+    await expect(alerts).toHaveCount(1);
+    await expect(alerts).toContainText(/requests/i);
+    await expect(oneAgain).toHaveCount(1);
+    await keyboardInTheRoom();
+  });
+
+  await test.step('the last read fails under the keyboard: its place stays in the room', async () => {
+    await nothingLoaded();
+    let fail = () => {};
+    const held = new Promise<void>((done) => (fail = done));
+    await rpc(page, 'admin_progress', async (route) => {
+      await held;
+      await route.fulfill({ status: 500, json: { message: 'boom' } });
+    });
+    await pastDoubleTap(page);
+    await oneAgain.press('Enter');
+    // Five have said so, each for itself; one of their buttons has the keyboard.
+    await expect(oneAgain).toHaveCount(5);
+    await oneAgain.first().focus();
+    fail();
+    await expect(alerts).toHaveCount(1);
+    await keyboardInTheRoom();
+  });
 });
 
 const boardWith = (page: Page, json: unknown) =>
