@@ -73,7 +73,7 @@ const FAILED: Record<LinkFailure, string> = {
 /** The browser lock a tab holds while it takes a link in. */
 const LINK = 'waymark:link';
 
-/** How long a tab waits for another one’s link: it may hang, and `initialize()` has no limit. */
+/** How long a tab waits for another one’s link: it may hang, as a signed-in `initialize()` has no limit. */
 const TURN_MS = 15_000;
 
 /**

@@ -89,8 +89,8 @@ const linkFetch: typeof fetch = async (input, init) => {
     return answer;
   }
   try {
-    // Signed out only: behind a sign-in the app is there without the answer, and another tab's
-    // wait for this one says so itself (`TURN_MS`).
+    // Signed out only. Signed in, there is no place to say it, and giving up would open the square
+    // on the stored sign-in without a word or “Set your password”: it waits, with no limit.
     const signal = signedInId() ? init.signal : AbortSignal.timeout(CHECK_MS);
     const answer = await pageFetch(input, { ...init, signal });
     if (answer.ok) {
