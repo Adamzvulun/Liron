@@ -433,6 +433,77 @@ describe('writing by hand (#41, #1848)', () => {
     expect(judge('ق', drawn)).toEqual({ passed: true });
   });
 
+  // By hand: س’s teeth are small beside its bowl, and ع’s head beside its belly.
+  const bent = (a: [number, number], b: [number, number], c: [number, number], d = c): Line =>
+    Array.from({ length: 61 }, (_, i) => {
+      const [t, u] = [i / 60, 1 - i / 60];
+      const on = (k: 0 | 1) =>
+        u ** 3 * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t ** 3 * d[k];
+      return [on(0), on(1)];
+    });
+  const through = (...p: Line) =>
+    p.slice(1).flatMap((to, i) => stroke(...(p[i] as [number, number]), ...to));
+  const teeth: Line = [
+    ...through(
+      [285, 108],
+      [280, 138],
+      [263, 140],
+      [257, 114],
+      [246, 138],
+      [226, 140],
+      [218, 112],
+      [209, 140],
+      [201, 140],
+    ),
+    ...bent([201, 140], [201, 220], [60, 220], [60, 130]),
+  ];
+  const belly: Line = [
+    ...bent([195, 80], [115, 40], [100, 135], [165, 120]),
+    ...stroke(165, 120, 210, 112),
+    ...bent([165, 120], [65, 140], [65, 312], [230, 262]),
+  ];
+
+  it.each([
+    ['س', teeth, []],
+    [
+      'ش',
+      teeth,
+      [
+        [230, 83],
+        [262, 83],
+        [246, 58],
+      ],
+    ],
+    ['ع', belly, []],
+    ['غ', belly, [[165, 35]]],
+  ] as [string, Line, Line][])('takes %s as a hand writes it', (l, line, dots) => {
+    const drawn = written([line, ...dots.map((d): Line => [d])]);
+    expect(judge(l, drawn)).toEqual({ passed: true });
+  });
+
+  // The line’s last bit, put down again where the finger came up, is no dot.
+  it.each([...'ادكمب'])('takes the tiny end of %s’s line, lifted late, as the line', (l) => {
+    const [body, ...dots] = linesOf(l) as Line[];
+    const cut = pieces(body as Line, 5);
+    const last = cut[4] as Line;
+    const end = last.at(-1) as [number, number];
+    const drawn = written([...cut.slice(0, 4), last, [end], ...dots]);
+    expect(judge(l, drawn)).toEqual({ passed: true });
+  });
+
+  // “Missing” is said only of a part with no ink near it.
+  it('doesn’t call a whole letter’s odd shape missing', () => {
+    // ل whole, its hook run out far to the left.
+    const odd = [
+      ...stroke(205, 55, 205, 240),
+      ...stroke(205, 240, 170, 250),
+      ...stroke(170, 250, 100, 120),
+    ];
+    const verdict = judge('ل', written([odd]));
+    expect(verdict).toMatchObject({ passed: false, miss: 'shape' });
+    expect(missText(verdict)).toBe('Not quite the shape yet. Look at the letter and try again.');
+  });
+
   it('carries a stroke on with no gap wider than 4 px', () => {
     const strokes: [number, number][][] = [[[0, 0]]];
     extend(strokes, [10, 0]);
