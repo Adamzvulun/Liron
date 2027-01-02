@@ -166,7 +166,8 @@ export function Courtyard({
       live = false;
     };
   }, [api]);
-  // Which game Pairs would deal: the same words or letters whatever the shuffle.
+  // Which game Pairs would deal, by one fixed shuffle. The screen’s own is nearly always the same
+  // words or letters, though words that clash in a knot can give another shuffle fewer of them.
   const pairs = useMemo(
     () => pairsSign(progress && deck.length ? dealGame(progress, deck, seeded(0)) : null),
     [progress, deck],

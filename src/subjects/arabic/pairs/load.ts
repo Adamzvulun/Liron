@@ -20,3 +20,12 @@ export async function loadPairs(
   const progress = parseProgress(state);
   return { progress, items, first: dealGame(progress, items, Math.random) };
 }
+
+/**
+ * The cards of the next deal. The picking takes what fits as it comes, so a knot of look-alikes
+ * can leave a later shuffle short of four: then the first deal’s cards again.
+ */
+export function dealAgain({ progress, items, first }: Loaded, rand: () => number): Game {
+  const game = dealGame(progress, items, rand);
+  return 'kind' in game ? game : first;
+}

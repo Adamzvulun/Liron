@@ -5,8 +5,7 @@ import type { SubjectApi } from '../../../core/subject.ts';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { NoDeck } from '../NoDeck.tsx';
 import { arabicPairs, fewLine, samplePair } from './cards.tsx';
-import { dealGame } from './deal.ts';
-import { loadPairs, type Loaded } from './load.ts';
+import { dealAgain, loadPairs, type Loaded } from './load.ts';
 
 const INTRO = {
   words:
@@ -42,7 +41,7 @@ export function ArabicTable({
 }) {
   if (loaded === 'failed') return <FailedCard>The cards couldn’t be found.</FailedCard>;
   if (!loaded) return <p className="arabic__loading">Lighting the lamps…</p>;
-  const { progress, items, first } = loaded;
+  const { items, first } = loaded;
   if (items.length === 0) return <NoDeck what="words" />;
   const kind = 'kind' in first ? first.kind : first.of;
   // The Caravanserai’s look for the start and result cards (arabic.css).
@@ -53,7 +52,7 @@ export function ArabicTable({
         few={'missing' in first ? fewLine(first) : null}
         sample={samplePair(kind)}
         pick={() => {
-          const game = dealGame(progress, items, Math.random);
+          const game = dealAgain(loaded, Math.random);
           return 'kind' in game ? arabicPairs(game, api) : [];
         }}
         finish={(key) => api.finishPairs(key)}
