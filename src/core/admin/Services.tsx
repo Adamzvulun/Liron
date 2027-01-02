@@ -198,7 +198,7 @@ export function ServicesView({
       )}
       <p className="admin__hint">
         Say it sends Groq a recording when a player presses for it, or at each Stop when meeting or
-        saying a phrase, once they have said yes.
+        saying a phrase, or saying a word in a lesson, once they have said yes.
       </p>
       {children}
     </section>

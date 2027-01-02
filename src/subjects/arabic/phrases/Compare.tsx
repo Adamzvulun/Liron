@@ -36,8 +36,8 @@ const ANSWERS = [
 ] as const;
 
 /**
- * Record yourself and play it back beside the speaker. With `check` (meeting a phrase and Say it)
- * a take with sound in it goes to Groq once the learner said yes to that (#1791), or when they
+ * Record yourself and play it back beside the speaker. With `check` (meeting a phrase, Say it and
+ * the word lessons) a take with sound in it goes to Groq once the learner said yes to that (#1791), or when they
  * press the check; otherwise nothing leaves the browser.
  */
 export function Compare({
@@ -47,6 +47,7 @@ export function Compare({
   check,
   savingRef,
   onChecked,
+  word = false,
 }: {
   /** The speaker's recording (a private media path). */
   audio: string;
@@ -58,9 +59,12 @@ export function Compare({
   savingRef?: Saving;
   /** Each checked take of this phrase: was it understood. */
   onChecked?: (understood: boolean) => void;
+  /** One word in a lesson (#1794), even a two-word one: opened by a press, inside a live region. */
+  word?: boolean;
 }) {
   const rec = useRecorder();
   const said = useRef<HTMLDivElement>(null);
+  const under = useRef<HTMLDivElement>(null);
   /** This phrase's checked takes: a card is one phrase's. */
   const [takes, setTakes] = useState<Takes>(new Map());
   const replacing = rec.state === 'starting' || rec.state === 'recording';
@@ -69,13 +73,41 @@ export function Compare({
   useLayoutEffect(() => {
     replacingRef.current = replacing;
   }, [replacing]);
+  const recording = rec.state === 'recording';
+  // A kept height (`keepHeight`) is for this width: turning the phone lets it go. Not a change of
+  // height alone, as when a phone’s address bar comes and goes.
+  useEffect(() => {
+    let width = window.innerWidth;
+    const resize = () => {
+      if (window.innerWidth === width) return;
+      width = window.innerWidth;
+      under.current?.removeAttribute('style');
+    };
+    window.addEventListener('resize', resize);
+    return () => window.removeEventListener('resize', resize);
+  }, []);
+  /** A press here may take words away for a moment: what is under the buttons gets no shorter. */
+  const keepHeight = () => {
+    const height = under.current?.getBoundingClientRect().height;
+    if (under.current && height) under.current.style.minHeight = `${height}px`;
+  };
   if (rec.state === 'unsupported')
-    return <p className="arabic__note">Say it aloud, then play the speaker again to compare.</p>;
+    return (
+      // The button that opened a word’s recorder is gone: the focus comes here.
+      <p className="arabic__note" tabIndex={-1} ref={word ? focusIt : undefined}>
+        Say it aloud, then play the speaker again to compare.
+      </p>
+    );
   return (
-    <div className="arabic__compare">
-      {rec.state === 'recording' ? (
-        <Button className="arabic__rec is-on" onClick={rec.stop}>
-          ■ Stop
+    <div className="arabic__compare" onClickCapture={keepHeight}>
+      {recording ? (
+        // As wide as the button it stands in for, so nothing beside it moves.
+        <Button
+          className="arabic__rec arabic__room is-on"
+          data-room={`● ${rec.url ? 'Record again' : 'Record yourself'}`}
+          onClick={rec.stop}
+        >
+          <span>■ Stop</span>
         </Button>
       ) : (
         <Button
@@ -83,6 +115,7 @@ export function Compare({
           className="arabic__rec"
           // Not `disabled`: the keyboard keeps its place while the microphone starts (#1708).
           busy={rec.state === 'starting'}
+          autoFocus={word}
           onClick={() => void rec.start()}
         >
           ● {rec.url ? 'Record again' : 'Record yourself'}
@@ -98,41 +131,55 @@ export function Compare({
           </Button>
         </>
       )}
-      {check && savingRef && (
-        // Here before there is a take, so a screen reader is already listening.
-        <div className="arabic__say-check" aria-live="polite" tabIndex={-1} ref={said}>
-          {rec.url && rec.blob && (
-            <SayCheck
-              key={rec.url}
-              audio={rec.blob}
-              target={target}
-              api={check}
-              card={said}
-              savingRef={savingRef}
-              replacingRef={replacingRef}
-              held={replacing}
-              tries={threeTries(takes)}
-              onResult={(result) => {
-                setTakes((t) => noteTake(t, rec.url ?? '', result));
-                if (result.kind === 'heard') onChecked?.(result.verdict.understood);
-              }}
-            />
-          )}
-        </div>
-      )}
-      {(rec.state === 'denied' || rec.state === 'missing') && (
-        <p className="arabic__note" role="alert">
-          No microphone, so no recording: say it aloud and compare by ear.
-        </p>
-      )}
-      {rec.state === 'failed' && (
-        <p className="arabic__note" role="alert">
-          {MIC_FAILED}
-        </p>
-      )}
+      {/* All under the buttons. The kept height is on this, so the microphone’s note comes and
+          goes inside it, right under them. */}
+      <div className="arabic__under" ref={under}>
+        {(rec.state === 'denied' || rec.state === 'missing') && (
+          <p className="arabic__note" role="alert">
+            No microphone, so no recording: say it aloud and compare by ear.
+          </p>
+        )}
+        {rec.state === 'failed' && (
+          <p className="arabic__note" role="alert">
+            {MIC_FAILED}
+          </p>
+        )}
+        {check && savingRef && (
+          // Here before there is a take, so a screen reader is already listening.
+          // The lesson’s feedback around a word is live already: two would read the marks twice.
+          <div
+            // The last take’s answer is neither seen nor read while a new one is made.
+            className={`arabic__say-check${recording ? ' is-old' : ''}`}
+            aria-live={word ? undefined : 'polite'}
+            tabIndex={-1}
+            ref={said}
+          >
+            {rec.url && rec.blob && (
+              <SayCheck
+                key={rec.url}
+                audio={rec.blob}
+                target={target}
+                api={check}
+                card={said}
+                savingRef={savingRef}
+                replacingRef={replacingRef}
+                held={replacing}
+                tries={threeTries(takes)}
+                word={word}
+                onResult={(result) => {
+                  setTakes((t) => noteTake(t, rec.url ?? '', result));
+                  if (result.kind === 'heard') onChecked?.(result.verdict.understood);
+                }}
+              />
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
+
+const focusIt = (el: HTMLElement | null) => el?.focus();
 
 const PROBLEMS: Record<SpeechProblem, string> = {
   'site-limit':
@@ -176,6 +223,7 @@ function SayCheck({
   replacingRef,
   held,
   tries,
+  word,
   onResult,
 }: {
   audio: Blob;
@@ -186,6 +234,7 @@ function SayCheck({
   replacingRef: RefObject<boolean>;
   held: boolean;
   tries: boolean;
+  word: boolean;
   onResult: (result: Checked) => void;
 }) {
   const [step, setStep] = useState<'reading' | 'silent' | ReturnType<typeof stepAfterRead>>(
@@ -338,6 +387,7 @@ function SayCheck({
         was={retried ? 'offline' : undefined}
         held={held}
         tries={tries}
+        word={word}
         onResult={onResult}
       />
     );
@@ -411,6 +461,7 @@ export function UnderstoodCheck({
   was,
   held = false,
   tries = false,
+  word = false,
   onResult,
 }: {
   audio: Blob;
@@ -422,6 +473,7 @@ export function UnderstoodCheck({
   /** A new take is being made: nothing is sent. */
   held?: boolean;
   tries?: boolean;
+  word?: boolean;
   onResult?: (result: Checked) => void;
 }) {
   const [state, setState] = useState<Checked>(auto ? { kind: 'checking', was } : { kind: 'ready' });
@@ -468,19 +520,37 @@ export function UnderstoodCheck({
   return (
     // On a phrase’s card the box around it is already read out, and was there before (#1793).
     <div className="arabic__check" aria-live={hint ? 'polite' : undefined} tabIndex={-1} ref={box}>
-      <CheckView state={state} hint={hint} held={held} tries={tries} onRun={run} />
+      <CheckView state={state} hint={hint} held={held} tries={tries} word={word} onRun={run} />
     </div>
   );
 }
 
 /** Each word of the phrase, heard or not caught, then what was written and what to do next. */
-function Marks({ verdict, heard, tries }: { verdict: Verdict; heard: string; tries: boolean }) {
+function Marks({
+  verdict,
+  heard,
+  tries,
+  word,
+}: {
+  verdict: Verdict;
+  heard: string;
+  tries: boolean;
+  word: boolean;
+}) {
+  const missedWord = word && !verdict.understood && verdict.words.some((w) => !w.heard);
   return (
     <>
-      <p className={`arabic__heard ${verdict.understood ? 'is-right' : 'is-wrong'}`}>
-        {verdict.understood ? 'Understood ✓' : 'Not quite yet'}
-      </p>
-      <ul className="arabic__marks" dir="rtl" aria-label="Your phrase, word by word">
+      {/* Beside a lesson’s “Not quite: it was…”, a miss here would read as a wrong answer. */}
+      {(!word || verdict.understood) && (
+        <p className={`arabic__heard ${verdict.understood ? 'is-right' : 'is-wrong'}`}>
+          {verdict.understood ? 'Understood ✓' : 'Not quite yet'}
+        </p>
+      )}
+      <ul
+        className="arabic__marks"
+        dir="rtl"
+        aria-label={word ? 'Your word' : 'Your phrase, word by word'}
+      >
         {verdict.words.map((w, i) => (
           <li key={i} className={w.heard ? 'is-right' : 'is-wrong'}>
             <bdi lang="ar" dir="rtl" className="arabic__heard-ar">
@@ -503,7 +573,11 @@ function Marks({ verdict, heard, tries }: { verdict: Verdict; heard: string; tri
         <p className="arabic__note">
           {tries
             ? 'That’s three tries. Go on, and come back to it later.'
-            : 'Hear the speaker and record again, or go on.'}
+            : missedWord
+              ? 'Not caught this time. Groq can miss a single word, even one said well. Hear it again and retry, or go on.'
+              : word
+                ? 'Your word was heard, with something else around it. Say it once, by itself, or go on.'
+                : 'Hear the speaker and record again, or go on.'}
         </p>
       )}
     </>
@@ -517,17 +591,20 @@ export function CheckView({
   hint = false,
   held = false,
   tries = false,
+  word = false,
   onRun,
 }: {
   state: Checked;
   hint?: boolean;
   held?: boolean;
   tries?: boolean;
+  word?: boolean;
   onRun: () => void;
 }) {
   const checking = state.kind === 'checking';
   const going = state.kind === 'ready' || (checking && !state.was);
   const problem = state.kind === 'problem' ? state.problem : checking ? state.was : undefined;
+  const still = state.kind === 'problem' && state.still;
   return (
     <>
       {state.kind === 'heard' && hint && (
@@ -539,12 +616,22 @@ export function CheckView({
         </p>
       )}
       {state.kind === 'heard' && !hint && (
-        <Marks verdict={state.verdict} heard={state.heard} tries={tries} />
+        <Marks verdict={state.verdict} heard={state.heard} tries={tries} word={word} />
       )}
       {/* While it is checked again the words keep their room, so the button doesn’t jump. */}
       {problem && (
-        <p className={`arabic__note${checking ? ' arabic__note--was' : ''}`}>
-          {state.kind === 'problem' && state.still ? STILL : PROBLEMS[problem]}
+        <p
+          className={`arabic__note${checking ? ' arabic__note--was' : ''}${
+            problem === 'offline' ? ' arabic__room' : ''
+          }`}
+          // Offline has two wordings of different lengths: room for both.
+          data-room={problem === 'offline' ? (still ? PROBLEMS.offline : STILL) : undefined}
+        >
+          {problem === 'offline' ? (
+            <span>{still ? STILL : PROBLEMS[problem]}</span>
+          ) : (
+            PROBLEMS[problem]
+          )}
         </p>
       )}
       {(state.kind === 'ready' || checking || offersAgain(state)) && (

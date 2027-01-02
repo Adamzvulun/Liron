@@ -45,7 +45,9 @@ export const hush = (page: Page, quiet = true) =>
   page.evaluate((q) => void Object.assign(window, { quiet: q }), quiet);
 
 /** What a check shows (#1793): a line above the words, the words one by one, what was written. */
-export const marks = (page: Page) => page.getByRole('list', { name: 'Your phrase, word by word' });
+// A lesson’s one word names its list “Your word” (#1794).
+export const marks = (page: Page) =>
+  page.getByRole('list', { name: /^Your (word|phrase, word by word)$/ });
 export const understood = (page: Page) => page.getByText(/^\W*Understood\W*$/);
 export const notQuite = (page: Page) => page.getByText(/^\W*Not quite yet\W*$/);
 export const wrote = (page: Page) => page.getByText(/Groq wrote: /);

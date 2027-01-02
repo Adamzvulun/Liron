@@ -62,7 +62,7 @@ export const VIEWS = [
   { view: 'read', state: { lesson: 4, met: [] }, rows: LESSON_ROWS, ready: 'Begin' },
   { view: 'write', state: { lesson: 1, met: MET5 }, rows: LESSON_ROWS, ready: 'Trace the letter' },
   { view: 'phrases', state: null, rows: GREETINGS, ready: 'At the door' },
-  { view: 'words', state: GUEST, rows: WORD_ROWS, ready: 'Chapter 1' },
+  { view: 'words', state: GUEST, rows: WORD_ROWS, ready: 'Chapter 2' },
   {
     view: 'trial',
     state: { lesson: 8, done: true, sessions: 20 },

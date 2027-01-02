@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect } from './fixtures.ts';
+import { expect, pastDoubleTap } from './fixtures.ts';
 import { fakeSession, KEEPER_ID, lessonWord, signedIn, type SubjectCall } from './fake-supabase.ts';
 
 // What the specs about two accounts on one device share (#925, #1111, #1142, #1146).
@@ -125,7 +125,12 @@ export const startArabic = async (page: Page) => {
 };
 
 export const playArabic = async (page: Page) => {
-  for (let i = 0; i < 7; i++) await page.getByRole('button', { name: 'Next' }).click();
+  // A card at a time: a second press at once turns none (#1412).
+  for (let i = 0; i < 7; i++) {
+    await pastDoubleTap(page);
+    await page.getByRole('button', { name: 'Next' }).click();
+  }
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: 'Start practice' }).click();
   for (let i = 0; i < 30; i++) {
     if (await page.getByText('Session done').isVisible()) break;

@@ -14,7 +14,14 @@ import { Panel } from '../ui/Panel.tsx';
 import { isAuthApiError, isAuthRetryableFetchError } from '@supabase/auth-js';
 import { passwordTyped, savePassword, signOutHere, signedInId } from './accounts.ts';
 import { isPageAccount, pageOwner } from './pageAccount.ts';
-import { EXPIRED, forgetGateLinkError, gateLinkError } from './linkError.ts';
+import {
+  CHECK_MS,
+  EXPIRED,
+  forgetGateLinkError,
+  gateLinkError,
+  linkUnchecked,
+  passing,
+} from './linkError.ts';
 import { settings, supabase, waitingBehind } from './supabase.ts';
 import { PlacePicture } from '../places/PlacePicture.tsx';
 import { useTitle } from '../useTitle.ts';
@@ -66,7 +73,7 @@ const FAILED: Record<LinkFailure, string> = {
 /** The browser lock a tab holds while it takes a link in. */
 const LINK = 'waymark:link';
 
-/** How long a tab waits for another one’s link: it may hang, and `initialize()` has no limit. */
+/** How long a tab waits for another one’s link: it may hang, as a signed-in `initialize()` has no limit. */
 const TURN_MS = 15_000;
 
 /**
@@ -83,12 +90,6 @@ async function inTurn<T>(run: () => Promise<T>): Promise<T | 'stalled'> {
     return signal.aborted ? 'stalled' : run();
   }
 }
-
-/** How long the sign-in service has to answer about a link. */
-const CHECK_MS = 10_000;
-
-/** An answer that says nothing against the link: too many asks, or the service is down. */
-const passing = (status: number) => status === 429 || status >= 500;
 
 /**
  * Asks the sign-in service about the link's token before auth-js does: refused as
@@ -288,14 +289,17 @@ export function LoginScreen() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   // Signing in, or asking for a reset link: two views of one panel, sharing the email typed.
-  const [view, setView] = useState<'signin' | 'reset'>('signin');
+  // 'back' is 'signin' again: “Try again” takes the keyboard only as the page opens.
+  const [view, setView] = useState<'signin' | 'reset' | 'back'>('signin');
+  const unchecked = linkUnchecked();
+  const uncheckedId = useId();
   // An emailed link that didn't work opened this page (#1414): said until the player goes on.
   const [message, setMessage] = useState<{ kind: 'error' | 'info'; text: string } | null>(() =>
     gateLinkError() ? { kind: 'error', text: gateLinkError() } : null,
   );
   const show = (next: 'signin' | 'reset') => {
     forgetGateLinkError();
-    setView(next);
+    setView(next === 'signin' ? 'back' : next);
     setMessage(null);
   };
 
@@ -377,6 +381,22 @@ export function LoginScreen() {
   return (
     <Gate title="Sign in">
       <form className="auth__form" onSubmit={signIn}>
+        {/* A link that couldn't be checked is still in the address: a reload tries it (#1917). */}
+        {unchecked && (
+          <>
+            <p id={uncheckedId} className="auth__message auth__message--error" role="alert">
+              This link didn’t open. {FAILED[unchecked]}
+            </p>
+            <Button
+              kind="plain"
+              autoFocus={view === 'signin'}
+              aria-describedby={uncheckedId}
+              onClick={() => window.location.reload()}
+            >
+              Try again
+            </Button>
+          </>
+        )}
         {emailField}
         <PasswordField
           label="Password"

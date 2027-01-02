@@ -13,7 +13,8 @@
         "gemChance": 0.05,
         "gems": [1, 1],
         "gearChance": 0.1,
-        "shieldChance": 0.05
+        "shieldChance": 0.05,
+        "price": { "gold": 60 }
       }
     },
     {
@@ -26,7 +27,8 @@
         "gemChance": 0.25,
         "gems": [1, 1],
         "gearChance": 0.4,
-        "shieldChance": 0.15
+        "shieldChance": 0.15,
+        "price": { "gold": 180 }
       }
     },
     {
@@ -39,7 +41,8 @@
         "gemChance": 1.0,
         "gems": [1, 2],
         "gearChance": 0.6,
-        "shieldChance": 0.4
+        "shieldChance": 0.4,
+        "price": { "gems": 5 }
       }
     },
     {
