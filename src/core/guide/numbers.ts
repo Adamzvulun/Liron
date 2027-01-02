@@ -6,6 +6,7 @@ import items from '../../../content/core/items.json' with { type: 'json' };
 import { FRIEND_SPOTS, SHORT_FRIEND_SPOTS } from '../city/layout.ts';
 import { CHEAPEST_WARE } from '../player/compass.ts';
 import {
+  CHESTS_A_DAY,
   DAILY_CHEST_GOLD,
   DAILY_GOAL_CHOICES,
   GEM_EVERY_LEVELS,
@@ -33,6 +34,7 @@ export const NUMBERS: Readonly<Record<string, number>> = {
   goalMax: Math.max(...DAILY_GOAL_CHOICES),
   shieldPrice: shield?.price ?? NaN,
   maxShields: MAX_SHIELDS,
+  chestsADay: CHESTS_A_DAY,
   floorPieces: room?.caps.floor ?? NaN,
   wallPieces: room?.caps.wall ?? NaN,
   roofPrice: roof?.price ?? NaN,

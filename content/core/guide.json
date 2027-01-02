@@ -137,7 +137,7 @@
               },
               {
                 "title": "Chests",
-                "text": "Three a day to buy, with gold or, for the jeweled one, gems. Each shows its chances and opens as you buy it."
+                "text": "{chestsADay} a day to buy, with gold or, for the jeweled one, gems. Each shows its chances and opens as you buy it."
               }
             ],
             "facts": ["You can also buy any of them but the shield as a gift for a friend."],

@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import chestData from '../../content/core/chests.json' with { type: 'json' };
 import { expect, pastDoubleTap, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
-import { doublePress, heldEnter } from './second-tap.ts';
+import { doublePress, heldEnter, lastTwoTaps, watchTaps } from './second-tap.ts';
 
 const chests = (page: Page) => page.getByRole('region', { name: 'Chests', exact: true });
 const buyWooden = (page: Page) =>
@@ -132,9 +132,11 @@ test.describe('chests to buy at the Market (#1898)', () => {
     },
   );
 
-  test('by keyboard, a held Enter buys one chest, and closing it buys no more', async ({
+  test('a held Enter buys one chest, and neither it nor a double press on Collect buys more', async ({
     page,
+    isMobile,
   }) => {
+    await watchTaps(page);
     await signedIn(page, [], [], null, [], { gold: 500, chestShop: { left: 3 } });
     const sent = sentKeys(page);
     await page.goto('/market');
@@ -150,43 +152,85 @@ test.describe('chests to buy at the Market (#1898)', () => {
     await expect(purse(page, 465)).toBeVisible();
     await expect(chests(page)).toContainText(left(2, 'two'));
     expect(sent).toHaveLength(1);
+
+    // Again, and closed by a double press: its second lands on a chest that could be bought.
+    await pastDoubleTap(page);
+    await buyWooden(page).click();
+    await expect(scene(page)).toBeVisible();
+    await pastDoubleTap(page);
+    await doublePress(page, collect(page), isMobile);
+    await expect(scene(page)).toHaveCount(0);
+    expect((await lastTwoTaps(page))[1], 'or the double press proved nothing').toContain('180');
+    await expect(chests(page).getByRole('button', { name: /^Buy Brass/ })).toBeEnabled();
+    expect(sent).toHaveLength(2);
   });
 
-  // The purchase answers nothing and the chest is read after it: either answer can be lost.
-  for (const lost of ['buy_chest', 'bought_chest']) {
-    test(`a lost answer of ${lost}: pressing again opens that chest, paid once`, async ({
-      page,
-    }) => {
-      // All the gold for it, and the last chest of the day: the press must still be there.
-      await signedIn(page, [], [], null, [], {
-        gold: 60,
-        chestShop: { left: 1 },
-        lose: [lost],
-      });
-      const sent = sentKeys(page);
-      await page.goto('/market');
-
-      await buyWooden(page).click();
-      await expect(said(page, /\b(won’t|will not|never|not)\b[^.]{0,40}\btwice\b/i)).toBeVisible();
-      await expect(scene(page)).toHaveCount(0);
-      await expect(buyWooden(page)).toBeEnabled();
-
-      await pastDoubleTap(page);
-      await buyWooden(page).click();
-      await expect(scene(page)).toContainText('+25 gold');
-      expect(sent).toHaveLength(2);
-      expect(sent[1], 'the same press keeps its key').toBe(sent[0]);
-
-      await pastDoubleTap(page);
-      await collect(page).click();
-      // None left: the button is off, so the keyboard is on the board's heading.
-      await expect(chests(page).getByRole('heading', { name: 'Chests' })).toBeFocused();
-      await expect(onSale(page)).toHaveCount(0);
-      // 60 gold, less 60 once, and 25 out of the chest.
-      await expect(purse(page, 25)).toBeVisible();
-      await expect(chests(page)).toContainText(THREE_TOMORROW);
+  // The purchase answers nothing and the chest is read after it: here that second answer is lost.
+  test('a lost answer: pressing again opens that chest, paid once', async ({ page }) => {
+    // All the gold for it, and the last chest of the day: the press must still be there.
+    await signedIn(page, [], [], null, [], {
+      gold: 60,
+      chestShop: { left: 1 },
+      lose: ['bought_chest'],
     });
-  }
+    const sent = sentKeys(page);
+    await page.goto('/market');
+
+    await buyWooden(page).click();
+    await expect(said(page, /\b(won’t|will not|never|not)\b[^.]{0,40}\btwice\b/i)).toBeVisible();
+    await expect(scene(page)).toHaveCount(0);
+    await expect(buyWooden(page)).toBeEnabled();
+
+    await pastDoubleTap(page);
+    await buyWooden(page).click();
+    await expect(scene(page)).toContainText('+25 gold');
+    expect(sent).toHaveLength(2);
+    expect(sent[1], 'the same press keeps its key').toBe(sent[0]);
+
+    await pastDoubleTap(page);
+    await collect(page).click();
+    // None left: the button is off, so the keyboard is on the board's heading.
+    await expect(chests(page).getByRole('heading', { name: 'Chests' })).toBeFocused();
+    await expect(onSale(page)).toHaveCount(0);
+    // 60 gold, less 60 once, and 25 out of the chest.
+    await expect(purse(page, 25)).toBeVisible();
+    await expect(chests(page)).toContainText(THREE_TOMORROW);
+  });
+
+  test('no answer at all: the press comes back, and the late answers open one chest', async ({
+    page,
+  }) => {
+    await page.clock.install();
+    await signedIn(page, [], [], null, [], { gold: 60, chestShop: { left: 1 } });
+    let answer = () => {};
+    const held = new Promise<void>((res) => (answer = res));
+    await page.route('**/rpc/buy_chest', async (route) => {
+      await held;
+      await route.fallback();
+    });
+    const sent = sentKeys(page);
+    await page.goto('/market');
+
+    await buyWooden(page).click();
+    // Past LATE_AFTER_MS (src/core/ui/PlaceWait.tsx).
+    await page.clock.fastForward(11_000);
+    await expect(said(page, /\b(won’t|will not|never|not)\b[^.]{0,40}\btwice\b/i)).toBeVisible();
+    await expect(buyWooden(page)).not.toHaveAttribute('aria-disabled', 'true');
+
+    await pastDoubleTap(page);
+    await buyWooden(page).click();
+    await expect.poll(() => sent.length).toBe(2);
+    expect(sent[1], 'the same press keeps its key').toBe(sent[0]);
+    answer();
+
+    await expect(scene(page)).toContainText('+25 gold');
+    await pastDoubleTap(page);
+    await collect(page).click();
+    // One scene, and 60 gold taken once, with 25 out of the chest.
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(purse(page, 25)).toBeVisible();
+    await expect(chests(page)).toContainText(THREE_TOMORROW);
+  });
 
   test('another tab bought the last one: plain words, and none left', async ({ page }) => {
     const chestShop = { left: 1 };
@@ -196,8 +240,10 @@ test.describe('chests to buy at the Market (#1898)', () => {
     await expect(chests(page)).toContainText(left(1, 'one'));
 
     chestShop.left = 0;
-    await buyWooden(page).click();
+    await buyWooden(page).press('Enter');
     await expect(said(page, /tomorrow|today|none|no more|last/i).first()).toBeVisible();
+    // The pressed button went off: the keyboard stays on its chest.
+    await expect(chests(page).locator('[data-chest="wooden"]')).toBeFocused();
     await expect(chests(page)).toContainText(THREE_TOMORROW);
     await expect(chests(page)).not.toContainText(left(1, 'one'));
     await expect(chests(page)).not.toContainText(/enough for today|couldn’t do that/i);

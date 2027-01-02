@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Chest, TodaysContracts } from '../progress/store.ts';
 import type { SubjectInfo } from '../subject.ts';
-import { chestName, chestReason, chestShelf } from './chests.ts';
+import { chestName, chestOdds, chestReason, chestShelf } from './chests.ts';
 import { lootOf } from './loot.ts';
 
 const tower: SubjectInfo = {
@@ -40,6 +40,19 @@ describe('reward chests (ADR 0033)', () => {
     expect(chestName('wooden')).toBe('Wooden chest');
     expect(chestName('jeweled')).toBe('Jeweled chest');
     expect(chestName('nope')).toBe('Chest');
+  });
+
+  it('says what a chest may hold, from content/core/chests.json', () => {
+    expect(chestOdds('wooden')).toMatchObject({
+      gold: [15, 40],
+      gemChance: 0.05,
+      gearChance: 0.1,
+      shieldChance: 0.05,
+    });
+    expect(chestOdds('jeweled')).toMatchObject({ gems: [1, 2], gemChance: 1 });
+    expect(chestOdds('nope')).toBeUndefined();
+    // An entry of the file that isn’t a chest.
+    expect(chestOdds('contracts')).toBeUndefined();
   });
 
   it('says a Market chest was bought, not that a streak gave it', () => {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { CHESTS_A_DAY, MAX_SHIELDS } from '../progress/economy.ts';
 import type { BoughtChest, ChestShop as Shop } from '../progress/store.ts';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
@@ -8,9 +9,6 @@ import { chestName, chestOdds, type ChestOdds } from './chests.ts';
 import { CoinIcon, GemIcon } from './icons.tsx';
 import { CHEST_UNANSWERED } from './player.ts';
 import type { useTapGuard } from './tapGuard.ts';
-
-/** As the database sells them (ADR 0079). */
-const A_DAY = 3;
 
 const percent = (p: number) => `${Math.round(p * 100)}%`;
 
@@ -44,7 +42,7 @@ export function ChestShop({
   /** The kinds with a try that has no answer yet: pressing only asks for it. */
   tries: Readonly<Record<string, string>>;
   bought: BoughtChest | undefined;
-  onBuy: (kind: string) => Promise<string | null>;
+  onBuy: (kind: string) => Promise<BoughtChest | string | null>;
   onCollect: () => void;
 }) {
   const [buying, setBuying] = useState<string | null>(null);
@@ -81,11 +79,11 @@ export function ChestShop({
     };
     // No answer yet: the buttons work again, and a late answer still counts (#1418).
     const late = setTimeout(done, LATE_AFTER_MS);
-    const why = await onBuy(kind);
+    const got = await onBuy(kind);
     clearTimeout(late);
     done();
     // No answer is said for as long as its try is kept.
-    if (why && why !== CHEST_UNANSWERED) setSaid({ kind, text: why, day });
+    if (typeof got === 'string' && got !== CHEST_UNANSWERED) setSaid({ kind, text: got, day });
   };
   const collect = () => {
     collected.current = bought?.kind;
@@ -99,8 +97,8 @@ export function ChestShop({
         <p className="panel__note">
           A chest opens as you buy it.{' '}
           {shop.left > 0
-            ? `${shop.left} of ${A_DAY} left today.`
-            : 'None left today. Three more come tomorrow.'}
+            ? `${shop.left} of ${CHESTS_A_DAY} left today.`
+            : `None left today. ${CHESTS_A_DAY} more come tomorrow.`}
         </p>
         <ul className="chestshop__list" ref={list} {...guard.list}>
           {shop.kinds.map(({ kind, gold: goldPrice, gems: gemPrice }) => {
@@ -156,8 +154,8 @@ export function ChestShop({
           })}
         </ul>
         <p className="panel__note chestshop__fine">
-          A thing you already own, or a shield when you hold 2, comes as its price in gold. On
-          average, a chest bought with gold gives back less gold than it costs.
+          A thing you already own, or a shield when you hold {MAX_SHIELDS}, comes as its price in
+          gold. On average, a chest bought with gold gives back less gold than it costs.
         </p>
       </Panel>
       {bought && <ChestOpening key={bought.id} contents={bought} onDone={collect} settle />}

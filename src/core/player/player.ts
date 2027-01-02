@@ -212,7 +212,10 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     }
   };
   /** What the purse, shields, wardrobe and stall become with a chest's contents. */
-  const withChest = (c: ChestContents, ticket: number): Partial<PlayerState> => {
+  const withChest = (
+    c: ChestContents & { left?: number },
+    ticket: number,
+  ): Partial<PlayerState> => {
     const next: Partial<PlayerState> = {};
     // A shield from a chest isn’t the lost buy landing.
     if (lostShield !== null && c.shield && !c.shieldGold) lostShield++;
@@ -224,8 +227,11 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     if (w && state.wallet) next.wallet = { ...state.wallet, gold: w.gold, gems: w.gems };
     if (w && state.today) next.today = { ...state.today, shields: w.shields };
     if (state.market) {
+      const shop = state.market.chests;
       next.market = {
         ...state.market,
+        // How many are left goes with the purse: an older answer’s count is old too.
+        ...(w && shop && c.left !== undefined && { chests: { ...shop, left: c.left } }),
         wares: state.market.wares.map((x) => ({
           ...x,
           owned: x.owned || x.id === item || (x.kind === 'functional' && !!w && w.shields >= 2),
@@ -329,9 +335,10 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     /**
      * Buys a chest at the Market, which opens at once (#1898): it joins `bought`. The key is made
      * at the press and kept until an answer comes, so pressing again never pays twice. Returns
-     * null, why it was refused, or CHEST_UNANSWERED.
+     * the chest it added, why it was refused, CHEST_UNANSWERED, or null when another press of the
+     * same try was answered first.
      */
-    async buyChest(kind: string): Promise<string | null> {
+    async buyChest(kind: string): Promise<BoughtChest | string | null> {
       const key = state.chestTries[kind] ?? crypto.randomUUID();
       set({ chestTries: { ...state.chestTries, [kind]: key } });
       const ticket = ++purseTicket;
@@ -340,11 +347,8 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
         answered(kind, key);
         if (shown.has(c.id)) return null;
         shown.add(c.id);
-        const next = withChest(c, ticket);
-        const market = next.market ?? state.market;
-        if (market?.chests) next.market = { ...market, chests: { ...market.chests, left: c.left } };
-        set({ ...next, bought: [...state.bought, c] });
-        return null;
+        set({ ...withChest(c, ticket), bought: [...state.bought, c] });
+        return c;
       } catch (e) {
         console.warn('buy chest', e);
         // Another press of this try was answered meanwhile.

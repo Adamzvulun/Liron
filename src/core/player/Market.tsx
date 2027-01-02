@@ -98,7 +98,7 @@ export function Market({
   chests?: {
     tries: Readonly<Record<string, string>>;
     bought: BoughtChest | undefined;
-    onBuy: (kind: string) => Promise<string | null>;
+    onBuy: (kind: string) => Promise<BoughtChest | string | null>;
     onCollect: () => void;
   };
 }) {

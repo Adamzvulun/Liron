@@ -122,7 +122,7 @@ async function shop() {
 describe('buying a chest', () => {
   it('pays it, shows it once and follows into the purse, shields and wardrobe', async () => {
     const { player, state } = await shop();
-    expect(await player.buyChest('wooden')).toBeNull();
+    expect(await player.buyChest('wooden')).toMatchObject({ kind: 'wooden' });
     expect(state().bought).toMatchObject([{ id: 'c1' }]);
     expect(state().wallet).toMatchObject({ gold: 165, gems: 3 });
     expect(state().today?.shields).toBe(1);
@@ -141,7 +141,7 @@ describe('buying a chest', () => {
     expect(await player.buyChest('wooden')).toBe(CHEST_UNANSWERED);
     expect(Object.keys(state().chestTries)).toEqual(['wooden']);
     server.buy = async () => chest();
-    expect(await player.buyChest('wooden')).toBeNull();
+    expect(await player.buyChest('wooden')).toMatchObject({ kind: 'wooden' });
     expect(state().bought).toHaveLength(1);
     server.buy = async () => chest({ id: 'c2' });
     await player.buyChest('wooden');
@@ -157,8 +157,36 @@ describe('buying a chest', () => {
     const second = player.buyChest('wooden');
     expect(keys[1]).toBe(keys[0]);
     waiting.forEach((res) => res(chest()));
-    expect(await Promise.all([first, second])).toEqual([null, null]);
+    expect(await Promise.all([first, second])).toEqual([chest(), null]);
     expect(state().bought).toHaveLength(1);
+  });
+
+  it('says one of two presses added a chest, though the other failed', async () => {
+    const { player, server, state } = await shop();
+    const waiting: [(c: BoughtChest) => void, (e: Error) => void][] = [];
+    server.buy = () => new Promise((res, rej) => waiting.push([res, rej]));
+    const first = player.buyChest('wooden');
+    const second = player.buyChest('wooden');
+    waiting[1]?.[0](chest());
+    expect(await second).toMatchObject({ id: 'c1' });
+    // Refused late: nothing new to say, and no sound to play.
+    waiting[0]?.[1](new Refused("Couldn't buy the chest: too little gold"));
+    expect(await first).toBeNull();
+    expect(state().bought).toHaveLength(1);
+  });
+
+  it('doesn’t take how many are left from an answer older than the one shown', async () => {
+    const { player, server, state } = await shop();
+    const waiting: ((c: BoughtChest) => void)[] = [];
+    server.buy = () => new Promise((res) => waiting.push(res));
+    const wooden = player.buyChest('wooden');
+    const brass = player.buyChest('brass');
+    waiting[1]?.(chest({ id: 'c2', kind: 'brass', left: 1 }));
+    await brass;
+    waiting[0]?.(chest({ left: 2 }));
+    await wooden;
+    expect(state().market?.chests?.left).toBe(1);
+    expect(state().bought).toHaveLength(2);
   });
 
   it.each([

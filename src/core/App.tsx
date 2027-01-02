@@ -619,9 +619,10 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
   );
   const buyChest = useCallback(
     async (kind: string) => {
-      const why = await player.buyChest(kind);
-      if (why === null) cue('reward');
-      return why;
+      const got = await player.buyChest(kind);
+      // Only for a chest added: another press of the same try may have had the answer.
+      if (got && typeof got !== 'string') cue('reward');
+      return got;
     },
     [player],
   );
