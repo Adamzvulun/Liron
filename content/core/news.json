@@ -1,6 +1,26 @@
 {
   "releases": [
     {
+      "version": "2.11.1",
+      "groups": [
+        {
+          "title": "Leaving a round",
+          "lines": [
+            "In both halls, leaving most rounds halfway now asks first, instead of dropping your answers without a word."
+          ]
+        },
+        {
+          "title": "Smaller fixes in 2.11.1",
+          "lines": [
+            "On a phone with very large text, the names of a hall’s two rooms no longer print over each other.",
+            "A Morse lesson now spells out “words per minute”, and the key that skips a letter now says “Skip”.",
+            "If the Arabic start test placed you past the first lessons, the story no longer says that you can’t read the signs.",
+            "After a link from an invite or password email, pressing Back no longer shows an address that could sign someone in."
+          ]
+        }
+      ]
+    },
+    {
       "version": "2.11.0",
       "groups": [
         {

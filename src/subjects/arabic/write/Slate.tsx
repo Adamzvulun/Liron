@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useRound } from '../../../core/ui/leaveRound.ts';
 import { useMedia } from '../../../core/useMedia.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { lettersUpTo, LESSONS, type Letter } from '../letters.ts';
@@ -85,6 +86,7 @@ export function Slate({ api }: { api: SubjectApi }) {
     };
   }, [api]);
 
+  useRound(index < letters.length && (attempts.length > 0 || score !== null));
   if (failed) return <FailedCard>The inn’s ledger couldn’t be read.</FailedCard>;
   if (!progress) return <p className="arabic__loading">Lighting the lamps…</p>;
   if (!letters.length)

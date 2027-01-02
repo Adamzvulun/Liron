@@ -20,6 +20,8 @@ export function dueStory(
   story: string,
   newcomer = false,
 ): string | undefined {
+  // A chapter entered past its start: nothing of it opens by itself until its end.
+  if (story.endsWith(':past')) return undefined;
   try {
     const at = key(userId, subject);
     const seen = seenAt(at);

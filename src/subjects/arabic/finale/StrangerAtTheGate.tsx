@@ -1,3 +1,4 @@
+import { useRound } from '../../../core/ui/leaveRound.ts';
 import { useEffect, useRef, useState } from 'react';
 import { PlayAgainButtons } from '../../../core/road/PlayAgainButtons.tsx';
 import { usePlayingAgain } from '../../../core/road/replay.ts';
@@ -96,6 +97,9 @@ export function StrangerAtTheGate({
   const [saveFailed, setSaveFailed] = useState(false);
   const [stage, setStage] = useState<Stage>({ kind: 'intro' });
   const [noPage, setNoPage] = useState(false);
+  useRound(
+    stage.kind === 'slate' || stage.kind === 'judging' || (stage.kind === 'story' && !stage.ended),
+  );
   const live = useRef(true);
 
   useEffect(() => {
@@ -305,6 +309,7 @@ export function StrangerAtTheGate({
 
 function GuestBook({ page, onDone }: { page: PageLine[]; onDone: (answers: string[]) => void }) {
   const [answers, setAnswers] = useState<string[]>([]);
+  useRound(answers.length > 0);
   const filled = page.every((_, i) => answers[i]);
   return (
     <form

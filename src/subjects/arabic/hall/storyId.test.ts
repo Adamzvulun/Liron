@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { dueStory } from '../../../core/hall/storySeen.ts';
 import { questWords } from '../../../core/messages/lastPlace.ts';
 import { parseProgress } from '../progress.ts';
 import {
@@ -68,5 +69,20 @@ describe('the Caravanserai’s story (#1009)', () => {
   it('keeps a player who skipped a station in that step’s chapter', () => {
     // A guest with no letters met stands in chapter 1, not at the regulars’ table.
     expect(arabicStoryId(parseProgress({ guest: true, words: { done: false } }))).toBe('1:outro');
+  });
+});
+
+describe('a player who passed the start test (#1697)', () => {
+  it('isn’t told in chapter 1 that they can’t read the signs', () => {
+    const placed = parseProgress({ lesson: 7, placed: 6 });
+    expect(arabicStoryId(placed)).toMatch(/^1:past$/);
+    // Nour’s card was up as they left for the test, so the story was held.
+    vi.stubGlobal('localStorage', { getItem: () => '', setItem: () => {} });
+    expect(dueStory('u', 'arabic', arabicStoryId(placed))).toBeUndefined();
+    vi.unstubAllGlobals();
+  });
+  it('still is when nothing was skipped, or they went back to lesson 1', () => {
+    expect(arabicStoryId(parseProgress({}))).toBe('1:intro');
+    expect(arabicStoryId(parseProgress({ lesson: 1, placed: 6 }))).toBe('1:intro');
   });
 });
