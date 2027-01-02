@@ -265,7 +265,7 @@ export function NextStep({
         )}
       {!paidGoes && <ContractPaid />}
       {/* Last: between two buttons it would take away the gap a `+` rule gives them. */}
-      <span ref={mark} hidden />
+      <span ref={mark} className="road-mark" hidden />
     </>
   );
 }

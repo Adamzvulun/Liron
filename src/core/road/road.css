@@ -260,6 +260,14 @@ button.road__next:focus-visible {
   margin-top: var(--space-3);
 }
 
+/* A result with a way on (NextStep.tsx) has no scroll anchoring. A screen that gets shorter under
+   a scrolled page (the last question, then the result) leaves Chromium anchored at its new end:
+   what came late then brought the page down by its own height, and “Next:” under the finger.
+   Only the page’s own scroller counts, so the rule is on `body`. */
+body:has(.road-mark) {
+  overflow-anchor: none;
+}
+
 /* Under the Koch result's two cards it stands on the painted room, so it brings its own board. */
 .lesson__result > .road-late:has(*) {
   grid-column: 1 / -1;
