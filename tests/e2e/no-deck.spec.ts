@@ -37,7 +37,7 @@ test.describe('an account without the deck (ADR 0050 §3)', () => {
 
     // Every door that reads the deck says why it's empty, and the way back is beside it.
     // (The innkeeper's table first asks a new player to pass the Painted Sign, which is true.)
-    for (const door of ['lesson', 'listen', 'read', 'trial', 'phrases', 'echo']) {
+    for (const door of ['lesson', 'listen', 'read', 'trial', 'phrases', 'echo', 'pairs']) {
       await page.goto(`/caravanserai?open=${door}`);
       await expect(page.getByText(/come from a deck this account can’t read yet/)).toBeVisible();
       await expect(page.getByText(/haven’t been loaded/)).toHaveCount(0);

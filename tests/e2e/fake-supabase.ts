@@ -71,9 +71,17 @@ export const GUIDE_SAID = [
   ...['hall', 'lessons', 'pairs', 'recognition', 'sending', 'codebook', 'radio'].map(
     (k) => `card:morse:${k}`,
   ),
-  ...['hall', 'scribe', 'slate', 'innkeeper', 'fountain', 'well', 'storyteller', 'coffee'].map(
-    (k) => `card:arabic:${k}`,
-  ),
+  ...[
+    'hall',
+    'scribe',
+    'slate',
+    'innkeeper',
+    'fountain',
+    'well',
+    'pairs',
+    'storyteller',
+    'coffee',
+  ].map((k) => `card:arabic:${k}`),
 ];
 
 /** What a test can change about the player beyond the defaults (ADR 0033, 0034). */
@@ -99,6 +107,8 @@ export interface Extras {
    * but the answer never arrives.
    */
   lose?: string[];
+  /** Today's gold for Pairs was already paid, as after a game in the Signal Tower (#1914). */
+  pairsPaid?: boolean;
   /** Overrides for today's status, e.g. shields held. */
   today?: Partial<typeof TODAY>;
   /** Unopened chests (ADR 0033). Each opens to 30 gold, a gem, the boots and a shield. */
@@ -315,7 +325,7 @@ export async function fakeSupabase(
   // The chest each key bought: the same key again answers with it and takes nothing.
   const chestByKey = new Map<string, { id: string; kind: string }>();
   // The game of Pairs that was paid today (#1913): its key says 10 again, any other says 0.
-  let pairsPaid: string | undefined;
+  let pairsPaid: string | undefined = extras.pairsPaid ? 'an earlier game' : undefined;
   const board = () => {
     const contracts = CONTRACTS.map((c) => {
       const progress = Math.min(c.target, events.get(c.kind) ?? 0);
