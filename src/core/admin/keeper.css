@@ -5,7 +5,8 @@
   z-index: 50;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(#4e3220, #2a170c);
+  /* The color is for high contrast, which drops the gradient: the city never shows through. */
+  background: #2a170c linear-gradient(#4e3220, #2a170c);
   color: #f6e7c4;
 }
 
