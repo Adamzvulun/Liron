@@ -48,16 +48,22 @@ export interface Blank {
 /** A line's words, split on spaces as the karaoke shows them. */
 export const wordsOf = (ar: string) => ar.trim().split(/\s+/);
 const key = normalizeArabic;
-// What a singer makes sound the same beyond `key`: a final vowel's spelling, hamza, ق, ث, ذ, ظ and
-// stretched letters. Only ever leaves a wrong answer out, so folding too much is safe.
-const sound = (w: string) =>
-  key(w.replace(/ى/g, 'ا'))
+// What a singer can make sound the same beyond `key`. Only ever leaves a wrong answer out, but too
+// much folding can skip a card in a song with few words.
+const heard = (w: string) =>
+  key(w.replace(/ى/g, 'ا').replace(/ئ/g, 'ي').replace(/ؤ/g, 'و'))
+    .replace(/ء$/, '')
     .replace(/[قء]/g, 'ا')
-    .replace(/ث/g, 'ت')
-    .replace(/ذ/g, 'د')
-    .replace(/ظ/g, 'ض')
     .replace(/[هو]+$/, 'ا')
     .replace(/(.)\1+/g, '$1');
+// ث, ذ and ظ are said two ways, and the two are kept apart so that دار and زار stay different.
+const sounds = (w: string) => {
+  const h = heard(w);
+  return [
+    h.replace(/ث/g, 'ت').replace(/ذ/g, 'د').replace(/ظ/g, 'ض'),
+    h.replace(/ث/g, 'س').replace(/[ذظ]/g, 'ز'),
+  ];
+};
 
 // Coarse on purpose: the article, then length, then the first letter. A finer likeness makes the
 // answer the one most like the other three, which a player can pick without listening.
@@ -86,10 +92,12 @@ export function makeBlanks(
   const words = wordsOf(line);
   // Other words of the song, one spelling each, none of them in this line (a choice that is
   // already shown is no choice).
-  const seen = new Set(words.flatMap((w) => [key(w), sound(w)]));
+  const spellings = (w: string) => [key(w), ...sounds(w)];
+  const seen = new Set(words.flatMap(spellings));
   const pool = song.flatMap(wordsOf).filter((w) => {
-    if (key(w).length < 2 || seen.has(key(w)) || seen.has(sound(w))) return false;
-    seen.add(key(w)).add(sound(w));
+    const all = spellings(w);
+    if (key(w).length < 2 || all.some((k) => seen.has(k))) return false;
+    all.forEach((k) => seen.add(k));
     return true;
   });
   const hidable = shuffle(

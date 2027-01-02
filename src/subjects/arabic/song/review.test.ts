@@ -88,11 +88,21 @@ describe('the wrong words beside the answer (#1856)', () => {
 
   it.each([
     ['a final alef written ى', 'رمى', 'رما'],
-    ['a final o written ه or و', 'كله', 'كلو'],
+    ['a final ه sung as an a', 'كله', 'كلا'],
+    ['a final و sung as an a', 'كلو', 'كلا'],
     ['a stretched spelling', 'حبيبي', 'حبيييبي'],
+    ['ئ sung as ي', 'دائما', 'دايما'],
+    ['ؤ sung as و', 'مؤمن', 'مومن'],
     ['ق sung as a hamza', 'قلبي', 'ألبي'],
-    ['a dropped final hamza', 'سماء', 'سما'],
+    ['ق written as a bare hamza', 'قلبي', 'ءلبي'],
+    ['a dropped hamza after ي', 'شيء', 'شي'],
+    ['a dropped hamza after و', 'ضوء', 'ضو'],
     ['ث sung as ت', 'كثير', 'كتير'],
+    ['ث sung as س', 'مثلا', 'مسلا'],
+    ['ذ sung as د', 'ذهب', 'دهب'],
+    ['ذ sung as ز', 'إذا', 'إزا'],
+    ['ظ sung as ض', 'ظهر', 'ضهر'],
+    ['ظ sung as ز', 'ظالم', 'زالم'],
   ])('never stand for the answer’s own sound: %s', (_, answer, again) => {
     const picked = beside(answer, [again, 'بيت', 'ورد', 'نجمة']);
     expect(picked).toEqual(['بيت', 'ورد', 'نجمة'].sort());
