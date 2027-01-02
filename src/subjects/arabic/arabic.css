@@ -455,6 +455,11 @@
   margin-top: var(--space-2);
 }
 
+/* Scrolled into view by its focus, “Next” brings the whole of its ring (#1945). */
+.arabic__slate .arabic__feedback .btn {
+  scroll-margin-bottom: var(--space-2);
+}
+
 .arabic__good {
   color: var(--cream);
   font-weight: 800;

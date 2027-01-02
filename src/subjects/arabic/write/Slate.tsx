@@ -16,6 +16,7 @@ import { Button } from '../../../core/ui/Button.tsx';
 import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { lessonNow } from '../../../core/pause.ts';
 import { Spell } from './Spell.tsx';
+import { focusStation } from '../../../core/ui/screenFocus.ts';
 import { spellOpen } from './spell.ts';
 import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 
@@ -75,6 +76,13 @@ export function Slate({ api }: { api: SubjectApi }) {
   const [practice, setPractice] = useState<'trace' | 'spell' | null>(null);
 
   useEffect(() => prepareShapes(SHAPES), []);
+
+  // A choice and “Next” go with their card: a keyboard left nowhere goes on from the new one
+  // (#1945). Not at the station’s opening, which has its own.
+  useEffect(
+    () => (practice || index || step === 'free' ? focusStation() : undefined),
+    [practice, index, step],
+  );
 
   useEffect(() => {
     let live = true;

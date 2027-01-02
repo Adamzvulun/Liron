@@ -1,6 +1,6 @@
 import { useRound } from '../../../core/ui/leaveRound.ts';
-import { guardPage, guardTap } from '../../../core/player/useDialogFocus.ts';
-import { useEffect, useMemo, useState } from 'react';
+import { guardPage, guardTap, meantForDialog } from '../../../core/player/useDialogFocus.ts';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
@@ -70,10 +70,8 @@ export function Spell({ api }: { api: SubjectApi }) {
   const [saved, setSaved] = useState<'no' | 'yes' | 'failed'>('no');
   const [empty, setEmpty] = useState(false);
   useRound(!!round && index < round.length && (index > 0 || typed !== ''));
-  // An Enter still held after a check presses nothing on what it showed: not “Check”, not “Next”.
-  useEffect(() => {
-    if (shown) guardPage(true);
-  }, [shown]);
+  /** What was in the box at the last check. */
+  const checked = useRef('');
 
   // “Next” goes with its word: the keyboard goes on from the new title, or the end card. Not from
   // the box, whose keyboard would pop up on a phone (#1412).
@@ -160,8 +158,10 @@ export function Spell({ api }: { api: SubjectApi }) {
 
   const check = () => {
     if (!word || shown?.kind === 'done' || (shown === null && sound.deaf([word.audio]))) return;
-    // The second of a double tap on “Check” spends no try.
+    // The second of a double tap or press on “Check” spends no try, and presses no “Next”.
     guardTap();
+    guardPage();
+    checked.current = typed;
     const wrong = shown?.kind === 'wrong';
     if (isSpelledRight(word.arabic, typed)) setShown({ kind: 'done', tries: wrong ? 2 : 1 });
     else setShown(wrong ? { kind: 'done', tries: null } : { kind: 'wrong' });
@@ -238,8 +238,12 @@ export function Spell({ api }: { api: SubjectApi }) {
             autoComplete="off"
             readOnly={shown?.kind === 'done'}
             onChange={(e) => setTyped(e.target.value)}
-            // A held Enter checks once: its repeats submit nothing.
-            onKeyDown={(e) => e.key === 'Enter' && e.repeat && e.preventDefault()}
+            // Held, or pressed twice on the same words, Enter checks once. A word put right in
+            // between is taken at once (#1945).
+            onKeyDown={(e) => {
+              if (e.key !== 'Enter' || (!e.repeat && typed !== checked.current)) return;
+              if (meantForDialog(e.nativeEvent)) e.preventDefault();
+            }}
           />
           {shown?.kind !== 'done' && (
             <Button type="submit" disabled={!typed.trim() || deaf}>
