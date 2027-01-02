@@ -71,6 +71,7 @@ const args: Record<string, unknown[]> = {
   record: ['arabic', 10, 5],
   openChest: ['c1'],
   buyItem: ['i1'],
+  finishPairs: ['k1'],
   saveSession: ['arabic', session],
   setDailyGoal: [10],
   setTimeZone: ['UTC'],
@@ -121,6 +122,22 @@ describe('supabaseStore errors', () => {
         expect.soft((err as Error | null)?.message, name).toContain('boom');
       },
     ));
+
+  it('finishPairs sends the key and reads what was paid (#1913)', async () => {
+    const asked: unknown[] = [];
+    const client = {
+      rpc: async (...a: unknown[]) => {
+        asked.push(a);
+        const wallet = { gold: 30, gems: 1, streak_shields: 2 };
+        return { data: { paid: 10, wallet }, error: null, status: 200 };
+      },
+    } as unknown as Db;
+    await expect((async () => supabaseStore(client).finishPairs('k1'))()).resolves.toEqual({
+      paid: 10,
+      wallet: { gold: 30, gems: 1, shields: 2 },
+    });
+    expect(asked).toEqual([['finish_pairs', { p_key: 'k1' }]]);
+  });
 
   it('tells a lost call (status 0) from an answer, keeping the raw words (#1288)', async () => {
     const buying = (status: number) =>

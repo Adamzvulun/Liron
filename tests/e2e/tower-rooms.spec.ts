@@ -47,7 +47,10 @@ test.describe('the way in, the two rooms and the way back (#1005)', () => {
       await inRoom(page, 'Ground floor');
       await expect(page.getByRole('tablist', { name: 'Rooms' }).getByRole('tab')).toHaveCount(2);
       await expect(tab(page, 'Lamp room')).not.toHaveAccessibleName(DOT);
-      await expect(room(page).getByRole('button')).toHaveCount(2);
+      await expect(room(page).getByRole('button')).toHaveCount(3);
+      await expect(sign(page, 'Pairs')).toHaveAccessibleName(
+        /Pairs needs 4 letters\. Learn 2 more in Lessons\..*not open yet$/,
+      );
       await expect(sign(page, 'Lessons')).toHaveAccessibleName(
         /Lesson 1\s· Hear K and M.*your next step$/,
       );

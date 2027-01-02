@@ -1,0 +1,343 @@
+/* Pairs (#1913): the table. Everything around it is lesson.css and the app's own parts. Written so
+   it can be taken over as it is; only the two card pictures' addresses change. */
+.pairs__table {
+  --cols: 4;
+  --rows: 3;
+  --gap: var(--space-3);
+  /* What stands above and below the cards: the way back, the hall's name, the board's frame. */
+  --around: 200px;
+  display: grid;
+  grid-template-columns: repeat(var(--cols), minmax(0, 9.5rem));
+  justify-content: center;
+  gap: var(--gap);
+}
+
+.pairs__table[data-cards='10'] {
+  --cols: 5;
+  --rows: 2;
+}
+
+.pairs__table[data-cards='8'] {
+  --rows: 2;
+}
+
+/* Low and wide (a phone on its side): two rows. */
+@media (max-height: 599px) and (min-width: 500px) {
+  .pairs__table {
+    --around: 118px;
+    --gap: var(--space-2);
+  }
+
+  .pairs__table[data-cards='12'] {
+    --cols: 6;
+    --rows: 2;
+  }
+}
+
+@media (max-width: 499px) {
+  .pairs__table {
+    --cols: 3;
+    --rows: 4;
+    --gap: var(--space-2);
+    --around: 118px;
+  }
+
+  .pairs__table[data-cards='10'] {
+    --cols: 2;
+    --rows: 5;
+  }
+
+  .pairs__table[data-cards='8'] {
+    --cols: 2;
+    --rows: 4;
+  }
+}
+
+/* Large text on a phone: two columns of taller cards, so all in them can grow. The table scrolls down. */
+@media (max-width: 15em) {
+  .pairs__table[data-cards] {
+    --cols: 2;
+  }
+
+  .pairs__table .btn.pairs__card {
+    max-height: none;
+  }
+}
+
+/* One card. The button holds still; only the face in it turns. What is in it is measured by the
+   card (cqi, cqb), so nothing leaves the card at any text size. */
+.btn.pairs__card {
+  container-type: size;
+  position: relative;
+  display: grid;
+  place-content: stretch;
+  place-items: stretch;
+  width: 100%;
+  min-width: 44px;
+  aspect-ratio: 4 / 5;
+  min-height: 72px;
+  max-height: calc((100svh - var(--around) + var(--gap)) / var(--rows) - var(--gap));
+  padding: 0;
+  border: 0;
+  color: var(--cream);
+  text-decoration: none;
+  touch-action: manipulation;
+}
+
+.btn.pairs__card[aria-disabled='true'] {
+  opacity: 1;
+}
+
+.pairs__face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: min(6px, 4cqb);
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  border: 9px solid transparent;
+  border-image: url('../../../../src/core/art/button-plain.svg') 28 fill / 9px;
+  animation: pairs-turn 180ms cubic-bezier(0.2, 0.7, 0.3, 1);
+}
+
+/* A new face comes round from its edge. The same for opening and for turning back. */
+@keyframes pairs-turn {
+  from {
+    transform: perspective(600px) rotateY(90deg);
+  }
+}
+
+/* The cards dealt: no turning, they are there. */
+.pairs__table.is-dealt .pairs__face {
+  animation: none;
+}
+
+.pairs__diamond {
+  width: min(46%, 3rem);
+  fill: var(--board);
+  stroke: var(--cream-soft);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.is-open > .pairs__face {
+  border-image-source: url('card-open.svg');
+  color: var(--cream-pale);
+}
+
+.is-found > .pairs__face {
+  border-image-source: url('card-found.svg');
+  color: var(--cream);
+}
+
+.pairs__letter {
+  font-family: var(--font-display);
+  font-variant-numeric: lining-nums;
+  font-size: min(4.5rem, 54cqi, 50cqb);
+  font-weight: 400;
+  line-height: 1;
+}
+
+.pairs__letter:not(:last-child) {
+  font-size: min(3rem, 50cqi, 38cqb);
+}
+
+/* Arabic (#1914): a long word gets smaller to fit, as FitWord does. */
+.pairs__letter:lang(ar) {
+  font-family: var(--font-arabic);
+  font-size: min(3rem, 40cqi, 36cqb);
+  line-height: 1.5;
+}
+
+.pairs__speaker {
+  flex: none;
+  width: min(3.4rem, 46cqi, 36cqb);
+  fill: currentColor;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.pairs__speaker .wave {
+  fill: none;
+  opacity: 0;
+}
+
+/* Only while it sounds. */
+.pairs__speaker.is-playing .wave {
+  opacity: 1;
+  animation: pairs-wave 600ms linear infinite;
+}
+
+.pairs__speaker.is-playing .wave + .wave {
+  animation-delay: 150ms;
+}
+
+@keyframes pairs-wave {
+  0%,
+  49% {
+    opacity: 1;
+  }
+
+  50%,
+  100% {
+    opacity: 0.25;
+  }
+}
+
+/* The writing: a dot is one unit, a dash two and a half, and one between. 17 is the longest sign. */
+.pairs__code {
+  --u: min(0.5rem, calc((100cqi - 20px) / 17));
+  display: flex;
+  gap: var(--u);
+}
+
+.pairs__code > span {
+  width: var(--u);
+  height: var(--u);
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.pairs__code > .dash {
+  width: calc(2.5 * var(--u));
+  border-radius: 0;
+}
+
+/* The line under: a mark's name, a found sound's letter, and in Arabic a found word's meaning. */
+.pairs__under {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  font-size: min(var(--text-sm), 17cqi, 15cqb);
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.pairs__under--letter {
+  font-family: var(--font-display);
+  font-size: min(2.2rem, 30cqi, 25cqb);
+  font-weight: 400;
+}
+
+/* A found sound has no waves, so its speaker moves to the middle. */
+.is-found .pairs__speaker {
+  translate: 21%;
+}
+
+.pairs__tick {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  box-sizing: border-box;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--board-line);
+  border-radius: 50%;
+  padding: 3px;
+  background: var(--green);
+  fill: none;
+  stroke: var(--cream-pale);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  animation: pairs-tick 200ms ease-out 180ms backwards;
+}
+
+@keyframes pairs-tick {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+
+/* The start card: one card of each half, small. */
+.pairs__sample {
+  display: flex;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 var(--space-1);
+}
+
+.pairs__sample > span {
+  container-type: size;
+  display: grid;
+  width: 64px;
+  height: 80px;
+}
+
+.pairs__sample .pairs__face {
+  animation: none;
+}
+
+/* Settings' switch, on a line of its own between two dashed ones. */
+.pairs__writing {
+  width: min(100%, 22rem);
+  margin: var(--space-1) 0 var(--space-4);
+  border-bottom: 2px dashed var(--board-dash);
+  font-size: var(--text-lg);
+  text-align: left;
+}
+
+/* The result */
+.lesson__card .pairs__turns {
+  margin-bottom: var(--space-2);
+  font-size: var(--text-xl);
+  font-weight: 800;
+}
+
+/* The gold's line keeps its room while the answer is on its way, so the button holds still. */
+.pairs__gold {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 3.2rem;
+  margin-bottom: var(--space-3);
+}
+
+.lesson__card .pairs__gold p {
+  margin: 0;
+}
+
+.pairs__paid {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 800;
+  text-align: left;
+}
+
+.pairs__paid svg {
+  flex: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pairs__speaker.is-playing .wave {
+    opacity: 1;
+  }
+}
+
+@media (forced-colors: active) {
+  .pairs__face {
+    border: 2px solid ButtonBorder;
+    border-image: none;
+  }
+
+  .is-open > .pairs__face {
+    border: 5px solid Highlight;
+  }
+
+  .is-found > .pairs__face {
+    border: 2px dashed CanvasText;
+  }
+
+  .pairs__code > span {
+    forced-color-adjust: none;
+    background: ButtonText;
+  }
+}

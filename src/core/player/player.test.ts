@@ -961,3 +961,47 @@ it('a save paid while the records load stays on the screen (#1698)', async () =>
   await loading;
   expect(player.getSnapshot().wallet?.xp).toBe(stale.xp + 7);
 });
+
+describe('a game of Pairs (#1913)', () => {
+  it('puts the gold it paid in the purse, through the subject’s api', async () => {
+    const base = memoryStore();
+    const finishPairs = vi.fn(async () => ({
+      paid: 10,
+      wallet: { gold: 41, gems: 2, shields: 1 },
+    }));
+    const store = { ...base, finishPairs };
+    const player = createPlayer(store, () => 'UTC');
+    await player.load();
+    const api = subjectApi(
+      { id: 'morse' },
+      store,
+      player.applyAward,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      player.finishPairs,
+    );
+    await expect((async () => api.finishPairs('k'))()).resolves.toMatchObject({ paid: 10 });
+    expect(finishPairs).toHaveBeenCalledWith('k');
+    const s = player.getSnapshot();
+    expect([s.wallet?.gold, s.wallet?.gems, s.today?.shields]).toEqual([41, 2, 1]);
+  });
+
+  it('leaves the purse alone when the answer is lost', async () => {
+    const store = {
+      ...memoryStore(),
+      finishPairs: async () => {
+        throw new Unreachable('down');
+      },
+    };
+    const player = createPlayer(store, () => 'UTC');
+    await player.load();
+    const before = player.getSnapshot().wallet;
+    await expect(player.finishPairs('k')).rejects.toThrow('down');
+    expect(player.getSnapshot().wallet).toEqual(before);
+  });
+});

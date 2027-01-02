@@ -42,6 +42,12 @@ function fake(opts: { signIn?: { error: object | null }; rpc?: { error: object |
 }
 
 describe('readMyData', () => {
+  it('puts the days Pairs paid in the file (#1913)', async () => {
+    const { client, calls } = fake();
+    await readMyData(client);
+    expect(calls).toContain('pairs_days@0');
+  });
+
   it('reads every table, and every page of a long one, and the three friend lists', async () => {
     const { client, calls } = fake();
     const data = await readMyData(client);

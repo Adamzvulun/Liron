@@ -67,6 +67,8 @@ export const STREAK_GEM_EVERY = 7; // the chest holds a gem on every 7th day of 
 export const MAX_SHIELDS = 2;
 /** Chests a player can buy in a day at the Market (`buy_chest`, ADR 0079). */
 export const CHESTS_A_DAY = 3;
+/** What the first finished game of Pairs on a day pays (`finish_pairs`, #1913). */
+export const PAIRS_GOLD = 10;
 
 /** What reaching the daily goal pays, given the streak including today. */
 export function dailyChest(streak: number): { gold: number; gems: number } {
@@ -103,3 +105,6 @@ export function streakFrom(
   }
   return streak;
 }
+
+/** The days of a bet on yourself (#1911): `my_bet` says them only once one is placed. */
+export const BET_DAYS = 7;
