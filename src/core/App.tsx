@@ -40,6 +40,8 @@ import { Hud, QuestTracker } from './player/Hud.tsx';
 import { SquareNext } from './player/SquareNext.tsx';
 import { isOff, roadsOn, roundsOff, useStoriesOn } from './player/stories.ts';
 import { FollowContext } from './hall/follow.ts';
+import { DiceContext, type DiceApi } from './dice/api.ts';
+import { NumberTellers } from './numbers.ts';
 import { LevelUp } from './player/LevelUp.tsx';
 import { createPlayer, usePlayer, type Player } from './player/player.ts';
 import {
@@ -319,6 +321,27 @@ const apis = new Map(
       )
     : [],
 );
+
+/** The dice table’s way to the game (#1964): the purse follows only when the screen says. */
+const diceApi: DiceApi | null =
+  store && player
+    ? {
+        async open() {
+          const [table, wallet] = await Promise.all([store.myDice(), store.wallet()]);
+          this.known = true;
+          return { table, gold: wallet.gold };
+        },
+        throw: store.throwDice,
+        show: (gold) => player.purse()(gold),
+      }
+    : null;
+
+/** The subjects that say numbers, for the screens that hear them (#1964). */
+const tellers = subjects.flatMap((s) => {
+  const { numbers } = s;
+  const api = apis.get(s.id);
+  return numbers && api ? [{ id: s.id, name: s.teaches, load: () => numbers(api) }] : [];
+});
 
 /** The guilds whose road moved since the square was last shown (task 4.6). */
 const stepsDone = stepWatcher();
@@ -1025,7 +1048,11 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                               : null
                         }
                       >
-                        <Hall api={api} />
+                        <DiceContext value={diceApi}>
+                          <NumberTellers value={tellers}>
+                            <Hall api={api} />
+                          </NumberTellers>
+                        </DiceContext>
                       </FollowContext>
                     </LookContext.Provider>
                   </RoadFactsContext.Provider>

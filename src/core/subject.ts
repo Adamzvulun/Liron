@@ -11,6 +11,7 @@ import type { LedgerAnswer, LedgerLook } from './player/ledger.ts';
 import type { RoadFacts } from './road/facts.ts';
 import type { Replay } from './road/replay.ts';
 import type { PlaceId as PictureId } from './places/pictures.ts';
+import type { SubjectNumbers } from './numbers.ts';
 
 export type { ReviewGrade, ReviewPhase, SkillRating };
 
@@ -100,6 +101,9 @@ export interface SubjectInfo {
    * subject with a hall must have one (a test checks).
    */
   guidebook?: () => Promise<GuideChapter>;
+  /** How it says numbers (`numbers.ts`), loaded when a screen needs them. */
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each subject has its own state
+  numbers?: (api: SubjectApi<any>) => Promise<SubjectNumbers>;
   /**
    * The skills this subject rates separately (ADR 0010), e.g. Morse: receive, send, head-copy.
    * Same format as subject ids. If listed, ratings for any other skill are refused.

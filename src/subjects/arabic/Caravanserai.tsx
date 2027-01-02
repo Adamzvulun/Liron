@@ -25,6 +25,7 @@ import { WordLessons } from './core/WordLessons.tsx';
 import { EchoWell } from './echo/EchoWell.tsx';
 import { InnChat } from './chat/InnChat.tsx';
 import { SingersCorner } from './song/SingersCorner.tsx';
+import { Dice } from '../../core/dice/Dice.tsx';
 import { StrangerAtTheGate } from './finale/StrangerAtTheGate.tsx';
 import { RoadGuide } from '../../core/road/NextStep.tsx';
 import type { RoadReading } from '../../core/road/roadHere.ts';
@@ -67,6 +68,7 @@ const DOORS: readonly CourtyardDoor[] = [
   'chat',
   'song',
   'gate',
+  'dice',
   'journey',
 ];
 const VIEWS: readonly View[] = ['hall', ...DOORS];
@@ -164,6 +166,17 @@ function Court({ api }: { api: SubjectApi }) {
           text={beat}
         />
       </RetryBoundary>
+    );
+  // No road step leads to the dice, and its way back is just “Back”.
+  if (view === 'dice')
+    return (
+      <>
+        <StationPicture place={pictureOf(view)} />
+        <StepBack to="Back" onBack={stepBack} />
+        <RetryBoundary>
+          <Dice home={api.subjectId} onLesson={() => go('lesson')} onBack={stepBack} />
+        </RetryBoundary>
+      </>
     );
   return (
     <>

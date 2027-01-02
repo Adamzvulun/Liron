@@ -21,6 +21,7 @@ export const DOOR_NAMES = {
   chat: 'Sit and talk',
   song: 'The singer’s corner',
   gate: 'The Stranger at the Gate',
+  dice: 'The dice table',
 };
 
 /** Door to the station's point in places.json. `gate` is in the courtyard, `trial` at the table. */
@@ -39,6 +40,7 @@ export const HOME: Partial<Record<string, string>> = {
   chat: 'innkeeper',
   regular: 'trial',
   song: 'singer',
+  dice: 'dice',
 };
 
 export const roomOf = (door: string): RoomId | undefined => {

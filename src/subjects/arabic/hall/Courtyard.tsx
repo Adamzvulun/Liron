@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useContext, useEffect, useState, type ReactNode } from 'react';
+import { DiceContext } from '../../../core/dice/api.ts';
 import { MovedOnError } from '../../../core/subject.ts';
 import { Cutout } from '../../../core/hall/Cutout.tsx';
 import { HallFrame, type HallRoom } from '../../../core/hall/HallFrame.tsx';
@@ -56,6 +57,7 @@ export type CourtyardDoor =
   | 'chat'
   | 'song'
   | 'gate'
+  | 'dice'
   | 'journey';
 
 const icon = (paths: ReactNode) => (
@@ -87,6 +89,7 @@ const ICONS: Record<string, ReactNode> = {
     <path d="M9 18V5l11-2v12M9 18a3 2.5 0 1 1-3-2.5A3 2.5 0 0 1 9 18m11-3a3 2.5 0 1 1-3-2.5 3 2.5 0 0 1 3 2.5" />,
   ),
   trial: icon(<path d="M5 21V3l13 4.5L5 12" />),
+  dice: icon(<path d="M5 5h14v14H5zM9 9h.01M12 12h.01M15 15h.01" />),
 };
 
 /** An Arabic run of text inside English. */
@@ -119,6 +122,19 @@ export function Courtyard({
   const [ratings, setRatings] = useState<ReadonlyMap<string, SkillRating>>(new Map());
   const facts = useRoadFacts();
   const [startFailed, setStartFailed] = useState(false);
+  // The dice table’s sign stands only where the database knows the dice (#1964).
+  const dice = useContext(DiceContext);
+  const [hasDice, setHasDice] = useState(() => !!dice?.known);
+  useEffect(() => {
+    let live = true;
+    dice?.open().then(
+      () => live && setHasDice(true),
+      (e: unknown) => console.warn('dice: no table', e),
+    );
+    return () => {
+      live = false;
+    };
+  }, [dice]);
   useEffect(() => {
     let live = true;
     api.loadState().then(
@@ -292,6 +308,7 @@ export function Courtyard({
             : `Phrases · ${PHRASE_SETS[progress.phraseSet - 1]?.title ?? ''}`,
           'phrases',
         ),
+        ...(hasDice ? [sign('dice', 'Dice with Abu Sami', 'At the coffee corner', 'dice')] : []),
         sign('storyteller', 'The storyteller', 'Read short words', 'read'),
       ],
     },

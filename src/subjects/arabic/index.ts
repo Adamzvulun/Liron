@@ -51,6 +51,7 @@ export const arabic: SubjectInfo = {
     return import('./milestone.ts').then((m) => m.kit);
   },
   guidebook: () => import('./guide.ts').then((m) => m.chapter()),
+  numbers: (api) => import('./numbers.ts').then((m) => m.arabicNumbers(api)),
   skills: ['listen', 'read', 'write', 'speak'],
   hallPlaces: ['court', 'common'],
   Hall: Caravanserai,
