@@ -22,6 +22,9 @@ async function isNotAsked(page: Page) {
   await expect(square(page)).toBeVisible();
 }
 
+/** Every address in the tab’s history, as the browser holds it. */
+const entries = (page: Page) => page.evaluate(() => navigation.entries().map((e) => e.url ?? ''));
+
 async function save(page: Page) {
   await page.getByLabel('New password', { exact: true }).fill('a long new password');
   await page.getByLabel('Confirm password', { exact: true }).fill('a long new password');
@@ -48,10 +51,25 @@ test('“Set your password” stays through a reload and a new tab, and is gone 
       ? route.fulfill({ status: 500, json: {} })
       : route.fallback(),
   );
+  // The first check of the link fails: it stays in the address, and a reload takes it in (#1894).
+  let busy = true;
+  await page.route('**/auth/v1/user', (route) => {
+    if (!busy || route.request().method() !== 'GET') return route.fallback();
+    busy = false;
+    return route.fulfill({ status: 503, json: {} });
+  });
   // A page before the link, so there is history to go back through.
   await page.goto('/welcome/');
   await page.goto(`/${emailLinkFragment('invite')}`);
+  await expect(page.getByRole('button', { name: 'Sign in' })).toBeVisible();
+  await expect(page).toHaveURL(/#access_token=/);
+  await page.reload();
   await expect(asks(page)).toBeVisible();
+  // Then no entry holds its token, and none was added (#1894).
+  expect(await entries(page)).toEqual([
+    expect.stringMatching(/\/welcome\/$/),
+    expect.stringMatching(/\/#$/),
+  ]);
 
   await page.reload();
   await isAsked(page);
@@ -77,11 +95,9 @@ test('“Set your password” stays through a reload and a new tab, and is gone 
   await page.reload();
   await isNotAsked(page);
 
-  // Back to the link's own entry, which auth-js takes in again.
+  // Back passes the link by.
   await page.goBack();
-  await expect(page).toHaveURL(/#access_token=/);
-  await page.reload();
-  await isNotAsked(page);
+  await expect(page).toHaveURL(/\/welcome\/$/);
 
   // A new link asks, and Sign out is the way out of it: no ask is left behind.
   const next = await newTab(page);
