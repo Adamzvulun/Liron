@@ -145,18 +145,41 @@ test.describe('the Fellowship in Your House', () => {
     );
     if (process.env.SHOT) await panel.screenshot({ path: process.env.SHOT });
 
-    // The smallest phone with text at 200% (the root is 112.5% of the browser's size, so 225%):
-    // the code box shows its example, and a code as it is typed, whole (#1411).
-    await page.setViewportSize({ width: 320, height: 568 });
-    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
-    await page.evaluate(() => document.fonts.ready);
+    // The code box shows its example, and a code as it is typed, whole (#1411): on a computer and
+    // a phone at normal and larger text, and on the smallest phone with text at 200% (the root is
+    // 112.5% of the browser's size, so 225%).
     const input = panel.getByLabel('Add a friend');
-    for (const code of ['ABCD-EFGH', 'K7QM-4RXA', 'WWWW-MMMM']) {
-      await input.fill(code);
-      // Wider than its box, it is cut, and slides under the caret.
-      const cut = await input.evaluate((el) => el.scrollWidth - el.clientWidth);
-      expect.soft(cut, `${code}: pixels out of sight`).toBeLessThanOrEqual(0);
+    for (const [width, text] of [
+      [1280, 100],
+      [320, 100],
+      [360, 130],
+      [390, 150],
+      [412, 160],
+      [320, 200],
+    ]) {
+      await page.setViewportSize({ width, height: 568 });
+      await page.evaluate(
+        (size) => (document.documentElement.style.fontSize = size),
+        `${1.125 * text}%`,
+      );
+      await page.evaluate(() => document.fonts.ready);
+      for (const code of ['ABCD-EFGH', 'K7QM-4RXA', 'WWWW-MMMM']) {
+        await input.fill(code);
+        // Wider than its box, it is cut, and slides under the caret.
+        const cut = await input.evaluate((el) => el.scrollWidth - el.clientWidth);
+        expect.soft(cut, `${width}, ${text}%, ${code}: pixels out of sight`).toBeLessThanOrEqual(0);
+      }
     }
+
+    // Sent from the bottom edge, the answer is brought into sight, and the focus stays (#1411).
+    await page.evaluate(() => (document.documentElement.style.fontSize = ''));
+    await page.setViewportSize({ width: 320, height: 568 });
+    const send = panel.getByRole('button', { name: 'Send a request' });
+    await send.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+    await send.click();
+    const said = panel.locator('.fellowship__said');
+    await expect(said).toContainText('Sent.');
+    await expect(said).toBeInViewport({ ratio: 1 });
   });
 });
 
