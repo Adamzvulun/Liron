@@ -5,6 +5,7 @@ import { reloadIfStale } from '../staleTab.ts';
 import { Avatar } from './Avatar.tsx';
 import {
   paintFigure,
+  paintThing,
   paintPet,
   petSide,
   type Body,
@@ -286,6 +287,38 @@ describe('the figure (#1054)', () => {
       return svg;
     });
     expect(new Set(drawn).size).toBe(SCARVES.length);
+  });
+
+  it('draws a posed arm in the sleeve worn, in place of the bare arm and its sleeve', () => {
+    const coat: Piece = {
+      places: { cloth: { color: '#102030' }, wear_trim: { color: '#405060' } },
+      front: {
+        armL: [shape('M1 1L2 2z'), shape('M2 2L3 3z', 'wear_trim')],
+        armR: [shape('M3 3L4 4z'), shape('M5 5L6 6z', 'wear_trim')],
+      },
+      back: {},
+    };
+    const held: Piece = {
+      pose: ['armR'],
+      places: { shirt: { color: '#ffffff' }, cuff: { color: '#ffffff' } },
+      front: {
+        under: [shape('M11 11L12 12z', 'shirt')],
+        armR: [shape('M7 7L8 8z', 'shirt'), shape('M9 9L10 10z', 'cuff')],
+      },
+      back: {},
+    };
+    const svg = paint({ gear: { torso: 'robe', hand: 'lamp' } }, {}, { robe: coat, lamp: held });
+    expect(svg).toContain('d="M7 7L8 8z" fill="#102030"');
+    expect(svg).toContain('d="M9 9L10 10z" fill="#405060"');
+    // No bare right arm and no coat sleeve on it, and it doesn't swing; the left arm is as ever.
+    expect(svg).not.toContain(first(average.armR.front.shapes).d);
+    expect(svg).not.toContain('M3 3L4 4z');
+    expect(svg).not.toContain('data-part="armR"');
+    expect(svg).toContain('M1 1L2 2z');
+    // The Market's picture of the thing has no arm on it.
+    const thing = paintThing(DEFAULT_LOOK, 'lamp', held);
+    expect(thing).toContain('M11 11L12 12z');
+    expect(thing).not.toContain('M7 7L8 8z');
   });
 
   it('paints a saved look whose pieces have no shapes yet', () => {

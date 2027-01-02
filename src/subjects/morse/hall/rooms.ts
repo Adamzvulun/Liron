@@ -10,6 +10,7 @@ export const DOOR_NAMES = {
   koch: 'Lessons',
   entrance: 'Show what you know',
   recognition: 'Instant Recognition',
+  pairs: 'Pairs',
   trial: 'Trial',
   skipped: 'A skipped trial',
   sending: 'Sending',
@@ -27,6 +28,7 @@ export const HOME: Partial<Record<string, string>> = {
   koch: 'lessons',
   entrance: 'lessons',
   recognition: 'instant',
+  pairs: 'pairs',
   trial: 'gate',
   skipped: 'gate',
   sending: 'sending',
@@ -42,7 +44,7 @@ export const HOME: Partial<Record<string, string>> = {
 export const roomOf = (door: string): RoomId | undefined => {
   const at = HOME[door];
   if (!at) return undefined;
-  return at === 'lessons' || at === 'instant' || at === 'gate' ? 'ground' : 'lamp';
+  return ['lessons', 'pairs', 'instant', 'gate'].includes(at) ? 'ground' : 'lamp';
 };
 
 /** The picture behind a station's screen (#1043, #1044). */

@@ -116,6 +116,7 @@ One new file, `art/people/pieces/<gear id>.py`, then `~/.venvs/waymark-art/bin/p
 - `front` and `back`, each `{part: shapes}`, drawn over that part's own. `L` in a part's name is the viewer's left seen from the front, so from the back `legL` is on the viewer's right.
 - `sit`, for parts that look different sitting (a cloak), drawn where they are; a part not listed is `front`'s, moved. A piece with `front.legL` or `legR` has `sit.legL` or `legR` too.
 - One `front`, `back` and `sit` for every build, or `slim`, `average` and `broad` each holding those.
+- On hand gear only, `pose`: the arms it draws itself (`['armR']`), raised or bent, in the places `shirt`, `cuff` and `skin`. The app leaves out the bare arm and the sleeve worn on it, colors `shirt` and `cuff` as that sleeve, and doesn’t swing it. What is held goes in another part, so the Market can show it alone.
 - On a hat only, `hair`: the hair worn under it, by the hair worn, for example `{'swept':'crop','curly':'crop','bun':'crop'}`. Hairs not listed stay. A headscarf stays too and a hat has one version, so it must sit on the wider scarf.
 
 The parts, back to front in each view:
