@@ -990,7 +990,8 @@ function Missed({ answers }: { answers: readonly Answer[] }) {
   const all = LESSONS.flatMap((l) => l.letters);
   return (
     <p className="arabic__note">
-      Listen again for:{' '}
+      {/* The Painted Sign is only read. */}
+      {answers.some((a) => a.kind === 'listen') ? 'Listen again for' : 'Look again at'}:{' '}
       {missedLetters(answers).map((id) => {
         const letter = all.find((l) => l.id === id)?.letter;
         return (
