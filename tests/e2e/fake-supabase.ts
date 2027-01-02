@@ -68,7 +68,7 @@ export const GUIDE_SAID = [
   'intro:decorate',
   // First-visit cards (#411): the platform's places, then each hall's.
   ...['board', 'market', 'house', 'arena'].map((p) => `card:${p}`),
-  ...['hall', 'lessons', 'recognition', 'sending', 'codebook', 'radio'].map(
+  ...['hall', 'lessons', 'pairs', 'recognition', 'sending', 'codebook', 'radio'].map(
     (k) => `card:morse:${k}`,
   ),
   ...['hall', 'scribe', 'slate', 'innkeeper', 'fountain', 'well', 'storyteller', 'coffee'].map(
@@ -95,8 +95,8 @@ export interface Extras {
   /** Item ids the player owns. */
   owned?: string[];
   /**
-   * `buy_item`, `give_item`, `buy_chest` or `bought_chest`: done the first time, but the answer
-   * never arrives.
+   * `buy_item`, `give_item`, `buy_chest`, `bought_chest` or `finish_pairs`: done the first time,
+   * but the answer never arrives.
    */
   lose?: string[];
   /** Overrides for today's status, e.g. shields held. */
@@ -314,6 +314,8 @@ export async function fakeSupabase(
   const gemsHeld = () => extras.gems ?? WALLET.gems;
   // The chest each key bought: the same key again answers with it and takes nothing.
   const chestByKey = new Map<string, { id: string; kind: string }>();
+  // The game of Pairs that was paid today (#1913): its key says 10 again, any other says 0.
+  let pairsPaid: string | undefined;
   const board = () => {
     const contracts = CONTRACTS.map((c) => {
       const progress = Math.min(c.target, events.get(c.kind) ?? 0);
@@ -773,6 +775,24 @@ export async function fakeSupabase(
               left: extras.chestShop?.left,
             }
           : null,
+      });
+    }
+    if (url.pathname === '/rest/v1/rpc/finish_pairs') {
+      const { p_key } = route.request().postDataJSON() as { p_key?: string };
+      // No such function, as PostgREST answers a call without a key.
+      if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(p_key ?? '')) {
+        return route.fulfill({ status: 404, json: { code: 'PGRST202', message: 'no function' } });
+      }
+      if (!pairsPaid) {
+        pairsPaid = p_key;
+        spent -= 10; // Gold earned: every wallet read here is the start's less what was spent.
+      }
+      if (loses('finish_pairs')) return route.abort('connectionreset');
+      return route.fulfill({
+        json: {
+          paid: pairsPaid === p_key ? 10 : 0,
+          wallet: { gold: board().gold, gems: gemsHeld(), streak_shields: shieldsHeld() },
+        },
       });
     }
     if (url.pathname === '/rest/v1/owned_items') {
