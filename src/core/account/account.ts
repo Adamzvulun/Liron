@@ -24,6 +24,7 @@ export const MY_TABLES: readonly (readonly [table: string, ...order: string[]])[
   ['rating_log', 'id'],
   ['subject_events', 'user_id', 'day', 'subject_id', 'kind'],
   ['daily_chests', 'user_id', 'day'],
+  ['pairs_days', 'user_id', 'day'],
   ['daily_contracts', 'user_id', 'day', 'template_id'],
   ['chests', 'id'],
   ['milestone_checks', 'id'],

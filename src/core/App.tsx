@@ -311,6 +311,7 @@ const apis = new Map(
               wire ?? undefined,
               sendChoice,
               player.tellContracts,
+              player.finishPairs,
             ),
           ] as const,
       )

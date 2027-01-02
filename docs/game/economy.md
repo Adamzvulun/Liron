@@ -33,6 +33,7 @@ The level is computed from XP, never stored (ADR 0017), so retuning the curve mo
 - **Reaching level *L* pays 5 × *L* gold.** For example, level 5 pays 25 gold.
 - **Daily chest:** 20 gold (below).
 - **Daily contracts:** 10 to 20 gold each, about 45 a day for all 3 (below). After a road's finale its master contracts pay 30 to 40, about 80 a day.
+- **Pairs:** 10 gold for the first finished game of the day (below).
 - Spent in the Market (#49, see below).
 
 ## Gems (rare)
@@ -65,6 +66,12 @@ Three a day on the Notice Board ([ADR 0032](../decisions/0032-subject-events-and
 | Arabic, once you've finished a Hear it round at the echo well on an earlier day: 2 rounds | 2 | 15 |
 | **Master contracts** (task 4.1, [ADR 0048](../decisions/0048-the-long-evenings.md)), from the day after a road's finale; they take that road's place on the board. Morse: 3 Koch runs at 90% · 5 recognition rounds · 2 whole Codebook rounds · a rush best · a clean, fast contact | 3 · 5 · 2 · 1 · 1 | 35 · 30 · 35 · 35 · 40 |
 | Master, Arabic: 2 word sessions at 90% · 2 chats at the inn · 10 shadowed sentences · 4 echo well rounds | 2 · 2 · 10 · 4 | 35 · 35 · 30 · 30 |
+
+## Pairs
+The first finished game of Pairs on your day pays **10 gold**, one for all subjects together (#1913). It gives no XP, practice minutes or reviews, and you can play on for nothing. 10 gold is a small thank-you, about a third of the gold a 15-minute day's XP pays: enough to notice, too little to make the game a way to earn.
+
+- `finish_pairs` pays it, once per player's day ([ADR 0079](../decisions/0079-spending-safely-and-chests-to-buy.md)). That a game was played is the browser's word, as it is for XP; the most it can give away is 10 gold a day.
+- The browser sends a key it made when the game ended. The same key again answers as it did and pays nothing more, also after midnight. One case stays open: a key that was answered 0 isn't kept, so sent again on a later day it is paid as that day's game, still once a day.
 
 ## Reward chests
 Separate from the daily-goal chest above, which pays at once. Earned chests wait on the Notice Board until you open them ([ADR 0033](../decisions/0033-inventory-chests-and-market.md), #48). Each source gives one chest. What's inside is rolled by the database when you open it, seeded by the chest, so reloading can't change it. The drop tables are data in `content/core/chests.json`.
@@ -108,19 +115,19 @@ The Market also sells chests for gold or gems ([ADR 0079](../decisions/0079-spen
 - **“Back” is the average for a player who owns everything and holds 2 shields,** the most a chest can pay in gold: gear and shields then turn into their price. A gold chest gives back less than it costs, also when its gems go into jeweled chests and their gold back into chests. A jeweled chest turns gems into gold. A test keeps this true (`supabase/tests/chests.random.test.ts`).
 
 ## A simulated player, 180 days
-Measured on 2027-01-02 in the real SQL (5 players, averaged). To run it again, about 2 minutes: `SIM=1 npx vitest run supabase/tests/simulated-player` (never part of `npm test` or the weekly run). Each day: 15 minutes and 150 XP in three sessions across both stories, the board’s contracts (the 25-minute one can’t be met), every earned chest opened, and every ware they can afford bought. “With chests” also buys up to 3 chests a day with what is left: jeweled first, then brass, then wooden. Trials, ranks, finales and world trips aren’t played, so there are no trial chests and no master contracts. “Gold in” is everything received, also what bought chests gave back.
+Measured on 2027-01-02 in the real SQL (5 players, averaged). To run it again, about 2 minutes: `SIM=1 npx vitest run supabase/tests/simulated-player` (never part of `npm test` or the weekly run). Each day: 15 minutes and 150 XP in three sessions across both stories, the board’s contracts (the 25-minute one can’t be met), every earned chest opened, one game of Pairs, and every ware they can afford bought. “With chests” also buys up to 3 chests a day with what is left: jeweled first, then brass, then wooden. Trials, ranks, finales and world trips aren’t played, so there are no trial chests and no master contracts. “Gold in” is everything received, also what bought chests gave back.
 
 | Month | Without: gold in a day | Gems in a day | With chests: gold in a day | Gems in a day | Gold spent a day | Not yet owned at its end, without / with |
 |---|---|---|---|---|---|---|
-| 1 | 190 | 0.77 | 335 | 1.50 | 313 | 10 (2628 gold) / 1 (312 gold) |
-| 2 | 191 | 0.40 | 716 | 1.51 | 487 | 1 (312 gold) / 0 |
-| 3 | 197 | 0.33 | 676 | 1.38 | 490 | 0 / 0 |
-| 4 | 213 | 0.54 | 698 | 1.77 | 478 | 0 / 0 |
-| 5 | 201 | 0.33 | 681 | 1.47 | 485 | 0 / 0 |
-| 6 | 203 | 0.19 | 707 | 1.28 | 494 | 0 / 0 |
+| 1 | 200 | 0.77 | 341 | 1.39 | 325 | 9 (2304 gold) / 1 (342 gold) |
+| 2 | 201 | 0.40 | 719 | 1.45 | 482 | 1 (60 gold) / 0 |
+| 3 | 211 | 0.33 | 670 | 1.40 | 491 | 0 / 0 |
+| 4 | 223 | 0.54 | 695 | 1.85 | 473 | 0 / 0 |
+| 5 | 211 | 0.33 | 688 | 1.41 | 488 | 0 / 0 |
+| 6 | 213 | 0.19 | 717 | 1.29 | 494 | 0 / 0 |
 
-- **Owns everything** (every item but the shield and what only a rank or a finale gives): day 51 to 72 without bought chests, day 30 to 33 with them. The counts and their gold are averages.
-- **Gold left on day 180:** about 28,600 without, 32,000 with. At this pace bought chests don’t drain gold: three a day take little more than they give back once jeweled chests turn spare gems into gold.
+- **Owns everything** (every item but the shield and what only a rank or a finale gives): day 55 to 72 without bought chests, day 30 to 33 with them. The counts and their gold are averages.
+- **Gold left on day 180:** about 30,500 without, 32,300 with. At this pace bought chests don’t drain gold: three a day take little more than they give back once jeweled chests turn spare gems into gold.
 
 ## Coming later (not dropped)
 Achievements pay gems since #177 ([ADR 0035](../decisions/0035-ranks-and-achievements.md)). What's still to come is in [LATER.md](../process/LATER.md).

@@ -18,6 +18,7 @@ import { StationPicture } from '../../core/places/StationPicture.tsx';
 import { KochLesson } from './lesson/Lesson.tsx';
 import { Entrance } from './lesson/Entrance.tsx';
 import { Recognition } from './recognition/Recognition.tsx';
+import { MorsePairs } from './MorsePairs.tsx';
 import { Trial } from './lesson/Trial.tsx';
 import { FarStation } from './qso/FarStation.tsx';
 import { RadioRoom } from './qso/RadioRoom.tsx';
@@ -48,6 +49,7 @@ const DOORS: readonly HallDoor[] = [
   'koch',
   'entrance',
   'recognition',
+  'pairs',
   'trial',
   'skipped',
   'sending',
@@ -63,12 +65,12 @@ const DOORS: readonly HallDoor[] = [
 
 /**
  * Inside the Signal Tower: the hall (#33) with the questline and the doors, and behind them the
- * Koch lessons (#31), Instant Recognition (#32), the trials (#34), sending (#35–#37) and the
+ * Koch lessons (#31), Instant Recognition (#32), Pairs (#1913), the trials (#34), sending (#35–#37) and the
  * Codebook's words (#154), and the rank trials: the Lamp Signal (#175), the Night Watch (#179) and
  * the Far Station (#178), and the Radio Room on the air (E16). Opening a door with ?open=koch, ?open=recognition, ?open=trial,
  * ?open=sending, ?open=lamp, ?open=words, ?open=watch, ?open=far, ?open=radio or
  * ?open=skipped (the first trial a placed player was put past, #1548) or ?open=entrance (the
- * entrance test, #1549) in the address goes straight
+ * entrance test, #1549) or ?open=pairs in the address goes straight
  * there (for tests), and ?open=journey to the road’s own screen. For an admin, &level=<n> adds the lesson (koch, recognition) or chapter (trial, words)
  * to view; anyone else's is ignored. The finale, Forty Winters (task 4.2), opens with ?open=beacon.
  */
@@ -167,6 +169,7 @@ function Tower({ api }: { api: SubjectApi }) {
             {view === 'koch' && <KochLesson api={levelApi} onTest={() => go('entrance')} />}
             {view === 'entrance' && <Entrance api={api} onLeave={() => dropBackStep(toHall)} />}
             {view === 'recognition' && <Recognition api={levelApi} />}
+            {view === 'pairs' && <MorsePairs api={api} />}
             {view === 'sending' && <SendDrill api={api} onWire={() => go('wire')} />}
             {view === 'lamp' && <SendDrill api={api} start="lamp" />}
             {view === 'wire' && <Wire api={api} />}

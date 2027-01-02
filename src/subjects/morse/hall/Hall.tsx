@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { RankUp } from '../../../core/ranks/RankUp.tsx';
 import { heldRanks, needLine } from '../../../core/ranks/ranks.ts';
 import { MORSE_RANKS, morseStanding } from '../ranks.ts';
@@ -22,6 +23,9 @@ import { MORSE_ROAD, morseRoad } from '../road.ts';
 import { questStatus } from '../questline.ts';
 import { wordsOpen } from '../words/drill.ts';
 import { charLabel, MORSE_CHARS } from '../code.ts';
+import { fewLine, missingChars } from '../pairs.tsx';
+import pairsCards from './pairs-floor.svg';
+import { spotStyle } from '../../../core/hall/layout.ts';
 import { lampOpen, lampPassed } from '../send/lampSignal.ts';
 import { watchOpen, watchPassed } from '../words/nightWatch.ts';
 import { farOpen, farPassed } from '../qso/farStation.ts';
@@ -34,13 +38,14 @@ import { shownWpm } from '../send/decoder.ts';
 import './hall.css';
 
 // Inside the Signal Tower (#1005, ADR 0070): two rooms in the halls' shared frame. The ground
-// floor has the lessons, Instant Recognition and the trial's gate at the top of the stair, one
+// floor has the lessons, Pairs, Instant Recognition and the trial's gate at the top of the stair, one
 // lamp per letter of the chapter; the lamp room has the codebook, sending and the Radio Room.
 
 export type HallDoor =
   | 'koch'
   | 'entrance'
   | 'recognition'
+  | 'pairs'
   | 'trial'
   | 'skipped'
   | 'sending'
@@ -67,6 +72,9 @@ const icon = (paths: ReactNode) => (
 const ICONS = {
   lessons: icon(<path d="M5 12h.5M11 12h9" strokeWidth="4" />),
   instant: icon(<path d="M13 3 6 13h6l-1 8 7-11h-6z" />),
+  pairs: icon(
+    <path strokeLinejoin="round" d="M2.5 6h8v13h-8zM13.5 6h8v13h-8zM6.5 12.5h.01M17.5 11v3" />,
+  ),
   gate: icon(<path d="M5 21V10a7 7 0 0 1 14 0v11M9.5 4v17M14.5 4v17M5 13h14" />),
   codebook: icon(<path d="M12 6C9 4 6 4 3 5v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1v14" />),
   sending: icon(<path d="M7 15a4 4 0 1 1 0-6 4 4 0 0 1 0 6Zm4-3h10m-3 0v4" />),
@@ -94,6 +102,24 @@ function Lamps({ letters, lit }: { letters: readonly string[]; lit: readonly str
     </div>
   );
 }
+
+/** Four cards on the rug, where Pairs' sign hangs (#1913); sized at the picture's own scale. */
+const PairsCards = () => (
+  <span className="hall-cut">
+    <img
+      className="hall-spot"
+      src={pairsCards}
+      alt=""
+      style={
+        {
+          ...spotStyle('ground', 'pairsCards'),
+          '--cut': 200 / 1920,
+          '--tcut': 140 / 780,
+        } as CSSProperties
+      }
+    />
+  </span>
+);
 
 export function Hall({
   api,
@@ -174,6 +200,7 @@ export function Hall({
 
   const unlocked = unlockedChars(progress);
   const quest = questStatus(unlocked);
+  const missing = missingChars(progress);
   const lessonNo = progress.unlocked - 1;
   const trial = pendingTrial(progress);
   const newest = unlocked[unlocked.length - 1];
@@ -232,6 +259,12 @@ export function Hall({
           'koch',
         ),
         sign(
+          'pairs',
+          'Pairs',
+          missing ? fewLine(missing) : 'Match letters to their sounds',
+          !missing && 'pairs',
+        ),
+        sign(
           'instant',
           'Instant Recognition',
           progress.recognition.best
@@ -244,6 +277,7 @@ export function Hall({
         <>
           {trial && <Cutout place="ground" name="open" at="gateway" />}
           {quest && <Lamps letters={quest.chapter.letters} lit={quest.lit} />}
+          <PairsCards />
         </>
       ),
     },

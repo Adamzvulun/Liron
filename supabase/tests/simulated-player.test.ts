@@ -54,8 +54,9 @@ describe.skipIf(!env.SIM)('a simulated player', () => {
     let gold = 0;
     let gems = 0;
 
-    /** 15 minutes and 150 XP in three sessions, with the events the board’s contracts count. */
+    /** 15 minutes and 150 XP in three sessions, with the events the board’s contracts count, and one game of Pairs. */
     async function practice() {
+      await one('finish_pairs(gen_random_uuid())');
       await one('todays_contracts()');
       const board = await database.owner<{
         subject_id: string;

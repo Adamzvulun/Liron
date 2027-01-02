@@ -24,7 +24,7 @@ const LAMPS = Array.from(
 const ROOMS = ['ground', 'lamp'] as const;
 type RoomId = (typeof ROOMS)[number];
 const STATIONS = {
-  ground: ['lessons', 'instant', 'gate'], // `gate`: a trial's sign, only while one waits
+  ground: ['lessons', 'pairs', 'instant', 'gate'], // `gate`: a trial's sign, only while one waits
   lamp: ['codebook', 'sending', 'radio'],
 };
 const THINGS = {
