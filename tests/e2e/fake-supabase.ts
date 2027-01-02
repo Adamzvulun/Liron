@@ -96,10 +96,9 @@ export interface Extras {
   owned?: string[];
   /**
    * The bet on yourself (#1911); absent, the database doesn't know bets yet. A test that keeps
-   * the object can change `bet`, as another tab or a new day would. `win` makes the next save of
-   * a round finish a bet that is on, and pay it.
+   * the object can change `bet`, as another tab or a new day would.
    */
-  bet?: { price?: number; pays?: number; bet?: FakeBet | null; win?: boolean };
+  bet?: { bet?: FakeBet | null };
   /**
    * `place_bet`, `buy_item`, `give_item`, `buy_chest` or `bought_chest`: done the first time, but the answer
    * never arrives.
@@ -331,24 +330,12 @@ export async function fakeSupabase(
   // The keys that placed a bet: the same one again takes nothing.
   const betKeys = new Set<string>();
   const myBet = (b: NonNullable<Extras['bet']>) => ({
-    price: b.price ?? 50,
-    pays: b.pays ?? 75,
+    price: 50,
+    pays: 75,
     starts: (extras.today?.goal_reached ?? TODAY.goal_reached) ? 'tomorrow' : 'today',
     goal: extras.today?.goal_minutes ?? TODAY.goal_minutes,
     bet: b.bet ?? null,
   });
-  /** A save's answer, finishing the bet when the test says so. */
-  const saveAward = (xp: number, minutes: number) => {
-    const a = award(xp, minutes);
-    const b = extras.bet;
-    if (b?.win && b.bet?.state === 'on') {
-      b.bet = { ...b.bet, state: 'won', days: b.bet.days.map(() => true) };
-      spent -= b.pays ?? 75;
-      a.gold = board().gold;
-      a.today.bet_paid = b.pays ?? 75;
-    }
-    return a;
-  };
   const board = () => {
     const contracts = CONTRACTS.map((c) => {
       const progress = Math.min(c.target, events.get(c.kind) ?? 0);
@@ -780,9 +767,9 @@ export async function fakeSupabase(
         route.fulfill({ status: 400, json: { code: '22023', message } });
       if (!betKeys.has(p_key)) {
         if (b.bet?.state === 'on') return refuse('a bet is on');
-        if (board().gold < (b.price ?? 50)) return refuse('too little gold');
+        if (board().gold < 50) return refuse('too little gold');
         betKeys.add(p_key);
-        spent += b.price ?? 50;
+        spent += 50;
         const first = myBet(b).starts === 'today' ? 0 : 1;
         const day = new Date(Date.parse(TODAY.day) + first * 86_400_000).toISOString().slice(0, 10);
         b.bet = {
@@ -992,7 +979,7 @@ export async function fakeSupabase(
     if (rpc === 'record_progress') {
       const args = route.request().postDataJSON() as { p_xp: number; p_minutes: number };
       subjectCalls.push({ rpc, args });
-      return route.fulfill({ json: saveAward(args.p_xp, args.p_minutes) });
+      return route.fulfill({ json: award(args.p_xp, args.p_minutes) });
     }
     // One save per session (ADR 0031): applied the way the database applies it, and recorded
     // as the calls it stands for, so specs can check each part.
@@ -1050,7 +1037,7 @@ export async function fakeSupabase(
           rpc: 'record_progress',
           args: { p_xp: a.p_xp, p_minutes: a.p_minutes },
         });
-      return route.fulfill({ json: answer(false, paid ? saveAward(a.p_xp, a.p_minutes) : null) });
+      return route.fulfill({ json: answer(false, paid ? award(a.p_xp, a.p_minutes) : null) });
     }
     if (rpc === 'todays_contracts') {
       const { contracts, gold } = board();

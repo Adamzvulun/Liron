@@ -4,7 +4,7 @@ import type { MyBet } from '../progress/store.ts';
 import { Button } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { CoinIcon } from './icons.tsx';
-import { BET_UNANSWERED } from './player.ts';
+import { BET_PLACED, BET_UNANSWERED, betSays } from './player.ts';
 import { useTapGuard } from './tapGuard.ts';
 import './bet.css';
 
@@ -52,7 +52,8 @@ export function BetCard({
     setSaid('');
     const why = await onPlace();
     // No answer is said for as long as its try is kept.
-    if (why && why !== BET_UNANSWERED) setSaid(why);
+    // No reason given: the bet is on.
+    if (why !== BET_UNANSWERED) setSaid(why ?? BET_PLACED);
   };
   return (
     <div ref={card} {...guard.list}>
@@ -115,7 +116,7 @@ export function BetCard({
           <p className="panel__note">A round still to be saved counts on the day it’s saved.</p>
         )}
         <p className="panel__note bet__said" role="status">
-          {said || (!on && pending && !busy ? BET_UNANSWERED : '')}
+          {betSays(said, on, pending, busy)}
         </p>
       </Panel>
     </div>

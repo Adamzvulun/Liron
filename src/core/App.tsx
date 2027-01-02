@@ -1052,13 +1052,8 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                     contracts={state.contracts}
                     full
                   />
-                  <Suspense
-                    fallback={
-                      <PlaceWait of="code" className="place__loading" quiet>
-                        Reading the notices…
-                      </PlaceWait>
-                    }
-                  >
+                  {/* Its own: its first drawing mustn’t blank the cards below. */}
+                  <Suspense fallback={null}>
                     {state.bet && (
                       <BetCard
                         data={state.bet}
@@ -1069,6 +1064,14 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                         onPlace={player.placeBet}
                       />
                     )}
+                  </Suspense>
+                  <Suspense
+                    fallback={
+                      <PlaceWait of="code" className="place__loading" quiet>
+                        Reading the notices…
+                      </PlaceWait>
+                    }
+                  >
                     <ChestShelf
                       shelf={chestShelf(state.chests, state.contracts, subjects, event?.chest)}
                       onOpen={openChest}

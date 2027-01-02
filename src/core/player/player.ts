@@ -82,6 +82,12 @@ export const BET_UNANSWERED = 'No answer came. Press again: it won’t take the 
 /** Another tab placed one: the card shows it, and this says why nothing more was taken. */
 export const BET_ALREADY = 'You already have a bet on.';
 
+export const BET_PLACED = 'Your bet is on.';
+
+/** The status line. “On” isn’t said of a bet that has since ended. */
+export const betSays = (said: string, on: boolean, pending: boolean, busy: boolean) =>
+  (said === BET_PLACED && !on ? '' : said) || (!on && pending && !busy ? BET_UNANSWERED : '');
+
 const CHEST_REFUSED: [RegExp, string][] = [
   [/too little gold/, 'Not enough gold yet.'],
   [/too few gems/, 'Not enough gems yet.'],

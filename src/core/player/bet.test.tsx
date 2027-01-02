@@ -13,8 +13,8 @@ import { supabaseStore } from '../progress/supabaseStore.ts';
 import { roundWaits } from '../progress/unsavedStore.ts';
 import { BetCard } from './BetCard.tsx';
 import { GoalReached } from './GoalReached.tsx';
-import { leaveResult, paidLine } from './paidContracts.ts';
-import { BET_ALREADY, BET_UNANSWERED, createPlayer } from './player.ts';
+import { forgetUnsaid, leaveResult, onResult, paidLine, tellPaid } from './paidContracts.ts';
+import { BET_ALREADY, BET_UNANSWERED, betSays, createPlayer } from './player.ts';
 import { ignoredTap } from './tapGuard.ts';
 
 vi.mock('../errorReport.ts', () => ({ reportError: vi.fn() }));
@@ -86,6 +86,13 @@ describe('the bet’s card', () => {
     expect(card({ ...offer, bet: { ...running, state: 'won' } })).toContain(
       'You won your last bet.',
     );
+  });
+
+  it('says “on” only while it is, and no answer only while not', () => {
+    expect(betSays('Your bet is on.', true, false, false)).toBe('Your bet is on.');
+    expect(betSays('Your bet is on.', false, false, false)).toBe('');
+    expect(betSays('', false, true, false)).toBe(BET_UNANSWERED);
+    expect(betSays('', true, true, false)).toBe('');
   });
 
   it('says a kept round counts on the day it is saved, only while one waits', () => {
@@ -171,6 +178,41 @@ describe('placing a bet', () => {
     expect(await player.placeBet()).toBeNull();
     expect(state().betTry).toBeNull();
     expect(state().bet?.bet?.state).toBe('on');
+  });
+
+  it('drops the key when a later read is the first to show the bet on', async () => {
+    let reads: MyBet | 'broken' = offer;
+    const { player, answers, state } = await shop(() => {
+      if (reads === 'broken') throw new Error('offline');
+      return reads;
+    });
+    answers.push(async () => {
+      reads = 'broken';
+      throw new Unreachable('lost');
+    });
+    expect(await player.placeBet()).toBe(BET_UNANSWERED);
+    expect(state().betTry).not.toBeNull();
+    reads = placed();
+    await player.loadBet();
+    expect(state().betTry).toBeNull();
+  });
+
+  it('drops a read that started before the bet was placed and answers after', async () => {
+    let release = () => {};
+    let held = false;
+    const slow = createPlayer({
+      ...memoryStore(),
+      myBet: () =>
+        held ? Promise.resolve(offer) : new Promise((done) => (release = () => done(offer))),
+      placeBet: async () => placed(),
+      wallet: async () => ({ xp: 0, gold: 60, gems: 0 }),
+    });
+    const read = slow.loadBet();
+    held = true;
+    await slow.placeBet();
+    release();
+    await read;
+    expect(slow.getSnapshot().bet?.bet?.state).toBe('on');
   });
 
   it('frees the button after ten seconds, and still takes the late answer', async () => {
@@ -295,13 +337,31 @@ describe('a won bet', () => {
   });
 
   it('is said on the round’s result when the day’s goal wasn’t reached by it', async () => {
-    leaveResult();
     const player = createPlayer(memoryStore());
     player.applyAward(await day(0, false));
     expect(paidLine()).toBe('');
     player.applyAward(await day(75, false));
     expect(paidLine()).toBe('You won your bet: +75 gold.');
+    onResult()();
+    await Promise.resolve();
+    expect(paidLine()).toBe('');
+  });
+
+  it('waits for the next result when none is up as the save answers, and is told once', async () => {
     leaveResult();
+    const player = createPlayer(memoryStore());
+    player.applyAward(await day(75, false));
+    tellPaid([10]);
+    // The next round's save, and a door opened: the contract is forgotten, the win is not.
+    forgetUnsaid();
+    leaveResult();
+    expect(paidLine()).toBe('You won your bet: +75 gold.');
+    const off = onResult();
+    off();
+    await Promise.resolve();
+    expect(paidLine()).toBe('');
+    onResult()();
+    await Promise.resolve();
     expect(paidLine()).toBe('');
   });
 

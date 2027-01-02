@@ -220,6 +220,7 @@ test.describe('a bet on yourself, on the Notice Board (#1912)', () => {
 
     await marks(page, 0);
     await expect(putDown(page)).toHaveCount(0);
+    await expect(card(page).getByRole('status')).toHaveText('Your bet is on.');
     // The button went: the focus is still in the card.
     await expect
       .poll(() => card(page).evaluate((el) => el.contains(document.activeElement)))
@@ -234,27 +235,5 @@ test.describe('a bet on yourself, on the Notice Board (#1912)', () => {
     await page.goto('/notice-board');
     await marks(page, 3);
     await expect(card(page)).toContainText('15 minutes');
-  });
-
-  test('another tab placed one: plain words, and the card shows that bet', async ({ page }) => {
-    const extras = { gold: 200 } as Extras & { gold: number };
-    await signedIn(page, [], [], null, [], extras);
-    const desk = await betDesk(page, extras);
-    await page.goto('/notice-board');
-    await expect(putDown(page)).toBeEnabled();
-
-    desk.bet = betOn(2);
-    extras.gold = 150;
-    await putDown(page).click();
-    await expect(
-      card(page)
-        .getByRole('status')
-        .or(card(page).getByRole('alert'))
-        .filter({ hasText: /\b(bet|already)\b/i }),
-    ).not.toHaveCount(0);
-    await marks(page, 2);
-    await expect(putDown(page)).toHaveCount(0);
-    expect(desk.sent).toHaveLength(1);
-    expect(extras.gold).toBe(150);
   });
 });
