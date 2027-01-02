@@ -8,6 +8,7 @@ import {
   dailyChest,
   levelForXp,
   STREAK_GEM_EVERY,
+  BET_DAYS,
   CHESTS_A_DAY,
   PAIRS_GOLD,
   rewardsFor,
@@ -938,6 +939,11 @@ describe('levels and rewards (ADR 0020)', () => {
     expect(await rows(`select xp, gold, gems from wallets where user_id = $1`, [ADAM])).toEqual([
       { xp: before, gold, gems },
     ]);
+  });
+
+  it('a bet on yourself is as many days as the screen says before there is one (#1912)', async () => {
+    const [r] = await rows(`select (public.bet_rules()).days as days`);
+    expect(r).toEqual({ days: BET_DAYS });
   });
 
   it('reaching level 5 from scratch pays 98 gold and a gem', async () => {

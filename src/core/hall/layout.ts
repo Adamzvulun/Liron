@@ -130,7 +130,7 @@ const BY_HAND: Partial<
   // and theirs are named here, in the wide and the tall picture (#1913).
   ground: {
     you: [370, 1086],
-    taps: { gate: 'gateway', pairs: [356, 1092, 478, 1161] },
+    taps: { gate: 'gateway', pairs: [361, 1092, 455, 1161] },
     points: {
       pairs: [
         [960, 770],

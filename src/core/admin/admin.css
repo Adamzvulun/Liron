@@ -323,7 +323,7 @@
   outline-offset: 2px;
 }
 
-/* The four sections (#913): a bar at the bottom on a phone, a rail at the side from 900 px. */
+/* The five sections (#913): a bar at the bottom on a phone, a rail at the side from 900 px. */
 .admin {
   display: flex;
   flex-direction: column;
@@ -407,6 +407,12 @@
   flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
+}
+
+/* Inside the border, as the sheet would cut a ring outside it, with parchment between the two. */
+.admin__panel[tabindex='0']:focus-visible {
+  outline: var(--outline-ui);
+  outline-offset: -9px;
 }
 
 .admin__panel > * + * {

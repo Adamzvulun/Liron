@@ -105,3 +105,6 @@ export function streakFrom(
   }
   return streak;
 }
+
+/** The days of a bet on yourself (#1911): `my_bet` says them only once one is placed. */
+export const BET_DAYS = 7;

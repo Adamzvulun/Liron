@@ -12,7 +12,7 @@ Pictures: [the sign, phone](1-sign-phone.jpg) and [computer](2-sign-computer.jpg
 |---|---|---|
 | Station point `pairs` | 960, 770 | 395, 1176 |
 | Cards (`floor.svg`), center and width | 960, 722; 200 | 408, 1124; 140 |
-| Phone's tap box, `BY_HAND.ground.taps.pairs` | | 356, 1092, 478, 1161 |
+| Phone's tap box, `BY_HAND.ground.taps.pairs` | | 361, 1092, 455, 1161 |
 
 - Signs in order: the gate when there is a trial, Lessons, Pairs, Instant Recognition. The cards are laid after the lamps, as `hall-cut` with `hall-spot` in it.
 - Both points, `pairs` and `pairsCards`, are in `BY_HAND.ground.points` of `src/core/hall/layout.ts`, beside the tap box: the cards are laid in code, so no art script draws them. `tests/places-tower.test.ts` lists the points.

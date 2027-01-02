@@ -26,11 +26,21 @@ export function seatAll<T>(
 /** Who has which place on which seat, you as ''. */
 export type Places = Map<string, { seat: string; place: number }>;
 
+/** Every place on the seat is somebody else’s. */
+export const isFull = (places: Places, who: string, on: { id: string; holds: number }) =>
+  places.get(who)?.seat !== on.id &&
+  [...places.values()].filter((v) => v.seat === on.id).length >= on.holds;
+
 /**
  * Where `who` sits on a seat others may share (#1387): the first place free, kept while they sit,
- * so nobody jumps as another sits down or gets up. The first is the seat's middle.
+ * so nobody jumps as another sits down or gets up. The first is the seat's middle. null: the seat
+ * already has all it holds (#1694).
  */
-export function sitAt(places: Places, who: string, on: { id: string; feet: Pt; step: Pt }): Pt {
+export function sitAt(
+  places: Places,
+  who: string,
+  on: { id: string; feet: Pt; step: Pt; holds: number },
+): Pt | null {
   let mine = places.get(who);
   if (mine?.seat !== on.id) {
     const taken = new Set(
@@ -38,9 +48,13 @@ export function sitAt(places: Places, who: string, on: { id: string; feet: Pt; s
     );
     let place = 0;
     while (taken.has(place)) place++;
+    if (place >= on.holds) {
+      places.delete(who);
+      return null;
+    }
     places.set(who, (mine = { seat: on.id, place }));
   }
-  // 0, 1, -1, 2, -2: in the middle, then on either side of it.
+  // 0, 1, -1: in the middle, then on either side of it.
   const n = mine.place % 2 ? (mine.place + 1) / 2 : -mine.place / 2;
   return [on.feet[0] + n * on.step[0], on.feet[1] + n * on.step[1]];
 }
