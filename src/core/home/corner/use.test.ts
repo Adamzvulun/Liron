@@ -42,6 +42,14 @@ describe('the gold button’s words', () => {
     ['home-cushion', 'Cushion: sit down'],
     ['home-stove', 'Stove: look'],
     ['home-window-seat', 'Window seat: sit down'],
+    ['home-canopy-bed', 'Canopy bed: sit down'],
+    ['home-divan', 'Long divan: sit down'],
+    ['home-lamp-tree', 'Lamp tree: light or put out'],
+    ['home-fountain', 'Courtyard fountain: look'],
+    ['home-pearl-cabinet', 'Pearl cabinet: look'],
+    ['home-screen', 'Carved screen: look'],
+    ['home-lemon-tree', 'Lemon tree: look'],
+    ['home-loom', 'Standing loom: look'],
   ])('%s, from the square to its left', (id, expected) => {
     expect(words(room(floor(id, 4, 3)), [3, 3], [1, 0])).toBe(expected);
   });
@@ -94,6 +102,19 @@ describe('where a sitter is', () => {
   it('puts the feet on the floor in front of the cushion, not on it', () => {
     const y = seatOn(floor('home-cushion', 2, 2), def('home-cushion'))?.feet[1];
     expect(y).toBeGreaterThan(floorPoint(2.5, 2.5)[1] + 15);
+  });
+
+  it.each([
+    // The near edge of the bed; the long run of the divan, right of its short one.
+    ['home-canopy-bed', 2, 3.3, 65],
+    ['home-divan', 2.8, 0.85, 42],
+  ] as const)('sits on the %s where it is to be sat on (#1908)', (id, across, deep, high) => {
+    const seat = seatOn(floor(id, 2, 2), def(id));
+    // A chair's feet give how far under its 48 px seat a sitter's feet are drawn.
+    const chair = seatOn(floor('home-chair', 2, 2), def('home-chair'))?.feet[1] ?? 0;
+    const under = chair - floorPoint(2.5, 2.5)[1] + 48;
+    expect(seat?.dir).toEqual([0, 1]);
+    expect(seat?.feet[1]).toBeCloseTo(floorPoint(2 + across, 2 + deep)[1] - high + under);
   });
 
   it('is between the sides of the seat, and there is none on what you can’t sit on', () => {

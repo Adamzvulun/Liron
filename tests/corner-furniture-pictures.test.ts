@@ -42,6 +42,7 @@ const listing = (name: string): Listing => {
 /** The pieces with a second picture, and its state. */
 const STATES: Record<string, string[]> = {
   'home-lantern': ['lit'],
+  'home-lamp-tree': ['lit'],
   'home-letterbox': ['mail'],
   'home-shelf': ['trophies'],
 };

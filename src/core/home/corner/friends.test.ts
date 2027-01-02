@@ -3,6 +3,9 @@ import { inRoom } from '../live.ts';
 import { onSeat, seatAll, sitAt, type Places } from './friends.ts';
 import { GRIDS } from './grid.ts';
 import { withFigure } from './pictures.ts';
+import { FURNITURE_PIECES } from '../layout.ts';
+import { HALF_W } from './grid.ts';
+import { seatOn } from './use.ts';
 
 describe('a friend in the corner room (#1026)', () => {
   it('is kept anywhere on its room’s floor, and never off it', () => {
@@ -47,6 +50,20 @@ describe('a friend in the corner room (#1026)', () => {
   it('is drawn behind you on a shared square, and in front from a nearer one', () => {
     expect(withFigure([], [1, 1], undefined, false, [[1, 1]])).toEqual([0, null]);
     expect(withFigure([], [1, 1], undefined, false, [[1, 2]])).toEqual([null, 0]);
+  });
+});
+
+describe('the long divan (#1908)', () => {
+  it('seats three friends in three places along its long run', () => {
+    const def = FURNITURE_PIECES.find((d) => d.id === 'home-divan');
+    const on = def && seatOn({ id: def.id, at: [2, 2], facing: 'right' }, def);
+    if (!on) throw new Error('no divan seat');
+    const places: Places = new Map();
+    const xs = ['a', 'b', 'c'].map((who) => sitAt(places, who, on)[0]);
+    expect(new Set(xs).size).toBe(3);
+    // Each between the run's two ends, right of the short leg.
+    const across = (x: number) => (x - on.feet[0]) / HALF_W;
+    for (const x of xs) expect(Math.abs(across(x))).toBeLessThanOrEqual(0.6 + 1e-9);
   });
 });
 

@@ -12,7 +12,15 @@ import {
   type PieceDef,
 } from '../../src/core/home/layout.ts';
 import { heldOf, withHeld } from '../../src/core/home/cozy.ts';
-import { BAD, EXTRA, GOOD, ROOF_BAD, ROOF_GOOD } from '../../src/core/home/layouts.fixture.ts';
+import {
+  BAD,
+  EXTRA,
+  GOOD,
+  GRAND,
+  GRAND_IDS,
+  ROOF_BAD,
+  ROOF_GOOD,
+} from '../../src/core/home/layouts.fixture.ts';
 import { preparedDatabase } from './database.ts';
 
 // Homes in the database (task 7.3, #438; docs/game/the-home.md R7 and R9, ADR 0055). save_home
@@ -69,7 +77,7 @@ beforeAll(async () => {
     await db.query('insert into auth.users (id, email) values ($1, $2)', [id, `${id}@x.com`]);
   }
   // A owns the fixture's extra furniture; B and C own none of it.
-  for (const p of EXTRA) {
+  for (const p of [...EXTRA, ...GRAND]) {
     await db.query(`insert into owned_items (user_id, item_id, source) values ($1, $2, 'market')`, [
       A,
       p.id,
@@ -117,9 +125,85 @@ describe('the room in the database', () => {
     );
     // Every piece of furniture is an item to buy or find (§7).
     const items = (
-      await db.query<{ id: string }>(`select id from items where kind = 'furniture' order by id`)
+      await db.query<{ id: string }>(
+        `select id from items where kind in ('furniture', 'treasure') order by id`,
+      )
     ).rows.map((r) => r.id);
     expect(items).toEqual(FURNITURE_PIECES.map((p) => p.id).sort());
+  });
+});
+
+describe('a treasure is only ever bought (#1908, ADR 0079)', () => {
+  const treasures = async () =>
+    (
+      await db.query<{ id: string }>(`select id from items where kind = 'treasure' order by id`)
+    ).rows.map((r) => r.id);
+
+  it('is each grand piece', async () => {
+    expect(await treasures()).toEqual([...GRAND_IDS].sort());
+  });
+
+  it('is in no day’s wares, on any of 400 days', async () => {
+    const r = await db.query<{ days: number; wares: number }>(
+      `select count(distinct d)::int as days,
+              count(*) filter (where i.kind = 'treasure')::int as wares
+       from generate_series(date '2027-01-01', date '2027-01-01' + 399, '1 day') d
+       cross join lateral unnest(public.market_stock(d::date)) as s(id)
+       join items i on i.id = s.id`,
+    );
+    expect(r.rows[0]).toEqual({ days: 400, wares: 0 });
+  });
+
+  it('is in no chest’s item roll', async () => {
+    const r = await db.query<{ rolled: number }>(
+      `select count(*) filter (where public.chest_item(milestone, kind))::int as rolled
+       from items where kind = 'treasure'`,
+    );
+    expect(r.rows[0]).toEqual({ rolled: 0 });
+  });
+
+  it('can’t be placed by a player who wasn’t given it', async () => {
+    for (const g of GRAND) {
+      const layout = {
+        ...STARTER,
+        pieces: [...STARTER.pieces, { id: g.id, at: [9, 7], facing: 'right' }],
+      };
+      expect(await refusal(B, layout)).toEqual({ why: 'unknown', id: g.id });
+    }
+  });
+
+  it('stands in the house or on the roof, not both', async () => {
+    await db.query('update wallets set gems = $2 where user_id = $1', [A, ROOF_PRICE]);
+    await as(A, 'select open_roof()');
+    for (const g of GRAND) {
+      const here = [{ id: g.id, at: [9, 7], facing: 'right' }];
+      await save(A, { ...ROOF_STARTER, pieces: here }, 'roof');
+      expect(await refusal(A, { ...STARTER, pieces: [...STARTER.pieces, ...here] })).toEqual({
+        why: 'elsewhere',
+        id: g.id,
+      });
+    }
+  });
+
+  it('leaves the floor’s limit at 5 × 4: nothing larger goes in', async () => {
+    const add = (w: number, d: number) =>
+      run(`insert into home_pieces (id, place, w, d, does) values ($1, 'floor', $2, $3, 'look')`, [
+        `x-${w}-${d}`,
+        w,
+        d,
+      ]);
+    await expect(add(5, 4)).resolves.toBeDefined();
+    await expect(add(6, 4)).rejects.toThrow(/home_pieces_check/);
+    await expect(add(5, 5)).rejects.toThrow(/check/);
+  });
+
+  it('can’t be given to a friend', async () => {
+    const ids = await treasures();
+    expect(ids).toHaveLength(8);
+    for (const id of ids)
+      await expect(as(B, 'select give_item($1, $2)', [A, id])).rejects.toThrow(
+        /not for giving today/,
+      );
   });
 });
 
