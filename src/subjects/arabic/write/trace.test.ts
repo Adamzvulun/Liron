@@ -28,25 +28,20 @@ const ABC = SINGLE.filter((l) => !'ةءى'.includes(l));
 const NAMES = finale.items.flatMap((i) => ('arabic' in i.data ? [i.data.arabic as string] : []));
 const rivals = (word: string, all: string[]) =>
   all.filter((w) => w !== word).map((name) => ({ name, grid: letter(name) }));
-// `?.` and `!== false` below: on the old code there is no judgeInk, and its stand-in returns
-// undefined, which has to fail on an expect.
 const judge = (want: string, drawn: Grid, mode: Mode = 'free', all = SINGLE) =>
   judgeInk(letter(want), drawn, mode, rivals(want, all));
 /** The ones that didn't pass, so a failure names them. */
 const failed = (words: string[], how: (w: string) => How, mode: Mode = 'free', all = SINGLE) =>
-  words.filter((w) => !judge(w, draw(w, how(w)), mode, all)?.passed);
+  words.filter((w) => !judge(w, draw(w, how(w)), mode, all).passed);
 const passing = (pairs: string[], how: How = {}, mode: Mode = 'free') =>
-  pairs.filter(
-    ([drawn, asked]) => judge(asked as string, draw(drawn as string, how), mode)?.passed !== false,
-  );
+  pairs.filter(([drawn, asked]) => judge(asked as string, draw(drawn as string, how), mode).passed);
 
 describe('writing by hand (#41, #1848)', () => {
-  it('passes a right letter from memory at 60% to 130% of the size, anywhere it fits', () => {
+  it.each([0.6, 1.3])('passes a right letter from memory at %s of the size, anywhere', (size) => {
     // ز (taken for ذ) and, small, ث (for ت) still miss in some places.
     const steady = ABC.filter((l) => !'زث'.includes(l));
-    for (const size of [0.6, 1.3])
-      for (const seed of [3, 4, 5, 6, 7])
-        expect(failed(steady, () => ({ size, anywhere: true, seed }))).toEqual([]);
+    for (const seed of [3, 4, 5, 6, 7])
+      expect(failed(steady, () => ({ size, anywhere: true, seed }))).toEqual([]);
   });
 
   it('passes at least 95% of an unsteady hand’s letters, from memory and traced', () => {
@@ -79,7 +74,7 @@ describe('writing by hand (#41, #1848)', () => {
   it('fails a dotted letter without its dots, and says so', () => {
     const dotted = [...'بتثجخذزشضظغفقني'];
     for (const how of [{ bare: true }, { bare: true, size: 0.65, anywhere: true }])
-      expect(dotted.filter((l) => judge(l, draw(l, how))?.passed !== false)).toEqual([]);
+      expect(dotted.filter((l) => judge(l, draw(l, how)).passed)).toEqual([]);
     expect(judge('ب', draw('ب', { bare: true }))).toMatchObject({ miss: 'no-dots' });
     expect(missText({ passed: false, miss: 'no-dots' }, 'ب')).toMatch(/dots/);
   });
@@ -137,15 +132,10 @@ describe('writing by hand (#41, #1848)', () => {
               ['flat', ink(stroke(60, 160, 260, 165))],
               ['slash', ink(stroke(220, 80, 120, 230))],
             ] as [string, Grid][])),
-        // Across a compact letter (و ه) a fill is hard to tell from the letter: see trace.ts.
-        ...('اوه'.includes(l)
-          ? []
-          : ([['fill', ink(rows(b.x0, b.x1, b.y0, b.y1))]] as [string, Grid][])),
+        ...(l === 'ا' ? [] : ([['fill', ink(rows(b.x0, b.x1, b.y0, b.y1))]] as [string, Grid][])),
       ];
       return junk
-        .filter(([, g]) =>
-          (['free', 'trace'] as const).some((m) => judge(l, g, m)?.passed !== false),
-        )
+        .filter(([, g]) => (['free', 'trace'] as const).some((m) => judge(l, g, m).passed))
         .map(([kind]) => `${l} ${kind}`);
     });
     expect(passed).toEqual([]);
@@ -156,15 +146,81 @@ describe('writing by hand (#41, #1848)', () => {
     const small = { size: 0.65, anywhere: true, seed: 2 };
     expect(failed(NAMES, () => small, 'free', NAMES)).toEqual([]);
     const pairs = NAMES.flatMap((a) => NAMES.filter((b) => b !== a).map((b) => [a, b] as const));
-    expect(
-      pairs.filter(([a, b]) => judge(b, draw(a, small), 'free', NAMES)?.passed !== false),
-    ).toEqual([]);
+    expect(pairs.filter(([a, b]) => judge(b, draw(a, small), 'free', NAMES).passed)).toEqual([]);
     const half = NAMES.filter((n) => {
       const all = linesOf(n).flat();
       const mid = boxOf(n).x;
-      return judge(n, ink(all.filter((p) => p[0] > mid)), 'free', NAMES)?.passed !== false;
+      return judge(n, ink(all.filter((p) => p[0] > mid)), 'free', NAMES).passed;
     });
     expect(half).toEqual([]);
+  });
+
+  it('passes the finale’s names from an unsteady hand, and never as one another', () => {
+    const drawn = [7, 8, 9].flatMap((seed) =>
+      NAMES.map(
+        (n) => [n, draw(n, fromMemory(seed * 977 + (n.codePointAt(0) as number)))] as const,
+      ),
+    );
+    const missed = drawn.filter(([n, g]) => !judge(n, g, 'free', NAMES).passed).map(([n]) => n);
+    expect(missed.length, missed.join(' ')).toBeLessThanOrEqual(1);
+    const taken = drawn.flatMap(([n, g]) =>
+      NAMES.filter((o) => o !== n && judge(o, g, 'free', NAMES).passed).map((o) => `${n} as ${o}`),
+    );
+    expect(taken).toEqual([]);
+  });
+
+  it('passes ة ء ى by hand, and none of them as its neighbor', () => {
+    const extras = ['ة', 'ء', 'ى'];
+    for (const seed of [7, 8, 9]) {
+      const at = (w: string) => seed * 977 + (w.codePointAt(0) as number);
+      expect(failed(extras, (w) => fromMemory(at(w)))).toEqual([]);
+      expect(failed(extras, (w) => traced(at(w)), 'trace')).toEqual([]);
+    }
+    // ء is small: near “too small”, and stretched far to fit.
+    for (const size of [0.6, 1.3])
+      for (const seed of [1, 2, 3, 4, 5, 6])
+        expect(failed(['ء'], () => ({ size, anywhere: true, seed }))).toEqual([]);
+    const pairs = ['ةه', 'هة', 'ىي', 'يى'].map((p) => [...p].join(''));
+    expect(passing(pairs)).toEqual([]);
+    expect(passing(pairs, {}, 'trace')).toEqual([]);
+  });
+
+  it.each([true, false])('fails a solid blob, whatever the letter (round: %s)', (round) => {
+    const blob = (d: number, x: number, y: number) => {
+      const r = d / 2 - 11;
+      const out: [number, number][] = [];
+      for (let dy = -r; dy <= r; dy += 6)
+        for (let dx = -r; dx <= r; dx += 6)
+          if (!round || dx * dx + dy * dy <= r * r) out.push([x + dx, y + dy]);
+      for (let i = 0; round && i < 120; i++)
+        out.push([x + r * Math.cos(i / 19), y + r * Math.sin(i / 19)]);
+      return ink(out);
+    };
+    const passed = LETTERS.map((l) => l.letter)
+      .filter((l) => l.length === 1)
+      .flatMap((l) =>
+        [80, 100, 120].flatMap((d) =>
+          (['free', 'trace'] as const)
+            .filter((mode) => {
+              const at = mode === 'trace' ? boxOf(l) : { x: 160, y: 160 };
+              return judge(l, blob(d, at.x, at.y), mode).passed;
+            })
+            .map((mode) => `${l} ${mode} ${d}`),
+        ),
+      );
+    expect(passed).toEqual([]);
+  });
+
+  it('says a part is missing when what was traced lies on the guide', () => {
+    const top = (linesOf('ا')[0] as [number, number][]).filter((p) => p[1] < boxOf('ا').y);
+    expect(judge('ا', ink(top), 'trace')).toMatchObject({ miss: 'missing' });
+    const [body, ...dots] = linesOf('ب');
+    const short = (body as [number, number][]).filter(
+      (p) => p[0] > boxOf('ب').x - boxOf('ب').w / 4,
+    );
+    expect(judge('ب', ink([...short, ...dots.flat()]), 'trace')).toMatchObject({
+      miss: 'missing',
+    });
   });
 
   it('says what is wrong', () => {
@@ -173,8 +229,10 @@ describe('writing by hand (#41, #1848)', () => {
     expect(other).toMatchObject({ miss: 'other', like: 'ا' });
     expect(missText(other as Verdict, 'ب')).toBe('This looks like another letter: ا.');
     expect(missText({ passed: false, miss: 'other', like: 'نور' }, 'رنا', 'name')).toBe(
-      'That looks like another name.',
+      'It looks like another one.',
     );
+    // A hamza is no dot.
+    expect(missText({ passed: false, miss: 'no-dots' }, 'أ')).toBe('A small part is missing.');
     expect(judge('ب', draw('ب', { dx: 60 }), 'trace')).toMatchObject({ miss: 'place' });
     expect(judge('ب', draw('ب', { size: 0.6 }), 'trace')).toMatchObject({ miss: 'place' });
     // A line is not a name with its dots forgotten.

@@ -58,7 +58,7 @@ const SPECK = 11;
  * were vetoed by a look-alike a hair closer; from memory on fresh draws, 0.05 passed 94% of them and
  * 0.15 passes 95 to 96%; 0.2 let a clean traced ز pass as ذ.
  * Can still pass wrongly (drawn, as asked): د as ر, ر as د, ز as ذ, ذ as ز, ذ as ا, خ as ع, ت as ث,
- * ض as ر or ش, ل as ر.
+ * ض as ر or ش, ل as ر. docs/game/arabic-script-lessons.md lists what else the check lets by.
  * shortcut: ه drawn as a plain circle passes only small or a little wide; large or tall it reads as
  * و. Teach a round ه as a second shape if players write it so.
  */
@@ -67,6 +67,8 @@ const MARGIN = 0.15;
 const FILL = 10;
 /** Ink this wide was colored in, not written: about twice the pen. */
 const COLORED = 9;
+/** Wider than this is a solid blob: colored-in letters read 31 at most, a disc or square 46 up. */
+const SOLID = 40;
 /** A filled patch has more than this share of its cells well off the letter. */
 const SPILL = 0.2;
 /** The price of stretching or slanting the ink to fit, so the same shape isn't bent into another. */
@@ -532,8 +534,11 @@ function compare(letter: Shape, ink: Shape, mode: Mode): Fit {
   };
   const dotless = dotGaps.some((d) => share(d, (v) => v <= reach) < DOT_COVER);
   const short = share(covered, (v) => v <= L.reach) < (letter.long ? NAME_COVER : L.cover);
+  // Ink stretched past twice its size has its errors stretched with it (a small ء).
+  const strayReach = L.reach * Math.max(1, (a + b) / 4);
   const over =
-    share(inkGap, (v) => v > L.reach) > (letter.long ? NAME_STRAY : L.stray) ||
+    penWidth(ink) > SOLID ||
+    share(inkGap, (v) => v > strayReach) > (letter.long ? NAME_STRAY : L.stray) ||
     // A patch, not lines; unless it stays on the letter, as a letter colored in does.
     (ink.area > FILL * Math.max(12, letter.line.length / 2 / ((a + b) / 2)) && spilled() > SPILL);
   // Dots are the thing to say when some are misplaced, or the rest is right.
@@ -587,8 +592,17 @@ export function judgeInk(letter: Grid, ink: Grid, mode: Mode, rivals: Rival[] = 
   }
   if (like !== undefined) return { passed: false, miss: 'other', like };
   if (!own.miss) return { passed: true };
-  // The right shape, drawn beside the guide or at another size.
-  if (mode === 'trace' && !compare(want, drawn, 'free').miss)
+  // The right shape, drawn beside the guide or at another size. Ink that lies on the guide is
+  // neither: lined up freely, a part of a letter would stretch to fit the whole.
+  const astray = () => {
+    let out = 0;
+    for (let i = 0; i < drawn.line.length; i += 2) {
+      const [x, y] = [drawn.line[i] as number, drawn.line[i + 1] as number];
+      if (at(want.toLine, want.size, x, y) > LIMITS.trace.reach) out++;
+    }
+    return (out * 2) / drawn.line.length > LIMITS.trace.stray;
+  };
+  if (mode === 'trace' && astray() && !compare(want, drawn, 'free').miss)
     return { passed: false, miss: 'place' };
   return { passed: false, miss: own.miss };
 }
@@ -616,7 +630,7 @@ export function gridFrom(
 
 /** What to tell the player after a miss. `word` is what was asked; a name is never shown. */
 export function missText(v: Verdict, word: string, kind: 'letter' | 'name' = 'letter') {
-  const dotted = /[بتثجخذزشضظغفقنيةأإ]/.test(word);
+  const dotted = /[بتثجخذزشضظغفقنية]/.test(word);
   const text: Record<Exclude<Miss, 'other'>, string> = {
     small: 'That’s too small. Write it bigger.',
     place: 'Right shape, wrong place. Trace over the faint letter, at its size.',
@@ -630,6 +644,6 @@ export function missText(v: Verdict, word: string, kind: 'letter' | 'name' = 'le
   };
   if (v.miss !== 'other') return v.miss ? text[v.miss] : '';
   return kind === 'name'
-    ? 'That looks like another name.'
+    ? 'It looks like another one.'
     : `This looks like another letter: ${v.like}.`;
 }

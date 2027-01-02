@@ -267,7 +267,7 @@ test('the finale: another name fails, then the stranger’s written small and of
   const nods = page.getByText('The stranger nods.', { exact: false });
   await write(page, pad, at(RANA, 0.65, 220, 220), false);
   await expect(page.locator('.arabic__feedback .arabic__bad')).toHaveText(
-    /name|another|dot|missing/i,
+    'The stranger tilts their head. That isn’t quite their name. Some of the name is missing.',
   );
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByText('Try 2 of 3', { exact: false })).toBeVisible();
