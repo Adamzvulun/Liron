@@ -593,4 +593,17 @@ test('390 × 844 at 200% text: Go is on the first screen, and the top row’s wo
   const go = page.getByRole('button', { name: 'Go', exact: true });
   await expect(go).toBeVisible();
   await expect(go, 'Go, without a scroll').toBeInViewport({ ratio: 1 });
+  // The longest next step, the finale's, too (#1929).
+  await enter(page, 'Courtyard', atStep('stranger-at-the-gate'), WORD_ROWS);
+  await expect(go, 'the finale’s Go, without a scroll').toBeInViewport({ ratio: 1 });
+
+  // A wider phone draws your figure bigger: the picture keeps the room it needs (#1929).
+  await page.setViewportSize({ width: 440, height: 763 });
+  await settled(page);
+  const headroom = await page.evaluate(() => {
+    const you = document.querySelector('.hall-you svg')?.getBoundingClientRect();
+    const room = document.querySelector('.hall-room')?.getBoundingClientRect();
+    return you && room ? you.top - room.top : null;
+  });
+  expect(headroom, 'your figure’s top, inside the picture').toBeGreaterThanOrEqual(-1);
 });

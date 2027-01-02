@@ -783,10 +783,12 @@ button.hall-sign:active {
   min-height: 35dvh;
 }
 
-/* Text so large that no phone is this narrow at the usual size: the picture gives Go its room. */
+/* Text so large that no phone is this narrow at the usual size: the picture gives Go its room,
+   down to what your figure needs. It is drawn by the width, so a wide phone needs the vw (the px
+   is for a short phone, where Go is below either way). */
 @media (max-width: 16em) {
   .hall-frame--shelf .hall-room {
-    min-height: 20dvh;
+    min-height: max(14dvh, 114px, 28vw);
   }
 }
 

@@ -29,7 +29,8 @@ function Asking() {
     });
     // Playing on takes the question back, so a later Back asks again. A click on the way back is
     // not playing on, nor is the key that presses it; typing with the focus left there is, and
-    // lets the focus go, so the Enter that answers isn't the button’s.
+    // lets the focus go, so the Enter that answers isn't the button’s. An Android keyboard's
+    // keys have no name: there the `input` event is the typing.
     const playOn = (e: Event) => {
       const key = e instanceof KeyboardEvent ? e : null;
       if (key && !playsOn(key)) return;
@@ -42,10 +43,12 @@ function Asking() {
     };
     window.addEventListener('click', playOn, true);
     window.addEventListener('keydown', playOn, true);
+    window.addEventListener('input', playOn, true);
     return () => {
       done();
       window.removeEventListener('click', playOn, true);
       window.removeEventListener('keydown', playOn, true);
+      window.removeEventListener('input', playOn, true);
       drop();
     };
   }, []);
