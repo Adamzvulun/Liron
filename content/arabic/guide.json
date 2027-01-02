@@ -64,6 +64,16 @@
       }
     },
     {
+      "id": "guide-card-pairs",
+      "subject": "arabic",
+      "type": "guide-card",
+      "data": {
+        "title": "Pairs",
+        "text": "Turn over two cards: a word’s sound stays open with that word, or, for a beginner, with its first letter. The day’s first game pays 10 gold.",
+        "speaker": "The innkeeper"
+      }
+    },
+    {
       "id": "guide-card-storyteller",
       "subject": "arabic",
       "type": "guide-card",

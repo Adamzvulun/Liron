@@ -174,7 +174,7 @@ describe('the letters of an Arabic game of Pairs (#1914)', () => {
       arabic: 'ب',
       latin: 'bab',
       hebrew: expect.stringMatching(/[א-ת]/),
-      meaning: `bāʾ, as in bab (${REVIEW.words.get(LISTED[0] ?? '')?.gloss})`,
+      meaning: `bāʾ, as\u00a0in بب (${REVIEW.words.get(LISTED[0] ?? '')?.gloss.split(';')[0]})`,
     });
   });
 
@@ -238,6 +238,12 @@ describe('the letters of an Arabic game of Pairs (#1914)', () => {
       const got = dealt(deal(after(8), words, seed));
       expect(got.map((p) => p.latin).sort()).toEqual(['bab', 'nab', 'zab', 'ɖad']);
     }
+  });
+
+  it('deals five letters when only five have a word', () => {
+    // Not ث, which is said as ت.
+    const words = lessonDeck.slice(0, 6).filter((_, i) => i !== 2);
+    expect(dealt(deal(after(8), words))).toHaveLength(5);
   });
 
   it('asks no letter with a word that has no romanization', () => {

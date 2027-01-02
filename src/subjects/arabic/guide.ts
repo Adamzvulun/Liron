@@ -16,6 +16,7 @@ const KEY: Partial<Record<string, string>> = {
   words: 'innkeeper',
   listen: 'fountain',
   echo: 'well',
+  pairs: 'pairs',
   read: 'storyteller',
   phrases: 'coffee',
 };

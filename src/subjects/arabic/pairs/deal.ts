@@ -166,7 +166,8 @@ function letterCards(
         arabic: letter.letter,
         latin,
         hebrew: spokenHebrew(word),
-        meaning: `${letter.nameLatin}, as in ${latin} (${word.meaning})`,
+        // The word in Arabic, with its first meaning only (docs/design/pairs/).
+        meaning: `${letter.nameLatin}, as\u00a0in ${word.arabic} (${word.meaning.split(';')[0]})`,
       };
       return [{ pair, letter, word, starts }];
     }),

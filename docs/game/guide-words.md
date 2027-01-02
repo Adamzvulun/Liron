@@ -51,6 +51,7 @@ Spoken Palestinian Arabic is learned here, the letters first and then the words.
 - **The innkeeper’s table:** Everyday words, a chapter at a time. Then the regulars who use them sit down to talk.
 - **The fountain:** Hear a sound and pick the letter that makes it. Your ears learn the letters as your eyes do.
 - **The echo well:** Tell two easy-to-mix-up sounds apart, or try Hear it: whole sentences with no text, once you have passed a chapter.
+- **Pairs:** Turn over two cards: a word’s sound stays open with that word, or, for a beginner, with its first letter. The day’s first game pays 10 gold.
 - **The storyteller:** Read short words made of the letters you know.
 - **Coffee corner:** Everyday phrases, a few at a time, for greeting people and getting by.
 

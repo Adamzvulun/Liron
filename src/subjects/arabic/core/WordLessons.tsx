@@ -21,7 +21,7 @@ import { ChestWaits, SkippedResult } from '../lesson/SkippedResult.tsx';
 import { useAudio } from '../lesson/useAudio.ts';
 import { SoundNotice } from '../lesson/Sound.tsx';
 import { useSound, type Play } from '../lesson/useSound.ts';
-import { DECK } from '../words.ts';
+import { DECK, softHyphens } from '../words.ts';
 import { Compare, type Saving } from '../phrases/Compare.tsx';
 import {
   coreWordsFrom,
@@ -708,7 +708,6 @@ function Words({ answers }: { answers: readonly WordAnswer[] }) {
 
 /** “Congratulations” is wider than its box at large text on a small phone (#1217). Its own soft
  * hyphen, because not every browser can hyphenate by itself. */
-const softHyphens = (text: string) => text.replace('Congratulations', 'Congratu\u00adlations');
 
 /** A grammar card (#162): the rule in a few lines, then deck sentences that show it. */
 export function GrammarCardView({
