@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { innSheets } from '../api/partner.ts';
 import { taleOf } from '../src/subjects/arabic/core/tales.ts';
 import { FIRST_MAK_CHAPTER, WORD_CHAPTERS } from '../src/subjects/arabic/core/wordChapters';
-import { REGULARS } from '../src/subjects/arabic/questline.ts';
+import { hallChapter, REGULARS } from '../src/subjects/arabic/questline.ts';
 
 // #814: every Maknuune chapter has a title and a theme of its own, and the arc lists its regulars.
 const MAK = WORD_CHAPTERS.filter((c) => c.chapter >= FIRST_MAK_CHAPTER);
@@ -38,6 +38,12 @@ describe('Maknuune chapters', () => {
     const titles = MAK.map((c) => c.title);
     for (const t of titles) expect(deck.has(t)).toBe(false);
     expect(new Set(titles).size).toBe(titles.length);
+  });
+
+  it('is credited in Settings as starting after the deck’s last chapter, as the lessons count', () => {
+    // core imports no subject, so the number there is written out and held here.
+    const settings = readFileSync('src/core/player/Settings.tsx', 'utf8');
+    expect(settings).toContain(`after chapter ${hallChapter(FIRST_MAK_CHAPTER - 1)} uses`);
   });
 
   it('lists one regular per chapter 114–124 in the arc doc, road:115–125', () => {
