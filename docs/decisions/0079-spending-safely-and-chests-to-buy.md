@@ -36,4 +36,4 @@ Today's chests are rolled from the chest's id, which its owner can read before o
 ## Consequences
 - The price in gold doesn't include gems. Gems come back from chests too, and a jeweled chest turns gems into gold, so the test also follows that circle: gold into chests, their gems into jeweled chests, and back must still lose.
 - The items a chest can hold set what it is worth to a player who owns everything. New items change that sum, so the 24 rare things must stay out of chests (`chest_item`). The test of the sum catches it only if they push a chest’s return past its price.
-- `buy_item` has no key yet. A piece of gear can't be bought twice, and the shield has its own check in the browser ([player.ts](../../src/core/player/player.ts)).
+- `buy_item` has no key yet. A piece of gear or a rare thing can't be bought twice (the same call again is refused with `already owned` and takes nothing), and the shield has its own check in the browser ([player.ts](../../src/core/player/player.ts)).
