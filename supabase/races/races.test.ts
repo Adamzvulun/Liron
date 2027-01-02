@@ -845,3 +845,130 @@ describe('two saves built on one state (#1698)', () => {
     expect(await stored(uid)).toEqual({ state: { n: 1 }, save_id: id, xp: 10 });
   });
 });
+
+describe('the dice table (#1963)', () => {
+  const dice = (key: string, stake = 20): [string, unknown[]] => [
+    `select throw_dice($1, 'over', $2)`,
+    [key, stake],
+  ];
+  /** A player whose goal is reached today, so the table is open, with `gold`. */
+  async function thrower(gold: number) {
+    const uid = await player();
+    await rows(`update wallets set gold = $2 where user_id = $1`, [uid, gold]);
+    await rows(
+      `insert into daily_activity (user_id, day, minutes, goal_reached) values ($1, $2, 15, true)`,
+      [uid, await today(uid)],
+    );
+    return uid;
+  }
+  /** `n` earlier throws of today that lost `stake` each. */
+  const lost = async (uid: string, n: number, stake: number) =>
+    rows(
+      `insert into dice_throws (user_id, key, day, bet, stake, die1, die2, paid)
+       select $1, gen_random_uuid(), $2::date, 'under', $3, 6, 6, 0 from generate_series(1, $4)`,
+      [uid, await today(uid), stake, n],
+    );
+  const throws = (uid: string) =>
+    one(`select count(*)::int from dice_throws where user_id = $1`, [uid]);
+  const gold = (uid: string) => one(`select gold from wallets where user_id = $1`, [uid]);
+
+  it('one key sent twice at once takes one stake and throws once', async () => {
+    const uid = await thrower(100);
+    const b = await overlap(await as(uid), dice(randomUUID()), await as(uid));
+    expect(b.answer).toBe('ok');
+    expect(await throws(uid)).toBe(1);
+    expect(await gold(uid)).toBe(
+      await one(`select 100 - stake + paid from dice_throws where user_id = $1`, [uid]),
+    );
+    expect(b.waited).toBe(true);
+  });
+
+  it('two keys at once at the tenth round throw one', async () => {
+    const uid = await thrower(100);
+    await lost(uid, 9, 5);
+    const b = await overlap(
+      await as(uid),
+      dice(randomUUID(), 5),
+      await as(uid),
+      dice(randomUUID(), 5),
+    );
+    expect(b.answer).toBe('no rounds left');
+    expect(await throws(uid)).toBe(10);
+    expect(b.waited).toBe(true);
+  });
+
+  describe('with every throw losing', () => {
+    let rules: string;
+    beforeAll(async () => {
+      rules = (await one(`select pg_get_functiondef('public.dice_rules'::regproc)`)) as string;
+      await rows(`create or replace function public.dice_rules() returns jsonb
+        language sql immutable set search_path = '' as $$
+        select '{"stakes": [5, 10, 20], "bets": {"under": 0, "seven": 0, "over": 0},
+                 "rounds": 10, "down": 60}'::jsonb $$`);
+    });
+    afterAll(async () => {
+      await rows(rules);
+    });
+
+    // A bought wooden chest pays gold back at once: here too little for a stake.
+    let chest: { gold_min: number; gold_max: number };
+    beforeAll(async () => {
+      [chest] = (await rows(
+        `select gold_min, gold_max from chest_drops where kind = 'wooden'`,
+      )) as [typeof chest];
+      await rows(`update chest_drops set gold_min = 1, gold_max = 1 where kind = 'wooden'`);
+    });
+    afterAll(async () => {
+      await rows(`update chest_drops set gold_min = $1, gold_max = $2 where kind = 'wooden'`, [
+        chest.gold_min,
+        chest.gold_max,
+      ]);
+    });
+
+    it('two stakes at once never pass 60 down', async () => {
+      const uid = await thrower(100);
+      await lost(uid, 2, 20);
+      const b = await overlap(await as(uid), dice(randomUUID()), await as(uid), dice(randomUUID()));
+      expect(b.answer).toBe('too much for today');
+      expect([await throws(uid), await gold(uid)]).toEqual([3, 80]);
+      expect(b.waited).toBe(true);
+    });
+
+    it.each([
+      ['buy_item', 'select buy_item($1)'],
+      ['buy_chest', `select buy_chest($1, gen_random_uuid())`],
+      ['place_bet', `select place_bet(gen_random_uuid())`],
+    ])('a throw beside %s with gold for one never takes the purse below 0', async (name, sql) => {
+      await rows(`update chest_drops set gear_chance = 0, shield_chance = 0`);
+      for (const diceFirst of [true, false]) {
+        const uid = await thrower(60);
+        // A ware that costs that much, whatever the day’s stall holds.
+        const ware = await one(`select (market_stock($1::date))[1]`, [await today(uid)]);
+        await rows(`update items set price = 60 where id = $1`, [ware]);
+        const params = { buy_item: [ware], buy_chest: ['wooden'] }[name] ?? [];
+        const calls: [string, unknown[]][] = [dice(randomUUID()), [sql, params]];
+        if (!diceFirst) calls.reverse();
+        const [first, second] = calls as [[string, unknown[]], [string, unknown[]]];
+        const b = await overlap(await as(uid), first, await as(uid), second);
+        expect(b.answer).toBe('too little gold');
+        expect(await gold(uid)).toBeGreaterThanOrEqual(0);
+        expect(b.waited).toBe(true);
+      }
+    });
+
+    it('a throw beside a save that pays the chest neither deadlocks nor loses gold', async () => {
+      const round: [string, unknown[]] = [`select record_progress('morse', 0, 15)`, []];
+      for (const [first, second] of [
+        [dice(randomUUID()), round],
+        [round, dice(randomUUID())],
+      ] as const) {
+        const uid = await thrower(20);
+        const b = await overlap(await as(uid), first, await as(uid), second);
+        expect(b.answer).toBe('ok');
+        // The stake lost, and the day’s chest.
+        expect([await throws(uid), await gold(uid)]).toEqual([1, 20]);
+        expect(b.waited).toBe(true);
+      }
+    });
+  });
+});

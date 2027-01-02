@@ -1,0 +1,16 @@
+{
+  "subject": "core",
+  "source": "waymark",
+  "license": "Our own (written for Waymark)",
+  "items": [
+    {
+      "id": "table",
+      "subject": "core",
+      "type": "dice-table",
+      "data": { "stakes": [5, 10, 20], "rounds": 10, "down": 60 }
+    },
+    { "id": "under", "subject": "core", "type": "dice-bet", "data": { "pays": 2 } },
+    { "id": "seven", "subject": "core", "type": "dice-bet", "data": { "pays": 5 } },
+    { "id": "over", "subject": "core", "type": "dice-bet", "data": { "pays": 2 } }
+  ]
+}
