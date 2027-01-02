@@ -961,15 +961,3 @@ it('a save paid while the records load stays on the screen (#1698)', async () =>
   await loading;
   expect(player.getSnapshot().wallet?.xp).toBe(stale.xp + 7);
 });
-
-describe('the profile after a trade (#1948)', () => {
-  it('reads what you own and what came by trade together', async () => {
-    const store = memoryStore();
-    const player = createPlayer(store, () => 'UTC');
-    await player.load();
-    const before = await store.profile();
-    store.profile = async () => ({ ...before, owned: ['oud'], traded: ['oud'] });
-    await player.reread();
-    expect(player.getSnapshot().profile).toMatchObject({ owned: ['oud'], traded: ['oud'] });
-  });
-});

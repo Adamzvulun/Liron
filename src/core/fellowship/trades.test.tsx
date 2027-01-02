@@ -4,6 +4,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import guide from '../../../content/core/guide.json' with { type: 'json' };
 import type { Db } from '../auth/db.ts';
 import { DEFAULT_LOOK } from '../avatar/looks.ts';
+import { createPlayer } from '../player/player.ts';
+import { memoryStore } from '../progress/store.ts';
 import { answeredWords, onePress, tradeWords, UNREACHED, yesWords } from './tradeWords.ts';
 import { TradeCard, TradeFriend, TradeLists, TradePicker } from './Trades.tsx';
 import {
@@ -265,6 +267,18 @@ describe('what you own is read again', () => {
     await trades.list();
     await trades.list();
     expect(onSwap).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('the profile after a trade', () => {
+  it('reads what you own and what came by trade together', async () => {
+    const store = memoryStore();
+    const player = createPlayer(store, () => 'UTC');
+    await player.load();
+    const before = await store.profile();
+    store.profile = async () => ({ ...before, owned: ['oud'], traded: ['oud'] });
+    await player.reread();
+    expect(player.getSnapshot().profile).toMatchObject({ owned: ['oud'], traded: ['oud'] });
   });
 });
 
