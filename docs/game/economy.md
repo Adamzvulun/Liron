@@ -33,6 +33,7 @@ The level is computed from XP, never stored (ADR 0017), so retuning the curve mo
 - **Reaching level *L* pays 5 × *L* gold.** For example, level 5 pays 25 gold.
 - **Daily chest:** 20 gold (below).
 - **Daily contracts:** 10 to 20 gold each, about 45 a day for all 3 (below). After a road's finale its master contracts pay 30 to 40, about 80 a day.
+- **Pairs:** 10 gold for the first finished game of the day (below).
 - Spent in the Market (#49, see below), put on [a bet on yourself](#a-bet-on-yourself), or played at [the dice table](#the-dice-table).
 
 ## Gems (rare)
@@ -65,6 +66,12 @@ Three a day on the Notice Board ([ADR 0032](../decisions/0032-subject-events-and
 | Arabic, once you've finished a Hear it round at the echo well on an earlier day: 2 rounds | 2 | 15 |
 | **Master contracts** (task 4.1, [ADR 0048](../decisions/0048-the-long-evenings.md)), from the day after a road's finale; they take that road's place on the board. Morse: 3 Koch runs at 90% · 5 recognition rounds · 2 whole Codebook rounds · a rush best · a clean, fast contact | 3 · 5 · 2 · 1 · 1 | 35 · 30 · 35 · 35 · 40 |
 | Master, Arabic: 2 word sessions at 90% · 2 chats at the inn · 10 shadowed sentences · 4 echo well rounds | 2 · 2 · 10 · 4 | 35 · 35 · 30 · 30 |
+
+## Pairs
+The first finished game of Pairs on your day pays **10 gold**, one for all subjects together (#1913). It gives no XP, practice minutes or reviews, and you can play on for nothing. 10 gold is a small thank-you, about a third of the gold a 15-minute day's XP pays: enough to notice, too little to make the game a way to earn.
+
+- `finish_pairs` pays it, once per player's day ([ADR 0079](../decisions/0079-spending-safely-and-chests-to-buy.md)). That a game was played is the browser's word, as it is for XP; the most it can give away is 10 gold a day.
+- The browser sends a key it made when the game ended. The same key again answers as it did and pays nothing more, also after midnight. One case stays open: a key that was answered 0 isn't kept, so sent again on a later day it is paid as that day's game, still once a day.
 
 ## Reward chests
 Separate from the daily-goal chest above, which pays at once. Earned chests wait on the Notice Board until you open them ([ADR 0033](../decisions/0033-inventory-chests-and-market.md), #48). Each source gives one chest. What's inside is rolled by the database when you open it, seeded by the chest, so reloading can't change it. The drop tables are data in `content/core/chests.json`.
@@ -134,20 +141,20 @@ Waymark gold only, never real money ([ADR 0079](../decisions/0079-spending-safel
 - A test keeps the sum (`supabase/tests/dice.test.ts`), and another throws the real function many times (`dice.random.test.ts`; the long run: `DICE=1 npx vitest run supabase/tests/dice.random`, about 10 minutes).
 
 ## A simulated player, 180 days
-Measured on 2027-01-02 in the real SQL (5 players, averaged; the dice are really random, so a new run differs a little). To run it again, about 3 minutes: `SIM=1 npx vitest run supabase/tests/simulated-player` (never part of `npm test` or the weekly run). Each day: 15 minutes and 150 XP in three sessions across both stories, the board’s contracts (the 25-minute one can’t be met), every earned chest opened, up to 10 rounds at the dice table (10 gold on “under seven” each, until the rounds, the 60 gold or the purse stop them), and every ware they can afford bought. “With chests” also buys up to 3 chests a day with what is left: jeweled first, then brass, then wooden. Trials, ranks, finales and world trips aren’t played, so there are no trial chests and no master contracts. “Gold in” is everything received, also what bought chests gave back; what the dice cost has its own column and is in neither “gold in” nor “gold spent”.
+Measured on 2027-01-02 in the real SQL (5 players, averaged; the dice are really random, so a new run differs a little). To run it again, about 4 minutes: `SIM=1 npx vitest run supabase/tests/simulated-player` (never part of `npm test` or the weekly run). Each day: 15 minutes and 150 XP in three sessions across both stories, the board’s contracts (the 25-minute one can’t be met), every earned chest opened, a bet on yourself whenever none is on, one game of Pairs, up to 10 rounds at the dice table (10 gold on “under seven” each, until the rounds, the 60 gold or the purse stop them), and every ware they can afford bought. “With chests” also buys up to 3 chests a day with what is left: jeweled first, then brass, then wooden. Trials, ranks, finales and world trips aren’t played, so there are no trial chests and no master contracts. “Gold in” is everything received, also what bought chests gave back; what the dice cost has its own column and is in neither “gold in” nor “gold spent”.
 
 | Month | Without: gold in a day | Gems in a day | With chests: gold in a day | Gems in a day | Gold spent a day | Not yet owned at its end, without / with | Lost at dice a day, without / with |
 |---|---|---|---|---|---|---|---|
-| 1 | 188 | 0.77 | 319 | 1.30 | 290 | 11 (2892 gold) / 3 (642 gold) | 20 / 20 |
-| 2 | 191 | 0.40 | 691 | 1.46 | 474 | 2 (360 gold) / 0 | 17 / 9 |
-| 3 | 194 | 0.33 | 665 | 1.39 | 491 | 0 / 0 | 17 / 15 |
-| 4 | 213 | 0.54 | 675 | 1.81 | 476 | 0 / 0 | 18 / 18 |
-| 5 | 201 | 0.33 | 689 | 1.52 | 485 | 0 / 0 | 16 / 17 |
-| 6 | 203 | 0.19 | 707 | 1.32 | 492 | 0 / 0 | 15 / 18 |
+| 1 | 208 | 0.77 | 354 | 1.51 | 323 | 11 (2730 gold) / 2 (570 gold) | 20 / 16 |
+| 2 | 211 | 0.40 | 724 | 1.49 | 490 | 2 (426 gold) / 0 | 14 / 15 |
+| 3 | 214 | 0.33 | 686 | 1.34 | 501 | 0 / 0 | 16 / 17 |
+| 4 | 233 | 0.54 | 706 | 1.79 | 483 | 0 / 0 | 21 / 15 |
+| 5 | 222 | 0.33 | 711 | 1.41 | 495 | 0 / 0 | 16 / 11 |
+| 6 | 224 | 0.19 | 733 | 1.34 | 498 | 0 / 0 | 15 / 18 |
 
-- **Owns everything** (every item but the shield and what only a rank or a finale gives): day 68 to 72 without bought chests, day 31 to 36 with them. The counts and their gold are averages.
-- **The dice** took about 3,100 gold in the 180 days without bought chests, 2,900 with: about 17 a day, as the sum says (a sixth of 100 staked).
-- **Gold left on day 180:** about 25,600 without, 28,300 with. At this pace bought chests don’t drain gold (three a day take little more than they give back once jeweled chests turn spare gems into gold), and the dice only a little.
+- **Owns everything** (every item but the shield and what only a rank or a finale gives): day 68 to 74 without bought chests, day 30 to 34 with them. The counts and their gold are averages.
+- **The dice** took about 3,000 gold in the 180 days without bought chests, 2,700 with: about 16 a day, as the sum says (a sixth of 100 staked).
+- **Gold left on day 180:** about 27,900 without, 31,000 with. At this pace bought chests don’t drain gold (three a day take little more than they give back once jeweled chests turn spare gems into gold), and the dice only a little.
 
 ## Coming later (not dropped)
 Achievements pay gems since #177 ([ADR 0035](../decisions/0035-ranks-and-achievements.md)). What's still to come is in [LATER.md](../process/LATER.md).

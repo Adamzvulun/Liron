@@ -56,8 +56,9 @@ describe.skipIf(!env.SIM)('a simulated player', () => {
     let gold = 0;
     let gems = 0;
 
-    /** 15 minutes and 150 XP in three sessions, with the events the board’s contracts count. */
+    /** 15 minutes and 150 XP in three sessions, with the events the board’s contracts count, and one game of Pairs. */
     async function practice() {
+      await one('finish_pairs(gen_random_uuid())');
       await one('todays_contracts()');
       const board = await database.owner<{
         subject_id: string;
@@ -80,6 +81,14 @@ describe.skipIf(!env.SIM)('a simulated player', () => {
         ]);
       }
       await one('todays_contracts()');
+    }
+
+    /** A bet on the goal whenever none is on and it can pay the 50. */
+    async function bet() {
+      const mine = await one<{ bet: { state: string } | null }>('my_bet()');
+      if (mine.bet?.state === 'on' || (await wallet()).gold < 50) return;
+      await one('place_bet(gen_random_uuid())');
+      gold += 50;
     }
 
     /** Every ware it can afford; then, if it buys them, chests with what is left. */
@@ -139,6 +148,7 @@ describe.skipIf(!env.SIM)('a simulated player', () => {
       const had = await wallet();
       gold = 0;
       gems = 0;
+      await bet();
       await practice();
       for (const { id } of await database.owner<{ id: string }>(
         `select id from chests where user_id = $1 and opened_at is null

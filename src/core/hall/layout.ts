@@ -94,20 +94,39 @@ interface Picture {
  * tap where that isn't the thing's box (a name borrows another box's). Set by hand, so here:
  * art/draw.py rewrites a place's whole entry in places.json.
  */
-const BY_HAND: Partial<Record<PlaceId, { you: Point; taps?: Record<string, number[] | string> }>> =
-  {
-    court: {
-      you: [398, 1186],
-      taps: {
-        fountain: [575, 561, 777, 784],
-        gate: [289, 418, 491, 660],
-        slate: [70, 579, 206, 774],
-      },
+const BY_HAND: Partial<
+  Record<
+    PlaceId,
+    { you: Point; taps?: Record<string, number[] | string>; points?: Record<string, Point[]> }
+  >
+> = {
+  court: {
+    you: [398, 1186],
+    taps: {
+      fountain: [575, 561, 777, 784],
+      gate: [289, 418, 491, 660],
+      slate: [70, 579, 206, 774],
     },
-    common: { you: [398, 1112] },
-    ground: { you: [370, 1086], taps: { gate: 'gateway' } },
-    lamp: { you: [330, 1190] },
-  };
+  },
+  common: { you: [398, 1112] },
+  // Pairs' cards are laid on the floor in code, not drawn into the picture, so its sign's point
+  // and theirs are named here, in the wide and the tall picture (#1913).
+  ground: {
+    you: [370, 1086],
+    taps: { gate: 'gateway', pairs: [361, 1092, 455, 1161] },
+    points: {
+      pairs: [
+        [960, 770],
+        [395, 1176],
+      ],
+      pairsCards: [
+        [960, 722],
+        [408, 1124],
+      ],
+    },
+  },
+  lamp: { you: [330, 1190] },
+};
 
 /** The two pictures a place is drawn as; one without a tall one uses its wide one everywhere. */
 export function shapes(place: PlaceId) {
@@ -118,7 +137,8 @@ export function shapes(place: PlaceId) {
 
 /** A named point of a picture, as shares of its width and height. */
 function share(place: PlaceId, picture: Picture, name: string): Point {
-  const [x, y] = picture.stations[name] ?? [];
+  const byHand = BY_HAND[place]?.points?.[name]?.[picture.width > picture.height ? 0 : 1];
+  const [x, y] = byHand ?? picture.stations[name] ?? [];
   if (x === undefined || y === undefined)
     throw new Error(`places.json has no "${name}" in ${place} (${picture.width} wide)`);
   return [x / picture.width, y / picture.height];

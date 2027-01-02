@@ -63,6 +63,8 @@ export function replayApi<S extends object>(api: SubjectApi<S>, state: object): 
       return sent;
     },
     recordPractice: (minutes) => api.recordPractice(minutes),
+    // A game is no lesson’s progress.
+    finishPairs: (key) => api.finishPairs(key),
     saveState: async () => {},
     awardXP: async () => {},
     recordReview: refused,
@@ -113,6 +115,7 @@ export function openedApi<S extends object>(api: SubjectApi<S>, state: object): 
     subjectId: api.subjectId,
     saveSession: nothing,
     recordPractice: nothing,
+    finishPairs: async () => ({ paid: 0 }),
     saveState: nothing,
     awardXP: nothing,
     recordReview: async () => ({ due: new Date(), phase: 'learning', reps: 1, lapses: 0 }),

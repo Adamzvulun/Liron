@@ -1,7 +1,7 @@
-import type { Page } from '@playwright/test';
-import { expect, test } from './fixtures.ts';
+import type { Locator, Page } from '@playwright/test';
+import { expect, pastDoubleTap, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
-import { doublePress, lastTwoTaps, watchTaps } from './second-tap.ts';
+import { doublePress, heldEnter, lastTwoTaps, watchTaps } from './second-tap.ts';
 import { drawWord, inkOn, readBook, speck, storyteller } from './writing-pad.ts';
 
 // The writing pad's buttons (#1916), on the slate and for the stranger's name in the finale.
@@ -201,4 +201,59 @@ test('the slate: “Clear” pressed on its own still wipes the pad and the verd
   await expect(clear).toBeFocused();
   await page.keyboard.press('Enter');
   await wiped();
+});
+
+/** One key pressed twice on `on`, as a hurried hand does. */
+async function twice(page: Page, on: Locator, key: 'Enter' | 'Space') {
+  await on.focus();
+  await page.keyboard.press(key);
+  await page.waitForTimeout(120);
+  await page.keyboard.press(key);
+}
+
+// What a keyboard player does on “Check” that must stop at the verdict (#1945).
+const hurried = [
+  { how: 'Enter held', press: (page: Page, on: Locator) => heldEnter(page, on) },
+  { how: 'Enter twice', press: (page: Page, on: Locator) => twice(page, on, 'Enter') },
+  { how: 'Space twice', press: (page: Page, on: Locator) => twice(page, on, 'Space') },
+];
+
+/**
+ * Draws a miss, makes the hurried press on “Check” and expects to still be `here`, then goes on
+ * with an Enter of its own. Where the press went past, the later rounds are still played and told.
+ */
+async function hurriedMiss(page: Page, { how, press }: (typeof hurried)[number], here: Locator) {
+  await expect(here).toBeVisible();
+  const pad = page.locator('.arabic__pad');
+  await expect.poll(() => inkOn(pad), 'a clean pad').toBe(0);
+  await speck(pad);
+  await press(page, buttons(page).check);
+  const miss = page.locator('.arabic__bad');
+  await expect.soft(miss, `${how}: the verdict stays`).toBeInViewport({ ratio: 1 });
+  await expect.soft(here, `${how}: nothing has moved on`).toBeVisible();
+  if (!(await miss.isVisible())) return;
+  await pastDoubleTap(page);
+  await page.keyboard.press('Enter');
+}
+
+test('the slate: a held or doubled key on “Check” stops at the verdict, and a fresh Enter goes on', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await signedIn(page, [], [], twoLetters);
+  await page.goto('/caravanserai?open=write');
+  const steps = ['1 of 2 · trace it', '1 of 2 · from memory', '2 of 2 · trace it'];
+  for (const [i, keys] of hurried.entries())
+    await hurriedMiss(page, keys, page.getByText(`letter ${steps[i]}`));
+  await expect(page.getByText('letter 2 of 2 · from memory')).toBeVisible();
+});
+
+test('the finale: a held or doubled key on “Check” stops at the verdict, and a fresh Enter opens the next try', async ({
+  page,
+}) => {
+  test.setTimeout(60_000);
+  await toName(page);
+  for (const [i, keys] of hurried.entries())
+    await hurriedMiss(page, keys, page.getByText(`Try ${i + 1} of 3.`, { exact: false }));
+  await expect(page.getByRole('heading', { name: 'Not tonight' })).toBeVisible();
 });
