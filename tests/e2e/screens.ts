@@ -7,6 +7,7 @@ import {
   friendCard,
   GREETINGS,
   lessonWord,
+  NUMBER_ROWS,
   pathWord,
   signedIn,
   TODAY,
@@ -698,6 +699,24 @@ const table: [name: string, open: Open][] = [
     'arabic-song',
     arabic('song', 'Your songbook', {
       state: { ...GUEST, words: { chapter: 6, trials: [2, 3, 4, 5] } },
+    }),
+  ],
+
+  ['dice', arabic('dice', 'Throw', { state: null, rows: NUMBER_ROWS, dice: {} })],
+  [
+    'dice-closed',
+    arabic('dice', 'The dice table is closed', {
+      state: null,
+      rows: NUMBER_ROWS,
+      dice: { closed: 'goal' },
+    }),
+  ],
+  [
+    'dice-done',
+    arabic('dice', 'Closed for today', {
+      state: null,
+      rows: NUMBER_ROWS,
+      dice: { rounds_left: 0 },
     }),
   ],
 
