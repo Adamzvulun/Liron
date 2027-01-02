@@ -87,9 +87,7 @@ export function Shadowing({
   // The end card took the answer buttons with it (#1412).
   const over = !!lines && index > 0 && index >= lines.length;
   useEffect(() => {
-    if (!over) return;
-    guardPage(true);
-    return focusStation();
+    if (over) return focusStation();
   }, [over]);
 
   if (!lines) return <p className="arabic__loading">Drawing water…</p>;
@@ -182,12 +180,14 @@ function ShadowCard({
     [],
   );
   const card = useRef<HTMLDivElement>(null);
+  const toPlay = () => moveFocus(card.current?.querySelector('.arabic__compare button') ?? null);
   // A new line took the answer buttons with it: the keyboard goes on to its play button (#1412).
   useEffect(() => {
     if (!index) return;
     guardPage(true);
-    if (isLost(document.activeElement))
-      moveFocus(card.current?.querySelector('.arabic__compare button') ?? null);
+    if (isLost(document.activeElement)) toPlay();
+    // A card is one line for as long as it lives.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
   /** True when the speaker was heard; with `mine`, your take plays beside it. */
   const hear = async (speed: number, mine?: Mine, sounded?: () => void) => {
@@ -273,10 +273,9 @@ function ShadowCard({
           <div className="lesson__actions">
             <Button
               kind="plain"
-              onClick={(e) => {
+              onClick={() => {
                 // This button goes: the keyboard goes to the card’s play button.
-                const card = e.currentTarget.closest('.wood-board');
-                moveFocus(card?.querySelector('.arabic__compare button') ?? null);
+                toPlay();
                 void hear(broken.speed, broken.mine);
               }}
             >

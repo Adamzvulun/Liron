@@ -232,4 +232,14 @@ test('“Together” starts your take where the speaker came in, however late it
   await pastDoubleTap(page);
   await page.getByRole('button', { name: '▶ You' }).click();
   await expect.poll(async () => (await you())?.at ?? 9).toBeLessThan(1);
+
+  // A held Enter judges once: on the next line it presses nothing (#1412).
+  await pastDoubleTap(page);
+  await page.getByRole('button', { name: 'In step' }).focus();
+  await page.evaluate(() => ((window as unknown as Speaker).played = []));
+  for (let i = 0; i < 4; i++) await page.keyboard.down('Enter');
+  await page.keyboard.up('Enter');
+  await expect(page.getByRole('button', { name: /^▶ Hear it/ })).toBeFocused();
+  await pastDoubleTap(page); // a play starts after an await
+  expect(await played(page)).toEqual([]);
 });
