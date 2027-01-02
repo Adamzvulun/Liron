@@ -732,6 +732,11 @@ main .send__desk:has(> .send__notice[data-filled]) .send__target {
       max-height: none !important;
     }
 
+    /* As in the grid, a long reading must not widen the desk, and the key with it. */
+    .send__read-text {
+      contain: inline-size;
+    }
+
     /* A radio reply can be one row, with none to give: “Key this” makes the rest of the room. */
     .lesson__kicker {
       display: none;

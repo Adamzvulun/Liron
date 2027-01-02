@@ -312,13 +312,17 @@ async function resizedAndBack(page: Page) {
   const stands = async () => ({
     ...(await drillStands(page)),
     text: await page.locator('.send__target').boundingBox(),
+    scrolled: await page.locator('.send__target').evaluate((el) => el.scrollTop),
   });
-  const before = await stands();
+  const { scrolled, ...before } = await stands();
   await page.setViewportSize({ ...size, height: size.height - 40 });
   await page.waitForTimeout(300);
   await page.setViewportSize(size);
   await page.waitForTimeout(300);
-  expect.soft(await stands(), 'resized and back').toEqual(before);
+  const { scrolled: now, ...after } = await stands();
+  expect.soft(after, 'resized and back').toEqual(before);
+  // The same row of the text on top, give or take a rounding.
+  expect.soft(Math.abs(now - scrolled), 'the text, resized').toBeLessThanOrEqual(1);
   const seen = () => hidden({ 'letter to key': letter(page) });
   expect.soft(await settled(page, seen), 'the letter in hand, resized').toEqual([]);
 }
@@ -354,6 +358,7 @@ async function upThenSaved(page: Page) {
   await expect(page.getByText('It’s saved now.')).toBeVisible();
   await page.waitForTimeout(300);
   expect.soft(await drillStands(page), 'saved, after a warning already up').toEqual(before);
+  await resizedAndBack(page);
 }
 
 /** It fails while a thumb is on its way to the key, which stays where it was. */
@@ -402,6 +407,7 @@ async function failsInTheSecondRow(page: Page) {
   const seen = () => hidden({ 'letter to key': letter(page) });
   await page.waitForTimeout(600);
   expect.soft(await settled(page, seen), 'the letter in hand').toEqual([]);
+  await resizedAndBack(page);
   // Nor does drawing the message again scroll it away: “Try again”, then “It’s saved now.”
   await page.unroute('**/rest/v1/rpc/save_session_on');
   await button(page, 'Try again').dispatchEvent('click');
@@ -444,6 +450,28 @@ test.describe('on a computer', () => {
     await signedIn(page, [], [], beginner);
     await failsWhileYouKey(page);
     await resizedAndBack(page);
+    // A dragged window wraps the words anew: “It’s saved now.” takes its own height, and no key moves.
+    const before = await drillStands(page);
+    await page.setViewportSize({ width: 1240, height: 800 });
+    await page.waitForTimeout(300);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForTimeout(300);
+    expect.soft(await drillStands(page), 'narrower and back').toEqual(before);
+    // A window here shows two rows, so the resize can scroll the one in hand’s place away.
+    await failsInTheSecondRow(page);
+    // Narrowed to a phone’s width and back: the taller warning there leaves no trace here.
+    await failsBeforeTheFirstPress(page);
+    const text = () => page.locator('.send__target').boundingBox();
+    const wide = await text();
+    await page.setViewportSize({ width: 400, height: 800 });
+    await page.waitForTimeout(300);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.waitForTimeout(300);
+    expect.soft(await text(), 'narrow and back, the warning up').toEqual(wide);
+    // Nor does a long reading widen the desk, and the keys with it.
+    const narrow = await drillStands(page);
+    await page.locator('.send__read-text').evaluate((el) => el.append('E '.repeat(40)));
+    expect.soft(await drillStands(page), 'a long reading').toEqual(narrow);
   });
 });
 

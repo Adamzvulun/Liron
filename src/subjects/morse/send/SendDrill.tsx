@@ -266,6 +266,20 @@ export function SendDrill({
   );
 }
 
+/** Says whether the text is longer than its window (send.css pads it then). */
+function measure(box: HTMLElement) {
+  const last = [...box.querySelectorAll<HTMLElement>('.send__char')].at(-1);
+  if (last) box.toggleAttribute('data-long', last.offsetTop + last.offsetHeight > box.clientHeight);
+}
+
+/** The row of the letter asked for on top of its window, or second where three rows show. */
+function follow(box: HTMLElement, here: HTMLElement, behavior?: ScrollBehavior) {
+  measure(box);
+  const row = here.offsetHeight + parseFloat(getComputedStyle(box).rowGap);
+  const top = here.offsetTop - (box.clientHeight > 3 * here.offsetHeight ? row : 0);
+  box.scrollTo({ top, behavior });
+}
+
 export function Keying({
   text,
   startDitMs,
@@ -325,8 +339,6 @@ export function Keying({
     if (onEdge || held.current || !desk) return;
     held.current = true;
     const room = desk.querySelector<HTMLElement>(':scope > .send__notice[data-filled]');
-    const text = words.current;
-    const scrolled = text?.scrollTop ?? 0;
     room?.removeAttribute('data-filled');
     // Sideways the key is as tall as the words beside it, so there the desk is what holds.
     const beside = getComputedStyle(desk).display === 'grid';
@@ -344,13 +356,10 @@ export function Keying({
       });
     if (!room) return;
     room.dataset.filled = '';
-    // The taller window pulled its scroll back: as it was, and the letter in hand in sight.
+    // The taller window lost its scroll: the letter in hand is shown anew.
+    const text = words.current;
     const here = text?.querySelector<HTMLElement>('.is-current');
-    if (!text || !here) return;
-    const show = (top: number) => text.scrollTo({ top, behavior: 'instant' });
-    show(scrolled);
-    const below = here.offsetTop + here.offsetHeight - text.clientHeight;
-    if (here.offsetTop < text.scrollTop || below > text.scrollTop) show(here.offsetTop);
+    if (text && here) follow(text, here, 'instant');
   }, [onEdge]);
   // A failed save asks the desk to hold before it takes any room (noticeSpot), pressed or not.
   const spot = useCallback(
@@ -489,22 +498,15 @@ export function Keying({
     const box = words.current;
     const letters = box?.querySelectorAll<HTMLElement>('.send__char');
     const here = letters?.[Math.min(decoded.next, letters.length - 1)];
-    const last = letters?.[letters.length - 1];
-    if (!box || !here || !last) return;
-    const measure = () =>
-      box.toggleAttribute('data-long', last.offsetTop + last.offsetHeight > box.clientHeight);
-    measure();
+    if (!box || !here) return;
+    measure(box);
     let height = box.clientHeight;
-    const follow = () => {
-      measure();
-      const row = here.offsetHeight + parseFloat(getComputedStyle(box).rowGap);
-      box.scrollTop = here.offsetTop - (box.clientHeight > 3 * here.offsetHeight ? row : 0);
-    };
+    const again = () => follow(box, here);
     const seen =
       here.offsetTop >= box.scrollTop &&
       here.offsetTop + here.offsetHeight <= box.scrollTop + box.clientHeight;
-    const wait = setTimeout(follow, seen ? 300 : 0);
-    window.addEventListener('resize', follow);
+    const wait = setTimeout(again, seen ? 300 : 0);
+    window.addEventListener('resize', again);
     // A failed save takes a row from the window (send.css): the letter asked for stays in it.
     const watch =
       typeof ResizeObserver === 'undefined'
@@ -512,13 +514,13 @@ export function Keying({
         : new ResizeObserver(() => {
             if (box.clientHeight === height) return;
             height = box.clientHeight;
-            follow();
+            again();
           });
     watch?.observe(box);
     return () => {
       watch?.disconnect();
       clearTimeout(wait);
-      window.removeEventListener('resize', follow);
+      window.removeEventListener('resize', again);
     };
     // decoded.text: every letter read brings back a window the player scrolled.
   }, [decoded.next, decoded.text, text]);
