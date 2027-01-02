@@ -73,7 +73,12 @@ export function Trial({ api, onLeave }: { api: SubjectApi; onLeave?: () => void 
       <p className="lesson__card wood-board">{trial.name} is waiting in Your journey.</p>
     ) : (
       <p className="lesson__card wood-board">
-        Not yet: light all {CHAPTER.lessons} milestones on the road first.
+        {/* The milestones a player was placed past never light. */}
+        Not yet:{' '}
+        {progress.placed > 0
+          ? 'pass the rest of the lessons'
+          : `light all ${CHAPTER.lessons} milestones on the road`}{' '}
+        first.
       </p>
     );
 
