@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect } from './fixtures.ts';
+import { expect, pastDoubleTap } from './fixtures.ts';
 
 /** A double tap whose first press is on a button that goes, with `answer` under it, as after
  * “Next” (#1217). The button is a throwaway one, so the spot doesn't hang on the screen's layout. */
@@ -104,6 +104,8 @@ export async function doubleOntoResult(
     [x, y] as const,
   );
   expect(under, 'the road’s button lies under the spot').toBe(true);
+  // A save that brought the button just now holds taps back for 400 ms (#1412).
+  await pastDoubleTap(page);
   if (touch) await page.touchscreen.tap(x, y);
   else await page.mouse.click(x, y);
 }

@@ -162,16 +162,25 @@ export function Wardrobe({
   const again = useRef<HTMLButtonElement>(null);
   const whole = useRef<HTMLDivElement>(null);
   const [trying, retry] = useTryAgain(needs);
+  const tries = useRef(0);
   const tryAgain = async (e: MouseEvent) => {
     const keyboard = e.detail === 0;
     // How far everything around the choices is scrolled: it tells whether you scrolled meanwhile.
     const from: [Element, number][] = [];
     const checked = keyboard ? whole.current?.querySelector('input:checked') : null;
     for (let el = checked ?? null; el; el = el.parentElement) from.push([el, el.scrollTop]);
+    const mine = ++tries.current;
     await retry();
     // The button goes with the line. A keyboard still on it goes to Save, or with nothing to save
     // to the first choice under it; a mouse or a finger had no place to lose.
-    if (!keyboard || !shapes.ready(needs) || document.activeElement !== again.current) return;
+    if (!keyboard) return;
+    // What failed once more may still arrive by itself (#1907): the button goes then.
+    await new Promise<void>((done) =>
+      shapes.ready(needs) ? done() : void shapes.whenHere(needs, done),
+    );
+    // Only the newest press moves it, and not while a piece picked since keeps the button up.
+    if (tries.current !== mine || shapes.missing(shapesOf(current.current))) return;
+    if (document.activeElement !== again.current) return;
     const next = whole.current?.querySelector<HTMLElement>(
       '.wardrobe__actions button:first-child:enabled, input:checked',
     );

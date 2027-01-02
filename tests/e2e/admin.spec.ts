@@ -328,6 +328,20 @@ test('at 320 px every section is axe-clean and spills nothing sideways, at 200% 
   // The root is 112.5% of the browser's size, so twice that is 225%.
   await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
   await walk(false);
+  // In forced colors the room stays solid: nothing of the city shows through it (#1411).
+  await page.emulateMedia({ forcedColors: 'active' });
+  await fadesDone(page);
+  const overCity = await sheet.screenshot({ animations: 'disabled' });
+  await sheet.evaluate((room) => {
+    for (let el: Element = room; el.parentElement; el = el.parentElement) {
+      for (const beside of el.parentElement.children) {
+        if (beside !== el && beside instanceof HTMLElement) beside.style.visibility = 'hidden';
+      }
+      if (el.parentElement === document.body) break;
+    }
+  });
+  const alone = await sheet.screenshot({ animations: 'disabled' });
+  expect(overCity.equals(alone), 'the city shows through the room').toBe(true);
 });
 
 test('Home shows the numbers, graphs and roads; a Needs you item opens Health; axe is clean', async ({
