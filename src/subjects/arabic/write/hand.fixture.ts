@@ -1,20 +1,20 @@
 // A model of a hand for trace.test.ts: each part's middle line drawn with the pad's round 22 px
 // pen, sized, slanted, wobbling and set down somewhere, with a dot left clear of the body.
 import { GLYPHS } from './glyphs.fixture.ts';
-import { gridFrom } from './trace.ts';
+import { gridFrom, type Grid } from './trace.ts';
 
 type Point = [number, number];
 const bytes = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const glyph = (word: string) => GLYPHS[word] as [string, string[], number];
 
-const grids = new Map<string, { size: number; cells: Uint8Array; scale: number }>();
+const grids = new Map<string, Grid & { scale: number }>();
 /** Kept, so the shape made from it is made once, as in the app. */
 export function letter(word: string) {
   const kept = grids.get(word);
   if (kept) return kept;
   const bits = bytes(glyph(word)[0]);
   const cells = Uint8Array.from({ length: 4096 }, (_, i) => ((bits[i >> 3] ?? 0) >> (i & 7)) & 1);
-  const grid = { size: 64, cells, scale: glyph(word)[2], word };
+  const grid = { size: 64, cells, scale: glyph(word)[2], word, long: [...word].length > 1 };
   grids.set(word, grid);
   return grid;
 }

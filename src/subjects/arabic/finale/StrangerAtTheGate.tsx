@@ -400,7 +400,7 @@ function NameSlate({
                 Good: <bdi lang="ar">{stranger.arabic}</bdi>. The stranger nods.
               </>
             ) : (
-              `The stranger tilts their head. That isn’t quite their name. ${missText(score, stranger.arabic, 'name')}`
+              `The stranger tilts their head. That isn’t quite their name. ${missText(score, 'name')}`
             )}
           </p>
           <Button onClick={() => onDone(score.passed)} autoFocus>

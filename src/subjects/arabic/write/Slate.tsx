@@ -210,7 +210,7 @@ export function Slate({ api }: { api: SubjectApi }) {
                     This looks like another letter: <bdi lang="ar">{score.like}</bdi>.
                   </>
                 ) : (
-                  missText(score, letter.letter)
+                  missText(score)
                 )}
               </p>
               {score.passed && <ComboMark before={attempts.map(passed)} />}

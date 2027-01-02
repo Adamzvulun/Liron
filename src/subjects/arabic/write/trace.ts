@@ -14,6 +14,8 @@ export interface Grid {
   scale?: number;
   /** A font's shape: the letter or word it is. */
   word?: string;
+  /** A font's shape of a name, not of one letter. */
+  long?: boolean;
 }
 
 export type Mode = 'trace' | 'free';
@@ -103,12 +105,12 @@ const SPECK = 11;
  * are close by hand (ر د و, ز ذ), the letter asked for wins.
  */
 const MARGIN = 0.2;
-/** A wider margin where a small letter's twin fits it better by a hair: ذ asked, ز fitting. */
-const LEAD: Record<string, number> = { ذز: 0.22, كد: 0.22 };
 /** The most ink cells for each cell of line: more is a filled patch, not a line. */
 const FILL = 10;
 /** Ink this wide was colored in, not written: about twice the pen. */
 const COLORED = 9;
+/** Ink of many strokes this wide fills the shape in: a colored-in copy reads 7.5 and up. */
+const FILLED = 7;
 /** Wider than this is a solid blob: colored-in letters read 31 at most, a disc or square 46 up. */
 const SOLID = 40;
 /** A filled patch has more than this share of its cells well off the letter. */
@@ -174,7 +176,7 @@ function around(i: number, size: number) {
 }
 
 /** Thins a shape to the lines down its middle (Zhang and Suen's method). */
-export function thin(g: Grid): Grid {
+function thin(g: Grid): Grid {
   const { size } = g;
   const cells = g.cells.slice();
   let changed = true;
@@ -258,7 +260,6 @@ function at(d: Float32Array, size: number, x: number, y: number) {
 }
 
 interface Shape {
-  cells: Uint8Array;
   size: number;
   /** Cells on, before thinning. */
   area: number;
@@ -299,13 +300,12 @@ function shapeOf(g: Grid): Shape {
   });
   const cells = found.flat();
   const shape = {
-    cells: g.cells,
     size,
     area: cells.length,
     line,
     found,
     counts,
-    long: (g.scale ?? 1) < 1,
+    long: !!g.long,
     toLine: distances(line, size),
     toCells: distances(
       cells.flatMap((i) => [i % size, Math.floor(i / size)]),
@@ -516,7 +516,7 @@ function joined(strokes: Point[][]) {
   const out: Point[][] = [];
   const ends = (s: Point[]) => [s[0] as Point, s.at(-1) as Point];
   const moved = (s: Point[]) =>
-    s.some(([x, y]) => Math.hypot(x - (s[0] as Point)[0], y - (s[0] as Point)[1]) > 6);
+    s.some(([x, y]) => Math.hypot(x - (s[0] as Point)[0], y - (s[0] as Point)[1]) > 2);
   for (const s of strokes) {
     const last = out.at(-1);
     if (
@@ -536,12 +536,13 @@ function split(ink: Ink, tapsOnly: boolean): { body: Grid; dots: Dot[] } {
   const { size } = ink;
   const px = 320 / size;
   const own = ink.strokes;
-  const colored = !own || own.length > STROKES;
+  const lines = own && joined(own);
+  const colored = !lines || lines.length > STROKES;
   const strokes: Point[][] = colored
     ? parts(ink).map((part) =>
         part.map((i) => [((i % size) + 0.5) * px, (Math.floor(i / size) + 0.5) * px]),
       )
-    : joined(own);
+    : lines;
   // A part's cells reach half a pen past its middle line on each side.
   const rim = colored ? PEN_PX : 0;
   const boxes = strokes.map((s) => {
@@ -672,15 +673,15 @@ function shapesFor(word: string, grid: Grid): Grid[] {
   return [grid, ...kept];
 }
 
-/** Judges the ink as `letter`, and against the shapes it could be taken for. */
 const wholes = new WeakMap<Grid, Grid>();
 /** A font's shape with its dots left on. */
 function wholeOf(g: Grid) {
   let kept = wholes.get(g);
-  if (!kept) wholes.set(g, (kept = { size: g.size, cells: g.cells, scale: g.scale }));
+  if (!kept) wholes.set(g, (kept = { size: g.size, cells: g.cells, scale: g.scale, long: g.long }));
   return kept;
 }
 
+/** Judges the ink as `letter`, and against the shapes it could be taken for. */
 export function judgeInk(letter: Grid, ink: Ink, mode: Mode, rivals: Rival[] = []): Verdict {
   const word = letter.word ?? '';
   const all = [...ink.cells].flatMap((on, i) =>
@@ -691,8 +692,9 @@ export function judgeInk(letter: Grid, ink: Ink, mode: Mode, rivals: Rival[] = [
   if (Math.max(inked.w, inked.h) < SPECK) return { passed: false, miss: 'small' };
 
   // Colored in, it copies the letter, dots and all, and they may have run together: compared whole.
-  if ((ink.strokes?.length ?? 0) > STROKES) {
-    const drawn = shapeOf(ink);
+  const drawn = (ink.strokes?.length ?? 0) > STROKES ? shapeOf(ink) : null;
+  // Many strokes alone aren't coloring: the dots are still counted for a line written in pieces.
+  if (drawn && penWidth(drawn) > FILLED) {
     const copy = shapeOf(wholeOf(letter));
     if (drawn.found.length <= copy.found.length && !compare(copy, drawn, mode, true).miss)
       return { passed: true };
@@ -744,12 +746,12 @@ export function judgeInk(letter: Grid, ink: Ink, mode: Mode, rivals: Rival[] = [
   // Of two names the nearest wins: they differ by whole letters.
   let low = Infinity;
   /** How much better a rival has to fit than the letter asked. */
-  const lead = (name: string) => (shapeOf(letter).long ? 0 : (LEAD[word + name] ?? MARGIN));
+  const lead = shapeOf(letter).long ? 0 : MARGIN;
   for (const { r, read: theirs } of nearest) {
     const other = best(r.name, r.grid, theirs.body);
     // A name close enough takes the ink, even one that wouldn't pass on its own.
     const close = !other.miss || (shapeOf(letter).long && other.cost < NAME_NEAR);
-    const wins = own.miss || other.cost < own.cost - lead(r.name);
+    const wins = own.miss || other.cost < own.cost - lead;
     if (close && wins && other.cost < low) [like, low] = [r.name, other.cost];
   }
   if (like !== undefined) return { passed: false, miss: 'other', like };
@@ -791,17 +793,14 @@ export function gridFrom(
   return { size, cells: Uint8Array.from(on, (n) => (n >= half ? 1 : 0)) };
 }
 
-/** What to tell the player after a miss. `word` is what was asked; a name is never shown. */
-export function missText(v: Verdict, word: string, kind: 'letter' | 'name' = 'letter') {
-  const dotted = /[بتثجخذزشضظغفقنية]/.test(word);
+/** What to tell the player after a miss; a name is never shown. */
+export function missText(v: Verdict, kind: 'letter' | 'name' = 'letter') {
   const text: Record<Exclude<Miss, 'other'>, string> = {
     small: 'That’s too small. Write it bigger.',
     place: 'Right shape, wrong place. Trace over the faint letter, at its size.',
-    'no-dots': dotted ? 'Don’t forget the dots.' : 'A small part is missing.',
+    'no-dots': 'Don’t forget the dots.',
     'extra-dots': 'There’s a dot too many.',
-    dots: dotted
-      ? 'Check the dots: how many, and where they sit.'
-      : 'Check where the small part sits.',
+    dots: 'Check the dots: how many, and where they sit.',
     missing: `Some of the ${kind} is missing.`,
     extra: `Too much ink outside the ${kind}.`,
   };

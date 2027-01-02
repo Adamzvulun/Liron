@@ -51,6 +51,7 @@ export function glyphGrid(letter: string) {
     ...gridFrom(g.getImageData(0, 0, PAD, PAD).data, PAD, PAD, GRID),
     scale,
     word: letter,
+    long: [...letter].length > 1,
   };
   // Only once its font is in: a stand-in font's shape must not be kept.
   if (document.fonts.check(FONT, letter)) grids.set(letter, grid);
