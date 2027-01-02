@@ -10,6 +10,7 @@ import {
   STREAK_GEM_EVERY,
   BET_DAYS,
   CHESTS_A_DAY,
+  PAIRS_GOLD,
   rewardsFor,
   streakFrom,
   xpForLevel,
@@ -94,6 +95,109 @@ async function signedInOwner<T>(userId: string, fn: () => Promise<T>): Promise<T
     await db.query(`select set_config('request.jwt.claim.sub', '', true)`);
   }
 }
+
+describe('Pairs’ 10 gold (#1913, ADR 0079)', () => {
+  type Paid = { paid: number; wallet: { gold: number; gems: number; streak_shields: number } };
+  const key = (n: number) => `9a195000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+  const finish = async (k: string | null, userId: string | null = ADAM) =>
+    ((await as(userId, () => rows(`select finish_pairs($1) as p`, [k])))[0] as { p: Paid }).p;
+  const answer = (paid: number, gold: number) => ({
+    paid,
+    wallet: { gold, gems: 0, streak_shields: 0 },
+  });
+  const saved = async () => [
+    await rows(`select user_id, xp, gold, gems, streak_shields from wallets order by user_id`),
+    await rows(`select * from pairs_days order by user_id, day`),
+  ];
+  /** The player's next day, as the paid row sees it. */
+  const nextDay = () => rows(`update pairs_days set day = day - 1`);
+
+  it('the day’s first game pays what economy.ts says, and nothing else', async () => {
+    const others = async () => [
+      await rows(`select * from daily_activity`),
+      await rows(`select * from subject_events`),
+      await rows(`select * from review_log`),
+    ];
+    const before = await others();
+    await expect(finish(key(1))).resolves.toEqual(answer(PAIRS_GOLD, PAIRS_GOLD));
+    expect(await rows(`select day = player_today() as today, key from pairs_days`)).toEqual([
+      { today: true, key: key(1) },
+    ]);
+    expect(await rows(`select xp::int as xp from wallets where user_id = $1`, [ADAM])).toEqual([
+      { xp: 0 },
+    ]);
+    expect(await others()).toEqual(before);
+  });
+
+  // 25 hours apart, so at any hour one of the two is on another date than UTC.
+  it.each(['Pacific/Kiritimati', 'Pacific/Pago_Pago'])(
+    'the day is the player’s own, in %s',
+    async (zone) => {
+      await rows(`update profiles set time_zone = $1, time_zone_set_at = null where id = $2`, [
+        zone,
+        ADAM,
+      ]);
+      await finish(key(1));
+      expect(
+        await rows(`select day = (now() at time zone $1)::date as theirs from pairs_days`, [zone]),
+      ).toEqual([{ theirs: true }]);
+    },
+  );
+
+  it('another game the same day pays 0 and changes nothing; the next day pays again', async () => {
+    await finish(key(1));
+    const before = await saved();
+    expect(await finish(key(2))).toEqual(answer(0, 10));
+    expect(await saved()).toEqual(before);
+    await nextDay();
+    expect(await finish(key(3))).toEqual(answer(10, 20));
+  });
+
+  it('the paid key again answers 10 and pays nothing, also after midnight', async () => {
+    await finish(key(1));
+    for (const later of [false, true]) {
+      if (later) await nextDay();
+      const before = await saved();
+      expect(await finish(key(1))).toEqual(answer(10, 10));
+      expect(await saved()).toEqual(before);
+    }
+    // The new day is still to be had.
+    expect(await finish(key(2))).toEqual(answer(10, 20));
+  });
+
+  it('a player with no wallet yet is paid', async () => {
+    await rows(`delete from wallets where user_id = $1`, [ADAM]);
+    expect(await finish(key(1))).toEqual(answer(10, 10));
+  });
+
+  it('each player has their own day and keys', async () => {
+    await finish(key(1));
+    expect((await finish(key(1), OTHER)).paid).toBe(10);
+    expect(await rows(`select count(*)::int as n from pairs_days`)).toEqual([{ n: 2 }]);
+  });
+
+  it('refuses no key and no player, changing nothing', async () => {
+    const before = await saved();
+    await expect(finish(null)).rejects.toMatchObject({ code: '22023' });
+    await expect(
+      signedInOwner('', () => rows(`select finish_pairs($1)`, [key(1)])),
+    ).rejects.toMatchObject({ code: '42501' });
+    await expect(finish(key(1), null)).rejects.toThrow(/permission denied/);
+    expect(await saved()).toEqual(before);
+  });
+
+  it('a player reads their own days only, and writes none', async () => {
+    await finish(key(1));
+    await finish(key(2), OTHER);
+    expect(await as(ADAM, () => rows(`select key from pairs_days`))).toEqual([{ key: key(1) }]);
+    for (const sql of [
+      `insert into pairs_days (user_id, day, key) values (auth.uid(), '2026-01-01', gen_random_uuid())`,
+      `update pairs_days set day = day - 1`,
+      `delete from pairs_days`,
+    ])
+      await expect(as(ADAM, () => rows(sql))).rejects.toThrow(/permission denied/);
+  });
+});
 
 describe('chests to buy (#1897, ADR 0079)', () => {
   type Bought = {
