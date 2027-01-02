@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import pack from '../../../../content/arabic/phrases.json' with { type: 'json' };
 import type { Item } from '../../../core/content/schema.ts';
 import { seeded } from '../lesson/questions.ts';
 import { NEW_PROGRESS, parseProgress } from '../progress.ts';
@@ -71,6 +72,13 @@ describe('the coffee corner’s sets (#45)', () => {
       expect(s.items.every((id) => /^(pcav:\d{4}|own:[a-z-]+)$/.test(id))).toBe(true);
     const all = PHRASE_SETS.flatMap((s) => s.items);
     expect(new Set(all).size).toBe(all.length);
+  });
+
+  it('lists as twins only phrases that are in a set, so a mistyped id is caught (#1854)', () => {
+    const all = new Set(PHRASE_SETS.flatMap((s) => s.items));
+    const listed = (pack as { twins?: string[][] }).twins?.flat() ?? [];
+    expect(listed.length).toBeGreaterThan(0);
+    expect(listed.filter((id) => !all.has(id))).toEqual([]);
   });
 
   it('builds a set’s phrases from the deck, in order, skipping missing ones', () => {

@@ -12,8 +12,10 @@ import type { OwnSentence } from './ownSentences.ts';
 import { SHARED_ROOTS, type Kin } from './sharedRoots.ts';
 import { VERB_SHAPES, type Binyan } from './verbShapes.ts';
 import { WORD_CHAPTERS } from './wordChapters.ts';
+import { shuffle } from './wrongAnswers.ts';
 
 export { WORD_CHAPTERS, type WordChapter } from './wordChapters.ts';
+export { shuffle } from './wrongAnswers.ts';
 
 /** Our own sentences by deck word, loaded on demand: the Caravanserai opens without them. */
 const ownSentences = loadAgain(() => import('./ownSentences.ts'));
@@ -179,15 +181,6 @@ export function byRoot(
 }
 
 type Rand = () => number;
-
-export function shuffle<T>(list: readonly T[], rand: Rand): T[] {
-  const a = [...list];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [a[i], a[j]] = [a[j] as T, a[i] as T];
-  }
-  return a;
-}
 
 /**
  * A session's words: due ones (from any chapter you've reached) first, then up to 5 words you

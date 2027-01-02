@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SubjectApi } from '../../../core/subject.ts';
+import { seeded } from '../lesson/questions.ts';
 import { NEW_PROGRESS, parseProgress } from '../progress.ts';
 import {
   gradeHear,
@@ -73,6 +74,33 @@ describe('Hear it (#503): the question', () => {
     expect(c).toHaveLength(4);
     expect(c).toContain('I am hungry');
     expect(new Set(c.map((x) => x.trim().toLowerCase())).size).toBe(4);
+  });
+
+  it('puts the right meaning among others of its form, not among any (#1854)', () => {
+    const others = [
+      'Go home.',
+      'Sit down.',
+      'Eat now.',
+      'Who is it?',
+      'Where is he?',
+      'Is it far?',
+    ];
+    for (let n = 1; n <= 20; n++) {
+      const c = meaningChoices('Are you ready?', others, seeded(n));
+      expect(c.filter((m) => m.endsWith('?'))).toHaveLength(4);
+    }
+    // The card looks through every meaning it is given, not only its spare words' lines.
+    const l = (audio: string, arabic: string, english: string) => ({
+      arabic,
+      latin: '',
+      english,
+      audio,
+    });
+    const card = hearCard(s(1, 1), l('mine', 'ليش', 'Why?'), [l('x', 'لا', 'No.')], seeded(1), [
+      'No.',
+      ...others,
+    ]);
+    expect(card.choices.every((m) => m.endsWith('?'))).toBe(true);
   });
 
   it('offers 3 choices when only 2 other meanings differ', () => {

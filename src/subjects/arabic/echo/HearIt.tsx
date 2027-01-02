@@ -23,7 +23,7 @@ import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 type Answered = { card: HearCard; meaning: boolean; order: boolean };
 type Player = ReturnType<typeof usePlayer>;
 
-/** Others' lines to draw wrong meanings and spare words from. */
+/** Others' lines to draw spare words from. */
 const OTHERS = 30;
 
 /**
@@ -55,17 +55,16 @@ export function HearIt({
     const build = (due: Set<string>, done: Set<string>) => {
       const rand = seeded(Date.now());
       const picked = pickSentences(progress, due, done, rand, pool);
-      const mine = shuffle(
-        pool.filter((s) => s.chapter <= progress.words.chapter),
-        rand,
-      ).slice(0, OTHERS + 1);
+      const taught = pool.filter((s) => s.chapter <= progress.words.chapter);
+      const meanings = taught.flatMap((s) => lines.get(s.deck)?.english ?? []);
+      const mine = shuffle(taught, rand).slice(0, OTHERS + 1);
       return picked.flatMap((s) => {
         const l = lines.get(s.deck);
         if (!l) return [];
         const others = mine
           .filter((o) => o.deck !== s.deck)
           .flatMap((o) => lines.get(o.deck) ?? []);
-        return [hearCard(s, l, others, rand)];
+        return [hearCard(s, l, others, rand, meanings)];
       });
     };
     api

@@ -1,4 +1,6 @@
 import { comboBonus } from '../../../core/progress/combo.ts';
+import { shuffle } from '../core/coreWords.ts';
+import { wrongMeanings } from '../core/meanings.ts';
 import { enoughAnswered } from '../progress.ts';
 // The coffee corner's survival phrases (#45): small sets of the deck's own phrases, picked for
 // a first week of daily life (content/arabic/phrases.json lists the deck ids, plus our own four
@@ -37,6 +39,9 @@ export type PhraseSet = z.infer<typeof PhraseSet>;
 export const PHRASE_SETS: readonly PhraseSet[] = pack.items
   .map((i) => PhraseSet.parse(i.data))
   .sort((a, b) => a.order - b.order);
+
+/** Phrases whose meanings a player could fairly take for each other: never side by side. */
+const TWINS: readonly (readonly string[])[] = pack.twins;
 
 /** A set is passed when you understand this share of its phrases in one session. */
 export const SET_PASS = 0.9;
@@ -89,7 +94,8 @@ export function phrasesOf(set: PhraseSet, items: readonly Item[]): Phrase[] {
   });
 }
 
-/** Hear a phrase, pick its meaning: the other choices are other phrases' meanings. */
+/** Hear a phrase, pick its meaning: the other choices are other phrases' meanings, of its own
+ * kind and its own set first (#1854). */
 export interface UnderstandQuestion {
   phrase: Phrase;
   choices: string[];
@@ -100,16 +106,19 @@ export function understandQuestions(
   pool: readonly Phrase[],
   rand: () => number,
 ): UnderstandQuestion[] {
-  const shuffle = <T>(a: readonly T[]) =>
-    a
-      .map((x) => [rand(), x] as const)
-      .sort((x, y) => x[0] - y[0])
-      .map(([, x]) => x);
-  return shuffle(phrases).map((phrase) => {
-    const others = [...new Set(pool.map((p) => p.meaning))].filter(
-      (m) => m && m !== phrase.meaning,
-    );
-    return { phrase, choices: shuffle([phrase.meaning, ...shuffle(others).slice(0, 3)]) };
+  const meanings = pool.map((p) => p.meaning);
+  const groups = TWINS.map((ids) => {
+    const set = new Set(ids);
+    return new Set(pool.filter((p) => set.has(p.id)).map((p) => p.meaning));
+  });
+  const twins = (x: string, y: string) => groups.some((g) => g.has(x) && g.has(y));
+  return shuffle(phrases, rand).map((phrase) => {
+    // Its own set's, not the set being played: a review comes from an earlier one.
+    const ids = new Set(PHRASE_SETS.find((s) => s.items.includes(phrase.id))?.items);
+    const own = new Set(pool.filter((p) => ids.has(p.id)).map((p) => p.meaning));
+    const more = (m: string) => (own.has(m) ? 4 : 0);
+    const wrong = wrongMeanings(phrase.meaning, meanings, 3, rand, more, twins);
+    return { phrase, choices: shuffle([phrase.meaning, ...wrong], rand) };
   });
 }
 

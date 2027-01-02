@@ -6,6 +6,7 @@ import pack from '../../../../content/arabic/hear-sentences.json' with { type: '
 import type { Item } from '../../../core/content/schema.ts';
 import type { ReviewGrade, SessionEvent } from '../../../core/subject.ts';
 import { line, shuffle, type DeckLine } from '../core/coreWords.ts';
+import { wrongMeanings } from '../core/meanings.ts';
 import type { ArabicProgress } from '../progress.ts';
 import { wordsOf } from './shadow.ts';
 
@@ -72,12 +73,9 @@ export function pickSentences(
   ].slice(0, n);
 }
 
-/** The right meaning and wrong ones from other sentences, shuffled; never the same text twice. */
+/** The right meaning and the wrong ones nearest it from other sentences (#1854), shuffled. */
 export function meaningChoices(right: string, others: readonly string[], rand: Rand): string[] {
-  const key = (s: string) => s.trim().toLowerCase();
-  const seen = new Set([key(right)]);
-  const wrong = shuffle(others, rand).filter((o) => !seen.has(key(o)) && seen.add(key(o)));
-  return shuffle([right, ...wrong.slice(0, CHOICES - 1)], rand);
+  return shuffle([right, ...wrongMeanings(right, others, CHOICES - 1, rand)], rand);
 }
 
 export interface BankWord {
@@ -143,19 +141,23 @@ export interface HearCard {
   bank: BankWord[];
 }
 
-/** One sentence ready to ask; `others` are lines from the learner's chapters, for the wrong answers. */
+/**
+ * One sentence ready to ask. `others` are a few lines from the learner's chapters, for the spare
+ * words; `meanings` are all of theirs, so wrong answers of its own kind can be found.
+ */
 export function hearCard(
   sentence: HearSentence,
   l: DeckLine,
   others: readonly DeckLine[],
   rand: Rand,
+  meanings: readonly string[] = others.map((o) => o.english),
 ): HearCard {
   const words = wordsOf(l.arabic);
   return {
     sentence,
     line: l,
     words,
-    choices: meaningChoices(l.english, others.map((o) => o.english).filter(Boolean), rand),
+    choices: meaningChoices(l.english, meanings, rand),
     bank: wordBank(
       words,
       others.flatMap((o) => wordsOf(o.arabic)),

@@ -3,6 +3,7 @@ import type { InnTurn } from '../../../core/partner.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { NEW_PROGRESS } from '../progress.ts';
 import { OWN_SENTENCES } from '../core/ownSentences.ts';
+import { seeded } from '../lesson/questions.ts';
 import {
   FINALE_STORY,
   finaleOpen,
@@ -48,6 +49,46 @@ describe('The Stranger at the Gate (tasks 4.2 and 4.3)', () => {
     }
     // Too few words met: no page yet.
     expect(guestPage(met.slice(0, 3), OWN_SENTENCES)).toBeNull();
+  });
+
+  it('offers each line two meanings of its own form, never another line’s (#1854)', () => {
+    const own = new Map(
+      Array.from({ length: 16 }, (_, i) => [
+        `w${i}`,
+        {
+          word: `w${i}`,
+          arabic: `ا${i}`,
+          latin: '',
+          english: i % 2 ? `Is this number ${i}?` : `This is number ${i}.`,
+        },
+      ]),
+    );
+    for (let n = 1; n <= 20; n++) {
+      const page = guestPage([...own.keys()], own, seeded(n)) ?? [];
+      expect(page).toHaveLength(PAGE_LINES);
+      const lines = page.map((l) => l.english);
+      for (const l of page) {
+        expect(l.choices).toHaveLength(3);
+        for (const c of l.choices) expect(c.endsWith('?')).toBe(l.english.endsWith('?'));
+        expect(l.choices.filter((c) => lines.includes(c))).toEqual([l.english]);
+      }
+    }
+  });
+
+  it('offers no page rather than a line a choice short', () => {
+    const page = (english: string[]) =>
+      guestPage(
+        english.map((_, i) => `w${i}`),
+        new Map(
+          english.map((e, i) => [`w${i}`, { word: `w${i}`, arabic: 'ا', latin: '', english: e }]),
+        ),
+        // Lines 1 to 4 make the page; 5 and 0 are left for the wrong answers.
+        () => 0,
+      );
+    const six = ['Cats sleep.', 'We bake bread.', 'Rain fell.', 'He swims.', 'Doors open.', 'Go.'];
+    expect(page(six)).toHaveLength(PAGE_LINES);
+    // Now one of the two left may also be right for a line of the page.
+    expect(page(['We bake fresh bread.', ...six.slice(1)])).toBeNull();
   });
 
   it('counts the lines read right', () => {

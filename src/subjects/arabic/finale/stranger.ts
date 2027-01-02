@@ -9,6 +9,7 @@ import * as z from 'zod/mini';
 import pack from '../../../../content/arabic/finale.json' with { type: 'json' };
 import type { InnTurn, Verdict } from '../../../core/partner.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
+import { meaningKey, wrongMeanings } from '../core/meanings.ts';
 import type { ArabicProgress } from '../progress.ts';
 import type { OwnSentence } from '../core/ownSentences.ts';
 
@@ -48,7 +49,7 @@ export const STRANGERS: readonly Stranger[] = pack.items
 export interface PageLine {
   arabic: string;
   english: string;
-  /** Its meaning among two others from the page's pool, shuffled. */
+  /** Its meaning among the two nearest it from the rest of the pool (#1854), shuffled. */
   choices: string[];
 }
 
@@ -70,24 +71,27 @@ export function guestPage(
   sentences: ReadonlyMap<string, OwnSentence>,
   random: () => number = Math.random,
 ): PageLine[] | null {
+  const seen = new Set<string>();
   const pool = met
     .map((id) => sentences.get(id))
     .filter((s): s is OwnSentence => !!s && [...s.arabic].length <= LONGEST)
-    .filter((s, i, all) => all.findIndex((x) => x.english === s.english) === i);
+    // One of each meaning, so no line's wrong answer can also be right.
+    .filter((s) => !seen.has(meaningKey(s.english)) && seen.add(meaningKey(s.english)));
   if (pool.length < PAGE_LINES + 2) return null;
   const picked = shuffled(pool, random);
   const page = picked.slice(0, PAGE_LINES);
-  const others = picked.slice(PAGE_LINES);
-  return page.map((s, i) => {
-    const wrong = [others[i % others.length], others[(i + 1) % others.length]]
-      .map((o) => o?.english ?? '')
-      .filter((e) => e && e !== s.english);
+  // Never another line of the page.
+  const others = picked.slice(PAGE_LINES).map((s) => s.english);
+  const lines = page.map((s) => {
+    const wrong = wrongMeanings(s.english, others, 2, random);
     return {
       arabic: s.arabic,
       english: s.english,
       choices: shuffled([s.english, ...wrong], random),
     };
   });
+  // Too few that can't be right as well: no page yet, rather than a choice short.
+  return lines.every((l) => l.choices.length === 3) ? lines : null;
 }
 
 export const pageRead = (page: readonly PageLine[], answers: readonly string[]) =>

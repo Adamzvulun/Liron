@@ -17,7 +17,7 @@ A fifth practice in the **echo well**, after hear the difference, shadowing, rec
 A round is **8 sentences**. Each one goes like this:
 
 1. **Hear.** The recording plays. There's no text. You can replay it as often as you like, and play it at **0.75× speed** (the browser's `playbackRate`, so the pitch stays the same).
-2. **Pick the meaning** from 4 English meanings. The wrong three are meanings of other sentences from your chapters.
+2. **Pick the meaning** from 4 English meanings. The wrong three are meanings of other sentences from your chapters, of the same form as the right one (a question beside questions, a sentence beside sentences), those of about its length or with a word in common first (#1854); never one that says the same, or is the right one with a word or two more or fewer.
 3. **Put it together.** A word bank holds the sentence's words shuffled, plus 2 spare words from your chapters. Tap them in the order you heard them. That trains word segmentation, telling where one word ends and the next begins. There's no typing, so it works the same on a phone.
 4. **See it.** The sentence appears with its Arabic, Hebrew letters, Latin and English, and you can play it again.
 
