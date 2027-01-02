@@ -94,12 +94,17 @@ export interface Extras {
   unseenStory?: boolean;
   /** Item ids the player owns. */
   owned?: string[];
-  /** `buy_item` or `give_item`: done the first time, but the answer never arrives (#1305). */
+  /** `buy_item`, `give_item` or `buy_chest`: done the first time, but the answer never arrives. */
   lose?: string[];
   /** Overrides for today's status, e.g. shields held. */
   today?: Partial<typeof TODAY>;
   /** Unopened chests (ADR 0033). Each opens to 30 gold, a gem, the boots and a shield. */
   chests?: { id: string; kind: string; source: string; source_key: string }[];
+  /**
+   * Chests to buy at the Market (#1897); absent, the database doesn't know them yet. A test that
+   * keeps the object can change `left`, as a buy in another tab would.
+   */
+  chestShop?: { left: number };
   /** Who is signed in, if not Adam (task 9.1: two friends, one in each page). */
   me?: { id: string; name: string };
   /** Gold in the wallet at the start, instead of WALLET's. */
@@ -206,6 +211,23 @@ export const STALL = [
   { id: 'home-chair', kind: 'furniture', slot: null, rarity: 'common', price: 60 },
 ] as const;
 
+/** The chests for sale (#1897), in the order `market_today` lists them. */
+export const CHESTS_FOR_SALE = [
+  { kind: 'wooden', gold: 60, gems: 0 },
+  { kind: 'brass', gold: 180, gems: 0 },
+  { kind: 'jeweled', gold: 0, gems: 5 },
+] as const;
+
+/** What every chest bought in the fake holds. */
+export const BOUGHT_CHEST = {
+  gold: 25,
+  gems: 1,
+  item: 'boots',
+  item_gold: 0,
+  shield: true,
+  shield_gold: 0,
+};
+
 /**
  * Today's contracts on the fake board (ADR 0032): finished by events from saved sessions (the
  * habit counts sessions). Paid ones add their gold to the wallet.
@@ -282,6 +304,13 @@ export async function fakeSupabase(
     lost.add(fn);
     return true;
   };
+  // A shield bought, or out of a bought chest, is one 'streak-shield' in `bought`.
+  const shieldsHeld = () =>
+    (extras.today?.streak_shields ?? TODAY.streak_shields) +
+    bought.filter((b) => b === 'streak-shield').length;
+  const gemsHeld = () => extras.gems ?? WALLET.gems;
+  // The chest each key bought: the same key again answers with it and takes nothing.
+  const chestByKey = new Map<string, { id: string; kind: string }>();
   const board = () => {
     const contracts = CONTRACTS.map((c) => {
       const progress = Math.min(c.target, events.get(c.kind) ?? 0);
@@ -329,10 +358,9 @@ export async function fakeSupabase(
       return route.fulfill({ json: extras.licensee ?? true });
     }
     if (url.pathname === '/rest/v1/rpc/today_status') {
-      const streak_shields =
-        (extras.today?.streak_shields ?? TODAY.streak_shields) +
-        bought.filter((b) => b === 'streak-shield').length;
-      return route.fulfill({ json: { ...TODAY, ...extras.today, streak_shields } });
+      return route.fulfill({
+        json: { ...TODAY, ...extras.today, streak_shields: shieldsHeld() },
+      });
     }
     if (url.pathname === '/rest/v1/chests') {
       return route.fulfill({ json: (extras.chests ?? []).filter((c) => !opened.has(c.id)) });
@@ -658,9 +686,11 @@ export async function fakeSupabase(
     }
     if (url.pathname === '/rest/v1/rpc/market_today') {
       const gold = board().gold;
-      const shields =
-        (extras.today?.streak_shields ?? TODAY.streak_shields) +
-        bought.filter((b) => b === 'streak-shield').length;
+      const shields = shieldsHeld();
+      const chests = extras.chestShop && {
+        left: extras.chestShop.left,
+        kinds: CHESTS_FOR_SALE,
+      };
       return route.fulfill({
         json: {
           day: TODAY.day,
@@ -672,6 +702,7 @@ export async function fakeSupabase(
                 : [...(extras.owned ?? []), ...bought].includes(w.id),
             affordable: gold >= w.price,
           })),
+          chests,
         },
       });
     }
@@ -679,12 +710,9 @@ export async function fakeSupabase(
       const { p_item } = route.request().postDataJSON() as { p_item: string };
       const ware = STALL.find((w) => w.id === p_item);
       if (!ware) return route.fulfill({ status: 400, json: { message: 'not for sale today' } });
-      const held =
-        (extras.today?.streak_shields ?? TODAY.streak_shields) +
-        bought.filter((b) => b === 'streak-shield').length;
       const owned =
         ware.kind === 'functional'
-          ? held >= 2
+          ? shieldsHeld() >= 2
           : [...(extras.owned ?? []), ...bought].includes(ware.id);
       if (owned) return route.fulfill({ status: 400, json: { message: 'already owned' } });
       if (board().gold < ware.price) {
@@ -693,13 +721,48 @@ export async function fakeSupabase(
       bought.push(ware.id);
       spent += ware.price;
       if (loses('buy_item')) return route.abort('connectionreset');
-      const shields =
-        (extras.today?.streak_shields ?? TODAY.streak_shields) +
-        bought.filter((b) => b === 'streak-shield').length;
       return route.fulfill({
         json: {
           item: ware.id,
-          wallet: { gold: board().gold, gems: WALLET.gems, streak_shields: shields },
+          wallet: { gold: board().gold, gems: gemsHeld(), streak_shields: shieldsHeld() },
+        },
+      });
+    }
+    if (url.pathname === '/rest/v1/rpc/buy_chest') {
+      const { p_kind, p_key } = route.request().postDataJSON() as {
+        p_kind?: string;
+        p_key?: string;
+      };
+      const refuse = (message: string) =>
+        route.fulfill({ status: 400, json: { code: '22023', message } });
+      const shop = extras.chestShop;
+      // No such function, as PostgREST answers: an old database, or a call without a key.
+      if (!shop || !p_kind || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(p_key ?? '')) {
+        return route.fulfill({ status: 404, json: { code: 'PGRST202', message: 'no function' } });
+      }
+      let chest = chestByKey.get(p_key as string);
+      const again = !!chest;
+      if (!chest) {
+        const sale = CHESTS_FOR_SALE.find((c) => c.kind === p_kind);
+        if (!sale) return refuse('not for sale');
+        if (shop.left <= 0) return refuse('enough for today');
+        if (board().gold < sale.gold) return refuse('too little gold');
+        if (gemsHeld() < sale.gems) return refuse('too few gems');
+        chest = { id: randomUUID(), kind: sale.kind };
+        chestByKey.set(p_key as string, chest);
+        shop.left -= 1;
+        spent += sale.gold - BOUGHT_CHEST.gold;
+        extras.gems = gemsHeld() - sale.gems + BOUGHT_CHEST.gems;
+        bought.push(BOUGHT_CHEST.item, 'streak-shield');
+      }
+      if (loses('buy_chest')) return route.abort('connectionreset');
+      return route.fulfill({
+        json: {
+          ...chest,
+          ...BOUGHT_CHEST,
+          already_open: again,
+          wallet: { gold: board().gold, gems: gemsHeld(), streak_shields: shieldsHeld() },
+          left: shop.left,
         },
       });
     }
