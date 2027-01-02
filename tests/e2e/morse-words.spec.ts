@@ -41,6 +41,7 @@ test('a short round: words play, you copy them, the round is saved', async ({ pa
     await expect(page.getByText(`Word ${i} of 3 · type what you heard`)).toBeVisible({
       timeout: 10_000,
     });
+    await expect.soft(page.getByRole('group', { name: 'Letter keys' })).toBeVisible();
     if (i === 1) await expect(page.getByTestId('copied')).toHaveText('A');
     else {
       // The way back asks and keeps the focus: typing and Enter still answer the word (#1416).
@@ -99,12 +100,22 @@ test('the callsign rush opens with a digit, and saves its score', async ({ page 
   await pressAsItAppears(page, 'type the call', 'k');
   await page.getByRole('button', { name: 'Start the rush' }).click();
 
+  const keysTop = () =>
+    page.locator('.lesson__pad').evaluate((el) => el.getBoundingClientRect().top + scrollY);
+  let first = 0;
   for (let i = 1; i <= 3; i++) {
     await expect(
       page.getByText(new RegExp(`^Call ${i} of 3 · \\d+ wpm · score \\d+ · type the call$`)),
     ).toBeVisible({
       timeout: 10_000,
     });
+    await expect.soft(page.getByRole('group', { name: 'Letter keys' })).toBeVisible();
+    // The keys don't move down when the first "you copied" line comes (#1413).
+    if (i === 1) first = await keysTop();
+    if (i === 2) {
+      await expect(page.getByText(/you copied K5/)).toBeVisible();
+      expect.soft(await keysTop(), 'the keys, under the first "you copied"').toBe(first);
+    }
     if (i === 1) await expect(page.getByTestId('copied')).toHaveText('K');
     else await page.keyboard.press('k');
     await page.keyboard.press('5');
@@ -170,15 +181,94 @@ test.describe('the Codebook with every letter, on the smallest phone', () => {
     });
     expect(await hiddenKeys(page, ['.words__typed', '.words__send'])).toEqual([]);
 
+    // The rush’s keys also stay put under any result line, at any text size (#1413).
     await test.step('the rush too, with the line about the last call', async () => {
       await page.goto('/signal-tower?open=words');
       await page.getByRole('button', { name: 'Start the rush' }).click();
-      const key = page.locator('.lesson__pad').getByRole('button', { name: 'K', exact: true });
+      const pad = page.locator('.lesson__pad');
+      const key = pad.getByRole('button', { name: 'K', exact: true });
       await expect(key).toBeEnabled({ timeout: 10_000 });
+      const padTop = () => pad.evaluate((el) => el.getBoundingClientRect().top + scrollY);
+      // How far the keys move when the result shows this line, with or without the combo mark.
+      const moved = (line: string, mark: boolean) =>
+        page.evaluate(
+          ([line, mark]) => {
+            const top = () =>
+              (document.querySelector('.lesson__pad') as Element).getBoundingClientRect().top +
+              scrollY;
+            const flash = document.querySelector('.words__flash') as Element;
+            const live = document.querySelector('.words__row [aria-live]') as Element;
+            const said = flash.textContent;
+            const before = top();
+            flash.textContent = line;
+            if (mark) live.innerHTML = '<p class="combo-mark">Combo ×9</p>';
+            const by = top() - before;
+            flash.textContent = said;
+            live.innerHTML = '';
+            return by;
+          },
+          [line, mark] as const,
+        );
+      const textSize = async (size: string) => {
+        const tag = await page.addStyleTag({
+          content: `:root { font-size: ${size} !important }`,
+        });
+        await page.evaluate(() => document.fonts.ready);
+        return tag;
+      };
+
+      // The line over the keys takes the same room while a call plays and while you type it: its two
+      // endings differ in length, so the keys would move twice a call (#1413).
+      const playingMoved = () =>
+        page.evaluate(() => {
+          const kicker = document.querySelector('.lesson__copy .lesson__kicker') as Element;
+          const line = kicker.querySelector('span') ?? kicker;
+          const top = () =>
+            (document.querySelector('.lesson__pad') as Element).getBoundingClientRect().top +
+            scrollY;
+          const said = line.textContent ?? '';
+          const before = top();
+          line.textContent = said.replace('type the call', 'listening…');
+          const by = top() - before;
+          line.textContent = said;
+          return by;
+        });
+      for (const width of [384, 390, 402]) {
+        await page.setViewportSize({ width, height: 844 });
+        expect.soft(await playingMoved(), `while a call plays, at ${width}`).toBe(0);
+      }
+      await page.setViewportSize({ width: 390, height: 844 });
+      const doubled = await textSize('225%');
+      expect.soft(await playingMoved(), 'while a call plays, large text').toBe(0);
+      await doubled.evaluate((el) => (el as Element).remove());
+      await page.setViewportSize({ width: 320, height: 568 });
+
+      // The first result line, at 200% text (root 225%).
+      const large = await textSize('225%');
+      const before = await padTop();
       await key.click();
       await page.getByRole('button', { name: 'Answer' }).click();
       await expect(page.locator('.words__flash')).toBeVisible();
+      await expect(key).toBeEnabled({ timeout: 10_000 });
+      expect.soft(await padTop(), 'under the first result, large text').toBe(before);
+
+      await large.evaluate((el) => (el as Element).remove());
+      // As a press on Answer leaves the page: scrolled no further than shows the button.
+      await page.locator('.words__send').evaluate((el) => el.scrollIntoView({ block: 'nearest' }));
       expect(await hiddenKeys(page, ['.words__flash', '.words__send'])).toEqual([]);
+
+      // The widest call there is (two letters, a digit, three letters), copied wrong. A taller
+      // phone: at 568 px the card gives up its own space and hides the extra line.
+      for (const width of [320, 360, 390]) {
+        await page.setViewportSize({ width, height: 740 });
+        expect
+          .soft(await moved('WW0WWW: you copied WW0WWM · slower', false), `at ${width}`)
+          .toBe(0);
+      }
+      // Large text: the mark comes on a line of its own (five right in a row, put there by hand).
+      await page.setViewportSize({ width: 320, height: 568 });
+      await textSize('150%');
+      expect.soft(await moved('WW0WWW ✓ faster', true), 'under the mark').toBe(0);
     });
   });
 });

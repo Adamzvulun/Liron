@@ -16,10 +16,13 @@ import {
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { NextStep } from '../../../core/road/NextStep.tsx';
 import { Button } from '../../../core/ui/Button.tsx';
+import { Status } from './Status.tsx';
 import { lessonNow } from '../../../core/pause.ts';
 
 // The callsign rush (#156): a made-up callsign plays at the rush's speed, with standard spacing.
 // Type it and press Enter: right makes the next one 2 wpm faster, a miss 2 wpm slower.
+
+const ENDS = [' · listening…', ' · type the call'] as const;
 
 /** `?run=short` makes a rush 3 calls (for tests). */
 const rushSize = () =>
@@ -120,10 +123,11 @@ export function Rush({
   return (
     <div className="lesson__run">
       <div className="lesson__card wood-board lesson__copy">
-        <p className="lesson__kicker">
-          Call {calls.length + 1} of {size} · {current.wpm} wpm · score {score}
-          {listening ? ' · listening…' : ' · type the call'}
-        </p>
+        <Status
+          start={`Call ${calls.length + 1} of ${size} · ${current.wpm} wpm · score ${score}`}
+          ends={ENDS}
+          now={ENDS[listening ? 0 : 1]}
+        />
         <div className="lesson__copied words__typed" aria-live="off" data-testid="copied">
           {typed ? (
             <span>{typed}</span>
@@ -153,7 +157,7 @@ export function Rush({
         </div>
         <p className="lesson__keys">On a keyboard: type it · Enter to answer</p>
       </div>
-      <div className="lesson__pad" aria-label="Letter keys">
+      <div className="lesson__pad" role="group" aria-label="Letter keys">
         {keys.map((c) => (
           <button
             key={c}

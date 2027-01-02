@@ -15,7 +15,7 @@
         "intro": "The Signal Tower has been dark for forty winters. Its beacon once answered ships, caravans and storms; now pigeons nest in the lantern room. The Guildmaster hands you a pair of brass headphones. “The tower doesn’t need eyes,” she says. “It needs ears. Every sound you learn lights a lamp on the stair. Light enough of them, and the beacon may remember how to speak.”",
         "trial": {
           "name": "The Gatekeeper",
-          "text": "The stair narrows at an iron gate. Behind it, a voice in the static sends without pause and never repeats. Copy 50 characters at 90% or better and the gate will open.",
+          "text": "The stair narrows at an iron gate. Behind it, a voice in the static sends without pause and never repeats. Copy what it sends and the gate will open.",
           "chars": 50,
           "accuracy": 0.9,
           "xp": 50
@@ -107,7 +107,7 @@
         "intro": "Above the gate the stair turns cold and narrow. The logbook speaks of “the far voice”: a station that kept calling the tower long after it went dark.",
         "trial": {
           "name": "The Warden of the Stair",
-          "text": "The Warden sends faster than the Gatekeeper and mixes every sound you know. Copy 50 characters at 90% or better.",
+          "text": "The Warden sends faster than the Gatekeeper and mixes every sound you know.",
           "chars": 50,
           "accuracy": 0.9,
           "xp": 75
@@ -199,7 +199,7 @@
         "intro": "Beyond the second gate, a ladder climbs into the lantern room. The great lens is cracked and gray with salt, and beside it sits the last operator’s chair, turned toward the window as if waiting.",
         "trial": {
           "name": "The Keeper of the Lens",
-          "text": "The lens will not turn for a stranger. Its keeper sends in long, even lines, and now numbers too. Copy 50 characters at 90% or better.",
+          "text": "The lens will not turn for a stranger. Its keeper sends in long, even lines, and now numbers too.",
           "chars": 50,
           "accuracy": 0.9,
           "xp": 100
@@ -291,7 +291,7 @@
         "intro": "With the lens turning, the tower can listen farther than ever. Each night, at the same hour, something faint comes through the static: the far voice from the logbook, still calling.",
         "trial": {
           "name": "The Storm Front",
-          "text": "A storm rolls in and the far voice comes through it in pieces. Copy 50 characters at 90% or better, numbers and signs included.",
+          "text": "A storm rolls in and the far voice comes through it in pieces, numbers and signs included.",
           "chars": 50,
           "accuracy": 0.9,
           "xp": 125
@@ -383,7 +383,7 @@
         "intro": "One flight of stair is left in the dark, and with it the last sounds an operator needs. When they’re lit, the beacon can answer whoever is calling.",
         "trial": {
           "name": "The Beacon’s Answer",
-          "text": "To relight the beacon, you must copy everything it will ever need to say: every letter, number and sign you know, at full pace. Copy 50 characters at 90% or better.",
+          "text": "To relight the beacon, you must copy everything it will ever need to say: every letter, number and sign you know, at full pace.",
           "chars": 50,
           "accuracy": 0.9,
           "xp": 150
