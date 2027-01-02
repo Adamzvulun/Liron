@@ -597,6 +597,8 @@ export function CornerRoom({
     if (!best) return tell('Can’t get there.');
     setUsed(id);
     const act = () => {
+      // A thing says its line when it has nothing else to do here, and an `aloud` one also then.
+      let speak = def.aloud;
       const on = seatOn(p, def);
       if (on) {
         turned.current = on.dir;
@@ -611,7 +613,8 @@ export function CornerRoom({
         setDark(next);
         hear(`The ${def.name} is ${next.has(id) ? 'out' : 'lit'}.`);
       } else if (isPanel(def.does) && panels[def.does]) openPanel(def.does);
-      if (def.does === 'look' || def.aloud) tell((visiting && def.visit) || def.line);
+      else speak = true;
+      if (speak) tell((visiting && def.visit) || def.line);
     };
     let early = false;
     go(best.cell, () => {
