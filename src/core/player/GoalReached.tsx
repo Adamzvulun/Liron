@@ -36,6 +36,12 @@ export function GoalReached({ day, onDone }: { day: DayResult; onDone: () => voi
           </li>
         )}
       </ul>
+      {day.betPaid > 0 && (
+        <p className="goal__bet">
+          <CoinIcon />
+          You won your bet: +{day.betPaid} gold
+        </p>
+      )}
     </DialogPanel>
   );
 }
