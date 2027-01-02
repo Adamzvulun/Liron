@@ -126,3 +126,4 @@
 {"v":1,"id":"ae7338aadbb9765cc","sid":"session_01U8n1nNZXLPqu26B8j2sM2Z","agent":"tester","sha":"706e251a12551b2e5eb3f647700baed28c8384b8","pass":true,"start":"2027-01-02T15:20:23Z","end":"2027-01-02T15:27:43Z","kinds":[]}
 {"v":1,"id":"afa8821f61cc38dda","sid":"session_01U8n1nLxvga9iKARKtagrjY","agent":"tester","sha":"8cb75dcb8cf1149d4804865e60f6635f63a1c4e5","pass":true,"start":"2027-01-02T14:18:19Z","end":"2027-01-02T15:28:11Z","kinds":["screen"]}
 {"v":1,"id":"a484eb303ad34cbff","sid":"session_01U8n1nLxvga9iKARKtagrjY","agent":"tester","sha":"3dbd06dc369c30b71b4b4094fd11887df3b3857f","pass":false,"start":"2027-01-02T14:18:19Z","end":"2027-01-02T15:28:37Z","kinds":["accessibility","correctness","screen"]}
+{"v":1,"id":"adb7a47a77a5bcb44","sid":"session_01U8n1nLufF3CMcikq5ma2Ff","agent":"reviewer","sha":"a962144f6f4610f10354c5f937cb5735ca7530c0","pass":true,"start":"2027-01-02T15:20:25Z","end":"2027-01-02T15:31:13Z","kinds":[]}
