@@ -92,6 +92,8 @@ const TAP = 22;
 const DASH = 75;
 /** Three dots in one stroke are no wider than this. */
 const CARET = 55;
+/** Strokes whose ends are this close, in pixels, are one line. */
+const REJOIN = 16;
 /** More strokes than this is a shape colored in: its connected parts are read instead. */
 const STROKES = 12;
 /** Ink smaller than this, both ways, is a speck. */
@@ -101,6 +103,8 @@ const SPECK = 11;
  * are close by hand (ر د و, ز ذ), the letter asked for wins.
  */
 const MARGIN = 0.2;
+/** A wider margin where a small letter's twin fits it better by a hair: ذ asked, ز fitting. */
+const LEAD: Record<string, number> = { ذز: 0.22, كد: 0.22 };
 /** The most ink cells for each cell of line: more is a filled patch, not a line. */
 const FILL = 10;
 /** Ink this wide was colored in, not written: about twice the pen. */
@@ -504,6 +508,29 @@ interface Dot {
   side: 'above' | 'inside' | 'below';
 }
 
+/**
+ * A line broken by a lifted finger is one line: a stroke that starts or ends where the one before
+ * it did is joined to it, so its pieces aren't taken for dots. A tap joins nothing.
+ */
+function joined(strokes: Point[][]) {
+  const out: Point[][] = [];
+  const ends = (s: Point[]) => [s[0] as Point, s.at(-1) as Point];
+  const moved = (s: Point[]) =>
+    s.some(([x, y]) => Math.hypot(x - (s[0] as Point)[0], y - (s[0] as Point)[1]) > 6);
+  for (const s of strokes) {
+    const last = out.at(-1);
+    if (
+      last &&
+      moved(s) &&
+      moved(last) &&
+      ends(s).some(([x, y]) => ends(last).some(([u, v]) => Math.hypot(x - u, y - v) <= REJOIN))
+    )
+      last.push(...s);
+    else out.push([...s]);
+  }
+  return out;
+}
+
 /** The ink's dots, and its body: the ink without them. */
 function split(ink: Ink, tapsOnly: boolean): { body: Grid; dots: Dot[] } {
   const { size } = ink;
@@ -514,7 +541,7 @@ function split(ink: Ink, tapsOnly: boolean): { body: Grid; dots: Dot[] } {
     ? parts(ink).map((part) =>
         part.map((i) => [((i % size) + 0.5) * px, (Math.floor(i / size) + 0.5) * px]),
       )
-    : own;
+    : joined(own);
   // A part's cells reach half a pen past its middle line on each side.
   const rim = colored ? PEN_PX : 0;
   const boxes = strokes.map((s) => {
@@ -527,7 +554,7 @@ function split(ink: Ink, tapsOnly: boolean): { body: Grid; dots: Dot[] } {
   const main = boxes.reduce((best, _, i) => (long(i) > long(best) ? i : best), 0);
   // A dash is nearly level; three dots in one stroke are a caret, both its ends low. The head of
   // a small غ or ع is neither.
-  const joined = (i: number) => {
+  const dash = (i: number) => {
     const { w, h } = boxes[i] as { w: number; h: number };
     if (w > DASH || w > most * 0.4 || h > w * 1.1) return false;
     if (h <= w * (colored ? 0.8 : 0.5)) return true;
@@ -547,7 +574,7 @@ function split(ink: Ink, tapsOnly: boolean): { body: Grid; dots: Dot[] } {
     );
   };
   const isDot = boxes.map(
-    (_, i) => i !== main && (long(i) <= (tapsOnly ? TAP / 2 : TAP) || (!tapsOnly && joined(i))),
+    (_, i) => i !== main && (long(i) <= (tapsOnly ? TAP / 2 : TAP) || (!tapsOnly && dash(i))),
   );
   const rest = strokes.filter((_, i) => !isDot[i]).flat();
   const mid = box(rest.flat()).y;
@@ -607,7 +634,16 @@ const ring = (rx: number, ry: number, cx = 32, cy = 32): Point[] =>
     cx + rx * Math.cos((i / 60) * Math.PI),
     cy + ry * Math.sin((i / 60) * Math.PI),
   ]);
+const curve = (a: Point, b: Point, c: Point, d: Point): Point[] =>
+  Array.from({ length: 61 }, (_, i) => {
+    const [t, u] = [i / 60, 1 - i / 60];
+    const on = (k: 0 | 1) =>
+      u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k];
+    return [on(0), on(1)];
+  });
 const ALSO: Record<string, Point[][]> = {
+  // ق with a small head, its cup deep below it.
+  ق: [[...ring(5, 5, 36, 28), ...curve([41, 28], [45, 52], [22, 60], [20, 38])]],
   ه: [ring(13, 13), ring(17, 12), ring(11, 16)],
   و: [
     [
@@ -687,7 +723,11 @@ export function judgeInk(letter: Grid, ink: Ink, mode: Mode, rivals: Rival[] = [
 
   // Only a letter with these very dots can be what was written instead. A rough line-up of each,
   // then a close look at the few that lie nearest.
+  // ك's mark stands apart: where the ink has it, a letter without one isn't what was written.
+  const pieces = (g: Grid) => shapeOf(g).found.length;
+  const marks = own.miss || shapeOf(letter).long ? 1 : Math.min(pieces(letter), pieces(mine.body));
   const nearest = rivals
+    .filter((r) => pieces(r.grid) >= marks)
     .map((r) => ({ r, read: read(r.name) }))
     .filter((x) => x.read.fit === 'yes' && shapeOf(x.read.body).line.length)
     .map((x) => ({
@@ -702,12 +742,15 @@ export function judgeInk(letter: Grid, ink: Ink, mode: Mode, rivals: Rival[] = [
     .slice(0, LOOKS);
   let like: string | undefined;
   // Of two names the nearest wins: they differ by whole letters.
-  let low = own.miss ? Infinity : own.cost - (shapeOf(letter).long ? 0 : MARGIN);
+  let low = Infinity;
+  /** How much better a rival has to fit than the letter asked. */
+  const lead = (name: string) => (shapeOf(letter).long ? 0 : (LEAD[word + name] ?? MARGIN));
   for (const { r, read: theirs } of nearest) {
     const other = best(r.name, r.grid, theirs.body);
     // A name close enough takes the ink, even one that wouldn't pass on its own.
     const close = !other.miss || (shapeOf(letter).long && other.cost < NAME_NEAR);
-    if (close && other.cost < low) [like, low] = [r.name, other.cost];
+    const wins = own.miss || other.cost < own.cost - lead(r.name);
+    if (close && wins && other.cost < low) [like, low] = [r.name, other.cost];
   }
   if (like !== undefined) return { passed: false, miss: 'other', like };
   if (!own.miss) return { passed: true };

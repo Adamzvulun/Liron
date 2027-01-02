@@ -275,3 +275,58 @@ test('the finale: another name fails, then the stranger’s written small and of
   await expect(nods).toBeVisible();
   await expect(page.getByRole('button', { name: 'Write it in the book' })).toBeVisible();
 });
+
+// The pad keeps each stroke for the check (#1848). Any of these gone wrong leaves a stray dot, or
+// takes the dot that touches the bowl for part of it.
+test('the slate: a cleared tap and a resting palm count for nothing, and a dot may touch the letter (#1848)', async ({
+  page,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'only Chromium can send a palm and a pen at once');
+  await signedIn(page, [], [], {
+    lesson: 1,
+    streak: 0,
+    met: ['letter:noon'],
+    done: false,
+    sessions: 1,
+  });
+  await page.goto('/caravanserai?open=write');
+  const pad = page.getByLabel('Trace the letter here');
+  await pad.scrollIntoViewIfNeeded();
+  await write(page, pad, [[[40, 40]]], false);
+  await page.getByRole('button', { name: 'Clear' }).click();
+
+  await pad.scrollIntoViewIfNeeded();
+  const box = await pad.boundingBox();
+  if (!box) throw new Error('no pad');
+  const on = ([x, y]: [number, number]) => ({
+    x: box.x + (x * box.width) / 320,
+    y: box.y + (y * box.height) / 320,
+  });
+  const cdp = await page.context().newCDPSession(page);
+  // The palm lands first and stays.
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [on([40, 270])],
+  });
+  const pen = (type: 'mousePressed' | 'mouseMoved' | 'mouseReleased', p: [number, number]) =>
+    cdp.send('Input.dispatchMouseEvent', {
+      type,
+      ...on(p),
+      button: 'left',
+      buttons: type === 'mouseReleased' ? 0 : 1,
+      clickCount: 1,
+      pointerType: 'pen',
+    });
+  const [bowl] = NOON as [Stroke];
+  // The dot rests on the bottom of the bowl.
+  for (const stroke of [bowl, [[155, 216]] as Stroke]) {
+    const [first, ...rest] = along(stroke) as [[number, number], ...[number, number][]];
+    await pen('mousePressed', first);
+    for (const p of rest) await pen('mouseMoved', p);
+    await pen('mouseReleased', rest.at(-1) ?? first);
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await page.getByRole('button', { name: 'Check' }).click();
+  await expect(page.locator('.arabic__feedback p').first()).toHaveText('Good shape!');
+});

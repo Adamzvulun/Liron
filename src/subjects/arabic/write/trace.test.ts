@@ -41,10 +41,8 @@ const passing = (pairs: string[], how: How = {}, mode: Mode = 'free') =>
 
 describe('writing by hand (#41, #1848)', () => {
   it.each([0.6, 1.3])('passes a right letter from memory at %s of the size, anywhere', (size) => {
-    // Small, ذ (taken for ز) and ك (for د) still miss in a place or two.
-    const steady = ABC.filter((l) => !'ذك'.includes(l));
     for (const seed of [3, 4, 5, 6, 7])
-      expect(failed(steady, () => ({ size, anywhere: true, seed }))).toEqual([]);
+      expect(failed(ABC, () => ({ size, anywhere: true, seed }))).toEqual([]);
   });
 
   it('passes at least 95% of an unsteady hand’s letters, from memory and traced', () => {
@@ -321,6 +319,39 @@ describe('writing by hand (#41, #1848)', () => {
     const bare = new Uint8Array(4096);
     for (const i of body as number[]) bare[i] = 1;
     expect(judge('ن', colored('ن', bare)).passed).toBe(false);
+  });
+
+  it('takes a line broken by lifting the finger, dots and all', () => {
+    // The body in eight short pieces, each starting where the last one ended.
+    const broken = (word: string) => {
+      const [body, ...dots] = linesOf(word) as [number, number][][];
+      const line = body as [number, number][];
+      const step = (line.length - 1) / 8;
+      const pieces = Array.from({ length: 8 }, (_, i) =>
+        line.slice(Math.floor(i * step), Math.floor((i + 1) * step) + 1),
+      );
+      return { ...ink([...line, ...dots.flat()]), strokes: [...pieces, ...dots] };
+    };
+    const words = ['ا', 'ب', 'س', 'ن', 'ل', 'ط'];
+    expect(words.filter((w) => !judge(w, broken(w)).passed)).toEqual([]);
+  });
+
+  it('takes a ق written with a small head', () => {
+    const head = Array.from({ length: 121 }, (_, i): [number, number] => [
+      180 + 16 * Math.cos(i / 19),
+      140 + 16 * Math.sin(i / 19),
+    ]);
+    const cup = Array.from({ length: 61 }, (_, i): [number, number] => {
+      const [t, u] = [i / 60, 1 - i / 60];
+      return [
+        u ** 3 * 196 + 3 * u * u * t * 225 + 3 * u * t * t * 110 + t ** 3 * 80,
+        u ** 3 * 140 + 3 * u * u * t * 260 + 3 * u * t * t * 300 + t ** 3 * 190,
+      ];
+    });
+    const dots: [number, number][][] = [[[165, 80]], [[195, 80]]];
+    const line = [...head, ...cup];
+    const drawn = { ...ink([...line, ...dots.flat()]), strokes: [line, ...dots] };
+    expect(judge('ق', drawn)).toEqual({ passed: true });
   });
 
   it('carries a stroke on with no gap wider than 4 px', () => {
