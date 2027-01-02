@@ -440,6 +440,106 @@
       }
     },
     {
+      "id": "home-fountain",
+      "subject": "core",
+      "type": "home-furniture",
+      "data": {
+        "name": "courtyard fountain",
+        "place": "floor",
+        "size": [3, 3],
+        "does": "look",
+        "line": "Cool water under your own roof.",
+        "visit": "Cool water under their own roof."
+      }
+    },
+    {
+      "id": "home-canopy-bed",
+      "subject": "core",
+      "type": "home-furniture",
+      "data": {
+        "name": "canopy bed",
+        "place": "floor",
+        "size": [4, 4],
+        "does": "sit",
+        "line": "Curtains, and a cloth of stars.",
+        "aloud": true
+      }
+    },
+    {
+      "id": "home-divan",
+      "subject": "core",
+      "type": "home-furniture",
+      "data": {
+        "name": "long divan",
+        "place": "floor",
+        "size": [5, 3],
+        "does": "sit",
+        "line": "Room for a whole evening of friends.",
+        "aloud": true
+      }
+    },
+    {
+      "id": "home-pearl-cabinet",
+      "subject": "core",
+      "type": "home-furniture",
+      "data": {
+        "name": "pearl cabinet",
+        "place": "floor",
+        "size": [3, 1],
+        "does": "look",
+        "line": "Inlaid with mother-of-pearl."
+      }
+    },
+    {
+      "id": "home-lamp-tree",
+      "subject": "core",
+      "type": "home-furniture",
+      "data": {
+        "name": "lamp tree",
+        "place": "floor",
+        "size": [1, 1],
+        "does": "light",
+        "line": "Seven lamps of colored glass.",
+        "aloud": true
+      }
+    },
+    {
+      "id": "home-screen",
+      "subject": "core",
+      "type": "home-furniture",
+      "data": {
+        "name": "carved screen",
+        "place": "floor",
+        "size": [3, 1],
+        "does": "look",
+        "line": "Turned wood, as light as lace."
+      }
+    },
+    {
+      "id": "home-lemon-tree",
+      "subject": "core",
+      "type": "home-furniture",
+      "data": {
+        "name": "lemon tree",
+        "place": "floor",
+        "size": [2, 2],
+        "does": "look",
+        "line": "Fruit all year, in a tiled pot."
+      }
+    },
+    {
+      "id": "home-loom",
+      "subject": "core",
+      "type": "home-furniture",
+      "data": {
+        "name": "standing loom",
+        "place": "floor",
+        "size": [3, 1],
+        "does": "look",
+        "line": "A rug, half woven on it."
+      }
+    },
+    {
       "id": "wallpaper-sea-wash",
       "subject": "core",
       "type": "home-style",

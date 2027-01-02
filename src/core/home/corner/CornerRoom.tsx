@@ -49,7 +49,7 @@ import { Figure } from './Figure.tsx';
 import { seatAll, sitAt, type Places } from './friends.ts';
 import { useFriends, type Friend } from './useFriends.ts';
 import { cellAt, floorPoint, HALF_H, HALF_W } from './grid.ts';
-import { GLOW, roomScene, walkable, withFigure, type Drawn } from './pictures.ts';
+import { litBut, GLOW, roomScene, walkable, withFigure, type Drawn } from './pictures.ts';
 import { PLACES } from './places.ts';
 import { useExtras, type Extras } from './useExtras.ts';
 import { useLookLine } from './useLookLine.ts';
@@ -518,8 +518,9 @@ export function CornerRoom({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [layout, decorating]);
 
-  const [lit, setLit] = useState(true);
-  const lamp = useRef(true);
+  // The lights you have put out, each by itself.
+  const [dark, setDark] = useState<ReadonlySet<string>>(new Set());
+  const out = useRef(dark);
   // What only a screen reader needs to be told (#1387): your own doings, and friends'.
   const [heard, hear] = useSaid();
   // An arrow held down has moved you: where you are is said when it is let go.
@@ -604,6 +605,8 @@ export function CornerRoom({
     if (!best) return tell('Can’t get there.');
     setUsed(id);
     const act = () => {
+      // A thing says its line when it has nothing else to do here, and an `aloud` one also then.
+      let speak = def.aloud;
       if (on) {
         // Said or not as it was when you sat: marks go before the piece does.
         if (!sit({ ...on, unsaid: samples?.includes(p.id) }))
@@ -612,11 +615,14 @@ export function CornerRoom({
         show();
         hear(`You sit down on the ${def.name}.`);
       } else if (def.does === 'light') {
-        lamp.current = !lamp.current;
-        setLit(lamp.current);
-        hear(lamp.current ? 'The lantern is lit.' : 'The lantern is out.');
+        const next = new Set(out.current);
+        if (!next.delete(id)) next.add(id);
+        out.current = next;
+        setDark(next);
+        hear(`The ${def.name} is ${next.has(id) ? 'out' : 'lit'}.`);
       } else if (isPanel(def.does) && panels[def.does]) openPanel(def.does);
-      else tell((visiting && def.visit) || def.line);
+      else speak = true;
+      if (speak) tell((visiting && def.visit) || def.line);
     };
     let early = false;
     go(best.cell, () => {
@@ -994,7 +1000,7 @@ export function CornerRoom({
   };
 
   const states = {
-    ...(lit && { 'home:lantern': 'lit' }),
+    ...litBut(dark),
     ...(mail && { 'home:letterbox': 'mail' }),
     ...(trophies && { 'home:shelf': 'trophies' }),
   };

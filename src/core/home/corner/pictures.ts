@@ -130,8 +130,13 @@ function drawn(p: Placed, states: Readonly<Record<string, string>>): Drawn | nul
   };
 }
 
-/** The pieces in their state unless told otherwise: the lantern is lit. */
-const LIT = { 'home:lantern': 'lit' };
+/** The pieces in their state unless told otherwise: every light is lit. */
+const LIT: Readonly<Record<string, string>> = Object.fromEntries(
+  [...DEFS.values()].flatMap((d) => (d.does === 'light' ? [[d.id, 'lit']] : [])),
+);
+/** The lights still lit, with those in `out` put out. */
+export const litBut = (out: ReadonlySet<string>) =>
+  Object.fromEntries(Object.entries(LIT).filter(([id]) => !out.has(id)));
 
 /**
  * A saved room as the corner view lays it: its pictures (the plain room's for a style this

@@ -70,7 +70,7 @@ The file holds `piece(state=None)`, which draws the model with `toon.py`, and on
 - **Units:** a square of the floor is `U` = 0.87 (`_models.py`).
 - **A floor piece** is modeled around the middle of its footprint, on the floor (z = 0), its front toward -y (the room), `size[0]` squares along x and `size[1]` along y. In the room's first view +x runs down-right on the screen and the front faces down-left. `_make.py` turns it for each of its `turns` (only square pieces and `away` keep their squares).
 - **A wall piece** is modeled around the middle of the slots it covers: the wall is the plane y = 0, the piece sticks out toward -y, +x runs right along the wall and z = 0 is the height a slot hangs at. `_make.py` draws it on both walls.
-- A floor picture stays within its squares, give or take 10 stage units; a picture is at most 12 kB (quality 60, 1.6 pixels to a stage unit). Shadows are not in the picture: the app draws them.
+- A floor picture stays within its squares, give or take 10 stage units; a picture is at most 12 kB, a grand piece’s (#1908) at most 30 kB (quality 60, 1.6 pixels to a stage unit). Shadows are not in the picture: the app draws them.
 
 Scripts named `_*.py` there are shared by every piece. **After an edit to them, to `art/ink.py`, to `art/toon.py` or to a piece, run `_make.py` again**; the test fails until you do. Don't import `rooms.py`: copy the model into the piece.
 
