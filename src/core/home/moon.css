@@ -1,0 +1,45 @@
+/* Tonight’s moon (#1958): pale gold on the dark wood. */
+.panel.moon {
+  max-width: 26rem;
+  margin: 0 auto;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.moon .panel__head {
+  justify-content: center;
+}
+
+.moon__picture {
+  display: block;
+  width: min(100%, 16rem);
+  margin: 8px auto 12px;
+}
+
+.moon__dark {
+  fill: #2b1c13;
+}
+
+.moon__lit {
+  fill: #f6df9c;
+}
+
+.moon__seas {
+  fill: #7a5320;
+  opacity: 0.18;
+}
+
+.moon__rim {
+  fill: none;
+  stroke: #8a6a45;
+  stroke-width: 1.5;
+}
+
+.moon p {
+  margin: 4px 0;
+}
+
+.moon p.moon__name {
+  font-size: 1.4rem;
+  font-weight: 700;
+}
