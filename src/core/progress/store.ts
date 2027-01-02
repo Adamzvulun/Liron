@@ -204,6 +204,9 @@ export interface Ware {
   affordable: boolean;
 }
 
+/** What a ware costs this player now: the haggled price (#1961), else the full one. */
+export const cost = (w: Pick<Ware, 'price' | 'now'>): number => w.now ?? w.price;
+
 /** The day's haggle (#1961): its rules, and today's once it is done. */
 export interface Haggle {
   prices: number;

@@ -820,7 +820,10 @@ export async function fakeSupabase(
       });
     }
     if (url.pathname === '/rest/v1/rpc/buy_item') {
-      const { p_item } = route.request().postDataJSON() as { p_item: string };
+      const { p_item, p_price } = route.request().postDataJSON() as {
+        p_item: string;
+        p_price?: number;
+      };
       const ware = [...STALL, ...(extras.rareShop ? RARE : [])].find((w) => w.id === p_item);
       if (!ware) return route.fulfill({ status: 400, json: { message: 'not for sale today' } });
       const owned =
@@ -830,6 +833,9 @@ export async function fakeSupabase(
       if (owned) return route.fulfill({ status: 400, json: { message: 'already owned' } });
       const now = cheaper(ware);
       const price = now ?? ware.price;
+      if (p_price !== undefined && price > p_price) {
+        return route.fulfill({ status: 400, json: { code: '22023', message: 'price changed' } });
+      }
       if (board().gold < price) {
         return route.fulfill({ status: 400, json: { message: 'too little gold' } });
       }

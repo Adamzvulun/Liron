@@ -11,6 +11,7 @@ import { WarePicture } from '../home/corner/WarePicture.tsx';
 import type { Look } from '../avatar/looks.ts';
 import { shapes, useShapes } from '../avatar/shapes.ts';
 import {
+  cost,
   NO_ANSWER,
   NO_ANSWER_PURSE,
   WARE_GONE,
@@ -483,7 +484,8 @@ export function Market({
     : null;
   const item = (w: Ware, go: number, onLost: () => void) => {
     // The purse shown is the newest; the stall's flag may be from before it moved.
-    const affordable = gold !== null ? gold >= w.price : w.affordable;
+    const price = cost(w);
+    const affordable = gold !== null ? gold >= price : w.affordable;
     return (
       <li key={w.id} className="market__ware">
         <WareArt key={go} ware={w} look={look} home={home} onLost={onLost} />
@@ -504,15 +506,15 @@ export function Market({
               className="market__buy"
               busy={buying === w.id}
               disabled={!affordable || (buying !== null && buying !== w.id)}
-              aria-label={`Buy ${wareName(w)} for ${gp(w.price)} gold`}
+              aria-label={`Buy ${wareName(w)} for ${gp(price)} gold`}
               onClick={(e) => void buy(w, e.detail > 0)}
             >
               <CoinIcon />
-              {buying === w.id ? 'Buying…' : gp(w.price)}
+              {buying === w.id ? 'Buying…' : gp(price)}
             </Button>
           )}
           {!w.owned && !affordable && gold !== null && (
-            <span className="market__short">{gp(w.price - gold)} more gold</span>
+            <span className="market__short">{gp(price - gold)} more gold</span>
           )}
         </div>
         <div className="market__more">
@@ -552,8 +554,9 @@ export function Market({
                 item={w.id}
                 day={stall.day}
                 name={wareName(w)}
+                // A gift is at the full price.
                 price={w.price}
-                affordable={affordable}
+                affordable={gold !== null ? gold >= w.price : !w.now && w.affordable}
                 giving={offer}
                 onMoved={move}
               />

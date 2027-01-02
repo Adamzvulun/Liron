@@ -4,6 +4,7 @@ import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
 import {
   MAX_NAME_LENGTH,
   cleanName,
+  cost,
   type Award,
   type BoughtChest,
   type Chest,
@@ -73,6 +74,9 @@ export const inTime = <T>(asked: Promise<T>) =>
     asked,
     new Promise<'late'>((late) => setTimeout(late, ANSWER_WAIT_MS, 'late' as const)),
   ]);
+
+/** What the Market says when a ware costs more than was shown (#1961). */
+export const PRICE_CHANGED = 'The price has gone up since you saw it. Nothing was taken.';
 
 /** What the chest board says of a try with no answer: its key is kept, so it is paid once. */
 export const CHEST_UNANSWERED = 'No answer came. Press again for your chest: it won’t cost twice.';
@@ -158,7 +162,7 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
         wallet: { ...state.wallet, gold },
         market: state.market && {
           ...state.market,
-          wares: state.market.wares.map((x) => ({ ...x, affordable: gold >= x.price })),
+          wares: state.market.wares.map((x) => ({ ...x, affordable: gold >= cost(x) })),
         },
       });
     };
@@ -235,7 +239,8 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     const shields = state.today?.shields;
     const ticket = ++purseTicket;
     try {
-      const w = await store.buyItem(id);
+      // The price shown: the database refuses if the ware costs more by now (#1961).
+      const w = await store.buyItem(id, ware && cost(ware));
       const next: Partial<PlayerState> = {};
       const newer = newerPurse(ticket, w.gold);
       if (state.wallet && newer) next.wallet = { ...state.wallet, gold: w.gold, gems: w.gems };
@@ -245,11 +250,16 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       }
       const gold = newer ? w.gold : (state.wallet?.gold ?? w.gold);
       if (state.market) {
-        const bought = (x: Ware) => ({
-          ...x,
-          owned: x.id === id ? x.kind !== 'functional' || w.shields >= 2 : x.owned,
-          affordable: gold >= x.price,
-        });
+        const bought = (x: Ware): Ware => {
+          // A haggled price buys one: what is bought loses it.
+          const { now, ...full } = x;
+          const after = x.id === id || now === undefined ? full : x;
+          return {
+            ...after,
+            owned: x.id === id ? x.kind !== 'functional' || w.shields >= 2 : x.owned,
+            affordable: gold >= cost(after),
+          };
+        };
         const { wares, rare } = state.market;
         next.market = {
           ...state.market,
@@ -277,7 +287,9 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
           ? 'You already have this.'
           : /not for sale today/.test(m)
             ? WARE_GONE
-            : null;
+            : /price changed/.test(m)
+              ? PRICE_CHANGED
+              : null;
       if (why) {
         // The purse or the stall moved elsewhere: show them as they are (#1418).
         await reread();
@@ -312,7 +324,7 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
         wares: state.market.wares.map((x) => ({
           ...x,
           owned: x.owned || x.id === item || (x.kind === 'functional' && !!w && w.shields >= 2),
-          affordable: w ? w.gold >= x.price : x.affordable,
+          affordable: w ? w.gold >= cost(x) : x.affordable,
         })),
         ...(w &&
           state.market.rare && {
@@ -531,6 +543,20 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       } catch {
         return false;
       }
+    },
+    /** Haggle's counter (#1962): the stall afresh, and the day's one haggle. */
+    haggle: {
+      async stall(): Promise<MarketStall | null> {
+        try {
+          const market = await store.market();
+          set({ market });
+          return market;
+        } catch (e) {
+          console.warn('haggle: stall not read', e);
+          return null;
+        }
+      },
+      finish: (key: string, item: string, caught: number) => store.finishHaggle(key, item, caught),
     },
     /** For a gift that got no answer (#1305): shows what the database now says. */
     reread,

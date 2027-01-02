@@ -1,9 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
-import { memoryStore, Unreachable } from '../progress/store.ts';
+import { memoryStore, Unreachable, type ProgressStore } from '../progress/store.ts';
 import { subjectApi } from '../progress/subjectApi.ts';
 import { supabaseStore } from '../progress/supabaseStore.ts';
-import { createPlayer } from './player.ts';
+import { createPlayer, PRICE_CHANGED } from './player.ts';
 import { reportError } from '../errorReport.ts';
 
 vi.mock('../errorReport.ts', () => ({ reportError: vi.fn() }));
@@ -960,4 +960,69 @@ it('a save paid while the records load stays on the screen (#1698)', async () =>
   answer();
   await loading;
   expect(player.getSnapshot().wallet?.xp).toBe(stale.xp + 7);
+});
+
+describe('a haggled price (#1962)', () => {
+  const ware = (id: string, kind: 'gear' | 'functional', price: number, now?: number) => ({
+    id,
+    kind,
+    slot: null,
+    rarity: 'common',
+    price,
+    ...(now !== undefined && { now }),
+    owned: false,
+    affordable: true,
+  });
+  async function shop(buyItem: ProgressStore['buyItem'], gold = 300) {
+    let wares = [ware('robe', 'gear', 180, 144), ware('streak-shield', 'functional', 120, 96)];
+    const base = memoryStore();
+    const store = {
+      ...base,
+      wallet: async () => ({ ...(await base.wallet()), gold }),
+      market: vi.fn(async () => ({ day: '2027-01-02', wares })),
+      buyItem: vi.fn(buyItem),
+    };
+    const player = createPlayer(store, () => 'UTC');
+    await player.load();
+    await player.loadMarket();
+    const shown = (id: string) => player.getSnapshot().market?.wares.find((w) => w.id === id);
+    return { player, store, shown, newStall: () => (wares = [ware('robe', 'gear', 180)]) };
+  }
+
+  it('is sent with the buy, and used up by it', async () => {
+    const { player, store, shown } = await shop(async () => ({ gold: 100, gems: 0, shields: 1 }));
+    expect(await player.buy('streak-shield')).toBeNull();
+    expect(store.buyItem).toHaveBeenCalledWith('streak-shield', 96);
+    // The next shield is at the full price, and judged on it.
+    expect(shown('streak-shield')).not.toHaveProperty('now');
+    expect(shown('streak-shield')?.affordable).toBe(false);
+    // Another ware's lower price stays, and is judged on it.
+    expect(shown('robe')).toMatchObject({ now: 144, affordable: false });
+    player.purse()(150);
+    expect(shown('robe')?.affordable).toBe(true);
+  });
+
+  it('that has gone is said plainly, and the stall read again', async () => {
+    const { player, store, shown, newStall } = await shop(async () => {
+      throw new Error('Couldn’t buy it: price changed');
+    });
+    newStall();
+    expect(await player.buy('robe')).toBe(PRICE_CHANGED);
+    expect(store.buyItem).toHaveBeenCalledWith('robe', 144);
+    expect(shown('robe')).not.toHaveProperty('now');
+  });
+
+  it('comes to the screen by reading the stall afresh, null when it can’t', async () => {
+    const { player, store, newStall, shown } = await shop(async () => ({
+      gold: 0,
+      gems: 0,
+      shields: 0,
+    }));
+    newStall();
+    expect((await player.haggle.stall())?.wares).toHaveLength(1);
+    expect(shown('robe')).not.toHaveProperty('now');
+    store.market.mockRejectedValueOnce(new Error('offline'));
+    expect(await player.haggle.stall()).toBeNull();
+    expect(player.getSnapshot().market?.wares).toHaveLength(1);
+  });
 });
