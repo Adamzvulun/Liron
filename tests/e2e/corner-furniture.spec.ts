@@ -78,6 +78,21 @@ const BOUGHT = [
     at('home-window-seat', 4, 0),
     hung('home-banner-crossing', 0),
   ),
+  // The grand pieces (#1908).
+  room(
+    ...MUST,
+    at('home-canopy-bed', 2, 0),
+    at('home-divan', 12, 3),
+    at('home-fountain', 7, 5),
+    at('home-lamp-tree', 7, 2),
+  ),
+  room(
+    ...MUST,
+    at('home-pearl-cabinet', 2, 0),
+    at('home-screen', 2, 7),
+    at('home-lemon-tree', 6, 5),
+    at('home-loom', 12, 5),
+  ),
 ];
 /** Everything that fits at once: every floor piece and rug, and all six wall places taken. */
 const MOST = room(

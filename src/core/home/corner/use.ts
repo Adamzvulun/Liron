@@ -86,6 +86,14 @@ const HEIGHT: Readonly<Record<string, number>> = {
   'home-bench': 49,
   'home-cushion': 10,
   'home-window-seat': 49,
+  'home-canopy-bed': 65,
+  'home-divan': 42,
+};
+/** Where on its squares a seat is sat on (squares across, then from its back), if not the middle:
+ * the canopy bed on its near edge, clear of the roof; the divan on its long run, right of the short. */
+const SPOT: Readonly<Record<string, Cell>> = {
+  'home-canopy-bed': [2, 3.3],
+  'home-divan': [2.8, 0.85],
 };
 /** In the sitting art: how high its seat is over its feet, and how far behind them. */
 const SAT = 62;
@@ -111,7 +119,8 @@ export function seatOn(
   // The bed is long: you sit on its side, facing into the room, clear of the footboard.
   const bed = d > w;
   const dir: Cell = turned ?? (bed ? [1, 0] : [0, 1]);
-  const [x, y] = floorPoint(p.at[0] + (bed ? w - 0.45 : w / 2), p.at[1] + (bed ? d * 0.6 : d / 2));
+  const [across, deep] = SPOT[p.id] ?? [bed ? w - 0.45 : w / 2, bed ? d * 0.6 : d / 2];
+  const [x, y] = floorPoint(p.at[0] + across, p.at[1] + deep);
   const front = dir[0] + dir[1] > 0;
   // Seen from the front the art's feet are before the body, to its mirrored side.
   const lean = front ? (dir[1] !== 0 ? -1 : 1) * BACK_OF_FEET * UNIT : 0;

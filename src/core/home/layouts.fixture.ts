@@ -1,6 +1,13 @@
 // Layouts the room must accept and refuse (task 7.2), shared with the database's tests (7.3) so
 // the browser and save_home are held to the same cases. Each starts from the starter room.
-import { ROOF_STARTER, STARTER, type Layout, type Placed, type Refusal } from './layout.ts';
+import {
+  FURNITURE_PIECES,
+  ROOF_STARTER,
+  STARTER,
+  type Layout,
+  type Placed,
+  type Refusal,
+} from './layout.ts';
 
 const moved = (changes: Record<string, Partial<Placed>>): Layout => ({
   ...STARTER,
@@ -21,6 +28,25 @@ export const EXTRA = [
   { id: 'home-chair', name: 'chair', place: 'floor', size: [1, 1], does: 'sit', line: 'A chair.' },
   { id: 'home-clock', name: 'clock', place: 'wall', size: [1, 1], does: 'look', line: 'A clock.' },
 ] as const;
+
+/** The grand pieces (#1908), as content/core/home.json has them. */
+export const GRAND_IDS = [
+  'home-fountain',
+  'home-canopy-bed',
+  'home-divan',
+  'home-pearl-cabinet',
+  'home-lamp-tree',
+  'home-screen',
+  'home-lemon-tree',
+  'home-loom',
+];
+export const GRAND = FURNITURE_PIECES.filter((p) => GRAND_IDS.includes(p.id));
+
+const put = (id: string, col: number, row: number): Placed => ({
+  id,
+  at: [col, row],
+  facing: 'right',
+});
 
 export const GOOD: { name: string; layout: Layout }[] = [
   { name: 'the starter room', layout: STARTER },
@@ -77,6 +103,11 @@ export const GOOD: { name: string; layout: Layout }[] = [
       'home:desk': { at: [3, 5] },
     }),
   },
+  // Each grand piece on its own, its far side on the floor's last column and row.
+  ...GRAND.map((g) => ({
+    name: `the ${g.name} in the far corner`,
+    layout: plus(put(g.id, 18 - g.size[0], 13 - g.size[1])),
+  })),
 ];
 
 export const BAD: { name: string; layout: Layout; refusal: Refusal }[] = [
@@ -178,6 +209,31 @@ export const BAD: { name: string; layout: Layout; refusal: Refusal }[] = [
     layout: { ...STARTER, wallpaper: 'gold-leaf' },
     refusal: { why: 'style' },
   },
+  ...GRAND.flatMap((g) => [
+    {
+      name: `the ${g.name} one square off the floor`,
+      layout: plus(put(g.id, 19 - g.size[0], 6)),
+      refusal: { why: 'off-floor', id: g.id } as const,
+    },
+    {
+      name: `the ${g.name} over the travel chest`,
+      layout: plus(put(g.id, 9, 3)),
+      refusal: { why: 'overlap', id: g.id, with: 'home:chest' } as const,
+    },
+  ]),
+  ...GRAND.flatMap((g) => [
+    {
+      name: `the ${g.name} in the doorway`,
+      layout: plus(put(g.id, 0, 4)),
+      refusal: { why: 'on-door', id: g.id } as const,
+    },
+    {
+      // The bed is over the door’s one side; the chair and the piece shut the other two.
+      name: `the way from the door shut by a chair and the ${g.name}`,
+      layout: plus(put('home-chair', 1, 4), put(g.id, 0, 5)),
+      refusal: { why: 'cut-off', id: 'home:desk' } as const,
+    },
+  ]),
 ];
 
 /** The roof (task 8.4, §16): furniture only, its own style, no panels; the hatch is the door. */
@@ -189,6 +245,7 @@ export const ROOF_GOOD: { name: string; layout: Layout }[] = [
     name: 'a chair and a clock on the roof',
     layout: onRoof({ id: 'home-chair', at: [6, 2], facing: 'away' }, { id: 'home-clock', slot: 4 }),
   },
+  ...GRAND.map((g) => ({ name: `the ${g.name} on the roof`, layout: onRoof(put(g.id, 6, 5)) })),
 ];
 
 export const ROOF_BAD: { name: string; layout: Layout; refusal: Refusal }[] = [

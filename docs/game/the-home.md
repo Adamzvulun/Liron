@@ -68,7 +68,7 @@ So the lantern, the picture and the letterbox stay over the bed, and the shelf s
 
 - **A panel opens over the room** as a dialog, with its focus kept inside and given back (`useDialogFocus`). Closing it leaves you standing by the piece.
 - **Today's addresses still work.** `/house` opens the room. A link to the wardrobe opens the room with the wardrobe open. A piece of the look whose file can’t be loaded is said under the mirror’s buttons, with **Try again** (#1418). The room says it too, with its own **Try again**, and says when a piece is slow to load (#1694).
-- **A plain list.** "In this room" (on a roof, "On the roof") lists every piece that does something, as buttons. It is for the keyboard, for screen readers, and for anyone who'd rather not walk. Using an entry walks there and opens it, so the room never has to be walked to be used. A screen reader hears sitting down and getting up, the lantern, where a walk by arrow ended or what stopped it, and a friend sitting down or getting up.
+- **A plain list.** "In this room" (on a roof, "On the roof") lists every piece that does something, as buttons. It is for the keyboard, for screen readers, and for anyone who'd rather not walk. Using an entry walks there and opens it, so the room never has to be walked to be used. A screen reader hears sitting down and getting up, a light lit or put out, where a walk by arrow ended or what stopped it, and a friend sitting down or getting up.
 
 ## 6. Decorating
 
@@ -77,7 +77,7 @@ So the lantern, the picture and the letterbox stay over the bed, and the shelf s
 - **A held piece** shows the cells it would cover; a refused place is outlined and crossed out.
 - **A piece faces the middle of the room** and turns itself as it crosses it. A Flip button, and four facings, would need more drawings of every piece, so they wait.
 - **Rules,** checked in the browser as you place and again by the database when you save:
-  - A piece covers its footprint, 1×1 to 3×4 cells (a rug up to 6×3), and every cell must be free floor.
+  - A piece covers its footprint, 1×1 to 5×4 cells (a rug up to 6×3), and every cell must be free floor.
   - **Every piece that does something must stay reachable from the door,** and so must the door itself. A placement that would block the way is refused with a reason ("That would block the way to the cupboard.").
   - At most **20 floor pieces** and **6 wall pieces**. Rugs lie under everything and don't block, but they count. The wallpaper and the floor are styles, not pieces, and don't count.
   - The cupboard, the shelf, the desk and the letterbox can be moved but not stored, so the four panels always have a home.
@@ -99,6 +99,7 @@ So the lantern, the picture and the letterbox stay over the bed, and the shelf s
   - 4 wallpapers and 4 floors.
   - *Painted in 7.4 ([#439](https://github.com/Adamzvulun/Liron/issues/439)):* a chair, a bench, a table, a plant, a bookcase, a cushion, a clock and a desert picture, with all 4 wallpapers (plaster, sea-wash, rose stripe, zellige) and 4 floors (planks, terracotta, flagstone, dark oak). The other pieces and the guild banners follow in v1.4.x.
 - *Built in 7.8, first part ([#443](https://github.com/Adamzvulun/Liron/issues/443)):* the 8 painted pieces are items (`kind: "furniture"` in `items.json`; their shape stays in `home.json` and the `home_pieces` table, so it is written once). Common 60: the chair, the cushion and the plant. Rare 180: the bench, the table, the clock and the desert picture. Epic 450: the bookcase. The Market sets out one a day as a fifth ware, shown in a small picture of the room, and a chest's item roll can give one. *Second part:* 4 more pieces (common: the harbor picture; rare: the stove and the kilim; epic: the window seat) and a banner for each guild, the Signalers' (given at Listener) and the Crossing's (given at Guest), never sold. *Third part:* the wallpapers and floors are items of kind `style` (`wallpaper-<style>`, `floor-<style>`; names in `home.json` as `home-style`), sold in the Market's furniture slot and found in chests: common 60 the sea-wash wallpaper and the terracotta floor, rare 180 the rose-stripe wallpaper, the flagstone and the dark oak floors, epic 450 the zellige tiles. Decorate's Wallpaper and Floor pickers list the plain room's and the ones you own; the database saves only those.
+- *Grand furniture ([#1908](https://github.com/Adamzvulun/Liron/issues/1908)):* eight more pieces are items of kind `treasure`: the courtyard fountain (3 × 3, 3,000 gold), canopy bed (4 × 4, 2,500, a seat), long divan (5 × 3, 2,000, a seat), pearl cabinet (3 × 1, 1,800), lamp tree (1 × 1, 1,500, a light of its own), carved screen (3 × 1, 1,200), lemon tree (2 × 2, 1,000) and standing loom (3 × 1, 1,000). The kind keeps them out of the day’s wares, gifts and chests ([ADR 0079](../decisions/0079-spending-safely-and-chests-to-buy.md)); nothing sells them yet. The three that are seats or a light show their line when used, as the others do when looked at.
 - **Trophies:** a rank won can be hung as a guild banner. It is a wall piece, given by the rank like rank gear, and never sold.
 
 ## 8. Visiting
