@@ -3,10 +3,15 @@ import { describe, expect, it } from 'vitest';
 import {
   astray,
   cepstrum,
+  type Comparison,
+  draw,
   dtw,
   endOf,
   equalError,
+  half,
+  judge,
   mfcc,
+  ONE,
   sounds,
   statsOf,
   trim,
@@ -110,6 +115,70 @@ describe('the checks on the measurement', () => {
     expect(equalError([1, 2, 3], [4, 5, 6])).toBe(0);
     expect(equalError([1, 2, 3, 4], [1, 2, 3, 4])).toBeCloseTo(0.5);
     expect(equalError([1, 2, 3, 6], [4, 7, 8, 9])).toBeCloseTo(0.25);
+  });
+});
+
+describe('the comparisons', () => {
+  const speakers = ['f1', 'f2', 'f3', 'm1', 'm2', 'm3', 'm4'];
+  const words = ['b', 'd', 't', 's', 'k', 'm', 'n', 'l'].flatMap((a) =>
+    ['b', 'd', 't', 's', 'k'].map((b) => `${a}a${b}`),
+  );
+
+  it('draws "like length" against the reference it is compared with', () => {
+    const takes = new Map(
+      speakers.map((s, i) => [
+        s,
+        new Map(words.map((w, j) => [w, new Float32Array(700 + ((i * 131 + j * 97) % 600))])),
+      ]),
+    );
+    const like = draw(takes).out.filter((c) => c.class === 'like');
+    expect(like.length).toBeGreaterThan(20);
+    const ratios = like.map(
+      (c) =>
+        (takes.get(c.player)?.get(c.said)?.length ?? 0) /
+        (takes.get(c.refs[0])?.get(c.target)?.length ?? 1),
+    );
+    expect(ratios.filter((r) => r <= 0.87 || r >= 1.15)).toEqual([]);
+  });
+
+  it('never sets a limit on the speaker or the half of the words held out', () => {
+    const all: Comparison[] = speakers.flatMap((player, i) =>
+      words.map((target, j) => ({
+        class: 'right',
+        player,
+        said: target,
+        target,
+        refs: [1, 2, 3].map((k) => speakers[(i + j + k) % speakers.length]),
+        d: [],
+        noisy: [],
+      })),
+    );
+    let tuned: Comparison[] = [];
+    let judged = false;
+    const leaked: string[] = [];
+    let checked = 0;
+    const limit = {
+      ...ONE,
+      refs: 3,
+      value: (c: Comparison) => {
+        // The first look at a limit after an answer starts the next fold.
+        if (judged) [tuned, judged] = [[], false];
+        tuned.push(c);
+        return 1;
+      },
+    };
+    const value = (c: Comparison) => {
+      judged = true;
+      checked++;
+      for (const t of tuned)
+        if (t.player === c.player || t.refs.includes(c.player) || half(t.target) === half(c.target))
+          leaked.push(`${c.player} ${c.target}: ${t.player} ${t.target}`);
+      return 0;
+    };
+    judge(all, speakers, { ...ONE, value, limit }, 'right', Array(14).fill(0));
+    expect(checked).toBe(all.length);
+    expect(tuned.length).toBeGreaterThan(0);
+    expect(leaked).toEqual([]);
   });
 });
 

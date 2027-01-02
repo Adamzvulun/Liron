@@ -15,6 +15,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { seededRandom } from '../src/subjects/morse/lesson/build.ts';
 
 // ---------------------------------------------------------------- the signal math
 const RATE = 16000;
@@ -497,25 +498,12 @@ export function equalError(near: number[], far: number[]): number {
 /** A number from a text, the same on every run. */
 const hash = (s: string) => createHash('sha1').update(s).digest().readUInt32BE(0);
 
-/** The same numbers on every run. */
-function random(seed: number) {
-  let s = seed >>> 0 || 1;
-  return () => {
-    s ^= s << 13;
-    s >>>= 0;
-    s ^= s >> 17;
-    s ^= s << 5;
-    s >>>= 0;
-    return s / 2 ** 32;
-  };
-}
-
 /** White noise under the take, `snr` dB below it. */
 function noisy(x: Float32Array, snr: number, seed: number): Float32Array {
   let power = 0;
   for (const v of x) power += v ** 2 / x.length;
   const sd = Math.sqrt(power / 10 ** (snr / 10));
-  const r = random(seed);
+  const r = seededRandom(seed);
   return x.map((v) => v + sd * Math.sqrt(-2 * Math.log(r() || 1e-9)) * Math.cos(2 * Math.PI * r()));
 }
 
@@ -579,7 +567,7 @@ const NOISY = ['noise 20 dB', 'noise 10 dB', 'phone band'];
 const PER_PLAYER = { right: 200, other: 200, like: 100, wrong: 40 };
 
 type Class = 'right' | 'wrong' | 'other' | 'like';
-interface Comparison {
+export interface Comparison {
   class: Class;
   player: string;
   /** What the player said, and the word asked for. */
@@ -594,9 +582,9 @@ interface Comparison {
 }
 
 const pick = <T>(xs: T[], r: () => number) => xs[Math.floor(r() * xs.length)];
-const half = (word: string) => hash(sounds(word).join(' ')) % 2;
+export const half = (word: string) => hash(sounds(word).join(' ')) % 2;
 
-function draw(takes: Map<string, Map<string, Float32Array>>) {
+export function draw(takes: Map<string, Map<string, Float32Array>>) {
   const speakers = [...takes.keys()];
   const count = new Map<string, number>();
   for (const words of takes.values())
@@ -612,18 +600,22 @@ function draw(takes: Map<string, Map<string, Float32Array>>) {
     }),
   );
   const out: Comparison[] = [];
-  const r = random(11);
+  const r = seededRandom(11);
   for (const player of speakers) {
     const has = words.filter((w) => takes.get(player)?.has(w));
+    /** Three other speakers who said the word, in any order; fewer where there are not three. */
+    const refsOf = (target: string) => {
+      const refs = speakers.filter((s) => s !== player && takes.get(s)?.has(target));
+      while (refs.length > 3) refs.splice(Math.floor(r() * refs.length), 1);
+      return refs.sort(() => r() - 0.5);
+    };
     const add = (
       cls: Class,
       said: string,
       target: string,
       extra?: { kind: Kind; place: string },
+      refs = refsOf(target),
     ) => {
-      const refs = speakers.filter((s) => s !== player && takes.get(s)?.has(target));
-      while (refs.length > 3) refs.splice(Math.floor(r() * refs.length), 1);
-      refs.sort(() => r() - 0.5);
       if (refs.length === 3)
         out.push({ class: cls, player, said, target, refs, ...extra, d: [], noisy: [] });
     };
@@ -641,18 +633,17 @@ function draw(takes: Map<string, Map<string, Float32Array>>) {
     for (const cls of ['other', 'like'] as const)
       for (let i = 0; i < PER_PLAYER[cls]; i++) {
         const target = pick(words, r);
-        const refLength = (said: string) => {
-          const ref = speakers.find((s) => s !== player && takes.get(s)?.has(target)) ?? player;
-          return length(player, said) / length(ref, target);
-        };
+        // Drawn first: "like length" means like the reference it is compared with.
+        const refs = refsOf(target);
+        if (refs.length < 3) continue;
         const pool = has.filter((said) => {
           const a = parts.get(said) ?? [];
           const b = parts.get(target) ?? [];
           const apart = a.length !== b.length || a.filter((s, k) => s !== b[k]).length > 1;
-          const ratio = cls === 'like' ? refLength(said) : 1;
+          const ratio = cls === 'like' ? length(player, said) / length(refs[0], target) : 1;
           return apart && half(said) === half(target) && ratio > 0.87 && ratio < 1.15;
         });
-        if (pool.length) add(cls, pick(pool, r), target);
+        if (pool.length) add(cls, pick(pool, r), target, undefined, refs);
       }
   }
   return { out, words };
@@ -731,10 +722,10 @@ interface Way {
   /** The limit is set on this one: the noisy takes are judged by the clean limit. */
   limit?: Way;
 }
-const ONE: Way = { name: 'one', value: (c, v) => c.d[0][v], refs: 1 };
+export const ONE: Way = { name: 'one', value: (c, v) => c.d[0][v], refs: 1 };
 
 /** Each speaker and half of the words held out in turn; the limit and the variant from the rest. */
-function judge(
+export function judge(
   all: Comparison[],
   speakers: string[],
   way: Way,
@@ -778,7 +769,7 @@ function judge(
 /** A share with its 95% interval, resampling speakers (as players) and words asked for. */
 function share(answers: Answer[], far: boolean): string {
   if (!answers.length) return 'not shown';
-  const r = random(7);
+  const r = seededRandom(7);
   const players = [...new Set(answers.map((a) => a.c.player))];
   const words = [...new Set(answers.map((a) => a.c.target))];
   const times = (xs: string[]) => {
@@ -816,7 +807,7 @@ function control(
   chosen: number[],
 ) {
   const speakers = [...takes.keys()];
-  const r = random(23);
+  const r = seededRandom(23);
   const hits = { first: [] as number[], chosen: [] as number[] };
   speakers.forEach((player, s) => {
     const has = words.filter((w) => takes.get(player)?.has(w));
@@ -908,6 +899,14 @@ function report(takes: Map<string, Map<string, Float32Array>>, all: Comparison[]
   }
   console.log('');
   control(takes, distance, words, clean.chosen);
+  const wrongCaught = VARIANTS.map((_, v) => {
+    const { answers } = judge(all, speakers, ONE, 'right', Array(2 * speakers.length).fill(v));
+    const wrong = answers.filter((a) => a.c.class === 'wrong');
+    return wrong.filter((a) => a.far).length / wrong.length;
+  });
+  console.log(
+    `one reference, at the limit passing 95%: no way tried catches more than ${Math.round(100 * Math.max(...wrongCaught))}% of wrong sounds (${VARIANTS.length} ways)`,
+  );
 
   const norms = new Set(clean.chosen.map((v) => VARIANTS[v].norm));
   for (const c of all) {
@@ -1002,7 +1001,7 @@ function main(dir: string) {
   report(takes, out, words);
 }
 
-/** One comparison as the app would do it (both takes from samples, five warps), on a slowed CPU. */
+/** One comparison as the app would do it (both takes from samples, three warps), on a slowed CPU. */
 async function time() {
   const { stripTypeScriptTypes } = await import('node:module');
   const { chromium } = await import('@playwright/test');
