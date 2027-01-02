@@ -149,3 +149,59 @@ it('keeps the page until the last of two overlapping saves is through', async ()
   await second;
   expect(await tries()).toBe(1);
 });
+
+// A screen that can't reload by itself asks whether there is a new version (#1686).
+const page = (main: string) => `<script type="module" src="/assets/${main}"></script>`;
+/** The page running `main-old.js`, just reloaded, so it won't again; `serve` answers for `/`. */
+function justReloaded(serve: (signal: AbortSignal) => Promise<unknown>) {
+  store['waymark:reloaded-at'] = String(Date.now());
+  vi.stubGlobal('document', {
+    querySelector: () => ({ getAttribute: () => '/assets/main-old.js' }),
+  });
+  const fetch = vi.fn((_: string, o: { signal: AbortSignal }) => serve(o.signal));
+  vi.stubGlobal('fetch', fetch);
+  return fetch;
+}
+const answers =
+  (body: string, ok = true) =>
+  () =>
+    Promise.resolve({ ok, text: () => Promise.resolve(body) });
+
+it('says there is a new version when the server’s page names another script', async () => {
+  const fetch = justReloaded(answers(page('main-new.js')));
+  await expect(tab.reloadOrAsk(missingFile())).resolves.toBe(true);
+  expect(fetch).toHaveBeenCalledWith('/', expect.objectContaining({ cache: 'no-store' }));
+  expect(reload).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['the same page', answers(page('main-old.js'))],
+  ['a 500', answers(page('main-new.js'), false)],
+  ['nonsense', answers('<h1>Sign in to this network</h1>')],
+  ['a reset', () => Promise.reject(new TypeError('Failed to fetch'))],
+])('claims no new version after %s', async (_, serve) => {
+  justReloaded(serve);
+  await expect(tab.reloadOrAsk(missingFile())).resolves.toBe(false);
+});
+
+it('gives up on a check that hangs', async () => {
+  justReloaded(
+    (signal) =>
+      new Promise((_, no) => signal.addEventListener('abort', () => no(new Error('aborted')))),
+  );
+  const asked = tab.reloadOrAsk(missingFile());
+  await vi.advanceTimersByTimeAsync(5000);
+  await expect(asked).resolves.toBe(false);
+});
+
+it('waits, and asks nothing, while the reload it made is on its way', async () => {
+  const fetch = justReloaded(answers(page('main-new.js')));
+  store = {};
+  const told = vi.fn();
+  void tab.reloadOrAsk(missingFile())?.then(told);
+  void tab.reloadOrAsk(missingFile())?.then(told);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(reload).toHaveBeenCalledTimes(1);
+  expect(fetch).not.toHaveBeenCalled();
+  expect(told).not.toHaveBeenCalled();
+});

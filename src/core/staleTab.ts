@@ -4,7 +4,8 @@ import { pageOwner } from './auth/pageAccount.ts';
 // A tab left open across a release asks for script files the new release no longer has (#990).
 // The screen that needed one reloads the page once, which brings the new release. Only screens
 // that can't open without the file ask for this: a file that loads in the middle of a lesson
-// (sounds, the review scheduler) carries on without it, so no answers are lost.
+// (sounds, the review scheduler) carries on without it, so no answers are lost. Where a screen
+// can't reload by itself, it asks whether there is a new version, and says so (#1686).
 
 /** When this tab last reloaded itself, in sessionStorage. */
 const RELOADED_AT = 'waymark:reloaded-at';
@@ -12,6 +13,8 @@ const ONCE_A_MINUTE_MS = 60_000;
 
 /** The errors Vite raised because a script or style file didn't load. */
 const missing = new WeakSet<object>();
+/** The errors of a page whose code didn't arrive (lazyAgain.tsx). */
+export const notLoaded = new WeakSet<object>();
 /** What each subject hasn't saved yet, and whether a reload now would lose it (subjectApi.ts). */
 const unsent = new Map<() => boolean, { place: string; atRisk: () => boolean }>();
 
@@ -154,19 +157,62 @@ export function watchForMissingFiles(): void {
   window.addEventListener('vite:preloadError', (e) => missing.add(e.payload));
 }
 
+/** Whether `error` is a file that didn't load, on a connection: a new release may be why. */
+export function filesMissing(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null || !navigator.onLine) return false;
+  return missing.has(error) || notLoaded.has(error);
+}
+
+/** Set once this page has asked to be reloaded: a second failure waits for that too. */
+let leaving = false;
+
 /**
  * Reloads the page if `error` is a file that didn't load. Not a second time within a minute (the
- * file is really gone), nor offline, nor while a save is still on its way.
+ * file is really gone), nor offline, nor while a save is still on its way. Says whether a reload
+ * is on its way.
  */
-export function reloadIfStale(error: unknown): void {
-  if (typeof error !== 'object' || error === null || !missing.has(error)) return;
-  if (!navigator.onLine || unsentWork()) return;
+export function reloadIfStale(error: unknown): boolean {
+  if (!filesMissing(error) || unsentWork()) return false;
   try {
-    if (Date.now() - Number(sessionStorage.getItem(RELOADED_AT)) < ONCE_A_MINUTE_MS) return;
+    if (Date.now() - Number(sessionStorage.getItem(RELOADED_AT)) < ONCE_A_MINUTE_MS) return leaving;
     sessionStorage.setItem(RELOADED_AT, String(Date.now()));
   } catch {
     // Without storage nothing would stop a loop of reloads.
-    return;
+    return false;
   }
+  leaving = true;
   window.location.reload();
+  return true;
+}
+
+/** The app's own script, whose name changes with each release that changes the app. */
+const MAIN = /\/assets\/main-[\w-]+\.js/;
+/** How long the newest page is waited for. */
+const ASK_VERSION_MS = 5000;
+
+/** Whether the server's page now names another script than this one runs. No answer: no. */
+async function newVersionOut(): Promise<boolean> {
+  const limit = new AbortController();
+  const timer = setTimeout(() => limit.abort(), ASK_VERSION_MS);
+  try {
+    const src = document.querySelector('script[src*="/assets/main-"]')?.getAttribute('src');
+    const running = MAIN.exec(src ?? '')?.[0];
+    const answer = await fetch('/', { cache: 'no-store', signal: limit.signal });
+    const served = answer.ok ? MAIN.exec(await answer.text())?.[0] : undefined;
+    return !!running && !!served && served !== running && navigator.onLine;
+  } catch (e) {
+    console.warn('Waymark: couldn’t ask for the newest version', e);
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * For a screen that can't open because a file didn't load: reloads, and then never resolves, so
+ * the screen waits; else resolves to whether there is a new version to tell the player of.
+ */
+export async function reloadOrAsk(error: unknown): Promise<boolean> {
+  if (reloadIfStale(error)) return new Promise<never>(() => {});
+  return newVersionOut();
 }

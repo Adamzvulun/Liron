@@ -1,9 +1,10 @@
 // A page fetched when it is first opened, that can be asked for again (#1414). Not `lazy`: React
 // keeps its first failure for the life of the app, so the page would stay broken once online.
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import { notLoaded } from './staleTab.ts';
 
 /** The errors of a page whose code didn't arrive: ErrorBoundary names the connection for them. */
-export const notLoaded = new WeakSet<object>();
+export { notLoaded };
 
 /** `load` asks for its files through `loadAgain`, so asking again truly fetches. */
 export function lazyAgain<P extends object>(

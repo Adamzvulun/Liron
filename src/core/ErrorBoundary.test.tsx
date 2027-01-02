@@ -1,6 +1,8 @@
 import { isValidElement, type ReactNode } from 'react';
-import { describe, expect, it } from 'vitest';
-import { ErrorBoundary } from './ErrorBoundary.tsx';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ErrorBoundary, PlaceBoundary } from './ErrorBoundary.tsx';
+import { notLoaded } from './lazyAgain.tsx';
+import { PlaceWait } from './ui/PlaceWait.tsx';
 import { Reload } from './ui/Reload.tsx';
 
 /** The warning the crashed screen hands its Reload, found in what it draws. */
@@ -21,5 +23,64 @@ describe('the crashed screen’s warning', () => {
     // None of its own: Reload's ordinary sentence, which says how to keep the round.
     expect(crashed(true)).toBeUndefined();
     expect(crashed(false)).toContain('“Back to the square” here, would lose it.');
+  });
+});
+
+/** What is drawn, as its elements' types and its words. */
+function drawn(node: ReactNode): unknown[] {
+  if (Array.isArray(node)) return node.flatMap(drawn);
+  if (!isValidElement<{ children?: ReactNode }>(node)) return [node];
+  return [node.type, ...drawn(node.props.children)];
+}
+
+// A screen whose file didn't load (#1686).
+describe('a screen whose file is missing', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const lost = () => {
+    const error = new TypeError('Failed to fetch dynamically imported module');
+    notLoaded.add(error);
+    return error;
+  };
+  const boundaries = [
+    ['a page', () => new ErrorBoundary({ children: null, inApp: true })],
+    ['a dialog', () => new ErrorBoundary({ children: null, inApp: true, within: true })],
+    ['a place', () => new PlaceBoundary({ children: null })],
+  ] as const;
+
+  it.each(boundaries)('%s shows the waiting line, then says the new version', (_, make) => {
+    vi.stubGlobal('navigator', { onLine: true });
+    const boundary = make();
+    boundary.state = (boundary.constructor as typeof PlaceBoundary).getDerivedStateFromError(
+      lost(),
+    );
+    expect(drawn(boundary.render())).toContain(PlaceWait);
+    expect(
+      drawn(boundary.render())
+        .filter((part) => typeof part === 'string')
+        .join(' '),
+    ).not.toMatch(/went wrong|couldn’t open/);
+    boundary.state = { ...boundary.state, version: 'new' } as typeof boundary.state;
+    const said = drawn(boundary.render());
+    const words = said.filter((part) => typeof part === 'string').join(' ');
+    expect(words).toContain('Waymark has a new version');
+    expect(said).toContain(Reload);
+    expect(words).not.toContain('saved progress is safe');
+  });
+
+  it.each(boundaries)('%s keeps today’s card offline and for an ordinary crash', (_, make) => {
+    const boundary = make();
+    const type = boundary.constructor as typeof PlaceBoundary;
+    vi.stubGlobal('navigator', { onLine: false });
+    boundary.state = type.getDerivedStateFromError(lost());
+    expect(drawn(boundary.render())).not.toContain(PlaceWait);
+    vi.stubGlobal('navigator', { onLine: true });
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+    const crash = new Error('a bug while drawing');
+    boundary.state = type.getDerivedStateFromError(crash);
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    boundary.componentDidCatch(crash, {});
+    expect(drawn(boundary.render())).not.toContain(PlaceWait);
+    expect(fetch).not.toHaveBeenCalled();
   });
 });
