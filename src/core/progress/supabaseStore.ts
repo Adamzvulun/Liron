@@ -8,6 +8,8 @@ import type {
   DayResult,
   MarketStall,
   MyBet,
+  DiceTable,
+  DiceThrow,
   ProgressStore,
   Today,
 } from './store.ts';
@@ -71,6 +73,13 @@ const toDayResult = (r: TodayRow): DayResult => ({
   chestGold: r.chest_gold ?? 0,
   chestGems: r.chest_gems ?? 0,
   betPaid: r.bet_paid ?? 0,
+});
+
+type DiceTableRow = Omit<DiceTable, 'roundsLeft'> & { rounds_left: number };
+
+const toDiceTable = ({ rounds_left, ...t }: DiceTableRow): DiceTable => ({
+  ...t,
+  roundsLeft: rounds_left,
 });
 
 interface BetRow {
@@ -246,6 +255,30 @@ export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): Progre
       return {
         ...toBet(r),
         wallet: { gold: r.wallet.gold, gems: r.wallet.gems, shields: r.wallet.streak_shields },
+      };
+    },
+    async myDice() {
+      return toDiceTable(await call<DiceTableRow>('my_dice', {}, 'open the dice table'));
+    },
+    async throwDice(key, bet, stake) {
+      // Two calls, one try (ADR 0079), as buyChest does.
+      await call('throw_dice', { p_key: key, p_bet: bet, p_stake: stake }, 'throw the dice');
+      type Row = Omit<DiceThrow, 'wallet' | 'table'> & {
+        wallet: { gold: number; gems: number; streak_shields: number };
+        table: DiceTableRow;
+      };
+      let r: Row | null;
+      try {
+        r = await call('dice_thrown', { p_key: key }, 'read your throw');
+      } catch (e) {
+        // The stake is paid: even a no here isn’t the throw refused, so the try stays open.
+        throw e instanceof Refused ? new Error(e.message) : e;
+      }
+      if (!r) throw new Error("Couldn't read your throw: nothing came back");
+      return {
+        ...r,
+        wallet: { gold: r.wallet.gold, gems: r.wallet.gems, shields: r.wallet.streak_shields },
+        table: toDiceTable(r.table),
       };
     },
     async saveSession(subjectId, session) {

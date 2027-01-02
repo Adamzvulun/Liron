@@ -70,6 +70,31 @@ export interface PlacedBet extends MyBet {
   wallet: { gold: number; gems: number; shields: number };
 }
 
+/** The three bets of the dice table (#1963): under seven, exactly seven, over seven. */
+export type DiceBet = 'under' | 'seven' | 'over';
+
+/** The dice table as it stands for the player today; its rules are content/core/dice.json. */
+export interface DiceTable {
+  /** Why no throw can be made: today’s goal, the day’s rounds, or the gold lost today. */
+  closed: 'goal' | 'rounds' | 'down' | null;
+  /** Today’s minutes and the daily goal. */
+  minutes: number;
+  goal: number;
+  roundsLeft: number;
+  /** What today’s rounds have cost so far; below 0 when ahead. */
+  down: number;
+}
+
+/** What one throw came to, with the purse and the table after. */
+export interface DiceThrow {
+  dice: [number, number];
+  bet: DiceBet;
+  stake: number;
+  paid: number;
+  wallet: { gold: number; gems: number; shields: number };
+  table: DiceTable;
+}
+
 /** What one recorded award did: the wallet afterwards, what was earned, any level-up, today. */
 export interface Award extends Wallet {
   xpEarned: number;
@@ -285,6 +310,10 @@ export interface ProgressStore {
   myBet(): Promise<MyBet>;
   /** Places a bet: the database takes the gold, or refuses; the same key again takes nothing. */
   placeBet(key: string): Promise<PlacedBet>;
+  /** The dice table today (#1963); changes nothing. */
+  myDice(): Promise<DiceTable>;
+  /** Throws the dice and reads what came up; the same key again takes nothing. */
+  throwDice(key: string, bet: DiceBet, stake: number): Promise<DiceThrow>;
   profile(): Promise<Profile>;
   setDisplayName(name: string): Promise<void>;
   setAvatar(look: Look): Promise<void>;
@@ -519,6 +548,13 @@ export function memoryStore(
     },
     async placeBet() {
       throw new Error('Bets are kept only in the database');
+    },
+    // The dice are thrown only by the database (dice tests).
+    async myDice() {
+      throw new Error('The dice table is only in the database');
+    },
+    async throwDice() {
+      throw new Error('The dice table is only in the database');
     },
     async saveSession(subjectId, s) {
       const answer = (duplicate: boolean, award: Award | null) => {

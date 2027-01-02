@@ -33,6 +33,7 @@ const PLAYER_TABLES: Record<string, string> = {
   chests: 'user_id',
   milestone_checks: 'user_id',
   bets: 'user_id',
+  dice_throws: 'user_id',
   owned_items: 'user_id',
   player_achievements: 'user_id',
   speech_checks: 'user_id',
@@ -118,6 +119,10 @@ const CALLABLE: Record<string, string> = {
   'bought_chest(p_key uuid)': 'only a chest the caller bought; changes nothing',
   'my_bet()': 'only the caller’s newest bet and goal; changes nothing',
   'place_bet(p_key uuid)': 'the caller’s own purse pays the fixed price for their own bet',
+  'my_dice()': 'only the caller’s own table and day; changes nothing',
+  'throw_dice(p_key uuid, p_bet text, p_stake integer)':
+    'the caller’s own gold; one key throws once, 10 a day, 60 down at most; answers nothing',
+  'dice_thrown(p_key uuid)': 'only a throw of the caller’s; changes nothing',
   'buy_item(p_item text)': 'spends the caller’s own gold; one of each item',
   'can_invite()': 'whether the caller may make invite links (ADR 0052)',
   'chat_lines_per_day()': 'a constant',
@@ -326,6 +331,8 @@ async function seed(id: string) {
        values ($1, 'morse', '2026-11-02', '{2,1,0,2,1,0}', 60)`,
     `insert into bets (user_id, key, goal_minutes, first_day)
        values ($1, gen_random_uuid(), 15, '2026-11-02')`,
+    `insert into dice_throws (user_id, key, day, bet, stake, die1, die2, paid)
+       values ($1, gen_random_uuid(), '2026-11-02', 'under', 5, 1, 2, 10)`,
     `insert into owned_items (user_id, item_id, source) values ($1, ${one('items', 'id')}, 'market')`,
     `insert into player_achievements (user_id, achievement_id)
        values ($1, ${one('achievements', 'id')})`,

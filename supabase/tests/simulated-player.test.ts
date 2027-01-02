@@ -31,6 +31,8 @@ describe.skipIf(!env.SIM)('a simulated player', () => {
     spent: number;
     unowned: number;
     cost: number;
+    /** Gold the dice table took, less what it paid, in a day. */
+    dice: number;
   }
   interface Run {
     months: Month[];
@@ -107,6 +109,18 @@ describe.skipIf(!env.SIM)('a simulated player', () => {
       }
     }
 
+    // The dice table (#1963), once the day’s goal is reached: 10 gold on “under seven”, round
+    // after round, until the rounds, the 60 gold or the purse say stop. Returns what it cost.
+    async function dice() {
+      type Table = { closed: string | null; down: number };
+      let t = await one<Table>('my_dice()');
+      while (!t.closed && t.down + 10 <= 60 && (await wallet()).gold >= 10) {
+        await one(`throw_dice(gen_random_uuid(), 'under', 10)`);
+        t = await one<Table>('my_dice()');
+      }
+      return t.down;
+    }
+
     /** What is still to be had: everything but the shield and what only a rank or finale gives. */
     const unowned = async () =>
       (
@@ -133,6 +147,7 @@ describe.skipIf(!env.SIM)('a simulated player', () => {
       ))
         await one('open_chest($1)', [id]);
       await one('my_achievements()');
+      const diced = await dice();
       await shop();
       const now = await wallet();
       const left = await unowned();
@@ -143,9 +158,11 @@ describe.skipIf(!env.SIM)('a simulated player', () => {
         spent: 0,
         unowned: 0,
         cost: 0,
+        dice: 0,
       });
+      month.dice += diced / 30;
       // Received: what the purse gained, and what was spent from it.
-      month.gold += (now.gold - had.gold + gold) / 30;
+      month.gold += (now.gold - had.gold + gold + diced) / 30;
       month.gems += (now.gems - had.gems + gems) / 30;
       month.spent += gold / 30;
       month.unowned = left.n;
@@ -164,18 +181,20 @@ describe.skipIf(!env.SIM)('a simulated player', () => {
     const mean = (all: Run[], month: number, key: keyof Month) =>
       all.reduce((sum, r) => sum + (r.months[month] as Month)[key], 0) / all.length;
     const lines = [
-      '| Month | Without: gold in a day | Gems in a day | With chests: gold in a day | Gems in a day | Gold spent a day | Not yet owned at its end, without / with |',
-      '|---|---|---|---|---|---|---|',
+      '| Month | Without: gold in a day | Gems in a day | With chests: gold in a day | Gems in a day | Gold spent a day | Not yet owned at its end, without / with | Lost at dice a day, without / with |',
+      '|---|---|---|---|---|---|---|---|',
       ...Array.from({ length: MONTHS }, (_, m) => {
         const cell = (all: Run[], key: keyof Month, digits = 0) =>
           mean(all, m, key).toFixed(digits);
         const things = (all: Run[]) => `${cell(all, 'unowned')} (${cell(all, 'cost')} gold)`;
-        return `| ${m + 1} | ${cell(runs.without, 'gold')} | ${cell(runs.without, 'gems', 2)} | ${cell(runs.with, 'gold')} | ${cell(runs.with, 'gems', 2)} | ${cell(runs.with, 'spent')} | ${things(runs.without)} / ${things(runs.with)} |`;
+        return `| ${m + 1} | ${cell(runs.without, 'gold')} | ${cell(runs.without, 'gems', 2)} | ${cell(runs.with, 'gold')} | ${cell(runs.with, 'gems', 2)} | ${cell(runs.with, 'spent')} | ${things(runs.without)} / ${things(runs.with)} | ${cell(runs.without, 'dice', 1)} / ${cell(runs.with, 'dice', 1)} |`;
       }),
     ];
     for (const [name, all] of Object.entries(runs)) {
       const days = all.map((r) => r.everything || Infinity);
       const left = all.reduce((sum, r) => sum + r.left, 0) / all.length;
+      const diced = all.reduce((sum, r) => sum + r.months.reduce((s, m) => s + m.dice * 30, 0), 0);
+      lines.push(`${name} bought chests: the dice took ${(diced / all.length).toFixed(0)} gold`);
       lines.push(
         `${name} bought chests: owns everything on day ${Math.min(...days)} to ${Math.max(...days)}; ${left.toFixed(0)} gold left on day ${MONTHS * 30}`,
       );

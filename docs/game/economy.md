@@ -33,7 +33,7 @@ The level is computed from XP, never stored (ADR 0017), so retuning the curve mo
 - **Reaching level *L* pays 5 × *L* gold.** For example, level 5 pays 25 gold.
 - **Daily chest:** 20 gold (below).
 - **Daily contracts:** 10 to 20 gold each, about 45 a day for all 3 (below). After a road's finale its master contracts pay 30 to 40, about 80 a day.
-- Spent in the Market (#49, see below), or put on [a bet on yourself](#a-bet-on-yourself).
+- Spent in the Market (#49, see below), put on [a bet on yourself](#a-bet-on-yourself), or played at [the dice table](#the-dice-table).
 
 ## Gems (rare)
 - **1 gem at every 5th level** (5, 10, 15, …). Early on that's about one a week.
@@ -118,20 +118,36 @@ You put down **50 gold** that you'll reach your daily goal **seven days running*
 - **Your day** is the one above. A day skipped by a change of time zone is a day missed. A change of time zone never moves your day back.
 - A round kept offline and saved on a later day counts for the later day, as it does for the daily goal.
 
+## The dice table
+Waymark gold only, never real money ([ADR 0079](../decisions/0079-spending-safely-and-chests-to-buy.md), #1963). You bet that two dice come to **under seven**, **exactly seven**, or **over seven**. The rules are data in `content/core/dice.json`.
+
+| Bet | Ways of 36 | Pays | Back on average |
+|---|---|---|---|
+| Under seven | 15 | 2 times the bet | 30 of 36 (83%) |
+| Exactly seven | 6 | 5 times the bet | 30 of 36 (83%) |
+| Over seven | 15 | 2 times the bet | 30 of 36 (83%) |
+
+- **A round** stakes 5, 10 or 20 gold.
+- **Open** once today’s daily goal is reached (a day a shield saved doesn’t count), for **10 rounds** a day.
+- **At most 60 gold down** in a day: a stake that could pass that is refused. Winnings of the day count back.
+- The database rolls after it takes the stake, each of the 36 ways equally likely. Each try has a key. Sending it again takes nothing. The call that rolls answers nothing; a second one reads the throw (ADR 0079, rule 4).
+- A test keeps the sum (`supabase/tests/dice.test.ts`), and another throws the real function many times (`dice.random.test.ts`; the long run: `DICE=1 npx vitest run supabase/tests/dice.random`, about 10 minutes).
+
 ## A simulated player, 180 days
-Measured on 2027-01-02 in the real SQL (5 players, averaged). To run it again, about 2 minutes: `SIM=1 npx vitest run supabase/tests/simulated-player` (never part of `npm test` or the weekly run). Each day: 15 minutes and 150 XP in three sessions across both stories, the board’s contracts (the 25-minute one can’t be met), every earned chest opened, and every ware they can afford bought. “With chests” also buys up to 3 chests a day with what is left: jeweled first, then brass, then wooden. Trials, ranks, finales and world trips aren’t played, so there are no trial chests and no master contracts. “Gold in” is everything received, also what bought chests gave back.
+Measured on 2027-01-02 in the real SQL (5 players, averaged; the dice are really random, so a new run differs a little). To run it again, about 3 minutes: `SIM=1 npx vitest run supabase/tests/simulated-player` (never part of `npm test` or the weekly run). Each day: 15 minutes and 150 XP in three sessions across both stories, the board’s contracts (the 25-minute one can’t be met), every earned chest opened, up to 10 rounds at the dice table (10 gold on “under seven” each, until the rounds, the 60 gold or the purse stop them), and every ware they can afford bought. “With chests” also buys up to 3 chests a day with what is left: jeweled first, then brass, then wooden. Trials, ranks, finales and world trips aren’t played, so there are no trial chests and no master contracts. “Gold in” is everything received, also what bought chests gave back; what the dice cost has its own column and is in neither “gold in” nor “gold spent”.
 
-| Month | Without: gold in a day | Gems in a day | With chests: gold in a day | Gems in a day | Gold spent a day | Not yet owned at its end, without / with |
-|---|---|---|---|---|---|---|
-| 1 | 190 | 0.77 | 335 | 1.50 | 313 | 10 (2628 gold) / 1 (312 gold) |
-| 2 | 191 | 0.40 | 716 | 1.51 | 487 | 1 (312 gold) / 0 |
-| 3 | 197 | 0.33 | 676 | 1.38 | 490 | 0 / 0 |
-| 4 | 213 | 0.54 | 698 | 1.77 | 478 | 0 / 0 |
-| 5 | 201 | 0.33 | 681 | 1.47 | 485 | 0 / 0 |
-| 6 | 203 | 0.19 | 707 | 1.28 | 494 | 0 / 0 |
+| Month | Without: gold in a day | Gems in a day | With chests: gold in a day | Gems in a day | Gold spent a day | Not yet owned at its end, without / with | Lost at dice a day, without / with |
+|---|---|---|---|---|---|---|---|
+| 1 | 188 | 0.77 | 319 | 1.30 | 290 | 11 (2892 gold) / 3 (642 gold) | 20 / 20 |
+| 2 | 191 | 0.40 | 691 | 1.46 | 474 | 2 (360 gold) / 0 | 17 / 9 |
+| 3 | 194 | 0.33 | 665 | 1.39 | 491 | 0 / 0 | 17 / 15 |
+| 4 | 213 | 0.54 | 675 | 1.81 | 476 | 0 / 0 | 18 / 18 |
+| 5 | 201 | 0.33 | 689 | 1.52 | 485 | 0 / 0 | 16 / 17 |
+| 6 | 203 | 0.19 | 707 | 1.32 | 492 | 0 / 0 | 15 / 18 |
 
-- **Owns everything** (every item but the shield and what only a rank or a finale gives): day 51 to 72 without bought chests, day 30 to 33 with them. The counts and their gold are averages.
-- **Gold left on day 180:** about 28,600 without, 32,000 with. At this pace bought chests don’t drain gold: three a day take little more than they give back once jeweled chests turn spare gems into gold.
+- **Owns everything** (every item but the shield and what only a rank or a finale gives): day 68 to 72 without bought chests, day 31 to 36 with them. The counts and their gold are averages.
+- **The dice** took about 3,100 gold in the 180 days without bought chests, 2,900 with: about 17 a day, as the sum says (a sixth of 100 staked).
+- **Gold left on day 180:** about 25,600 without, 28,300 with. At this pace bought chests don’t drain gold (three a day take little more than they give back once jeweled chests turn spare gems into gold), and the dice only a little.
 
 ## Coming later (not dropped)
 Achievements pay gems since #177 ([ADR 0035](../decisions/0035-ranks-and-achievements.md)). What's still to come is in [LATER.md](../process/LATER.md).

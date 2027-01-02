@@ -3059,3 +3059,17 @@ describe('the milestone check (#517)', () => {
     ).rejects.toThrow(/permission denied/);
   });
 });
+
+describe('the dice table’s rules (#1963)', () => {
+  it('are the ones in content/core/dice.json', async () => {
+    const pack = JSON.parse(
+      readFileSync(join(root, '..', 'content', 'core', 'dice.json'), 'utf8'),
+    ) as { items: { id: string; type: string; data: Record<string, unknown> }[] };
+    const table = pack.items.find((i) => i.type === 'dice-table')?.data;
+    const bets = Object.fromEntries(
+      pack.items.filter((i) => i.type === 'dice-bet').map((i) => [i.id, i.data.pays]),
+    );
+    const r = await db.query<{ r: unknown }>(`select public.dice_rules() as r`);
+    expect(r.rows[0]?.r).toEqual({ ...table, bets });
+  });
+});
