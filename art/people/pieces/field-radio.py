@@ -25,4 +25,4 @@ def make(w):
     def straps():
         for s in(-1,1): hb.ribbon([(s*.27*w,.1,1.7),(s*.26*w,-.17,1.62),(s*.21*w,-.235,1.34),(s*.27*w,-.22,1.08)],.03,'radio_strap')
     return dict(front=dict(far=hb.view('front',radio),over=hb.view('front',straps,hb.trunk(w))),back=dict(over=hb.view('back',radio)))
-def piece(): return hb.builds(make)
+def piece(): return dict(hb.builds(make),thing='back')   # on its own, the dial's side (figure.ts)

@@ -282,8 +282,72 @@ const iconAndPlaces = (page: Page) =>
     return wrong;
   });
 
+const PARASOL = { gear: { hand: 'parasol' } };
+
+/** What is painted of each parasol (#1955) over its holder’s upper half, point by point: never over
+    a name, a sign or another’s head, cut only by the view, and what is held up takes no press. It
+    may itself be hidden, by any of them, a neighbor, the bar or the top. */
+const parasols = (page: Page) =>
+  page.evaluate(() => {
+    const view = (document.querySelector('.city__view') as Element).getBoundingClientRect();
+    // Not the top bar’s portrait, which is cut round on purpose.
+    const all = [
+      ...document.querySelectorAll(
+        ':is(.city__friend, .city__figure, .city__aloft--you) [data-wear="parasol"]',
+      ),
+    ];
+    const wrong = new Set<string>();
+    for (const part of all) {
+      const svg = part.closest('svg') as SVGSVGElement;
+      const whose = svg.closest('.city__friend')?.textContent ?? 'your';
+      const box = (
+        svg.closest('.city__friend')?.querySelector('svg') ?? svg
+      ).getBoundingClientRect();
+      const half = box.top + box.height / 2;
+      for (const shape of part.querySelectorAll<SVGGeometryElement>('*')) {
+        if (!shape.isPointInFill) continue;
+        if (svg.matches('.city__aloft, .city__aloft--you')) {
+          if (getComputedStyle(shape).pointerEvents !== 'none') {
+            wrong.add(`${whose} parasol takes a press`);
+          }
+        }
+        // Paint order is what is asked, of shapes that take no presses too.
+        const before = shape.style.pointerEvents;
+        shape.style.pointerEvents = 'visiblePainted';
+        const r = shape.getBoundingClientRect();
+        const back = (shape.getScreenCTM() as DOMMatrix).inverse();
+        for (let i = 1; i < 6; i++) {
+          for (let j = 1; j < 6; j++) {
+            const x = r.left + (r.width * i) / 6;
+            const y = r.top + (r.height * j) / 6;
+            if (y > half || !shape.isPointInFill(new DOMPoint(x, y).matrixTransform(back)))
+              continue;
+            if (y < view.top || y >= Math.min(view.bottom, innerHeight)) continue;
+            if (x < Math.max(view.left, 0) || x >= Math.min(view.right, innerWidth)) continue;
+            const stack = document.elementsFromPoint(x, y);
+            // Within half a pixel of the window's edge nothing at all answers.
+            if (!stack.length) continue;
+            const at = stack.indexOf(shape);
+            if (at < 0) {
+              wrong.add(`${whose} parasol is clipped`);
+              continue;
+            }
+            for (const under of stack.slice(at + 1)) {
+              const word = under.closest('.city__plaque, .city__friend-name');
+              if (word) wrong.add(`${whose} parasol is on “${word.textContent}”`);
+              if (under.closest('[data-part="head"]')) wrong.add(`${whose} parasol is on a face`);
+            }
+          }
+        }
+        shape.style.pointerEvents = before;
+      }
+    }
+    const people = new Set(all.map((p) => p.closest('.city__friend') ?? 'you'));
+    return { worn: people.size, wrong: [...wrong] };
+  });
+
 /** Everything at its longest: friends, names, the step, the player, the gold and an event. */
-const full = (page: Page) =>
+const full = (page: Page, look?: typeof PARASOL) =>
   player(
     page,
     { arabic: arabicSeed(AT_LONGEST) as object, practiced: ['arabic'] },
@@ -291,7 +355,8 @@ const full = (page: Page) =>
       name: LONG,
       gold: 999999,
       today: { day: '2027-10-22' },
-      fellowship: { friends: FRIENDS },
+      fellowship: { friends: look ? FRIENDS.map((f) => ({ ...f, look })) : FRIENDS },
+      ...(look && { avatar: look, owned: ['parasol'] }),
     },
   );
 
@@ -305,7 +370,8 @@ for (const [width, height, mode] of [
     async ({ page }) => {
       test.skip(onPhone() === (mode === 'computer'), 'each size on its own device');
       await page.setViewportSize({ width, height });
-      await full(page);
+      // Everyone under a parasol, taller than their own box: it hides nothing and is whole (#1955).
+      await full(page, PARASOL);
       await page.goto('/');
       await settled(page);
       await expect(bar(page)).toContainText(LONGEST);
@@ -328,11 +394,22 @@ for (const [width, height, mode] of [
       for (let left = 0; ; left += wide / 4) {
         await view.evaluate((el, x) => (el.scrollLeft = x), left);
         await expect.poll(async () => (await inView(page)).wrong).toEqual([]);
+        await expect.poll(() => parasols(page)).toEqual({ worn: 9, wrong: [] });
         expect(await iconAndPlaces(page), 'the message icon and the places').toEqual([]);
         (await inView(page)).shown.forEach((s) => found.add(s));
         if (left >= across - wide) break;
       }
       expect([...found], 'every sign shows somewhere').toHaveLength(6);
+
+      if (mode === 'upright') {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await settled(page);
+        await expect.poll(() => faults(page)).toEqual([]);
+        for (const left of [0, 195, 390, 100_000]) {
+          await view.evaluate((el, x) => (el.scrollLeft = x), left);
+          await expect.poll(() => parasols(page)).toEqual({ worn: 9, wrong: [] });
+        }
+      }
     },
   );
 }

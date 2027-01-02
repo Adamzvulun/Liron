@@ -577,7 +577,8 @@
   .city * {
     animation: none !important;
   }
-  .city__figure {
+  .city__figure,
+  .city__aloft--you {
     transition: none;
   }
 }
@@ -644,6 +645,29 @@
 
 /* At least 11 or 12 px on the screen (--kn) and never over 170 of the stage, so neighbors can't
    meet; the whole name stays in the link's label. */
+/* What is held up over a head (a parasol, #1955): under every figure, name and sign, and it takes
+   no press meant for what it lies over. */
+.city__friend svg.city__aloft,
+.city__aloft--you {
+  position: absolute;
+  z-index: 0;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.city__friend svg.city__aloft {
+  top: 0;
+  left: 0;
+}
+
+.city__friend svg.city__aloft * {
+  pointer-events: none;
+}
+
+.city__aloft--you {
+  transition: transform 0.3s ease-in;
+}
+
 .city__friend-name {
   position: absolute;
   z-index: 2; /* over Nour’s drawing: a tap on a name goes to that name */

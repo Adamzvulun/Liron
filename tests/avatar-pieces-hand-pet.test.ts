@@ -37,14 +37,19 @@ function drawn(id: string, parts: string[]) {
 }
 
 describe('held pieces and pets (#1022)', () => {
-  it('are the twelve and the four', () => {
-    expect([ids('hand').length, ids('pet').length]).toEqual([12, 4]);
+  it('are the fourteen and the four', () => {
+    expect([ids('hand').length, ids('pet').length]).toEqual([14, 4]);
   });
 
   // What a hand holds is on that arm, so it turns with it.
   // `L` is the viewer's left seen from the front: the hands today's painting uses.
   it.each(ids('hand'))('%s is held by its arm, in both views, for every build', (id) => {
-    drawn(id, [id === 'staff' || id === 'flags' ? 'armL' : 'armR']);
+    // The rare two (#1955) reach past the arm: a pole and a canopy, a drum in both arms.
+    const more: Partial<Record<string, string[]>> = {
+      parasol: ['armR', 'under', 'top', 'far'],
+      'inlaid-drum': ['armL', 'armR', 'over', 'far'],
+    };
+    drawn(id, more[id] ?? [id === 'staff' || id === 'flags' ? 'armL' : 'armR']);
   });
 
   it.each(ids('pet'))('%s stands in both views', (id) => {

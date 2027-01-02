@@ -321,6 +321,34 @@ describe('the figure (#1054)', () => {
     expect(thing).not.toContain('M7 7L8 8z');
   });
 
+  it('shows a thing from behind when its piece says so, as the field radio does', () => {
+    const radio: Piece = {
+      thing: 'back',
+      places,
+      front: { far: [shape('M21 21L22 22z')] },
+      back: { over: [shape('M23 23L24 24z')] },
+    };
+    const thing = paintThing(DEFAULT_LOOK, 'radio', radio);
+    expect(thing).toContain('M23 23L24 24z');
+    expect(thing).not.toContain('M21 21L22 22z');
+  });
+
+  it('paints what a hand holds up apart from the rest, for the square (#1955)', () => {
+    const held: Piece = {
+      places,
+      front: { under: [shape('M31 31L32 32z')], armR: [shape('M33 33L34 34z')] },
+      back: {},
+    };
+    const draw = (aloft?: boolean) => paint({ gear: { hand: 'lamp' } }, { aloft }, { lamp: held });
+    expect(draw()).toContain('M31 31L32 32z');
+    expect(draw(true)).toContain('M31 31L32 32z');
+    expect(draw(true)).not.toContain('M33 33L34 34z');
+    expect(draw(true)).not.toContain(first(average.armL.front.shapes).d);
+    expect(draw(true)).not.toContain('figure-shadow');
+    expect(draw(false)).toContain('M33 33L34 34z');
+    expect(draw(false)).not.toContain('M31 31L32 32z');
+  });
+
   it('paints a saved look whose pieces have no shapes yet', () => {
     whole(paint({ gear: { torso: 'robe', head: 'kufi', pet: 'sand-cat' } }));
   });
@@ -379,6 +407,21 @@ describe('loading the shapes (#1054)', () => {
     await Promise.all([store.load(shapesOf(look)), store.load(shapesOf(look))]);
     expect(body).toHaveBeenCalledTimes(1);
     expect(store.ready(shapesOf(look))).toBe(true);
+  });
+
+  it('widens a self-sized full figure under a parasol, in the same shape (#1955)', () => {
+    const box = (props: object, gear: Look['gear']) =>
+      /viewBox="([^"]+)"/.exec(
+        renderToStaticMarkup(createElement(Avatar, { look: { ...look, gear }, ...props })),
+      )?.[1];
+    const tall = box({}, { hand: 'parasol' }) ?? '';
+    const [x = 0, y = 0, w = 0, h = 0] = tall.split(' ').map(Number);
+    // The canopy from the front reaches x = 269 and y = -47.
+    expect([x <= 0, y <= -47, x + w >= 269]).toEqual([true, true, true]);
+    expect(w / h).toBeCloseTo(200 / 330, 3);
+    // Nobody else's figure moves: not without it, nor where a size is given.
+    expect(box({}, { hand: 'lamp' })).toBe('0 0 200 330');
+    expect(box({ width: 100, height: 165 }, { hand: 'parasol' })).toBe('0 0 200 330');
   });
 
   it('keeps an empty box of the final size, then paints the next figure at once', async () => {

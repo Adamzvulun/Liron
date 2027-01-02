@@ -11,8 +11,8 @@ const PIECES = Object.entries(
 ).map(([path, piece]) => [path.slice(path.lastIndexOf('/') + 1, -'.json'.length), piece] as const);
 
 describe('a ware on its own', () => {
-  it('has all 49 wearables to draw', () => {
-    expect(PIECES).toHaveLength(49);
+  it('has all 54 wearables to draw', () => {
+    expect(PIECES).toHaveLength(54);
   });
 
   // Nothing of whoever would wear it: a thing looks the same whatever their skin and hair.
