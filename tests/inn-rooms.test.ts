@@ -79,6 +79,8 @@ describe.each([...SIGNED, [1920, 1080] as const])(
 
 describe.each(SIGNED)('the Caravanserai’s signs at %i × %i', (width, height) => {
   it.each(['court', 'common'] as const)('%s: every sign is free and can be seen', (place) => {
+    // Every sign has a point to stand on, Pairs’ too (#1914).
+    expect(() => signs(place, width, height)).not.toThrow();
     const boxes = signs(place, width, height);
     expect(boxes).toHaveLength(ROOMS[place].length);
     expect(clashes(boxes, boxes)).toEqual([]);

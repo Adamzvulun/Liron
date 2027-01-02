@@ -71,6 +71,7 @@ describe('no game over the whole word list has two right answers for one card (#
   const oneAnswer = (words: readonly CoreWord[], seed: number) => {
     const met = words.map((w) => w.deck);
     const g = dealGame(player(met), itemsFor(met), seeded(seed));
+    expect(g).toBeDefined();
     if (!('pairs' in g)) return;
     expect(twice(g.pairs.map((p) => p.id))).toBe(0);
     expect(twice(g.pairs.map((p) => spelled(p.arabic)))).toBe(0);
