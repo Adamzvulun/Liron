@@ -273,6 +273,11 @@
   margin-top: var(--space-3);
 }
 
+/* A page’s waiting line stands clear of the way back above it (#1686). */
+.place-screen > .place-picture + .place-wait {
+  margin-top: var(--space-4);
+}
+
 .place-screen__soon {
   margin: 0;
   padding: var(--space-3);

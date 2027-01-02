@@ -5,7 +5,14 @@ import { reloadIfStale } from '../staleTab.ts';
 import { claimOf, deviceStorage, signedInId } from './accounts.ts';
 import { needsNewPassword, readSupabaseConfig, type SupabaseConfig } from './config.ts';
 import type { Db } from './db.ts';
-import { addressToken, CHECK_MS, linkNotChecked, linkUnchecked, passing } from './linkError.ts';
+import {
+  addressToken,
+  CHECK_MS,
+  linkNotChecked,
+  linkRefused,
+  linkUnchecked,
+  passing,
+} from './linkError.ts';
 import { forgetPasswordSet, passwordWasSet } from './passwordWish.ts';
 import { isOwn, linkForAnother, ownSession, pageFetch } from './pageAccount.ts';
 
@@ -69,7 +76,8 @@ function dropLink() {
  * `pageFetch` for sign-in. Once the service has said whose the address's token is, the link is
  * dropped (#1894). auth-js's `location.hash = ''` would keep that entry and add one; with the
  * empty `#` already there it does neither. A check that fails, or gets no answer in time, leaves
- * the link, which works once, for a reload, until a password signs in instead (#1917).
+ * the link, which works once, for a reload, until a password signs in instead (#1917). Signed
+ * out, a refused token is dropped too, and the sign-in page says why (#1686).
  */
 const linkFetch: typeof fetch = async (input, init) => {
   const url = String(input);
@@ -91,13 +99,18 @@ const linkFetch: typeof fetch = async (input, init) => {
   try {
     // Signed out only. Signed in, there is no place to say it, and giving up would open the square
     // on the stored sign-in without a word or “Set your password”: it waits, with no limit.
-    const signal = signedInId() ? init.signal : AbortSignal.timeout(CHECK_MS);
+    const signedIn = signedInId();
+    const signal = signedIn ? init.signal : AbortSignal.timeout(CHECK_MS);
     const answer = await pageFetch(input, { ...init, signal });
     if (answer.ok) {
       // Read first: an answer that breaks off throws here, and the link stays.
       await answer.clone().json();
       dropLink();
     } else if (passing(answer.status)) linkNotChecked(token, 'busy');
+    else if (!signedIn && (answer.status === 401 || answer.status === 403)) {
+      linkRefused();
+      dropLink();
+    }
     return answer;
   } catch (e) {
     linkNotChecked(token, 'offline');

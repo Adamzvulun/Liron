@@ -96,6 +96,7 @@ export function StrangerAtTheGate({
   const [progress, setProgress] = useState<ArabicProgress | null>(null);
   const [failed, setFailed] = useState(false);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [reloading, setReloading] = useState(false);
   const [stage, setStage] = useState<Stage>({ kind: 'intro' });
   const [noPage, setNoPage] = useState(false);
   useRound(
@@ -115,7 +116,7 @@ export function StrangerAtTheGate({
   }, [api]);
 
   if (failed) return <FailedCard>The innkeeper’s book couldn’t be found.</FailedCard>;
-  if (!progress) return <p className="arabic__loading">Lighting the lamps…</p>;
+  if (!progress || reloading) return <p className="arabic__loading">Lighting the lamps…</p>;
 
   const end = (passed: boolean, started: number, why: string, verdict?: Verdict) => {
     const first = passed && !progress.finale;
@@ -147,8 +148,8 @@ export function StrangerAtTheGate({
       },
       (e: unknown) => {
         if (!live.current) return;
-        reloadIfStale(e);
-        setFailed(true);
+        if (reloadIfStale(e)) setReloading(true);
+        else setFailed(true);
       },
     );
   };

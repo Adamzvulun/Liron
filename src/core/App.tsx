@@ -390,8 +390,9 @@ const leaveJoin = () => {
  * A hash on `/` is Supabase's answer to a reset link (an expired one says `#error=…`): it needs the gate.
  * `public/first.js` mirrors this rule (and the goodbye check) to redirect before the bundle (#748).
  */
+// A bare “#” is what a dropped link leaves (`dropLink`): it stays at sign-in, which says why (#1686).
 const toLanding = () =>
-  !invite && !goodbye && window.location.pathname === '/' && !window.location.hash;
+  !invite && !goodbye && window.location.pathname === '/' && !window.location.href.includes('#');
 
 function LoadingScene() {
   return (

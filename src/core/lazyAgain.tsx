@@ -3,9 +3,6 @@
 import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
 import { notLoaded } from './staleTab.ts';
 
-/** The errors of a page whose code didn't arrive: ErrorBoundary names the connection for them. */
-export { notLoaded };
-
 /** `load` asks for its files through `loadAgain`, so asking again truly fetches. */
 export function lazyAgain<P extends object>(
   load: () => Promise<ComponentType<P>>,

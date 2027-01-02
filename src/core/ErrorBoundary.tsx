@@ -1,13 +1,12 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { reportError } from './errorReport.ts';
-import { notLoaded } from './lazyAgain.tsx';
 import { guardTap } from './player/useDialogFocus.ts';
 import { PlacePicture } from './places/PlacePicture.tsx';
 import { BackLink } from './ui/BackLink.tsx';
 import { Button } from './ui/Button.tsx';
 import { PlaceWait } from './ui/PlaceWait.tsx';
 import { Reload } from './ui/Reload.tsx';
-import { filesMissing, reloadOrAsk } from './staleTab.ts';
+import { filesMissing, notLoaded, reloadOrAsk } from './staleTab.ts';
 
 // Outside the component: an inline ref would take focus back on every redraw of the app.
 const takeFocus = (heading: HTMLElement | null) => heading?.focus();
@@ -61,11 +60,20 @@ export class ErrorBoundary extends Component<
     if (this.state.version) ask(this, error);
   }
 
-  /** In place of the screen: a page of its own, or inside the dialog that holds it. */
+  /**
+   * In place of the screen: a page of its own, or inside the dialog that holds it. A card is a new
+   * element, never the waiting line’s: a screen reader may miss a role put on one already there.
+   */
   private instead(inside: ReactNode, role?: 'alert') {
-    if (this.props.within) return <div role={role}>{inside}</div>;
+    const key = role ?? 'wait';
+    if (this.props.within)
+      return (
+        <div key={key} role={role}>
+          {inside}
+        </div>
+      );
     return (
-      <main className="place-screen" data-ground="cobble" role={role}>
+      <main key={key} className="place-screen" data-ground="cobble" role={role}>
         {this.props.inApp && <BackLink href="/">← Back to the square</BackLink>}
         <PlacePicture place="gate" />
         {inside}

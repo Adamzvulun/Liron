@@ -180,7 +180,6 @@ describe('an emailed link', () => {
 
   it.each([
     ['a busy service', () => new Response('{}', { status: 503 })],
-    ['a refusal', () => new Response('{}', { status: 403 })],
     [
       'an answer that breaks off',
       () => new Response(new ReadableStream({ pull: (c) => c.error(new Error('cut')) })),
@@ -211,6 +210,38 @@ describe('an emailed link', () => {
     await byLink();
     expect(asked).toHaveBeenCalled();
     expect(await unchecked()).toBe(why);
+    vi.restoreAllMocks();
+  });
+
+  const atGate = async () => (await import('./linkError.ts')).gateLinkError();
+
+  it.each([
+    [401, 'bad_jwt'],
+    [403, 'session_not_found'],
+  ])(
+    'refused with %i signed out, is said on the sign-in page and dropped',
+    async (status, code) => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const asked = vi.fn(async () => new Response(JSON.stringify({ code }), { status }));
+      vi.stubGlobal('fetch', asked);
+      const written = await byLink();
+      expect(asked).toHaveBeenCalled();
+      expect(await atGate()).toBe('That email link has expired. Ask for a new one.');
+      expect(written.mock.calls).toEqual([[{ kept: true }, 'https://app.example/?a=1#']]);
+      vi.restoreAllMocks();
+    },
+  );
+
+  it('refused behind a sign-in, says nothing and stays as it was', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    stored.set(NAME, JSON.stringify(session()));
+    const asked = vi.fn(async () => new Response('{"code":"bad_jwt"}', { status: 403 }));
+    vi.stubGlobal('fetch', asked);
+    const written = await byLink();
+    expect(asked).toHaveBeenCalled();
+    expect(await atGate()).toBe('');
+    expect(written).not.toHaveBeenCalled();
+    expect(stored.has(NAME)).toBe(true);
     vi.restoreAllMocks();
   });
 

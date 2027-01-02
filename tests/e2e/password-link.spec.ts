@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { Page, Route } from '@playwright/test';
 import { expect, test, watchForCrashes } from './fixtures.ts';
 import { emailLinkFragment, fakeSupabase, PASSWORD } from './fake-supabase.ts';
 
@@ -131,6 +131,15 @@ test('signed out, a link that couldn’t be checked says so, and “Try again”
 }, testInfo) => {
   test.skip(testInfo.project.name === 'phone', 'the screen decides none of it');
   await fakeSupabase(page);
+  // A token the service refuses: said, out of the address, and no “Try again” (#1686).
+  const refuse = (route: Route) => route.fulfill({ status: 403, json: { code: 'bad_jwt' } });
+  await page.route('**/auth/v1/user', refuse);
+  await page.goto(`/${emailLinkFragment('recovery')}`);
+  await expect(page.getByText('That email link has expired. Ask for a new one.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  await expect(page).not.toHaveURL(/access_token/);
+  await page.unroute('**/auth/v1/user', refuse);
+  await page.goto('/welcome/');
   // First no connection, then a busy service, then it answers.
   let service: 'unreachable' | 'busy' | 'up' = 'unreachable';
   await page.route('**/auth/v1/user', (route) => {

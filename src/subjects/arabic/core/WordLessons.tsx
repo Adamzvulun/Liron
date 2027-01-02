@@ -155,8 +155,8 @@ export function WordLessons({
       (e: unknown) => {
         // Someone who has left may be in the middle of another lesson by now.
         if (!live) return;
-        reloadIfStale(e);
-        setFailed(true);
+        // While the page reloads itself, the waiting line stays.
+        if (!reloadIfStale(e)) setFailed(true);
       },
     );
     return () => {

@@ -161,8 +161,8 @@ function Step({
       (e: unknown) => {
         if (!live) return;
         console.warn('The check couldn’t be loaded', e);
-        reloadIfStale(e);
-        setFailed(true);
+        // While the page reloads itself, the waiting line stays.
+        if (!reloadIfStale(e)) setFailed(true);
       },
     );
     return () => {

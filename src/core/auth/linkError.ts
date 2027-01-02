@@ -17,6 +17,9 @@ let atGate = words;
 export const gateLinkError = () => atGate;
 export const forgetGateLinkError = () => void (atGate = '');
 
+/** The sign-in service refused the link’s token, which the address says nothing of. */
+export const linkRefused = () => void (atGate = EXPIRED);
+
 /** The token in the address, null for none. */
 export const addressToken = () =>
   new URLSearchParams(globalThis.window?.location?.hash?.slice(1)).get('access_token');
