@@ -178,12 +178,44 @@
 .fellowship__said {
   margin: 0;
   font-weight: 700;
-  /* Brought into sight after “Send a request”, it stands clear of the window’s edge. */
-  scroll-margin-block: var(--space-2);
+  /* Brought into sight, it stands clear of the window’s edge, and of the way back stuck at the
+     top: the panel’s padding, then that button on two lines (large text on a narrow phone). */
+  scroll-margin-block: calc(16px + max(46px, 16px + 2.5rem)) var(--space-2);
 }
 
+/* No room and no gap, yet still there for a screen reader to watch. */
 .fellowship__said:empty {
-  display: none;
+  position: absolute;
+}
+
+/* The friends’ status stands among their cards, by `order`: the list’s box gives way to this one. */
+.fellowship__friends {
+  display: flex;
+  flex-direction: column;
+}
+
+.fellowship__friends > ul {
+  display: contents;
+}
+
+.fellowship__slot:has(> :empty) {
+  position: absolute;
+}
+
+/* Said, it is parted from its neighbors as a card is. */
+.fellowship__slot:not(.fellowship__slot--first, :has(> :empty)),
+.fellowship__friends:has(> .fellowship__slot--first > :not(:empty))
+  :is(li.fellowship__friend:first-child, .fellowship__note) {
+  margin-top: var(--space-3);
+  padding-top: var(--space-3);
+  border-top: 2px dashed var(--board-dash);
+}
+
+/* With nothing said under the title, what follows is still the first part: no line above it. */
+.fellowship > .panel__head + .fellowship__said:empty + * {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
 }
 
 /* A friend's house (tasks 3.2 and 7.9): their shelf, a panel over their room. */
