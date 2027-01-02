@@ -141,8 +141,8 @@ test(
   'a lost look’s “Try again” keeps its ring off the words, the keyboard’s place and the report button clear',
   { tag: '@phone' },
   async ({ page, hasTouch }) => {
-    // One step waits for the app’s own next try, up to 30 s away.
-    test.setTimeout(60_000);
+    // Three steps wait for the app’s own next try, each up to 30 s away.
+    test.setTimeout(90_000);
     // A piece’s file fails until `mend`, then waits to be let through.
     const broken = async (piece: string) => {
       let down = true;
@@ -298,5 +298,26 @@ test(
     await panel.locator('label', { hasText: 'Walking staff' }).click();
     await tryByKeyboard(staff);
     await expect(panel.getByRole('button', { name: 'Save my look' })).toBeFocused();
+
+    // It arrives by itself and nothing was pressed (#1418). By pointer, with the focus on a
+    // choice: it stays there.
+    kufi.fail();
+    await arrive();
+    const curls = panel.getByRole('radio', { name: 'Curls' });
+    await panel.locator('label', { hasText: 'Curls' }).click();
+    await expect(curls).toBeFocused();
+    kufi.mend();
+    kufi.release();
+    await expect(again).toHaveCount(0, { timeout: 35_000 });
+    await expect(curls).toBeFocused();
+    // By keyboard, waiting on “Try again” with nothing to save: on to a choice, never left on the
+    // whole Wardrobe.
+    kufi.fail();
+    await arrive();
+    await again.focus();
+    kufi.mend();
+    kufi.release();
+    await expect(again).toHaveCount(0, { timeout: 35_000 });
+    await expect(choice).toBeFocused();
   },
 );

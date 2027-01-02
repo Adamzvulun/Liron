@@ -2,6 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 import { aMoment } from './decorating.ts';
+import { drawing } from './opening.ts';
 
 test.describe('the avatar in Your House (#28, #29)', () => {
   test('choosing a look previews it, and saving stores it in the profile', async ({ page }) => {
@@ -376,6 +377,119 @@ test(
       expect(seen).toBeGreaterThan(15);
       expect(under).toEqual([]);
       expect(cut).toEqual([]);
+    }
+  },
+);
+
+// Is any of it on top? Points down its whole height: a strip left clear counts, what lies under
+// something else or off the screen doesn't.
+const partly = (e: Element) => {
+  const r = e.getBoundingClientRect();
+  for (let y = r.top + 2; y < r.bottom - 1; y += 3)
+    for (const at of [0.1, 0.5, 0.9])
+      if (e.contains(document.elementFromPoint(r.left + r.width * at, y))) return true;
+  return false;
+};
+
+/** Tab (or Shift+Tab) once round the panel, with two arrow keys among the skins: the groups of
+    choices it went through, and the choices it was on that were hidden whole. */
+async function hiddenOnTheWay(page: Page, key: string) {
+  const groups = new Set<string>();
+  const hidden: string[] = [];
+  let arrows = 2;
+  let press = key;
+  for (let i = 0; i < 60; i++) {
+    await page.keyboard.press(press);
+    const at = await page.evaluate(() => {
+      const a = document.activeElement;
+      if (a?.classList.contains('room-panel__close')) return 'round';
+      const tile = a?.closest('.wardrobe__options label, .wardrobe__options summary');
+      if (!tile) return null;
+      const group = tile.closest('fieldset')?.querySelector('legend')?.textContent ?? '';
+      return { group, name: `${group}: ${tile.getAttribute('title') || tile.textContent}` };
+    });
+    if (at === 'round') return { groups: [...groups], hidden };
+    press = key;
+    if (!at) continue;
+    groups.add(at.group);
+    const tile = page.locator('.wardrobe__options :is(label:has(input:focus), summary:focus)');
+    if (!(await tile.evaluate(partly))) hidden.push(at.name);
+    if (at.group === 'Skin' && arrows-- > 0) press = 'ArrowRight';
+  }
+  throw new Error(`${key} never came round to the way back`);
+}
+
+// The buttons, the line and “Try again” stuck to the screen covered a focused choice (WCAG 2.4.11).
+// Text is enlarged by the browser’s own setting, which grows `em` in media queries too. Set on the
+// page’s root instead, the block stays stuck at sizes where no player’s would.
+test(
+  'with large text and a piece lost, no choice the keyboard is on is hidden whole (#1418)',
+  { tag: '@phone' },
+  async ({ playwright, launchOptions, baseURL, browserName }) => {
+    test.skip(browserName !== 'chromium', 'the text size is a Chromium launch switch');
+    test.setTimeout(90_000);
+    // 130% and 150% of the usual 16px. From 175% the block no longer sticks on a phone.
+    for (const [text, width, height] of [
+      [21, 390, 844],
+      [24, 390, 844],
+      [24, 412, 915],
+    ] as const) {
+      const browser = await playwright.chromium.launch({
+        ...launchOptions,
+        args: [...(launchOptions.args ?? []), `--blink-settings=defaultFontSize=${text}`],
+      });
+      const page = await browser.newPage({
+        baseURL,
+        viewport: { width, height },
+        isMobile: true,
+        hasTouch: true,
+      });
+      await signedIn(page, [], [], null, [], {
+        avatar: { build: 'average', gear: { head: 'kufi' } },
+        owned: ['kufi'],
+      });
+      // The head cover’s file is held until `lose`, then fails every time it is asked for.
+      let lose = () => {};
+      const held = new Promise<void>((done) => (lose = done));
+      await page.route('**/assets/kufi-*.json', async (route) => {
+        await held;
+        await route.abort();
+      });
+      const { panel, back, save, pick } = await openWardrobe(page);
+      await expect(page.locator('html')).toHaveCSS('font-size', `${text * 1.125}px`);
+      await expect(drawing(page)).toHaveCount(0);
+      await pick('Curls');
+      await expect(save).toBeEnabled();
+      const line = panel.locator('.wardrobe__status');
+      const again = panel.getByRole('button', { name: 'Try again' });
+      await expect(again).toHaveCount(0);
+      lose();
+      await expect(line).toContainText('couldn’t be loaded');
+      // As it is first said, it comes into sight.
+      await expect.poll(() => line.evaluate(partly)).toBe(true);
+
+      for (const key of ['Tab', 'Shift+Tab']) {
+        await back.focus();
+        const { groups, hidden } = await hiddenOnTheWay(page, key);
+        expect(groups).toEqual(expect.arrayContaining(['Build', 'Skin', 'Hair color', 'Head']));
+        expect.soft(hidden, `${key} at ${text}px, ${width}×${height}`).toEqual([]);
+      }
+
+      // And the keyboard still gets to “Try again”, with the line beside it.
+      await back.focus();
+      for (const name of [
+        'Report a problem or send an idea',
+        'Save my look',
+        'Undo changes',
+        'Try again',
+      ]) {
+        await page.keyboard.press('Tab');
+        await expect(panel.getByRole('button', { name, exact: true })).toBeFocused();
+      }
+      await expect.poll(() => again.evaluate(partly)).toBe(true);
+      await line.evaluate((e) => e.scrollIntoView({ block: 'nearest' }));
+      await expect.poll(() => line.evaluate(partly)).toBe(true);
+      await browser.close();
     }
   },
 );

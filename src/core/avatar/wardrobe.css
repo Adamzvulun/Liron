@@ -452,6 +452,14 @@
   }
 }
 
+/* A lost piece’s line and “Try again” make the buttons taller than either room above, and more so
+   with large text or a failed save under it (#1418). Last, so it wins on a small phone too. */
+@media (max-width: 760px) and (min-height: 34em) {
+  .wardrobe:has(.wardrobe__status + .btn) :is(input, summary) {
+    scroll-margin-bottom: 15rem;
+  }
+}
+
 /* A low window, such as a phone on its side: the mirror on the left, the choices beside it, which
    alone scroll, and Save and Undo along the bottom, in sight (#1398). Bounded in px too, or large
    text would count a tall window as low. Larger text (em follows it)

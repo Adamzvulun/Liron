@@ -1,9 +1,9 @@
 import {
+  useCallback,
   useContext,
   useEffect,
   useRef,
   useState,
-  type MouseEvent,
   type ReactNode,
   type SyntheticEvent,
 } from 'react';
@@ -159,42 +159,41 @@ export function Wardrobe({
       here.current = false;
     };
   }, []);
-  const again = useRef<HTMLButtonElement>(null);
   const whole = useRef<HTMLDivElement>(null);
   const [trying, retry] = useTryAgain(needs);
-  const tries = useRef(0);
-  const tryAgain = async (e: MouseEvent) => {
-    const keyboard = e.detail === 0;
-    // How far everything around the choices is scrolled: it tells whether you scrolled meanwhile.
-    const from: [Element, number][] = [];
-    const checked = keyboard ? whole.current?.querySelector('input:checked') : null;
-    for (let el = checked ?? null; el; el = el.parentElement) from.push([el, el.scrollTop]);
-    const mine = ++tries.current;
-    await retry();
-    // The button goes with the line. A keyboard still on it goes to Save, or with nothing to save
-    // to the first choice under it; a mouse or a finger had no place to lose.
-    if (!keyboard) return;
-    // What failed once more may still arrive by itself (#1907): the button goes then.
-    await new Promise<void>((done) =>
-      shapes.ready(needs) ? done() : void shapes.whenHere(needs, done),
-    );
-    // Only the newest press moves it, and not while a piece picked since keeps the button up.
-    if (tries.current !== mine || shapes.missing(shapesOf(current.current))) return;
-    if (document.activeElement !== again.current) return;
-    const next = whole.current?.querySelector<HTMLElement>(
-      '.wardrobe__actions button:first-child:enabled, input:checked',
-    );
-    next?.focus({ preventScroll: true });
-    // The shorter “Trying again…” line can pull the very bottom up by itself: that isn’t yours.
-    // (A fieldset can report less height than it shows.)
-    const stayed = from.every(
-      ([el, top]) =>
-        Math.abs(el.scrollTop - Math.min(top, Math.max(0, el.scrollHeight - el.clientHeight))) < 2,
-    );
-    // The choice itself, not its tile: its scroll-margin clears the mirror (wardrobe.css).
-    // A frame on, when the line and its button are gone and nothing moves any more.
-    if (stayed && next) requestAnimationFrame(() => next.scrollIntoView({ block: 'nearest' }));
+  // How far everything around the choices was scrolled when the keyboard came to “Try again”, or
+  // last pressed it: it tells whether you scrolled meanwhile.
+  const from = useRef<[Element, number][]>([]);
+  const mark = () => {
+    from.current = [];
+    for (let el = whole.current?.querySelector('input:checked') ?? null; el; el = el.parentElement)
+      from.current.push([el, el.scrollTop]);
   };
+  // The button goes with the line, whatever brought the piece. A keyboard on it goes to Save, or
+  // with nothing to save to the first choice under it; a mouse or a finger had no place to lose.
+  // Read here, before React takes the button out, and moved once the rest of the screen is drawn.
+  const leaving = useCallback((button: HTMLButtonElement) => {
+    return () => {
+      if (!button.matches(':focus-visible')) return;
+      const root = whole.current;
+      queueMicrotask(() => {
+        const next = root?.querySelector<HTMLElement>(
+          '.wardrobe__actions button:first-child:enabled:not([aria-disabled]), input:checked',
+        );
+        next?.focus({ preventScroll: true });
+        // The line going can pull the very bottom up by itself: that isn’t yours.
+        // (A fieldset can report less height than it shows.)
+        const stayed = from.current.every(
+          ([el, top]) =>
+            Math.abs(el.scrollTop - Math.min(top, Math.max(0, el.scrollHeight - el.clientHeight))) <
+            2,
+        );
+        // The choice itself, not its tile: its scroll-margin clears the mirror (wardrobe.css).
+        // A frame on, when nothing moves any more.
+        if (stayed && next) requestAnimationFrame(() => next.scrollIntoView({ block: 'nearest' }));
+      });
+    };
+  }, []);
   const presses = useRef(0);
   const save = async () => {
     // Also set here: a look changed because samples went away wasn't chosen through `choose`.
@@ -249,7 +248,17 @@ export function Wardrobe({
             {status === 'failed' && 'Couldn’t save your look. Try again.'}
           </p>
           {lost && (
-            <Button ref={again} kind="plain" busy={trying} onClick={(e) => void tryAgain(e)}>
+            <Button
+              ref={leaving}
+              kind="plain"
+              busy={trying}
+              // A frame on: focusing can scroll after it is told.
+              onFocus={() => requestAnimationFrame(mark)}
+              onClick={() => {
+                mark();
+                void retry();
+              }}
+            >
               Try again
             </Button>
           )}

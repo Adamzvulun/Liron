@@ -21,12 +21,13 @@ vi.mock('react', async (real) => {
       return [kept.slots[i], set];
     },
     useRef: (current: unknown) => kept.slots[slot(() => ({ current }))],
+    useCallback: (f: unknown) => kept.slots[slot(() => f)],
     useContext: () => null,
     useEffect: () => {},
     useSyncExternalStore: () => false,
   };
 });
-vi.stubGlobal('document', { activeElement: null });
+vi.stubGlobal('requestAnimationFrame', () => 0);
 
 type El = ReactElement<Record<string, unknown> & { children?: ReactNode }>;
 const all = (node: unknown): El[] => {
@@ -34,8 +35,7 @@ const all = (node: unknown): El[] => {
   if (!node || typeof node !== 'object' || !('props' in node)) return [];
   return [node as El, ...all((node as El).props.children)];
 };
-/** By keyboard: a press with no click count. */
-const press = () => (draw().button.props.onClick as (e: unknown) => void)({ detail: 0 });
+const press = () => (draw().button.props.onClick as () => void)();
 const draw = () => {
   kept.next = 0;
   const tree = all(
@@ -113,11 +113,11 @@ it('says it is trying only of the pieces that were pressed for', async () => {
 const gear = (id: string) => GEAR.find((g) => g.id === id) as (typeof GEAR)[number];
 
 /**
- * A look with one gear piece that didn’t come, and the keyboard on its “Try again”. A file arrives
+ * A look with gear pieces that didn’t come, and the keyboard on its “Try again”. A file arrives
  * once it is `up`, never answers while it is `slow`, and fails otherwise. Pieces stay loaded from
  * one test to the next, so each test loses its own.
  */
-async function lose(piece: string, second = piece) {
+async function lose(piece: string, second = piece, also?: string) {
   kept.slots = [];
   vi.spyOn(console, 'error').mockImplementation(() => {});
   const up = new Set([DEFAULT_LOOK.build, 'head']);
@@ -132,44 +132,63 @@ async function lose(piece: string, second = piece) {
     }),
   );
   vi.stubGlobal('requestAnimationFrame', () => 0);
-  const button = {};
-  const page = { activeElement: button as object };
-  vi.stubGlobal('document', page);
-  const { slot } = gear(piece);
-  const look = { ...DEFAULT_LOOK, gear: { [slot]: piece } };
+  const keyboard = { on: true };
+  const button = { matches: (what: string) => what === ':focus-visible' && keyboard.on };
+  const worn = [piece, also].filter((id): id is string => !!id);
+  const look = {
+    ...DEFAULT_LOOK,
+    gear: Object.fromEntries(worn.map((id) => [gear(id).slot, id])),
+  };
   const tree = () => {
     kept.next = 0;
-    const owned = [piece, second];
+    const owned = [...worn, second];
     return all(Wardrobe({ look, owned, name: '', onSave: async () => true }));
   };
   await shapes.load(shapesOf(look));
-  const focus = vi.fn();
+  const focus = { save: vi.fn(), choice: vi.fn() };
   const first = tree();
   const again = first.find((el) => el.props.children === 'Try again') as El;
-  (again.props.ref as { current: unknown }).current = button;
+  // The button as React mounts it; `went` is set once its cleanup has run.
+  const cleanup = (again.props.ref as (el: unknown) => () => void)(button);
+  let went = false;
   ((first[0] as El).props.ref as { current: unknown }).current = {
-    querySelector: (what: string) => (what === 'input:checked' ? null : { focus }),
+    querySelector: (what: string) => {
+      if (what === 'input:checked') return null;
+      const save = tree().find((el) => el.props.children === 'Save my look') as El;
+      return { focus: save.props.disabled ? focus.choice : focus.save };
+    },
   };
-  const settled = () => new Promise((done) => setTimeout(done));
+  /** Lets what is on its way end, and takes the button out if the line has gone. */
+  const settled = async () => {
+    await new Promise((done) => setTimeout(done));
+    if (went || tree().some((el) => el.props.children === 'Try again')) return;
+    went = true;
+    cleanup();
+    await new Promise((done) => setTimeout(done));
+  };
   return {
     up,
     slow,
-    page,
+    keyboard,
     focus,
     settled,
-    /** By keyboard. */
-    press: () => (again.props.onClick as (e: unknown) => void)({ detail: 0 }),
-    pick: (id: string) => {
-      const { name } = gear(id);
-      const option = tree().find((el) => el.props.label === name) as El;
+    press: () => (again.props.onClick as () => void)(),
+    /** `undefined` takes the slot’s piece off. */
+    async pick(id: string | undefined, slot = id && gear(id).slot) {
+      const name = id ? gear(id).name : 'Plain';
+      const group = id ? undefined : `gear-${slot}`;
+      const option = tree().find(
+        (el) => el.props.label === name && (!group || el.props.group === group),
+      ) as El;
       (option.props.onChange as () => void)();
       // What `useShapes` does for a piece just picked.
-      return shapes.load([id]);
+      if (id) await Promise.race([shapes.load([id]), settled()]);
+      await settled();
     },
     /** The lost piece comes by itself. */
-    async arrive() {
-      up.add(piece);
-      await shapes.load(shapesOf(look));
+    async arrive(id = piece) {
+      up.add(id);
+      await shapes.load([id]);
       await settled();
     },
   };
@@ -179,19 +198,35 @@ it('hands on the keyboard when what failed once more arrives by itself (#1907)',
   const wardrobe = await lose('kufi');
   wardrobe.press();
   await wardrobe.settled();
-  expect(wardrobe.focus).not.toHaveBeenCalled();
+  expect(wardrobe.focus.choice).not.toHaveBeenCalled();
   await wardrobe.arrive();
-  expect(wardrobe.focus).toHaveBeenCalledTimes(1);
+  expect(wardrobe.focus.choice).toHaveBeenCalledTimes(1);
 });
 
-it('hands it on once after two presses that both failed', async () => {
-  const wardrobe = await lose('wrap');
-  wardrobe.press();
-  await wardrobe.settled();
-  wardrobe.press();
-  await wardrobe.settled();
+it('hands it on when the piece arrives and nothing was pressed (#1418)', async () => {
+  const wardrobe = await lose('vest');
   await wardrobe.arrive();
-  expect(wardrobe.focus).toHaveBeenCalledTimes(1);
+  expect(wardrobe.focus.choice).toHaveBeenCalledTimes(1);
+});
+
+it('hands it to Save when the other piece arrives after a lost one was taken off', async () => {
+  const wardrobe = await lose('tarboosh', 'tarboosh', 'ridingboots');
+  wardrobe.press();
+  await wardrobe.settled();
+  await wardrobe.pick(undefined, 'feet');
+  await wardrobe.arrive();
+  expect(wardrobe.focus.save).toHaveBeenCalledTimes(1);
+});
+
+it('hands it to Save when a piece picked since fails too and arrives last', async () => {
+  const wardrobe = await lose('sunhat', 'bedroll');
+  wardrobe.press();
+  await wardrobe.settled();
+  await wardrobe.pick('bedroll');
+  await wardrobe.arrive();
+  expect(wardrobe.focus.save).not.toHaveBeenCalled();
+  await wardrobe.arrive('bedroll');
+  expect(wardrobe.focus.save).toHaveBeenCalledTimes(1);
 });
 
 it('stays on the button while a piece picked since is still failing', async () => {
@@ -200,16 +235,17 @@ it('stays on the button while a piece picked since is still failing', async () =
   await wardrobe.settled();
   await wardrobe.pick('staff');
   await wardrobe.arrive();
-  expect(wardrobe.focus).not.toHaveBeenCalled();
+  expect(wardrobe.focus.save).not.toHaveBeenCalled();
+  expect(wardrobe.focus.choice).not.toHaveBeenCalled();
 });
 
-it('leaves a keyboard that has gone elsewhere where it is', async () => {
+it('leaves a mouse, a finger or a keyboard that has gone elsewhere where it is', async () => {
   const wardrobe = await lose('sirwal');
   wardrobe.press();
-  await wardrobe.settled();
-  wardrobe.page.activeElement = {};
+  wardrobe.keyboard.on = false;
   await wardrobe.arrive();
-  expect(wardrobe.focus).not.toHaveBeenCalled();
+  expect(wardrobe.focus.save).not.toHaveBeenCalled();
+  expect(wardrobe.focus.choice).not.toHaveBeenCalled();
 });
 
 it('hands it on when the button goes with a piece picked since still loading', async () => {
@@ -217,7 +253,6 @@ it('hands it on when the button goes with a piece picked since still loading', a
   wardrobe.up.add('boots');
   wardrobe.slow.add('cloak');
   wardrobe.press();
-  void wardrobe.pick('cloak');
-  await wardrobe.settled();
-  expect(wardrobe.focus).toHaveBeenCalledTimes(1);
+  await wardrobe.pick('cloak');
+  expect(wardrobe.focus.save).toHaveBeenCalledTimes(1);
 });
