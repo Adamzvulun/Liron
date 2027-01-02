@@ -15,6 +15,9 @@ const page = vi.hoisted(() => ({
   guardTap: vi.fn(),
   // What the effects would run as the box goes away.
   leaving: [] as (() => void)[],
+  // Set by the one case that draws the same box again: its states are kept between draws.
+  kept: null as unknown[] | null,
+  next: 0,
 }));
 vi.mock('../player/useDialogFocus.ts', () => ({
   holdTaps: page.holdTaps,
@@ -23,7 +26,13 @@ vi.mock('../player/useDialogFocus.ts', () => ({
 vi.mock('react', async (original) => ({
   ...(await original<typeof import('react')>()),
   // The first state is the status.
-  useState: (first: unknown) => [first === null ? page.status : first, () => {}],
+  useState: (first: unknown) => {
+    const { kept } = page;
+    if (!kept) return [first === null ? page.status : first, () => {}];
+    const i = page.next++;
+    if (i === kept.length) kept.push(first);
+    return [kept[i], (v: unknown) => (kept[i] = v)];
+  },
   useSyncExternalStore: (_: unknown, now: () => unknown) => now(),
   useEffect: (run: () => unknown) => {
     const off = run();
@@ -86,6 +95,27 @@ describe('the box for a save that waits', () => {
     expect(box('kept', true)).toContain('not-saved--late');
     release();
     expect(box('kept')).toContain('Not saved yet');
+  });
+
+  // The rooms’ own box is there all along, hidden under a result’s (#1887).
+  it('a save a result has said is saved is not said again at the next desk', () => {
+    page.kept = [];
+    let told: (status: SaveStatus) => void = () => {};
+    const saves = { ...api, watchSaves: (tell: typeof told) => ((told = tell), () => {}) };
+    const draw = () => {
+      page.next = 0;
+      return renderToStaticMarkup(<NotSaved api={saves} />);
+    };
+    draw();
+    told('kept');
+    draw();
+    const release = claimSaves();
+    told('saved');
+    draw();
+    release();
+    const after = draw();
+    page.kept = null;
+    expect(after).not.toContain('It’s saved now.');
   });
 });
 

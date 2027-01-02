@@ -39,7 +39,6 @@ vi.mock('./noticeSpot.ts', async (real) => {
   return { ...spots, useNoticeSpot: () => desk.spot, placeNotice: desk.place };
 });
 const { NotSaved } = await import('./NotSaved.tsx');
-const { claimSaves } = await import('./savesClaim.ts');
 
 function screen(message: unknown = 'box') {
   kept.slots = [];
@@ -68,19 +67,6 @@ function screen(message: unknown = 'box') {
   };
   return { draw, told: (status: SaveStatus) => told(status) };
 }
-
-// The rooms’ own box is there all along, hidden under a result’s (#1887).
-it('a save a result has said is saved is not said again at the next desk', () => {
-  const { draw, told } = screen();
-  draw();
-  told('kept');
-  draw();
-  const release = claimSaves();
-  told('saved');
-  draw();
-  release();
-  expect(JSON.stringify(draw())).not.toContain('It’s saved now.');
-});
 
 describe('a screen’s own spot for “Not saved yet” (#1413)', () => {
   it('a failure that comes after the first draw is laid over the spot', () => {
