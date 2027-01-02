@@ -386,7 +386,8 @@ function NameSlate({
       <p className="finale__say">
         “My name is {stranger.latin}” · like <bdi lang="he">{stranger.hebrew}</bdi>
       </p>
-      <p className="arabic__note">
+      {/* “Try again” goes with its pad: the focus moves to which try this is. */}
+      <p className="arabic__note" ref={tries > 0 ? moveFocus : undefined}>
         Write it in Arabic letters, from memory. Try {tries + 1} of {NAME_TRIES}.
       </p>
       <Pad
@@ -399,10 +400,9 @@ function NameSlate({
           const names = STRANGERS.map((s) => s.arabic);
           setScore(judgeInk(shape, ink, 'free', nameRivals(stranger.arabic, names, glyphGrid)));
         }}
-        onClear={() => setScore(null)}
       />
       {score && (
-        <div className="arabic__feedback" aria-live="polite">
+        <div className="arabic__feedback" aria-live="polite" data-held>
           <p className={score.passed ? 'arabic__good' : 'arabic__bad'}>
             {score.passed ? (
               <>
