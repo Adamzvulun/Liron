@@ -192,12 +192,14 @@ test('signing out clears this device first: a renewal answered late writes nothi
   await expire(page);
   await comeBack(page);
   await renewal.asked();
-  await button(page, 'Sign out').click();
+  // Not awaited here: a click waits for the trip it starts, which is held until `arrive()` (#1394).
+  const pressed = button(page, 'Sign out').click();
   await device.gone();
   await renewal.answer();
   expect(await device.since()).toEqual([]);
   expect(await device.who()).toBe(null);
   arrive();
+  await pressed;
   await expect(page).toHaveURL(/\/welcome\/$/);
 });
 
