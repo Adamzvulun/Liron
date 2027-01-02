@@ -12,6 +12,8 @@ export interface Pair {
   dir: 'ltr' | 'rtl';
   /** The sound in writing, shown when asked for, or when it can’t play. */
   written: ReactNode;
+  /** A name under the sign, for one easy to miss (“the comma”). */
+  under?: string;
   /** How a screen reader names the sign and the writing. */
   signName: string;
   writtenName: string;

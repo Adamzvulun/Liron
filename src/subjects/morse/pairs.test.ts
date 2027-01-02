@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { NEW_PROGRESS, unlockedChars } from './lesson/progress.ts';
-import { missingChars, morsePairs } from './pairs.ts';
+import { fewLine, missingChars, morsePair, morsePairs } from './pairs.tsx';
 
 const known = (unlocked: number) => ({ ...NEW_PROGRESS, unlocked });
 const playback = (done = Promise.resolve()) => ({ stop: vi.fn(), done, startsAt: 0, chars: [] });
@@ -8,6 +8,10 @@ const playback = (done = Promise.resolve()) => ({ stop: vi.fn(), done, startsAt:
 describe('Morse’s cards for Pairs (#1913)', () => {
   it('says how many more characters it needs under four', () => {
     expect([2, 3, 4, 9].map((n) => missingChars(known(n)))).toEqual([2, 1, 0, 0]);
+    expect([1, 2].map(fewLine)).toEqual([
+      'Pairs needs 4 letters. Learn 1 more in Lessons.',
+      'Pairs needs 4 letters. Learn 2 more in Lessons.',
+    ]);
   });
 
   it('picks six at random from the characters learned, or all when there are fewer', () => {
@@ -30,8 +34,17 @@ describe('Morse’s cards for Pairs (#1913)', () => {
     expect([k?.sign, k?.signName, k?.written, k?.writtenName]).toEqual([
       'K',
       'K',
-      '-.-',
+      expect.objectContaining({ props: { of: '-.-' } }),
       'dash dot dash',
+    ]);
+  });
+
+  it('names a punctuation mark, so that it is never silent', () => {
+    const period = morsePair('.', { play: vi.fn() }, 20);
+    expect([period.sign, period.signName, period.under]).toEqual([
+      '.',
+      'the period (.)',
+      'the period',
     ]);
   });
 

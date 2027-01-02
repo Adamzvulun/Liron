@@ -2,7 +2,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { pauseLessons } from '../pause.ts';
 import { ANSWER_WAIT_MS } from '../player/player.ts';
 import { somePairs } from './pairs.fixture.ts';
-import { createTable, STALL_MS, TURN_BACK_MS } from './table.ts';
+import {
+  AFTER_SOUND_MS,
+  createTable,
+  DONE_AFTER_SOUND_MS,
+  DONE_MS,
+  READ_MS,
+  STALL_MS,
+  TURN_BACK_MS,
+} from './table.ts';
 
 vi.mock('../errorReport.ts', () => ({ reportError: vi.fn() }));
 
@@ -44,7 +52,7 @@ describe('the table of Pairs (#1913)', () => {
     expect(t.get().playing).toBe(2);
   });
 
-  it('a third card, a sign pressed again or a found card does nothing', async () => {
+  it('a third card, or a sign pressed again, does nothing', async () => {
     const { t, sounds } = table();
     t.press(1);
     t.press(1);
@@ -53,10 +61,32 @@ describe('the table of Pairs (#1913)', () => {
     expect(sounds).toHaveLength(0);
     expect(t.get().game.open).toEqual([1, 3]);
     await tick(TURN_BACK_MS);
+  });
+
+  it('plays a found sound card when pressed, which is no turn; a found letter does nothing', () => {
+    const { t, sounds } = table();
     t.press(0);
     t.press(1);
-    t.press(0);
+    const before = t.get().game;
+    t.press(1);
     expect(sounds).toHaveLength(1);
+    t.press(0);
+    expect([sounds.length, t.get().playing]).toEqual([2, 0]);
+    expect(t.get().game).toBe(before);
+  });
+
+  it('says how each turn came out, until the next one begins', async () => {
+    const { t } = table();
+    t.press(1);
+    expect(t.get().said).toBe('');
+    t.press(3);
+    expect(t.get().said).toBe('Not a pair.');
+    await tick(TURN_BACK_MS);
+    expect(t.get().said).toBe('Not a pair.');
+    t.press(1);
+    expect(t.get().said).toBe('');
+    t.press(0);
+    expect(t.get().said).toBe(`Found ${t.get().game.cards[0]?.pair.signName}.`);
   });
 
   it('turns two back only once the sound has ended and a moment more', async () => {
@@ -66,15 +96,63 @@ describe('the table of Pairs (#1913)', () => {
     await tick(TURN_BACK_MS * 3);
     expect(t.get().game.open).toEqual([0, 3]);
     sounds[0]?.end();
-    await tick(TURN_BACK_MS - 1);
+    await tick(AFTER_SOUND_MS - 1);
     expect(t.get().game.open).toEqual([0, 3]);
     // Heard again just before: the moment starts over.
     t.press(0);
     await tick(TURN_BACK_MS);
     expect(t.get().game.open).toEqual([0, 3]);
     sounds[1]?.end();
-    await tick(TURN_BACK_MS);
+    await tick(AFTER_SOUND_MS);
     expect(t.get().game.open).toEqual([]);
+  });
+
+  it('gives two signs their moment from the second one’s opening', async () => {
+    const { t } = table();
+    t.press(1);
+    t.press(3);
+    await tick(TURN_BACK_MS - 1);
+    expect(t.get().game.open).toEqual([1, 3]);
+    await tick(1);
+    expect(t.get().game.open).toEqual([]);
+    expect([TURN_BACK_MS, AFTER_SOUND_MS]).toEqual([1200, 800]);
+  });
+
+  it('leaves a card that couldn’t play up long enough to read it', async () => {
+    const { t, sounds } = table();
+    t.press(1);
+    t.press(2);
+    await tick(TURN_BACK_MS);
+    sounds[0]?.fail();
+    await tick(READ_MS - 1);
+    expect(t.get().game.open).toEqual([1, 2]);
+    await tick(1);
+    expect(t.get().game.open).toEqual([]);
+    expect(READ_MS).toBeGreaterThanOrEqual(3000);
+  });
+
+  it('is done a moment after the last pair is found and heard', async () => {
+    const { t, sounds } = table();
+    for (const i of [1, 0, 3, 2, 5, 4, 7, 6]) t.press(i);
+    await tick(DONE_MS * 3);
+    expect(t.get().done).toBe(false);
+    sounds.at(-1)?.end();
+    await tick(DONE_AFTER_SOUND_MS - 1);
+    expect(t.get().done).toBe(false);
+    await tick(1);
+    expect(t.get().done).toBe(true);
+    t.again();
+    expect(t.get().done).toBe(false);
+  });
+
+  it('with the last sound over at once, waits out the last pair', async () => {
+    const { t, sounds } = table();
+    for (const i of [1, 0, 3, 2, 5, 4, 6, 7]) t.press(i);
+    sounds.at(-1)?.end();
+    await tick(DONE_MS - 1);
+    expect(t.get().done).toBe(false);
+    await tick(1);
+    expect(t.get().done).toBe(true);
   });
 
   it('waits while lessons are paused', async () => {
@@ -102,7 +180,7 @@ describe('the table of Pairs (#1913)', () => {
       ['p0', 'p1'],
       true,
     ]);
-    await tick(TURN_BACK_MS);
+    await tick(READ_MS);
     expect(t.get().game.open).toEqual([]);
     // Tried again, it may play after all.
     t.press(0);

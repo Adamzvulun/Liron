@@ -22,6 +22,15 @@
       }
     },
     {
+      "id": "guide-card-pairs",
+      "subject": "morse",
+      "type": "guide-card",
+      "data": {
+        "title": "Pairs",
+        "text": "Turn over two cards: a letter’s sound and the same letter stay open. The day’s first game pays 10 gold."
+      }
+    },
+    {
       "id": "guide-card-recognition",
       "subject": "morse",
       "type": "guide-card",

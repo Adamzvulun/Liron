@@ -1,11 +1,27 @@
 // The state around the rules of Pairs (#1913): one sound at a time, the moment before two cards
 // turn back, and the gold for a finished game. It saves nothing else.
-import { lessonTimeout } from '../pause.ts';
+import { lessonNow, lessonTimeout } from '../pause.ts';
 import { ANSWER_WAIT_MS } from '../player/player.ts';
-import { deal, finished, turn, turnBack, type Card, type Game, type Pair } from './rules.ts';
+import {
+  cardState,
+  deal,
+  finished,
+  turn,
+  turnBack,
+  type Card,
+  type Game,
+  type Pair,
+} from './rules.ts';
 
-/** How long two cards that don’t belong stay up once no sound plays. */
-export const TURN_BACK_MS = 900;
+/** Two cards that don’t belong turn back at the later of these: since the second one opened… */
+export const TURN_BACK_MS = 1200;
+/** …and since the last sound ended. */
+export const AFTER_SOUND_MS = 800;
+/** Both, when one of them couldn’t play and so shows writing to be read. */
+export const READ_MS = 3000;
+/** The result comes at the later of these: since the last pair, and since its sound ended. */
+export const DONE_MS = 900;
+export const DONE_AFTER_SOUND_MS = 400;
 /** A sound that hasn’t ended by now isn’t going to: its card shows the writing. */
 export const STALL_MS = 10_000;
 
@@ -23,8 +39,12 @@ export interface TableState {
   playing: number | null;
   /** Pairs whose sound couldn’t play. */
   mute: ReadonlySet<string>;
+  /** How the last turn came out, as the screen reader is told it; empty once the next begins. */
+  said: string;
   /** Null until the game is finished. */
   gold: Gold | null;
+  /** The result is due: all found, and a moment more to see and hear the last pair. */
+  done: boolean;
 }
 
 export function createTable(
@@ -36,7 +56,9 @@ export function createTable(
     game: deal(pick(), random),
     playing: null,
     mute: new Set(),
+    said: '',
     gold: null,
+    done: false,
   });
   let state = fresh();
   const listeners = new Set<() => void>();
@@ -48,14 +70,33 @@ export function createTable(
   /** This game’s key, made when it ends. An answer for any other key is dropped. */
   let key: string | null = null;
   let sound: { control: AbortController; stall: () => void } | null = null;
-  let stopTurnBack = () => {};
+  let stopWait = () => {};
   let late: ReturnType<typeof setTimeout> | undefined;
 
-  /** (Re)starts the moment before two cards turn back; it runs only while nothing sounds. */
+  /** When the second card opened and when a sound last ended, on the lesson clock. */
+  let opened = 0;
+  let ended = -Infinity;
+
+  /** (Re)starts the wait before two cards turn back, or before the result. None while sounding. */
   const settle = () => {
-    stopTurnBack();
-    if (state.game.open.length === 2 && state.playing === null)
-      stopTurnBack = lessonTimeout(() => set({ game: turnBack(state.game) }), TURN_BACK_MS);
+    stopWait();
+    const { game, playing, mute, done } = state;
+    const over = finished(game);
+    if (playing !== null || (over ? done : game.open.length !== 2)) return;
+    const unheard = game.open.some((i) => {
+      const card = game.cards[i] as Card;
+      return card.sound && mute.has(card.pair.id);
+    });
+    const [sinceOpened, sinceSound] = over
+      ? [DONE_MS, DONE_AFTER_SOUND_MS]
+      : unheard
+        ? [READ_MS, READ_MS]
+        : [TURN_BACK_MS, AFTER_SOUND_MS];
+    const left = Math.max(opened + sinceOpened, ended + sinceSound) - lessonNow();
+    stopWait = lessonTimeout(
+      () => set(over ? { done: true } : { game: turnBack(state.game) }),
+      Math.max(0, left),
+    );
   };
 
   const hush = () => {
@@ -70,10 +111,11 @@ export function createTable(
     const control = new AbortController();
     const mine = { control, stall: () => {} };
     sound = mine;
-    const ended = (failure?: unknown) => {
+    const over = (failure?: unknown) => {
       if (sound !== mine) return;
       mine.stall();
       sound = null;
+      ended = lessonNow();
       if (failure !== undefined) {
         console.warn('pairs: a sound couldn’t play', failure);
         control.abort();
@@ -81,15 +123,15 @@ export function createTable(
       } else set({ playing: null });
       settle();
     };
-    mine.stall = lessonTimeout(() => ended(new Error('it never ended')), STALL_MS);
+    mine.stall = lessonTimeout(() => over(new Error('it never ended')), STALL_MS);
     const mute = new Set(state.mute);
     mute.delete(pair.id);
     set({ playing: i, mute });
     settle();
     // Called at once, inside the press: a browser may allow sound only there.
     new Promise<void>((resolve) => resolve(pair.play(control.signal))).then(
-      () => ended(),
-      (e: unknown) => ended(e ?? new Error('no reason given')),
+      () => over(),
+      (e: unknown) => over(e ?? new Error('no reason given')),
     );
   };
 
@@ -129,11 +171,16 @@ export function createTable(
       const { game } = state;
       const next = turn(game, i);
       if (next === game) {
-        // An open sound card plays again; any other such press does nothing.
-        if (game.open.includes(i) && game.cards[i]?.sound) play(i);
+        // A sound card that is up plays again, found or not, and it is no turn.
+        if (cardState(game, i) !== 'closed' && game.cards[i]?.sound) play(i);
         return;
       }
-      set({ game: next });
+      let said = '';
+      if (next.turns > game.turns) {
+        opened = lessonNow();
+        said = next.open.length ? 'Not a pair.' : `Found ${next.cards[i]?.pair.signName}.`;
+      }
+      set({ game: next, said });
       if (next.cards[i]?.sound) play(i);
       else settle();
       if (finished(next)) {
@@ -147,12 +194,13 @@ export function createTable(
       if (!finished(state.game)) return;
       this.leave();
       key = null;
+      ended = -Infinity;
       set(fresh());
     },
     /** Stops the sound and every timer. */
     leave() {
       hush();
-      stopTurnBack();
+      stopWait();
       clearTimeout(late);
       if (state.playing !== null) set({ playing: null });
     },
