@@ -414,6 +414,11 @@ Micro-stories made only of words you know: **the regulars' tales (#491, 2026-11-
   - **Listen:** hear the word, pick its meaning from 4.
   - **Read:** see the word, pick its meaning from 4. The word keeps all its vowel marks (they don't fade as in the letter lessons; the code and this doc were brought in line in the 2026-11-15 review).
   - **Recall:** see the meaning, pick the Arabic from 4, then hear it.
+- **The three wrong choices (#1855),** here, in the regulars’ trials and in the entrance test, make you know the word rather than rule the others out:
+  - **of the same kind** (a number beside numbers, a verb beside verbs), this chapter’s first, then the chapters you’ve reached; with too few, a neighbor kind (a day beside months, a job beside people), then any. A word’s kind is in `content/arabic/word-kinds.json`, and a test fails when a word has none;
+  - **in Arabic (Recall), with look-alikes:** one that looks or sounds like the answer where there is one, and then the other two alike as well, so that the answer isn’t the one they all resemble;
+  - **never a second right answer:** no word with the same Arabic or a shared sense, and no near-twin (`content/arabic/word-twins.json`) beside the answer or beside another choice.
+  The [monthly check](milestone-check.md) still chooses by chapter alone, less the twins.
 - **Saving (ADR 0031):**
   - each word is an FSRS item `word:pcav:<n>`: right is Good, wrong is Again (there's no second try, so no Hard);
   - each answer is a result in the `listen` or `read` skill, so word practice moves the same ratings as the letters;

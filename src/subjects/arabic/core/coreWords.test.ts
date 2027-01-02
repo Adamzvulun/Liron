@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SubjectApi } from '../../../core/subject.ts';
 import { reportWordTrial } from './report.ts';
 import type { Item } from '../../../core/content/schema.ts';
@@ -13,11 +13,14 @@ import {
   loadOwnSentences,
   NEW_PER_SESSION,
   pickSession,
+  reachedWords,
+  sameChapter,
   SESSION_WORDS,
   WORD_CHAPTERS,
   wordQuestions,
   type CoreWord,
 } from './coreWords.ts';
+import { WORD_KINDS, WORD_TWINS } from './wordKinds.ts';
 
 const item = (id: string, arabic: string, pronunciation: string, english = 'x'): Item => ({
   id,
@@ -207,6 +210,222 @@ describe('a word session', () => {
         }
       }
     }
+  });
+});
+
+describe('wrong answers near the right one (#1855)', () => {
+  const chapters = coreWordsFrom(deck());
+  const all = chapters.flat();
+  const byDeck = new Map(all.map((w) => [w.deck, w]));
+  const word = (deck: string): CoreWord => {
+    const w = byDeck.get(deck);
+    if (!w) throw new Error(`no ${deck}`);
+    return w;
+  };
+  const kind = (w: CoreWord | undefined) => WORD_KINDS.get(w?.deck ?? '');
+  /** The words behind a Read question’s wrong meanings, over many rounds. */
+  const wrongs = (w: CoreWord, pool: readonly CoreWord[], score?: typeof sameChapter) =>
+    Array.from({ length: 40 }, (_, s) => {
+      const [q] = wordQuestions([w], pool, seeded(s), ['read'], score);
+      return (q?.choices ?? [])
+        .filter((c) => c !== q?.answer)
+        .map((c) => pool.find((x) => x.meaning === c));
+    });
+
+  it.each(['number', 'day of the week', 'month', 'family', 'verb'])(
+    'stands three of its own kind beside a %s',
+    (name) => {
+      const w = all.find((x) => kind(x) === name) as CoreWord;
+      for (const three of wrongs(w, all)) expect(three.map(kind)).toEqual([name, name, name]);
+    },
+  );
+
+  it('never puts near-twins side by side, beside the answer or beside each other', () => {
+    const [evening, tonight] = [word('pcav:4084'), word('pcav:4099')];
+    const others = all.filter((w) => kind(w) === 'when').slice(0, 12);
+    const pool = [...new Set([evening, tonight, ...others])];
+    for (const three of wrongs(evening, pool)) expect(three).not.toContain(tonight);
+    const third = pool.find((w) => w !== evening && w !== tonight) as CoreWord;
+    for (const three of wrongs(third, pool))
+      expect(three.filter((w) => w === evening || w === tonight).length).toBeLessThan(2);
+  });
+
+  it('takes a shared sense, brackets aside, for the same meaning', () => {
+    const numbers = all.filter((w) => kind(w) === 'number').slice(0, 7);
+    const [a, b, c, ...rest] = numbers as [CoreWord, CoreWord, CoreWord, ...CoreWord[]];
+    const army = { ...a, meaning: 'army' };
+    const military = { ...b, meaning: 'army; the military' };
+    const bracket = { ...c, meaning: 'army (the troops)' };
+    const comma = { ...(rest.pop() as CoreWord), meaning: 'troops, army' };
+    for (const three of wrongs(army, [army, military, bracket, comma, ...rest])) {
+      expect(three).toHaveLength(3);
+      expect(three).not.toContain(military);
+      expect(three).not.toContain(bracket);
+      expect(three).not.toContain(comma);
+    }
+  });
+
+  it('puts a look-alike beside the answer in Arabic, and makes the other two a pair too', () => {
+    const five = all.filter((w) => kind(w) === 'number').slice(0, 6);
+    const spelled = ['سبعة', 'سبعين', 'تلت', 'تلتين', 'دوز', 'دوزين'];
+    const pool = five.map((w, i) => ({ ...w, chapter: 1, arabic: spelled[i] as string }));
+    for (let s = 0; s < 40; s++) {
+      const [q] = wordQuestions([pool[0] as CoreWord], pool, seeded(s), ['recall']);
+      expect(q?.choices).toContain('سبعين');
+      const rest = q?.choices.filter((c) => c !== 'سبعة' && c !== 'سبعين') ?? [];
+      expect(rest.map((c) => c.slice(0, 2))).toEqual([rest[0]?.slice(0, 2), rest[0]?.slice(0, 2)]);
+    }
+  });
+
+  it('draws no wrong answer from a chapter you haven’t reached', () => {
+    const asked = [all.find((w) => w.chapter === 2) as CoreWord];
+    expect(new Set(reachedWords(chapters, 4, asked).map((w) => w.chapter))).toEqual(
+      new Set([1, 2, 3, 4]),
+    );
+    expect(reachedWords(chapters, 1, asked)).toEqual(chapters.slice(0, 2).flat());
+  });
+
+  it('keeps the monthly check to the chapter alone, whatever the kind', () => {
+    const one = word('pcav:3970');
+    const seen = wrongs(one, all, sameChapter).flat();
+    expect(seen.every((w) => w?.chapter === one.chapter)).toBe(true);
+    expect(seen.some((w) => kind(w) !== 'number')).toBe(true);
+  });
+});
+
+describe('each rule for the wrong answers, by itself (#1855)', () => {
+  const all = coreWordsFrom(deck()).flat();
+  const made: CoreWord[] = [];
+  /** A meaning no other shares: no comma, which would split it into senses. */
+  const named = (kind: string, at: number) => `${kind.replace(',', '')} ${at}`;
+  /** A word of one kind, moved to a chapter and respelled: a new one each time in a test. */
+  const make = (kind: string, chapter = 1, patch: Partial<CoreWord> = {}): CoreWord => {
+    const w = all.find(
+      (x) =>
+        WORD_KINDS.get(x.deck) === kind &&
+        !made.some((m) => m.deck === x.deck || WORD_TWINS.get(m.deck)?.has(x.deck)),
+    );
+    if (!w) throw new Error(`no ${kind} left`);
+    const word = { ...w, chapter, meaning: named(kind, made.length), root: undefined, ...patch };
+    made.push(word);
+    return word;
+  };
+  beforeEach(() => void made.splice(0));
+  /** What stands beside the first word, by seed: the wrong words’ choices. */
+  const beside = (pool: CoreWord[], ask: 'read' | 'recall' = 'read') =>
+    Array.from({ length: 40 }, (_, s) => {
+      const [q] = wordQuestions([pool[0] as CoreWord], pool, seeded(s), [ask]);
+      return (q?.choices ?? []).filter((c) => c !== q?.answer).sort();
+    });
+  const meanings = (words: CoreWord[]) => words.map((w) => w.meaning).sort();
+  const filler = (n: number, kind = 'animal', chapter = 1) =>
+    Array.from({ length: n }, () => make(kind, chapter));
+
+  it('takes its own kind from the same chapter before an earlier one', () => {
+    const here = [make('verb', 2), make('verb', 2), make('verb', 2)];
+    const pool = [make('verb', 2), ...here, make('verb'), make('verb'), make('verb')];
+    for (const three of beside(pool)) expect(three).toEqual(meanings(here));
+  });
+
+  it('takes its own kind from an earlier chapter before a neighbor from this one', () => {
+    const own = [make('number'), make('number'), make('number')];
+    const near = [1, 2, 3].map(() => make('ordinal number', 2));
+    for (const three of beside([make('number', 2), ...own, ...near]))
+      expect(three).toEqual(meanings(own));
+  });
+
+  const groups = [
+    ['number', 'ordinal number'],
+    ['question', 'sentence', 'greeting or set phrase'],
+    ['day of the week', 'month', 'when', 'length of time'],
+    ['food', 'fruit, vegetable or spice', 'drink'],
+    ['job', 'person', 'family'],
+    ['color', 'adjective'],
+  ];
+  it.each(groups.flatMap((g) => g.flatMap((a) => g.filter((b) => b !== a).map((b) => [a, b]))))(
+    'with no other %s, stands %s beside it',
+    (a = '', b = '') => {
+      const near = [make(b), make(b), make(b)];
+      for (const three of beside([make(a, 2), ...near, ...filler(4, 'animal', 2)]))
+        expect(three).toEqual(meanings(near));
+    },
+  );
+
+  it.each([
+    ['capitals', 'Army', 'army'],
+    ['a closing mark', 'army!', 'army'],
+    ['nothing but the same note', '(said)', '(said)'],
+  ])('takes two glosses apart only in %s for one', (_, a, b) => {
+    const pool = [make('verb', 1, { meaning: a }), make('verb', 1, { meaning: b }), ...filler(4)];
+    for (const three of beside(pool)) {
+      expect(three).toHaveLength(3);
+      expect(three).not.toContain(b);
+    }
+  });
+
+  it('does not take two different notes for the same meaning', () => {
+    const notes = ['(a)', '(b)', '(c)', '(d)'].map((meaning) => make('verb', 1, { meaning }));
+    for (const three of beside(notes)) expect(three).toHaveLength(3);
+  });
+
+  it('never shows one spelling twice, and no empty choice', () => {
+    const pool = [
+      make('verb', 1, { arabic: 'سبعة' }),
+      make('verb', 1, { arabic: 'منديل' }),
+      make('verb', 1, { arabic: 'منديل' }),
+      make('verb', 1, { arabic: '' }),
+      make('verb', 1, { arabic: 'قطار' }),
+      make('verb', 1, { arabic: 'خيمة' }),
+    ];
+    for (const three of beside(pool, 'recall'))
+      expect(three).toEqual(['خيمة', 'قطار', 'منديل'].sort());
+  });
+
+  const unrelated = ['منديل', 'خيمة', 'قطار', 'ثعلب', 'صندوق', 'فنجان'];
+  const spelled = (answer: string, other: string, patch: Partial<CoreWord> = {}) => [
+    make('verb', 1, { arabic: answer, ...patch }),
+    make('verb', 1, { arabic: other, ...patch }),
+    ...unrelated.map((arabic) => make('verb', 1, { arabic })),
+  ];
+
+  it.each([
+    ['the same start', 'مكتبة', 'مكرونه', {}],
+    ['the same start under its marks and article', 'الْمَكتبة', 'مكرونه', {}],
+    ['one letter apart', 'تلت', 'بلت', {}],
+    ['two letters apart in longer words', 'سفينة', 'دفينه', {}],
+    ['the same root', 'استكتب', 'مكاتيب', { root: 'ك.ت.ب' }],
+  ])('puts a word with %s beside the answer in Arabic', (_, answer, other, patch) => {
+    for (const three of beside(spelled(answer, other, patch), 'recall'))
+      expect(three).toContain(other);
+  });
+
+  it('asks more of short words: two letters apart is not alike', () => {
+    const seen = beside(spelled('تلت', 'بلح'), 'recall');
+    expect(seen.some((three) => !three.includes('بلح'))).toBe(true);
+  });
+
+  it('looks for look-alikes only when the choices are in Arabic', () => {
+    const pool = spelled('مكتبة', 'مكرونه');
+    const other = pool[1]?.meaning ?? '';
+    expect(beside(pool).some((three) => !three.includes(other))).toBe(true);
+  });
+
+  it('does not let a look-alike from an earlier chapter jump ahead', () => {
+    const here = unrelated.slice(0, 3).map((arabic) => make('verb', 2, { arabic }));
+    const pool = [
+      make('verb', 2, { arabic: 'مكتبة' }),
+      ...here,
+      make('verb', 1, { arabic: 'مكرونه' }),
+    ];
+    for (const three of beside(pool, 'recall')) expect(three).not.toContain('مكرونه');
+  });
+
+  it('pairs the other two only when a look-alike stands beside the answer', () => {
+    // Three pairs, none like the answer: some round takes one of each.
+    const pairs = ['دوز', 'دوزين', 'خيمة', 'خيمتين', 'قطار', 'قطارين'];
+    const pool = ['سبعة', ...pairs].map((arabic) => make('verb', 1, { arabic }));
+    const apart = (three: string[]) => new Set(three.map((c) => c.slice(0, 2))).size === 3;
+    expect(beside(pool, 'recall').some(apart)).toBe(true);
   });
 });
 

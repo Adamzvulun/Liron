@@ -31,6 +31,7 @@ import {
   shapeMates,
   shuffle,
   WORD_CHAPTERS,
+  reachedWords,
   wordQuestions,
   wordXp,
   type CoreWord,
@@ -221,7 +222,7 @@ export function WordLessons({
   const ask = (words: CoreWord[], now: number, regular?: Regular) => {
     setStage({
       kind: 'ask',
-      questions: wordQuestions(words, pool, seeded(now)),
+      questions: wordQuestions(words, reachedWords(chapters, chapterNo, words), seeded(now)),
       index: 0,
       answers: [],
       ...(regular && { trial: regular }),

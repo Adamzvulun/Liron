@@ -12,8 +12,11 @@ import type { OwnSentence } from './ownSentences.ts';
 import { SHARED_ROOTS, type Kin } from './sharedRoots.ts';
 import { VERB_SHAPES, type Binyan } from './verbShapes.ts';
 import { WORD_CHAPTERS } from './wordChapters.ts';
+import { WORD_KINDS, WORD_TWINS } from './wordKinds.ts';
+import { nearest, shuffle } from './wrongAnswers.ts';
 
 export { WORD_CHAPTERS, type WordChapter } from './wordChapters.ts';
+export { shuffle } from './wrongAnswers.ts';
 
 /** Our own sentences by deck word, loaded on demand: the Caravanserai opens without them. */
 const ownSentences = loadAgain(() => import('./ownSentences.ts'));
@@ -180,15 +183,6 @@ export function byRoot(
 
 type Rand = () => number;
 
-export function shuffle<T>(list: readonly T[], rand: Rand): T[] {
-  const a = [...list];
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [a[i], a[j]] = [a[j] as T, a[i] as T];
-  }
-  return a;
-}
-
 /**
  * A session's words: due ones (from any chapter you've reached) first, then up to 5 words you
  * haven't met, in teaching order (any left in earlier chapters first, then your chapter's), then
@@ -232,43 +226,148 @@ export interface WordQuestion {
 /** The Glicko skill a question rates: recall is reading the Arabic choices. */
 export const skillOf = (kind: WordQuestionKind) => (kind === 'listen' ? 'listen' : 'read');
 
-/** One question a word, taking turns: listen, read, recall. Wrong choices come from the pool. */
+/** Kinds close enough to stand in when one has too few words (#1855). */
+const NEIGHBORS = [
+  ['number', 'ordinal number'],
+  ['question', 'sentence', 'greeting or set phrase'],
+  ['day of the week', 'month', 'when', 'length of time'],
+  ['food', 'fruit, vegetable or spice', 'drink'],
+  ['job', 'person', 'family'],
+  ['color', 'adjective'],
+];
+
+/** A gloss’s senses without its notes: "army; the military (the forces)" or "garden, yard" has two. */
+const senses = (meaning: string) => {
+  let found = SENSES.get(meaning);
+  if (!found) {
+    found = meaning
+      .replace(/\([^()]*\)/g, '')
+      .toLowerCase()
+      .split(/[;,]/)
+      .map((s) => s.trim().replace(/[.!?…]+$/, ''))
+      .filter(Boolean);
+    SENSES.set(meaning, found);
+  }
+  return found;
+};
+/** Kept: every question reads the whole pool’s. */
+const SENSES = new Map<string, string[]>();
+
+/** Two words that could both be right, or that show each other to be wrong. */
+function twins(a: CoreWord, b: CoreWord): boolean {
+  if (a.meaning === b.meaning || WORD_TWINS.get(a.deck)?.has(b.deck)) return true;
+  const theirs = senses(b.meaning);
+  return senses(a.meaning).some((s) => theirs.includes(s));
+}
+
+/** Whether `a` is at most `max` letters from `b`. */
+function within(a: string, b: string, max: number): boolean {
+  if (Math.abs(a.length - b.length) > max) return false;
+  let row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const next = [i];
+    for (let j = 1; j <= b.length; j++)
+      next[j] = Math.min(
+        (next[j - 1] as number) + 1,
+        (row[j] as number) + 1,
+        (row[j - 1] as number) + (a[i - 1] === b[j - 1] ? 0 : 1),
+      );
+    row = next;
+  }
+  return (row[b.length] as number) <= max;
+}
+
+/** Yes or no, never how much: a ranking would give one word the same three every time. */
+function alike(a: CoreWord, b: CoreWord): boolean {
+  const x = bareArabic(a.arabic).replace(/^ال/, '');
+  const y = bareArabic(b.arabic).replace(/^ال/, '');
+  return (
+    (!!a.root && a.root === b.root) ||
+    x.slice(0, 2) === y.slice(0, 2) ||
+    within(x, y, Math.min(x.length, y.length) <= 3 ? 1 : 2)
+  );
+}
+
+type Score = (word: CoreWord, kind: WordQuestionKind) => (other: CoreWord) => number;
+
+/**
+ * How near a wrong answer stands (#1855): the same kind of word first, then a neighbor kind, then
+ * any; within each, the same chapter first.
+ */
+const closeness: Score = (word) => {
+  const kind = WORD_KINDS.get(word.deck);
+  const near = NEIGHBORS.find((n) => n.includes(kind ?? ''));
+  return (other) => {
+    const its = WORD_KINDS.get(other.deck) ?? '';
+    const level = its === kind ? 4 : near?.includes(its) ? 2 : 0;
+    const chapter = other.chapter === word.chapter ? 1 : 0;
+    return level + chapter;
+  };
+};
+
+/** The monthly check’s choosing: the same chapter first, whatever the kind. */
+export const sameChapter: Score = (word) => (other) => (other.chapter === word.chapter ? 1 : 0);
+
+/** The words a lesson may draw wrong answers from: no chapter past yours, or past those asked. */
+export const reachedWords = (
+  chapters: readonly (readonly CoreWord[])[],
+  chapter: number,
+  asked: readonly CoreWord[],
+) => chapters.slice(0, Math.max(chapter, ...asked.map((w) => w.chapter))).flat();
+
+/**
+ * One question a word, taking turns: listen, read, recall. Wrong choices come from the pool, the
+ * highest `score` first.
+ */
 export function wordQuestions(
   words: readonly CoreWord[],
   pool: readonly CoreWord[],
   rand: Rand,
   kinds: readonly WordQuestionKind[] = ['listen', 'read', 'recall'],
+  score: Score = closeness,
 ): WordQuestion[] {
   return words.map((word, i) => {
     const kind = kinds[i % kinds.length] ?? 'listen';
     const field = (w: CoreWord) => (kind === 'recall' ? w.arabic : w.meaning);
     const answer = field(word);
-    // Prefer other words from the same chapter: they're the ones you'd mix up.
-    const near = shuffle(
-      pool.filter((w) => w.chapter === word.chapter),
-      rand,
-    );
-    const far = shuffle(
-      pool.filter((w) => w.chapter !== word.chapter),
-      rand,
-    );
     // A second word for the same thing (two words for *belt*) is never a wrong choice, and
     // neither is a word written the same way with another meaning (*dry* and *stubborn*): when
     // you hear or read the Arabic, its meaning would be right too.
     const bare = bareArabic(word.arabic);
-    const others = [
-      ...new Set(
-        [...near, ...far]
-          .filter((w) => w.meaning !== word.meaning && bareArabic(w.arabic) !== bare)
-          .map(field),
-      ),
-    ].filter((x) => x && x !== answer);
-    return {
-      kind,
-      word,
-      answer,
-      choices: shuffle([answer, ...others.slice(0, CHOICES - 1)], rand),
-    };
+    const open = pool.filter((w) => field(w) && bareArabic(w.arabic) !== bare && !twins(word, w));
+    const near = score(word, kind);
+    const ranked = nearest(open, near, open.length, rand);
+    const wrong: CoreWord[] = [];
+    // Two that mean the same, side by side, would both be plainly wrong.
+    const free = (w: CoreWord) => !wrong.some((x) => field(x) === field(w) || twins(x, w));
+    while (wrong.length < CHOICES - 1) {
+      const at = ranked.findIndex(free);
+      let next = ranked[at];
+      if (!next) break;
+      // In Arabic choices, look-alikes come in pairs: one beside the answer, then two alike. A set
+      // that all resembled the answer would leave it in the middle, to be picked without reading it.
+      const [first, second] = wrong;
+      const beside =
+        kind !== 'recall'
+          ? undefined
+          : !first
+            ? word
+            : second && alike(word, first)
+              ? second
+              : undefined;
+      if (beside) {
+        const top = near(next);
+        for (let i = at; i < ranked.length && near(ranked[i] as CoreWord) === top; i++) {
+          const w = ranked[i] as CoreWord;
+          if (free(w) && alike(beside, w)) {
+            next = w;
+            break;
+          }
+        }
+      }
+      wrong.push(next);
+    }
+    return { kind, word, answer, choices: shuffle([answer, ...wrong.map(field)], rand) };
   });
 }
 
