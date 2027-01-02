@@ -49,6 +49,12 @@ if (typeof document !== 'undefined') {
 type Tap = { at: number; x: number; y: number; within?: number; again?: true };
 let lastTap: Tap | null = null;
 let closedBy: Tap | null = null;
+/** Is this the second tap? For what hears `pointerdown`, which no cancelled click stops. */
+export const tapHeldBack = (e: { timeStamp: number; clientX: number; clientY: number }) =>
+  !!closedBy &&
+  e.timeStamp - closedBy.at < 500 &&
+  Math.hypot(e.clientX - closedBy.x, e.clientY - closedBy.y) < (closedBy.within ?? 40);
+
 /**
  * The second tap of a double tap on a dialog's way back presses nothing on what lay under it,
  * another dialog included (#1194): soon after, on the same spot. The first tap swallowed starts the
@@ -61,11 +67,7 @@ function tapped(e: MouseEvent) {
     if (e.type === 'click') lastTap = null;
     return;
   }
-  if (
-    closedBy &&
-    e.timeStamp - closedBy.at < 500 &&
-    Math.hypot(e.clientX - closedBy.x, e.clientY - closedBy.y) < (closedBy.within ?? 40)
-  ) {
+  if (closedBy && tapHeldBack(e)) {
     // Cancelled at mousedown too, so nothing there takes the focus.
     e.preventDefault();
     e.stopPropagation();

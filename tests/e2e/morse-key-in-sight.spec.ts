@@ -381,7 +381,7 @@ test('sideways, a save that fails while you key says so in sight, with Try again
       expect.soft(await settled(page, seen), `${width}x${height}, not saved`).toEqual([]);
       expect.soft(await stand(), `${width}x${height}, as the message comes`).toEqual(before);
       // With larger text it doesn't stand off the top of the page, where no scroll goes (168.75%
-      // is where a wide row once took it there; at 225%, 200% text, it is under the desk).
+      // is where a wide row once took it there; at 225%, 200% text, it is in the desk or under it).
       for (const size of ['168.75%', '225%']) {
         const large = await page.addStyleTag({
           content: `:root { font-size: ${size} !important }`,
@@ -408,7 +408,7 @@ test('sideways, a save that fails while you key says so in sight, with Try again
     });
   }
 
-  // The Radio Room's words are in the top row: there the message stays under the desk, and the
+  // The Radio Room's words are in the top row: there the message stays in the desk, and the
   // text gives its second row to it (one already up when the turn begins). Low screens, with the browser's bars.
   await page.route(SAVE, (route) => route.fulfill({ status: 500, json: { message: 'down' } }));
   await page.setViewportSize({ width: 667, height: 331 });

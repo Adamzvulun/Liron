@@ -1,8 +1,10 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { SaveStatus, SubjectApi } from '../subject.ts';
 import { Button } from './Button.tsx';
 import { DialogPanel } from './Panel.tsx';
 import { moveFocus } from './screenFocus.ts';
+import { noticeSpot, useNoticeSpot } from './noticeSpot.ts';
 import './notSaved.css';
 
 /**
@@ -35,7 +37,14 @@ export function NotSaved({ api }: { api: SubjectApi }) {
     if (saved && lost.current && line.current) moveFocus(line.current);
   }, [saved]);
 
-  return (
+  const spot = useNoticeSpot();
+  // Where the spot can’t make room (large text), the message goes back to where the screen put it:
+  // it must not push a key from under a thumb.
+  useLayoutEffect(() => {
+    const held = spot?.parentElement;
+    if (held && held.scrollHeight > held.clientHeight + 1) noticeSpot(null);
+  }, [spot, status]);
+  const said = (
     <>
       {(status === 'kept' || status === 'open') && (
         <div className="lesson__warning not-saved">
@@ -67,6 +76,7 @@ export function NotSaved({ api }: { api: SubjectApi }) {
       </p>
     </>
   );
+  return spot ? createPortal(said, spot) : said;
 }
 
 /**
