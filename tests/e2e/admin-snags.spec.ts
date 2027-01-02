@@ -75,7 +75,7 @@ const fromTheSquare = async (page: Page) => {
 };
 const openRoom = async (page: Page) => {
   await purseKey(page).click();
-  await expect(room(page).getByRole('tab')).toHaveCount(4);
+  await expect(room(page).getByRole('tab')).toHaveCount(5);
 };
 const openTab = (page: Page, name: 'Home' | 'People' | 'Tools') =>
   room(page).getByRole('tab', { name }).click();
@@ -182,6 +182,86 @@ const atPlayer = async (page: Page) => {
   await inList(page, 2).click();
   await expect(nameOf(page, 2)).toBeVisible();
 };
+test('an answer that lands while a Back is being undone leaves the player and the words typed', async ({
+  page,
+}) => {
+  await keeper(page);
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route('**/rest/v1/rpc/admin_player_progress', async (route) => {
+    await held;
+    await route.fulfill({ json: [] });
+  });
+  await fromTheSquare(page);
+  await openTab(page, 'People');
+  await inList(page, 2).click();
+  await gift(page).why.fill('lost a d');
+  // The step forward again waits for the test: on a busy machine other work comes first.
+  await page.evaluate(() => {
+    const go = history.go.bind(history);
+    history.go = (n) => void Object.assign(window, { forward: () => go(n) });
+  });
+  await page.goBack();
+  const landed = page.waitForResponse('**/rest/v1/rpc/admin_player_progress');
+  answer();
+  await landed;
+  await pastDoubleTap(page);
+  await page.evaluate(() => (window as unknown as { forward: () => void }).forward());
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await enter(page);
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(nameOf(page, 2)).toBeVisible();
+  await expect(gift(page).why).toHaveValue('lost a d');
+});
+
+test('Forward onto a step opened before asks too, keeps the words, and leaves nothing stuck', async ({
+  page,
+}) => {
+  await keeper(page);
+  await fromTheSquare(page);
+  await openTab(page, 'Tools');
+  await tools(page).getByLabel('Find a step').fill('M3.1');
+  await pastDoubleTap(page);
+  await tools(page)
+    .getByRole('link', { name: /^Open:/ })
+    .first()
+    .click();
+  await expect(room(page)).toHaveCount(0);
+  await page.goBack();
+  await message(page).fill('Maintenance ton');
+  const asked = await isAsked(page, () => page.goForward());
+  await asked.keep();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(message(page)).toHaveValue('Maintenance ton');
+  // A new entry still draws, and × still asks.
+  await openTab(page, 'People');
+  await inList(page, 2).click();
+  await expect(nameOf(page, 2)).toBeVisible();
+  const closing = await isAsked(page, () => close(page).click());
+  await closing.drop();
+  await onTheSquare(page);
+
+  // Safari before 26.2 has no Navigation API, so the step can’t be sized and the Forward is missed
+  // as it was before (#1415): the next entry still draws the address the browser is at, the step’s.
+  await page.evaluate(() => Object.defineProperty(window, 'navigation', { value: undefined }));
+  expect(await page.evaluate(() => window.navigation)).toBeUndefined();
+  await openRoom(page);
+  await openTab(page, 'Tools');
+  await tools(page).getByLabel('Find a step').fill('M3.1');
+  await pastDoubleTap(page);
+  await tools(page)
+    .getByRole('link', { name: /^Open:/ })
+    .first()
+    .click();
+  await expect(room(page)).toHaveCount(0);
+  await page.goBack();
+  await message(page).fill('Maintenance ton');
+  await page.goForward();
+  await openTab(page, 'People');
+  await inList(page, 2).click();
+  await expect(page.getByText(/Opened from the keeper’s room/)).toBeVisible();
+});
+
 test('a half-written gift or message is asked about on Back, the close button and Escape', async ({
   page,
 }) => {

@@ -21,9 +21,9 @@ describe('the admin gate', () => {
     const html = renderToStaticMarkup(
       <AdminView step={{ kind: 'tabs' }} lost={LOST} client={null} onStep={() => {}} />,
     );
-    expect(TABS).toEqual(['Home', 'People', 'Health', 'Tools']);
+    expect(TABS).toEqual(['Home', 'People', 'Health', 'Tools', 'Log']);
     for (const name of TABS) expect(html).toContain(`id="admin-tab-${name}"`);
-    expect(html.match(/role="tab"/g)).toHaveLength(4);
+    expect(html.match(/role="tab"/g)).toHaveLength(5);
     expect(html).toContain('role="tablist"');
     expect(html.match(/role="tabpanel"/g)).toHaveLength(TABS.length);
     expect(html).not.toContain('Lost?');

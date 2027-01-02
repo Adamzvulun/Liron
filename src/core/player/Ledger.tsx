@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import type { CompassLine } from './compass.ts';
-import { habitRows, type Ledger as LedgerData, type LedgerRow } from './ledger.ts';
+import { habitRows, keepUnits, type Ledger as LedgerData, type LedgerRow } from './ledger.ts';
 import { canDoPercent } from '../milestone/milestone.ts';
 import type { MilestoneRow } from '../progress/store.ts';
 import { Button } from '../ui/Button.tsx';
@@ -64,7 +64,7 @@ export function Ledger({
                 {b.answer ? (
                   <>
                     <Rows rows={b.answer.rows} />
-                    <p className="ledger__trend">{b.answer.trend}</p>
+                    <p className="ledger__trend">{keepUnits(b.answer.trend)}</p>
                   </>
                 ) : (
                   <p className="ledger__note">This guild’s numbers couldn’t be read.</p>
@@ -103,7 +103,7 @@ function Rows({ rows }: { rows: readonly LedgerRow[] }) {
           className={`ledger__row${r.value.length > LONG_VALUE ? ' ledger__row--long' : ''}`}
         >
           <dt>{r.label}</dt>
-          <dd>{r.value}</dd>
+          <dd>{keepUnits(r.value)}</dd>
         </div>
       ))}
     </dl>

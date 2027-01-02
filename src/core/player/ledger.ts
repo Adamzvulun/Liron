@@ -65,6 +65,10 @@ export function trendLine(
   return `This week: ${met}${count(week.reviews, 'review', 'reviews')}.`;
 }
 
+/** A line on the ledger never parts a number from its unit (#1411). */
+export const keepUnits = (line: string) =>
+  line.replace(/(\d) (?=(?:wpm|words?|letters|lines|days?|reviews?|new)\b)/g, '$1\u00a0');
+
 /** "3 of 28". */
 export const outOf = (n: number, all: number) => `${n} of ${all}`;
 
