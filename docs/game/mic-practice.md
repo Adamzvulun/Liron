@@ -61,9 +61,11 @@ It's built on the Say it cards. E14 brings it to:
 - each word in the word path, after its first meeting (an optional "Say it" button);
 - the sentences in the echo well.
 
-Comparing runs in the browser (ADR 0013); a recording is uploaded only when meeting or saying a phrase, after your yes or on a press, and by the echo well’s check below ([ADR 0014](../decisions/0014-groq-whisper-for-speech.md)). The microphone is released when you stop. One that doesn’t start for any reason but a refusal says so, and the next press tries again (#1585).
+Comparing runs in the browser (ADR 0013); a recording is uploaded only when meeting or saying a phrase or saying a word in a lesson, after your yes or on a press, and by the echo well’s check below ([ADR 0014](../decisions/0014-groq-whisper-for-speech.md)). The microphone is released when you stop. One that doesn’t start for any reason but a refusal says so, and the next press tries again (#1585).
 
-**As built (#195):** after you answer a word on the word path, "Say it yourself" opens the coffee corner's record and compare (now a shared component, `phrases/Compare.tsx`). It's optional and doesn't change your answer, and it has no Groq check: that's for sentences (#196).
+**As built (#195):** after you answer a word on the word path, "Say it yourself" opens the coffee corner's record and compare (now a shared component, `phrases/Compare.tsx`). It's optional and doesn't change your answer, and it has the same Groq check as the Say it cards (#1794): the question about recordings, marks word by word, and no count or score. A missed word says that Groq can miss a single word; one heard among other words says to say it once, by itself. Neither says “Not quite yet”.
+
+**A second take (#1902):** the recorder’s buttons stay where they are from “Record again” to the answer, and the last take’s answer is hidden while you speak.
 
 ## 5. Did it understand you? (sentences)
 The same Groq check as on the Say it cards, now on whole sentences in the echo well.
