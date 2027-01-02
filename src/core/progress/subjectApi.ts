@@ -185,7 +185,7 @@ export function subjectApi<State extends object>(
   //   saves that get through, the round is let go.
   // - Every one is held; a full device is the only limit, and then the page holds it.
   // - Saves that start together share one resend, and a resend that hangs is given up on.
-  type Waiting = Kept & { stored: boolean; flying: boolean };
+  type Waiting = Kept & { stored: boolean; flying: boolean; slow?: boolean };
   let queue: Waiting[] = [];
   // The mark of what the screens here hold, and the ids of this page's own states since then: an
   // answer may be lost, and a send given up on may still arrive. Empty: nothing was read here.
@@ -210,6 +210,8 @@ export function subjectApi<State extends object>(
   let open = 0;
   /** Saves on their way that nothing on the device would bring back. */
   let bare = 0;
+  /** Those of them a load no longer waits for (`saveState`). */
+  let unheld = 0;
   // A page left behind can save nothing, so a reload costs it nothing.
   // Every change to what is unsaved calls `changed`, which tells the other tabs.
   const tellOtherTabs = holdReloadWhile(
@@ -220,6 +222,9 @@ export function subjectApi<State extends object>(
   const status = (): SaveStatus => {
     const waiting = queue.filter((e) => !e.flying);
     if (waiting.length) return waiting.every((e) => e.stored) ? 'kept' : 'open';
+    // A page left behind never gets its answer, and says so by itself (#1146).
+    const slow = leftBehind() ? [] : queue.filter((e) => e.slow);
+    if (slow.length) return slow.every((e) => e.stored) ? 'sending' : 'sending-open';
     if (news) return 'newest';
     // What signing out removed wasn't saved.
     return taken && signedInId() !== pageOwner() ? null : outcome;
@@ -244,6 +249,22 @@ export function subjectApi<State extends object>(
   }
   const TRIES = 3;
   const RESEND_WAIT_MS = 15_000;
+  // A first send with no answer this long is said to be waiting (#1887). It isn't given up on: its
+  // late answer still pays, scores and shows its notices.
+  const SLOW_MS = 15_000;
+  /** Starts that clock for a send of `entry`; the answer, or the failure, stops it. */
+  const timed = (entry: Waiting | null) => {
+    const timer = entry
+      ? setTimeout(() => {
+          entry.slow = true;
+          changed();
+        }, SLOW_MS)
+      : undefined;
+    return () => {
+      clearTimeout(timer);
+      delete entry?.slow;
+    };
+  };
 
   const persist = (e: Waiting) => {
     // Only over itself: one that sign-out or another tab removed isn't written back.
@@ -479,6 +500,7 @@ export function subjectApi<State extends object>(
     const report: Checked = { state, on, reviews, results, events, xp, minutes, at, sessionId };
     const entry = leftBehind() ? null : note(sessionId, state, round);
     if (!entry) bare++;
+    const answeredInTime = timed(entry);
     let stuck: Stuck = null;
     let sent: Awaited<ReturnType<typeof deliver>>;
     try {
@@ -489,6 +511,7 @@ export function subjectApi<State extends object>(
       changed();
       throw e;
     } finally {
+      answeredInTime();
       if (!entry) bare--;
     }
     // This one got through, so a held one the database said no to just before is counted.
@@ -595,7 +618,7 @@ export function subjectApi<State extends object>(
     ]);
     clearTimeout(timer);
     // What the queue doesn't hold can only be read once it has arrived.
-    if (bare > 0) await all;
+    if (bare > unheld) await all;
     sync();
     const kept = queue.findLast((e) => e.state !== undefined);
     if (kept) {
@@ -675,6 +698,15 @@ export function subjectApi<State extends object>(
         on = grown(on, save);
         bare++;
       }
+      const stop = timed(entry);
+      // A change that isn't kept holds a load back only so long: one that never answers would
+      // otherwise stop every later try, the start test's too (#1907).
+      let unread = !entry;
+      const readable = () => {
+        if (unread) unheld++;
+        unread = false;
+      };
+      const giveUp = entry ? undefined : setTimeout(readable, SLOW_MS);
       const sent = sending(() => store.saveState(id, state, { on: marks, id: save })).then(
         (said) => {
           if (entry) remove(entry);
@@ -690,7 +722,12 @@ export function subjectApi<State extends object>(
       );
       await settle(
         sent.finally(() => {
-          if (!entry) bare--;
+          stop();
+          clearTimeout(giveUp);
+          if (!entry) {
+            bare--;
+            if (!unread) unheld--;
+          }
         }),
       );
     },

@@ -1089,3 +1089,133 @@ describe('a slow connection with rounds kept (#1743)', () => {
     expect(page.paid).toEqual([7]);
   });
 });
+
+describe('a send that gets no answer (#1887)', () => {
+  afterEach(() => void vi.useRealTimers());
+
+  /** A database whose next sends are held until `answer`; `fail` makes them fail instead. */
+  function hanging(db: Database) {
+    const real = db.store.saveSession;
+    const held: ((fail?: boolean) => void)[] = [];
+    const line = { hang: true, sends: 0 };
+    db.store.saveSession = async (...a) => {
+      line.sends++;
+      if (line.hang) {
+        const fail = await new Promise<boolean | undefined>((go) => held.push(go));
+        if (fail) throw new Error('offline');
+      }
+      return real(...a);
+    };
+    const answer = async (fail?: boolean) => {
+      line.hang = false;
+      held.splice(0).forEach((go) => go(fail));
+      await vi.advanceTimersByTimeAsync(0);
+    };
+    return { line, answer };
+  }
+  async function playing(db = database()) {
+    db.line.up = true;
+    const page = await visit(db);
+    await page.api.loadState();
+    const server = hanging(db);
+    vi.useFakeTimers();
+    return { db, ...page, ...server };
+  }
+
+  it('says after 15 s that it is kept, stays one send, and counts and pays once', async () => {
+    const page = await playing();
+    let done = 0;
+    void page.api.saveSession({ xp: 7 }).then(() => done++);
+    await vi.advanceTimersByTimeAsync(14_000);
+    expect(page.status()).toBe(null);
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(page.status()).toBe('sending');
+    await page.api.saveNow();
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(page.line.sends).toBe(1);
+    expect(done).toBe(0);
+    await page.answer();
+    expect(page.status()).toBe('saved');
+    expect(done).toBe(1);
+    expect(page.paid).toEqual([7]);
+    expect(await xp(page.db)).toBe(7);
+    expect(device.has(KEY)).toBe(false);
+  });
+
+  it('says to keep the page open when the device can’t keep it', async () => {
+    const page = await playing();
+    full = true;
+    void page.api.saveSession({ xp: 7 });
+    await vi.advanceTimersByTimeAsync(16_000);
+    expect(page.status()).toBe('sending-open');
+  });
+
+  it('a fast save never says it, and its clock stops', async () => {
+    const page = await playing();
+    void page.api.saveSession({ xp: 7 });
+    await vi.advanceTimersByTimeAsync(3_000);
+    await page.answer();
+    const seen: SaveStatus[] = [];
+    page.api.watchSaves((s) => seen.push(s));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(seen).toEqual(['saved']);
+  });
+
+  it('that fails after all is an ordinary waiting round, which can be sent', async () => {
+    const page = await playing();
+    const done = page.api.saveSession({ xp: 7 }).catch(() => 'failed');
+    await vi.advanceTimersByTimeAsync(16_000);
+    await page.answer(true);
+    expect(await done).toBe('failed');
+    expect(page.status()).toBe('kept');
+    await page.api.saveNow();
+    expect(page.status()).toBe('saved');
+    expect(await xp(page.db)).toBe(7);
+  });
+
+  it('a newer round behind it goes at once, and each pays once', async () => {
+    const page = await playing();
+    void page.api.saveSession({ xp: 7 });
+    await vi.advanceTimersByTimeAsync(16_000);
+    page.line.hang = false;
+    await page.api.saveSession({ xp: 2 });
+    expect(page.paid).toEqual([2]);
+    expect(page.status()).toBe('sending');
+    await page.answer();
+    expect(page.paid).toEqual([2, 7]);
+    expect(await xp(page.db)).toBe(9);
+  });
+
+  it('a setting that hangs says so too', async () => {
+    const db = database();
+    db.line.up = true;
+    const page = await visit(db);
+    await page.api.loadState();
+    db.store.saveState = () => new Promise<never>(() => {});
+    vi.useFakeTimers();
+    void page.api.saveState({ a: 2 });
+    await vi.advanceTimersByTimeAsync(16_000);
+    expect(page.status()).toBe('sending');
+  });
+
+  // The Arabic start test’s “Start here” (#1907): it loads, then saves without keeping.
+  it('one not kept holds later loads only for a while, so the next try is sent', async () => {
+    const db = database();
+    db.line.up = true;
+    const page = await visit(db);
+    await page.api.loadState();
+    const real = db.store.saveState;
+    let sends = 0;
+    db.store.saveState = (...a) => (++sends === 1 ? new Promise<never>(() => {}) : real(...a));
+    vi.useFakeTimers();
+    void page.api.saveState({ a: 2 }, { keep: false });
+    await vi.advanceTimersByTimeAsync(16_000);
+    let loaded = false;
+    void page.api.loadState().then(() => (loaded = true));
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(loaded).toBe(true);
+    await page.api.saveState({ a: 2 }, { keep: false });
+    expect(sends).toBe(2);
+    expect(await stored(db)).toEqual({ a: 2 });
+  });
+});
