@@ -43,7 +43,8 @@ export function hearFirst(hear: (e: PopStateEvent) => void) {
 
 /**
  * Asks `hold` about every Back and Forward first: true, and the app never hears of it. 'undoing':
- * nor does a redraw for another reason, until the step that undoes it has landed.
+ * nor does a redraw for another reason, until the step that undoes it has landed or a new entry is
+ * made.
  */
 export function holdBack(hold: () => boolean | 'undoing') {
   holding = hold;

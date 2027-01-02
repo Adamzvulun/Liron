@@ -240,16 +240,12 @@ test('Forward onto a step opened before asks too, keeps the words, and leaves no
   const closing = await isAsked(page, () => close(page).click());
   await closing.drop();
   await onTheSquare(page);
-});
 
-// Safari before 26.2: the step can't be sized there, so the Forward is missed as it was before
-// (#1415): the next entry draws the address the browser is at, the opened step's.
-test('without the Navigation API, a Forward onto an opened step leaves the room drawing', async ({
-  page,
-}) => {
-  await page.addInitScript(() => Object.defineProperty(window, 'navigation', { value: undefined }));
-  await keeper(page);
-  await fromTheSquare(page);
+  // Safari before 26.2 has no Navigation API, so the step can’t be sized and the Forward is missed
+  // as it was before (#1415): the next entry still draws the address the browser is at, the step’s.
+  await page.evaluate(() => Object.defineProperty(window, 'navigation', { value: undefined }));
+  expect(await page.evaluate(() => window.navigation)).toBeUndefined();
+  await openRoom(page);
   await openTab(page, 'Tools');
   await tools(page).getByLabel('Find a step').fill('M3.1');
   await pastDoubleTap(page);
