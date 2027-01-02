@@ -1,0 +1,166 @@
+import { useEffect, useRef, useState } from 'react';
+import type { BoughtChest, ChestShop as Shop } from '../progress/store.ts';
+import { Button } from '../ui/Button.tsx';
+import { Panel } from '../ui/Panel.tsx';
+import { LATE_AFTER_MS } from '../ui/PlaceWait.tsx';
+import { ChestArt, ChestOpening } from './Chests.tsx';
+import { chestName, chestOdds, type ChestOdds } from './chests.ts';
+import { CoinIcon, GemIcon } from './icons.tsx';
+import { CHEST_UNANSWERED } from './player.ts';
+import type { useTapGuard } from './tapGuard.ts';
+
+/** As the database sells them (ADR 0079). */
+const A_DAY = 3;
+
+const percent = (p: number) => `${Math.round(p * 100)}%`;
+
+function odds({ gold, gemChance, gems, gearChance, shieldChance }: ChestOdds) {
+  return [
+    `${gold[0]}–${gold[1]} gold`,
+    gemChance < 1 ? `Gem: ${percent(gemChance)}` : `Always ${gems[0]}–${gems[1]} gems`,
+    `Thing to wear or for your room: ${percent(gearChance)}`,
+    `Streak shield: ${percent(shieldChance)}`,
+  ];
+}
+
+/** The Market’s second board (#1898): chests to buy, each opened as it is bought. */
+export function ChestShop({
+  shop,
+  day,
+  gold,
+  gems,
+  guard,
+  tries,
+  bought,
+  onBuy,
+  onCollect,
+}: {
+  shop: Shop;
+  day: string;
+  gold: number | null;
+  gems: number | null;
+  /** The wares’ own, so a press on either board guards both. */
+  guard: ReturnType<typeof useTapGuard>;
+  /** The kinds with a try that has no answer yet: pressing only asks for it. */
+  tries: Readonly<Record<string, string>>;
+  bought: BoughtChest | undefined;
+  onBuy: (kind: string) => Promise<string | null>;
+  onCollect: () => void;
+}) {
+  const [buying, setBuying] = useState<string | null>(null);
+  const [said, setSaid] = useState<{ kind: string; text: string; day: string } | null>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  // The kind just collected, whose button gets the focus back.
+  const collected = useRef<string>(undefined);
+  // The newest press: an older one that answers late leaves the buttons alone.
+  const presses = useRef(0);
+  const spot = (kind: string) => list.current?.querySelector<HTMLElement>(`[data-chest="${kind}"]`);
+  // An effect: the dialog gives its own focus back first.
+  useEffect(() => {
+    const kind = collected.current;
+    if (!kind || bought) return;
+    collected.current = undefined;
+    (spot(kind)?.querySelector<HTMLElement>('button:enabled') ?? heading.current)?.focus();
+  }, [bought]);
+  // A refusal turned the pressed button off: the keyboard stays on its chest.
+  useEffect(() => {
+    if (!said) return;
+    const at = document.activeElement;
+    const to = spot(said.kind);
+    if (at === document.body || (to?.contains(at) && at?.matches(':disabled'))) to?.focus();
+  }, [said]);
+  const buy = async (kind: string, pointer: boolean) => {
+    const mine = ++presses.current;
+    setBuying(kind);
+    setSaid(null);
+    const done = () => {
+      // A second tap right after the answer isn’t the next buy (#1305).
+      if (pointer) guard.move();
+      if (mine === presses.current) setBuying(null);
+    };
+    // No answer yet: the buttons work again, and a late answer still counts (#1418).
+    const late = setTimeout(done, LATE_AFTER_MS);
+    const why = await onBuy(kind);
+    clearTimeout(late);
+    done();
+    // No answer is said for as long as its try is kept.
+    if (why && why !== CHEST_UNANSWERED) setSaid({ kind, text: why, day });
+  };
+  const collect = () => {
+    collected.current = bought?.kind;
+    // A tap right after “Collect” buys nothing.
+    guard.move();
+    onCollect();
+  };
+  return (
+    <>
+      <Panel title="Chests" titleRef={heading} className="chestshop">
+        <p className="panel__note">
+          A chest opens as you buy it.{' '}
+          {shop.left > 0
+            ? `${shop.left} of ${A_DAY} left today.`
+            : 'None left today. Three more come tomorrow.'}
+        </p>
+        <ul className="chestshop__list" ref={list} {...guard.list}>
+          {shop.kinds.map(({ kind, gold: goldPrice, gems: gemPrice }) => {
+            const inside = chestOdds(kind);
+            if (!inside) return null;
+            const name = chestName(kind);
+            const [price, have, unit] = gemPrice
+              ? [gemPrice, gems, gemPrice === 1 ? 'gem' : 'gems']
+              : [goldPrice, gold, 'gold'];
+            const pending = kind in tries;
+            const short = have === null ? 0 : Math.max(0, price - have);
+            const off = !pending && (shop.left <= 0 || have === null || short > 0);
+            const Icon = gemPrice ? GemIcon : CoinIcon;
+            const words =
+              said?.kind === kind && said.day === day
+                ? said.text
+                : pending && buying !== kind
+                  ? CHEST_UNANSWERED
+                  : '';
+            return (
+              <li key={kind} className="chestshop__chest">
+                <ChestArt kind={kind} />
+                <div className="chestshop__words">
+                  <span className="market__name">{name}</span>
+                  <ul className="chestshop__odds panel__note">
+                    {odds(inside).map((line) => (
+                      <li key={line}>{line}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="chestshop__price" data-chest={kind} tabIndex={-1}>
+                  <Button
+                    className="market__buy"
+                    busy={buying === kind}
+                    disabled={off || (buying !== null && buying !== kind)}
+                    aria-label={`Buy ${name} for ${price} ${unit}`}
+                    onClick={(e) => void buy(kind, e.detail > 0)}
+                  >
+                    <Icon />
+                    {buying === kind ? 'Buying…' : price}
+                  </Button>
+                  {!pending && shop.left > 0 && short > 0 && (
+                    <span className="market__short">
+                      {short} more {gemPrice && short === 1 ? 'gem' : gemPrice ? 'gems' : 'gold'}
+                    </span>
+                  )}
+                </div>
+                <span className="market__said chestshop__said" role="status">
+                  {words}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="panel__note chestshop__fine">
+          A thing you already own, or a shield when you hold 2, comes as its price in gold. On
+          average, a chest bought with gold gives back less gold than it costs.
+        </p>
+      </Panel>
+      {bought && <ChestOpening key={bought.id} contents={bought} onDone={collect} settle />}
+    </>
+  );
+}

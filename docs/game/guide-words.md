@@ -27,7 +27,7 @@ Button: Got it
 ## First-visit cards: places (§3.4)
 
 - **The Notice Board:** Today’s quests and daily goal are posted here, with the contracts that pay gold. Chests you’ve earned wait here until you open them.
-- **The Market:** Five wares are set out each day, the same for everyone. Gold buys gear for your traveler, furniture for your room, or a gift for a friend.
+- **The Market:** Five wares are set out each day, the same for everyone, and chests are for sale below them. Gold buys gear for your traveler, furniture for your room, or a gift for a friend.
 - **Your House:** This room is yours: tap the floor to walk. The cupboard holds your wardrobe, the shelf your trophies, the desk your ledger, and the letterbox the Fellowship.
 - **The Arena:** Challenge a friend to beat your score, or take on one they’ve sent you. A challenge waits a week for its answer.
 
@@ -78,7 +78,7 @@ The square always says what to do next: in the bar at the bottom, with Go to tak
 Today’s quests and your daily goal are posted here.
 
 - **Contracts:** Once you’ve practiced in a guild, each day brings three contracts, small tasks that pay gold. Finish all three for a chest.
-- **Chests:** Chests wait on the Notice Board until you open them.
+- **Chests:** Chests you earn wait on the Notice Board until you open them. One you buy at the Market opens at once.
 
 ### The Market
 
@@ -87,6 +87,7 @@ Five wares are set out each day, the same for everyone.
 - **For your traveler:** Gear from 60 gold up, and a dye.
 - **For your streak:** A streak shield.
 - **For your room:** Furniture, a wallpaper or a floor.
+- **Chests:** Three a day to buy, with gold or, for the jeweled one, gems. Each shows its chances and opens as you buy it.
 
 - You can also buy any of them but the shield as a gift for a friend.
 
@@ -128,7 +129,7 @@ Lessons and drills earn XP, and XP raises your level.
 
 ### Gold and gems
 
-Gold buys gear, furniture and streak shields at the Market.
+Gold buys gear, furniture, chests and streak shields at the Market.
 
 - **Gems:** Gems are rarer: one every 5th level, one in the daily chest on every 7th day of a streak, some for achievements, and now and then one in a chest.
 - **The roof:** For 15 gems you can open the roof of your house, a second room.

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Chest, TodaysContracts } from '../progress/store.ts';
 import type { SubjectInfo } from '../subject.ts';
-import { chestName, chestShelf } from './chests.ts';
+import { chestName, chestReason, chestShelf } from './chests.ts';
 import { lootOf } from './loot.ts';
 
 const tower: SubjectInfo = {
@@ -40,6 +40,10 @@ describe('reward chests (ADR 0033)', () => {
     expect(chestName('wooden')).toBe('Wooden chest');
     expect(chestName('jeweled')).toBe('Jeweled chest');
     expect(chestName('nope')).toBe('Chest');
+  });
+
+  it('says a Market chest was bought, not that a streak gave it', () => {
+    expect(chestReason(chest('market', 'a-key'), [tower])).toBe('Bought at the Market');
   });
 
   it('says what earned each chest, then shows today’s contract chest while it’s locked', () => {

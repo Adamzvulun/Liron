@@ -58,7 +58,7 @@
         },
         "market": {
           "title": "The Market",
-          "text": "Five wares are set out each day, the same for everyone. Gold buys gear for your traveler, furniture for your room, or a gift for a friend."
+          "text": "Five wares are set out each day, the same for everyone, and chests are for sale below them. Gold buys gear for your traveler, furniture for your room, or a gift for a friend."
         },
         "house": {
           "title": "Your House",
@@ -112,7 +112,7 @@
               },
               {
                 "title": "Chests",
-                "text": "Chests wait on the Notice Board until you open them."
+                "text": "Chests you earn wait on the Notice Board until you open them. One you buy at the Market opens at once."
               }
             ],
             "place": "board"
@@ -134,6 +134,10 @@
               {
                 "title": "For your room",
                 "text": "Furniture, a wallpaper or a floor."
+              },
+              {
+                "title": "Chests",
+                "text": "Three a day to buy, with gold or, for the jeweled one, gems. Each shows its chances and opens as you buy it."
               }
             ],
             "facts": ["You can also buy any of them but the shield as a gift for a friend."],
@@ -230,7 +234,7 @@
             "id": "gold",
             "group": "earn",
             "title": "Gold and gems",
-            "lede": "Gold buys gear, furniture and streak shields at the Market.",
+            "lede": "Gold buys gear, furniture, chests and streak shields at the Market.",
             "parts": [
               {
                 "title": "Gems",

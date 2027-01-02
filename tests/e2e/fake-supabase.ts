@@ -94,7 +94,10 @@ export interface Extras {
   unseenStory?: boolean;
   /** Item ids the player owns. */
   owned?: string[];
-  /** `buy_item`, `give_item` or `buy_chest`: done the first time, but the answer never arrives. */
+  /**
+   * `buy_item`, `give_item`, `buy_chest` or `bought_chest`: done the first time, but the answer
+   * never arrives.
+   */
   lose?: string[];
   /** Overrides for today's status, e.g. shields held. */
   today?: Partial<typeof TODAY>;
@@ -740,30 +743,36 @@ export async function fakeSupabase(
       if (!shop || !p_kind || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(p_key ?? '')) {
         return route.fulfill({ status: 404, json: { code: 'PGRST202', message: 'no function' } });
       }
-      let chest = chestByKey.get(p_key as string);
-      const again = !!chest;
-      if (!chest) {
+      if (!chestByKey.has(p_key as string)) {
         const sale = CHESTS_FOR_SALE.find((c) => c.kind === p_kind);
         if (!sale) return refuse('not for sale');
         if (shop.left <= 0) return refuse('enough for today');
         if (board().gold < sale.gold) return refuse('too little gold');
         if (gemsHeld() < sale.gems) return refuse('too few gems');
-        chest = { id: randomUUID(), kind: sale.kind };
-        chestByKey.set(p_key as string, chest);
+        chestByKey.set(p_key as string, { id: randomUUID(), kind: sale.kind });
         shop.left -= 1;
         spent += sale.gold - BOUGHT_CHEST.gold;
         extras.gems = gemsHeld() - sale.gems + BOUGHT_CHEST.gems;
         bought.push(BOUGHT_CHEST.item, 'streak-shield');
       }
       if (loses('buy_chest')) return route.abort('connectionreset');
+      // Nothing of what was rolled: `bought_chest` says it (ADR 0079).
+      return route.fulfill({ status: 204 });
+    }
+    if (url.pathname === '/rest/v1/rpc/bought_chest') {
+      const { p_key } = route.request().postDataJSON() as { p_key?: string };
+      const chest = chestByKey.get(p_key ?? '');
+      if (chest && loses('bought_chest')) return route.abort('connectionreset');
       return route.fulfill({
-        json: {
-          ...chest,
-          ...BOUGHT_CHEST,
-          already_open: again,
-          wallet: { gold: board().gold, gems: gemsHeld(), streak_shields: shieldsHeld() },
-          left: shop.left,
-        },
+        json: chest
+          ? {
+              ...chest,
+              ...BOUGHT_CHEST,
+              already_open: true,
+              wallet: { gold: board().gold, gems: gemsHeld(), streak_shields: shieldsHeld() },
+              left: extras.chestShop?.left,
+            }
+          : null,
       });
     }
     if (url.pathname === '/rest/v1/owned_items') {
