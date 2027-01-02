@@ -14,7 +14,7 @@ export type LogEntry = {
 };
 type State = LogEntry[] | 'loading' | 'error';
 
-/** Plain words for an action; one not listed shows its own name. */
+/** Plain words for an action; one not listed is “Something else”, its own name small beside it. */
 const WORDS: Partial<Record<string, string>> = {
   accept: 'Accepted a request',
   decline: 'Declined a request',
@@ -79,7 +79,8 @@ export function LogList({ state, onRetry }: { state: State; onRetry?: () => void
               <li key={`${e.at}-${i}`} className="admin__entry">
                 <p>
                   <time dateTime={e.at}>{timeOf(e.at)}</time> ·{' '}
-                  <strong>{WORDS[e.action] ?? e.action}</strong>
+                  <strong>{WORDS[e.action] ?? 'Something else'}</strong>
+                  {!WORDS[e.action] && <small> {e.action}</small>}
                 </p>
                 {e.target_name && <p>Player: {e.target_name}</p>}
                 {e.note && <p dir="ltr">{noteText(e.action, e.note)}</p>}

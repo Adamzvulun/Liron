@@ -151,7 +151,8 @@
 }
 
 .fellowship__input {
-  max-width: 16ch;
+  /* Room for the widest code, WWWW-MMMM, spaced, and a little over for another face (#1411). */
+  max-width: 19ch;
   font-size: var(--text-xl);
   font-weight: 800;
   letter-spacing: 0.1em;
@@ -177,6 +178,8 @@
 .fellowship__said {
   margin: 0;
   font-weight: 700;
+  /* Brought into sight after “Send a request”, it stands clear of the window’s edge. */
+  scroll-margin-block: var(--space-2);
 }
 
 .fellowship__said:empty {

@@ -84,6 +84,11 @@ describe('the log’s words (#1415)', () => {
     expect(reset).toContain('Reset a road');
     expect(reset).toContain('Morse road');
   });
+  it('never shows an action’s own name alone: “Something else”, the name beside it', () => {
+    const text = draw([e({ action: 'brand_new_thing', note: null })]).replace(/<[^>]*>/g, ' ');
+    expect(text).toMatch(/Something else\W+brand_new_thing/);
+    expect(draw([e({ action: 'accept' })])).not.toContain('Something else');
+  });
   it('writes the day the American way', () => {
     const day = vi.spyOn(Date.prototype, 'toLocaleDateString');
     // No Z: noon where the reader is, so it is March 5 in every time zone.

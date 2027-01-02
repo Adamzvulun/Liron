@@ -30,7 +30,7 @@ What Adam looks at on the **dev site** (https://dev.waymarrk.com) before 2.0.0 g
 
 - [ ] **Two accounts:** Settings → *Another account*, sign in to a second one, then *Switch to* the other, there and back. Good: each keeps its own progress.
 - [ ] **A visit, on two devices:** the phone as one account, the computer as the other, the two being friends. One stays in Your House, the other visits it from the Fellowship; each takes a few steps. Good: each sees the other arrive and walk.
-- [ ] **The keeper's room,** with the keeper account: the key button beside the gear. Good: the four sections open, and the numbers look true.
+- [ ] **The keeper's room,** with the keeper account: the key button beside the gear. Good: the five sections open, and the numbers look true.
 
 ## 5. Last line
 

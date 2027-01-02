@@ -95,8 +95,13 @@ export interface Extras {
   /** Item ids the player owns. */
   owned?: string[];
   /**
-   * `buy_item`, `give_item`, `buy_chest`, `bought_chest` or `finish_pairs`: done the first time,
-   * but the answer never arrives.
+   * The bet on yourself (#1911); absent, the database doesn't know bets yet. A test that keeps
+   * the object can change `bet`, as another tab or a new day would.
+   */
+  bet?: { bet?: FakeBet | null };
+  /**
+   * `place_bet`, `buy_item`, `give_item`, `buy_chest`, `bought_chest` or `finish_pairs`: done the
+   * first time, but the answer never arrives.
    */
   lose?: string[];
   /** Overrides for today's status, e.g. shields held. */
@@ -187,6 +192,14 @@ export interface Extras {
   home?: unknown;
   /** The stories switched off as the page opens (#1487). */
   subjectsOff?: string[];
+}
+
+export interface FakeBet {
+  state: 'on' | 'won' | 'lost';
+  goal: number;
+  first_day: string;
+  today: string;
+  days: boolean[];
 }
 
 /** A friend's card as the database returns it (fellowship-build.md §3). */
@@ -316,6 +329,15 @@ export async function fakeSupabase(
   const chestByKey = new Map<string, { id: string; kind: string }>();
   // The game of Pairs that was paid today (#1913): its key says 10 again, any other says 0.
   let pairsPaid: string | undefined;
+  // The keys that placed a bet: the same one again takes nothing.
+  const betKeys = new Set<string>();
+  const myBet = (b: NonNullable<Extras['bet']>) => ({
+    price: 50,
+    pays: 75,
+    starts: (extras.today?.goal_reached ?? TODAY.goal_reached) ? 'tomorrow' : 'today',
+    goal: extras.today?.goal_minutes ?? TODAY.goal_minutes,
+    bet: b.bet ?? null,
+  });
   const board = () => {
     const contracts = CONTRACTS.map((c) => {
       const progress = Math.min(c.target, events.get(c.kind) ?? 0);
@@ -732,6 +754,38 @@ export async function fakeSupabase(
       return route.fulfill({
         json: {
           item: ware.id,
+          wallet: { gold: board().gold, gems: gemsHeld(), streak_shields: shieldsHeld() },
+        },
+      });
+    }
+    if (url.pathname === '/rest/v1/rpc/my_bet' || url.pathname === '/rest/v1/rpc/place_bet') {
+      const b = extras.bet;
+      if (!b) {
+        return route.fulfill({ status: 404, json: { code: 'PGRST202', message: 'no function' } });
+      }
+      if (url.pathname.endsWith('my_bet')) return route.fulfill({ json: myBet(b) });
+      const { p_key } = route.request().postDataJSON() as { p_key: string };
+      const refuse = (message: string) =>
+        route.fulfill({ status: 400, json: { code: '22023', message } });
+      if (!betKeys.has(p_key)) {
+        if (b.bet?.state === 'on') return refuse('a bet is on');
+        if (board().gold < 50) return refuse('too little gold');
+        betKeys.add(p_key);
+        spent += 50;
+        const first = myBet(b).starts === 'today' ? 0 : 1;
+        const day = new Date(Date.parse(TODAY.day) + first * 86_400_000).toISOString().slice(0, 10);
+        b.bet = {
+          state: 'on',
+          goal: myBet(b).goal,
+          first_day: day,
+          today: TODAY.day,
+          days: Array<boolean>(7).fill(false),
+        };
+      }
+      if (loses('place_bet')) return route.abort('connectionreset');
+      return route.fulfill({
+        json: {
+          ...myBet(b),
           wallet: { gold: board().gold, gems: gemsHeld(), streak_shields: shieldsHeld() },
         },
       });
@@ -1280,7 +1334,7 @@ export function award(xp: number, minutes: number) {
     gems_earned: 0,
     level_before: 3,
     level: 3,
-    today: { ...TODAY, minutes: TODAY.minutes + minutes },
+    today: { ...TODAY, minutes: TODAY.minutes + minutes, bet_paid: 0 },
   };
 }
 

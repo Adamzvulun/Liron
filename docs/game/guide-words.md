@@ -80,6 +80,7 @@ Today’s quests and your daily goal are posted here.
 
 - **Contracts:** Once you’ve practiced in a guild, each day brings three contracts, small tasks that pay gold. Finish all three for a chest.
 - **Chests:** Chests you earn wait on the Notice Board until you open them. One you buy at the Market opens at once.
+- **A bet on yourself:** Put gold down that you’ll reach your daily goal 7 days running, and get more back. The bet keeps the goal you made it with. A day saved by a shield doesn’t count, and a round kept offline counts on the day it’s saved.
 
 ### The Market
 

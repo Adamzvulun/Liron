@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { tellPaid } from './paidContracts.ts';
+import { tellBet, tellPaid } from './paidContracts.ts';
 import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
 import {
   MAX_NAME_LENGTH,
@@ -10,6 +10,7 @@ import {
   type ChestContents,
   type DayResult,
   type MarketStall,
+  type MyBet,
   type Profile,
   type ProgressStore,
   type Today,
@@ -55,6 +56,12 @@ export interface PlayerState {
   chestBuying: string | null;
   /** Chests bought and not yet collected, the one to show first. */
   bought: BoughtChest[];
+  /** The bet on yourself (#1912); null until read, and on a database that has none. */
+  bet: MyBet | null;
+  /** The key of a try to place one that has no answer yet. */
+  betTry: string | null;
+  /** A press to place one is still waited for. */
+  betting: boolean;
   /** The player's achievements (#177); null until Your House is visited. */
   achievements: MyAchievements | null;
 }
@@ -69,6 +76,18 @@ export const inTime = <T>(asked: Promise<T>) =>
 
 /** What the chest board says of a try with no answer: its key is kept, so it is paid once. */
 export const CHEST_UNANSWERED = 'No answer came. Press again for your chest: it won’t cost twice.';
+
+/** What the bet’s card says of a try with no answer: its key is kept, so it is paid once. */
+export const BET_UNANSWERED = 'No answer came. Press again: it won’t take the gold twice.';
+
+/** Another tab placed one: the card shows it, and this says why nothing more was taken. */
+export const BET_ALREADY = 'You already have a bet on.';
+
+export const BET_PLACED = 'Your bet is on.';
+
+/** The status line. “On” isn’t said of a bet that has since ended. */
+export const betSays = (said: string, on: boolean, pending: boolean, busy: boolean) =>
+  (said === BET_PLACED && !on ? '' : said) || (!on && pending && !busy ? BET_UNANSWERED : '');
 
 const CHEST_REFUSED: [RegExp, string][] = [
   [/too little gold/, 'Not enough gold yet.'],
@@ -99,6 +118,9 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     chestTries: {},
     chestBuying: null,
     bought: [],
+    bet: null,
+    betTry: null,
+    betting: false,
     achievements: null,
   };
   const listeners = new Set<() => void>();
@@ -126,6 +148,48 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     purseShown = ticket;
     newestGold = gold;
     return true;
+  };
+  /** Shows the purse a call elsewhere answered with, unless a newer one is shown. */
+  const takePurse = () => {
+    const ticket = ++purseTicket;
+    return (gold: number) => {
+      if (!newerPurse(ticket, gold) || !state.wallet) return;
+      set({
+        wallet: { ...state.wallet, gold },
+        market: state.market && {
+          ...state.market,
+          wares: state.market.wares.map((x) => ({ ...x, affordable: gold >= x.price })),
+        },
+      });
+    };
+  };
+  // A read of the bet that a newer read or a placed bet has passed is dropped.
+  let betTicket = 0;
+  let betPresses = 0;
+  // The board was left: nothing puts a card back until `loadBet` opens it again.
+  let betLeft = false;
+  const showBet = (bet: MyBet) =>
+    // A bet seen on, with no press waited for, ends the try: its key must not reach the next bet.
+    set({ bet, ...(bet.bet?.state === 'on' && !state.betting && { betTry: null }) });
+  /** Reads the bet again; a failure leaves the card as it was, or with no card. */
+  const loadBet = async () => {
+    const ticket = ++betTicket;
+    try {
+      const bet = await store.myBet();
+      if (ticket === betTicket) showBet(bet);
+    } catch (e) {
+      console.warn('bet: not read', e);
+    }
+  };
+  const rereadBet = async () => {
+    const show = takePurse();
+    await Promise.all([
+      !betLeft && loadBet(),
+      store.wallet().then(
+        (w) => show(w.gold),
+        (e: unknown) => console.warn('bet: purse not read', e),
+      ),
+    ]);
   };
   /** Reads the stall, purse, shields and wardrobe again; null if it couldn't, changing nothing. */
   const reread = async (): Promise<{ shields: number; owned: string[] } | null> => {
@@ -401,6 +465,63 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
         done();
       }
     },
+    loadBet() {
+      betLeft = false;
+      return loadBet();
+    },
+    /** The board was left: an offer read before the goal changed must not be there to press. */
+    leaveBet() {
+      betLeft = true;
+      betTicket++;
+      set({ bet: null });
+    },
+    /**
+     * Places the bet (#1912). The key is made at the press and kept until an answer comes, so
+     * pressing again never takes the gold twice. Returns why it didn’t, BET_UNANSWERED, or null
+     * when the card shows the bet or an earlier press was answered.
+     */
+    async placeBet(): Promise<string | null> {
+      const key = state.betTry ?? crypto.randomUUID();
+      set({ betTry: key, betting: true });
+      const ticket = ++purseTicket;
+      const press = ++betPresses;
+      const done = () => {
+        clearTimeout(late);
+        if (press === betPresses) set({ betting: false });
+      };
+      // No answer yet: the button works again, and a late answer still counts.
+      const late = setTimeout(done, ANSWER_WAIT_MS);
+      try {
+        const { wallet, ...bet } = await store.placeBet(key);
+        // Another press of this try was answered first.
+        if (state.betTry !== key) return null;
+        betTicket++;
+        const next: Partial<PlayerState> = { betTry: null, ...(!betLeft && { bet }) };
+        if (newerPurse(ticket, wallet.gold) && state.wallet)
+          next.wallet = { ...state.wallet, gold: wallet.gold, gems: wallet.gems };
+        set(next);
+        return null;
+      } catch (e) {
+        console.warn('place bet', e);
+        if (state.betTry !== key) return null;
+        if (e instanceof Refused) {
+          set({ betTry: null });
+          await rereadBet();
+          if (/a bet is on/.test(e.message)) return BET_ALREADY;
+          if (/too little gold/.test(e.message)) return 'Not enough gold yet.';
+          reportError(e);
+          return 'The bet couldn’t be placed. Try again in a moment.';
+        }
+        // It may have been placed: the key stays, and the card is read as it is now.
+        if (!(e instanceof Unreachable)) reportError(e);
+        await rereadBet();
+        if (state.bet?.bet?.state !== 'on') return BET_UNANSWERED;
+        set({ betTry: null });
+        return null;
+      } finally {
+        done();
+      }
+    },
     /** The chest shown first has been collected. */
     collectChest() {
       set({ bought: state.bought.slice(1) });
@@ -467,6 +588,8 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     tellContracts,
     applyAward(award: Award) {
       if (award.contractsPaid?.length) tellContracts(award.contractsPaid);
+      // With the day’s goal reached by this save, its celebration says it instead.
+      if (award.today.betPaid && !award.today.goalReachedNow) tellBet(award.today.betPaid);
       // A save's purse is shown as it comes, but takes no ticket: a purchase or chest already on
       // its way most likely reached the database after the save, so its purse still wins when it
       // answers (third review, 2026-11-19).
@@ -673,19 +796,7 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
      * quest collected, a gift given (task 3.5). Call `purse()` before the request, so a slow
      * answer doesn't overwrite a newer purse.
      */
-    purse() {
-      const ticket = ++purseTicket;
-      return (gold: number) => {
-        if (!newerPurse(ticket, gold) || !state.wallet) return;
-        set({
-          wallet: { ...state.wallet, gold },
-          market: state.market && {
-            ...state.market,
-            wares: state.market.wares.map((x) => ({ ...x, affordable: gold >= x.price })),
-          },
-        });
-      };
-    },
+    purse: takePurse,
   };
 }
 
