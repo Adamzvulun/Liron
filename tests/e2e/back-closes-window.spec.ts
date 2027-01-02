@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import { aMoment } from './decorating.ts';
-import { expect, pastDoubleTap, test } from './fixtures.ts';
+import { enter, expect, pastDoubleTap, test } from './fixtures.ts';
 import { signedIn, type Extras } from './fake-supabase.ts';
 
 // The browser's Back and a phone's Back gesture close the window open in Your House or the
@@ -40,15 +40,6 @@ async function inMarket(page: Page) {
   await expect(page).toHaveURL(/\/market$/);
   await expect(page.getByRole('button', { name: /^Buy Red tarboosh/ })).toBeAttached();
   await expect(dialogs(page)).toHaveCount(0);
-}
-
-/** A tap on a building of the square. */
-async function enter(page: Page, place: 'Your House' | 'Market') {
-  // An upright view hides a sign that isn't wholly in it (#1011): bring it in first.
-  await page
-    .locator('.city__plaque', { hasText: place })
-    .evaluate((el) => el.scrollIntoView({ block: 'nearest', inline: 'center' }));
-  await page.getByRole('link', { name: new RegExp(`^${place}: `) }).click();
 }
 
 async function walkHome(page: Page, extras: Extras = {}, updates: unknown[] = []) {

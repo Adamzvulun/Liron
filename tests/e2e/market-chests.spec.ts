@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
 import chestData from '../../content/core/chests.json' with { type: 'json' };
-import { expect, pastDoubleTap, test } from './fixtures.ts';
+import { enter, expect, pastDoubleTap, test } from './fixtures.ts';
 import { signedIn } from './fake-supabase.ts';
 import { doublePress, heldEnter, lastTwoTaps, watchTaps } from './second-tap.ts';
 
@@ -54,9 +54,9 @@ test.describe('chests to buy at the Market (#1898)', () => {
     async ({ page, isMobile }) => {
       await signedIn(page, [], [], null, [], { gold: 200, chestShop: { left: 3 } });
       const sent = sentKeys(page);
-      // The square first, so that Back has somewhere to leave the Market for.
+      // By the Market’s sign, so that Back returns to the square without a load.
       await page.goto('/');
-      await page.goto('/market');
+      await enter(page, 'Market');
 
       const board = chests(page);
       await expect(board.getByRole('heading', { name: 'Chests' })).toBeVisible();
@@ -99,6 +99,8 @@ test.describe('chests to buy at the Market (#1898)', () => {
       await expect(each.nth(2).getByRole('button')).toBeDisabled();
       await expect(each.nth(2)).toContainText('3 more gems');
 
+      // Come by a press, no price takes a tap for the first second (`tapGuard.ts`).
+      await page.waitForTimeout(1000);
       // A double press, as a hurried player makes it: one chest, and it stays open to be seen.
       await doublePress(page, buyWooden(page), isMobile);
       const inside = scene(page);
