@@ -207,7 +207,8 @@ export function Slate({ api }: { api: SubjectApi }) {
                   'Good shape!'
                 ) : score.miss === 'other' ? (
                   <>
-                    This looks like another letter: <bdi lang="ar">{score.like}</bdi>.
+                    This could be read as another letter: <bdi lang="ar">{score.like}</bdi>. Look at
+                    the right one and try again.
                   </>
                 ) : (
                   missText(score)
