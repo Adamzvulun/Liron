@@ -12,6 +12,7 @@ const GAME = [
   'content/',
   'tarab/',
   'audio-levels.json',
+  'closeness-eval.ts',
   'endings.ts',
   'inn-eval.ts',
   'judge-eval.ts',
