@@ -32,8 +32,9 @@ export function BetCard({
 }) {
   const [said, setSaid] = useState('');
   const guard = useTapGuard(true);
-  // It pushes the chests down as it arrives, also on a page opened here: taps wait a moment.
-  useLayoutEffect(() => guard.move(), [guard.move]);
+  // It pushes the chests down as it arrives, and a button may come with a newer read than the one
+  // shown: taps wait a moment.
+  useLayoutEffect(() => guard.move(), [guard.move, bet?.state]);
   const heading = useRef<HTMLHeadingElement>(null);
   const card = useRef<HTMLDivElement>(null);
   const pressed = useRef(false);

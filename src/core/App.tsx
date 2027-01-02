@@ -554,11 +554,12 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       window.removeEventListener('focus', back);
     };
   }, [player]);
-  // The bet follows every save and day that `today` brings, and is read again at the board.
+  // The bet is read only where it is shown: as the board opens, and there after each save or day
+  // that `today` brings. A win is told by the save itself (`betPaid`).
   const atBoard = path === '/notice-board';
   const loaded = state.today;
   useEffect(() => {
-    if (loaded) void player.loadBet();
+    if (atBoard && loaded) void player.loadBet();
   }, [player, loaded, atBoard]);
   const moved = useRef(false);
   useEffect(() => {
