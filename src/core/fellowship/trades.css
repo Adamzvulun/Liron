@@ -1,0 +1,154 @@
+/* Trading with a friend (#1948), on the Fellowship's board. */
+.trades,
+.trades__picker,
+.trades__card,
+.trades__preview {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.trades__friend {
+  grid-column: 1 / -1;
+  display: grid;
+  justify-items: start;
+  min-width: 0;
+}
+
+.trades__picker {
+  justify-self: stretch;
+  justify-items: stretch;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.trades__picker > .btn {
+  justify-self: start;
+}
+
+.trades__who,
+.trades__line,
+.trades__why,
+.trades__said,
+.trades__heading {
+  margin: 0;
+  overflow-wrap: break-word;
+}
+
+.trades__who,
+.trades__label {
+  font-weight: 800;
+}
+
+.trades__why,
+.trades__said {
+  font-weight: 700;
+}
+
+.trades__said {
+  scroll-margin-block: var(--space-2);
+}
+
+.trades__heading {
+  font-size: var(--text-md);
+}
+
+/* What you give beside what you get; one under the other only where two won't fit. */
+.trades__sides {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(7em, 100%), 1fr));
+  gap: var(--space-2);
+}
+
+.trades__side,
+.trades__thing {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-2);
+  border: 2px solid var(--board-line);
+  border-radius: var(--radius-small);
+  background: var(--vellum);
+  color: var(--ink);
+  text-align: center;
+}
+
+.trades__things {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(7.5em, 100%), 1fr));
+  gap: var(--space-2);
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trades__things li {
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.trades__thing {
+  width: 100%;
+  min-height: 44px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.trades__thing[aria-pressed='true'] {
+  outline: 3px solid var(--brass);
+  outline-offset: 2px;
+}
+
+.trades__thing:focus-visible {
+  outline: 3px solid var(--cream-soft);
+  outline-offset: 5px;
+}
+
+.trades__thing:disabled {
+  border-style: dashed;
+  cursor: default;
+}
+
+.trades__thing:disabled .trades__picture {
+  opacity: 0.5;
+}
+
+.trades__name {
+  max-width: 100%;
+  overflow-wrap: break-word;
+  font-weight: 700;
+}
+
+.trades__picture {
+  display: block;
+}
+
+.trades__picture .market__thing,
+.trades__picture .market__room {
+  display: block;
+  width: 64px;
+  height: 64px;
+}
+
+.trades__picture .market__room {
+  height: 48px;
+}
+
+.trades__picture .market__thing svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* With no offers there is only the empty line for what happens: it parts nothing. */
+.fellowship > .trades:not(:has(h3)) + * {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.trades > h3 {
+  margin: var(--space-2) 0 0;
+}

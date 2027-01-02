@@ -3,10 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { STARTER, type Layout } from '../layout.ts';
 import { useExtras } from './useExtras.ts';
 
-const state = vi.hoisted(() => ({ set: vi.fn() }));
+const state = vi.hoisted(() => ({ set: vi.fn(), value: false }));
 // The hook is run by hand, with nothing held yet: there is no DOM to render it in.
 vi.mock('react', () => ({
-  useState: () => [[], state.set],
+  // Each state reads as it starts; a `false` one can be turned on by the test.
+  useState: (first: unknown) => [first === false ? state.value : [], state.set],
   useEffect: () => undefined,
 }));
 
@@ -24,5 +25,15 @@ describe('coziness after a save', () => {
     expect(state.set).toHaveBeenLastCalledWith([]);
     expect(extrasOf().saved(withKilim, [])).not.toBe('');
     expect(state.set).toHaveBeenLastCalledWith(['home-kilim']);
+  });
+});
+
+describe('an offer of a trade at the letterbox (#1948)', () => {
+  it('puts mail there, with no note in it', () => {
+    // The mocked state is what was read: a list of nothing for the rest, true for the offer.
+    state.value = true;
+    const got = extrasOf(undefined, undefined, undefined, [], async () => true);
+    expect(got.offer).toBe(true);
+    expect(got.mail).toBe(true);
   });
 });

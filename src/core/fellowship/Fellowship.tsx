@@ -7,8 +7,10 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type ReactNode,
 } from 'react';
 import { Avatar } from '../avatar/Avatar.tsx';
+import { DEFAULT_LOOK, type Look } from '../avatar/looks.ts';
 import { Button, ButtonLink } from '../ui/Button.tsx';
 import { Panel } from '../ui/Panel.tsx';
 import { FlameIcon } from '../player/icons.tsx';
@@ -17,6 +19,9 @@ import { guardButtons } from '../player/useDialogFocus.ts';
 import { LetterNotes } from './Notes.tsx';
 import { isSample } from './samples.ts';
 import type { Gift } from './together.ts';
+import { TradeFriend, TradeLists } from './Trades.tsx';
+import type { Trades } from './trades.ts';
+import { useTrades } from './useTrades.ts';
 import {
   dayLabel,
   FellowshipError,
@@ -54,6 +59,9 @@ export function Fellowship({
   gifts,
   today,
   named = true,
+  trades,
+  look = DEFAULT_LOOK,
+  onTraded,
 }: {
   source: FellowshipSource;
   /** Has the player given themselves a name? Friends see "A traveler" until they do. */
@@ -61,7 +69,14 @@ export function Fellowship({
   /** Gifts friends sent you (task 3.5); absent without a database. */
   gifts?: () => Promise<Gift[]>;
   today?: string;
+  /** Trading with friends (#1948); absent without a database. */
+  trades?: Trades | undefined;
+  /** Your look, for the drawings of what is worn. */
+  look?: Look | undefined;
+  /** You answered or took back an offer. */
+  onTraded?: () => void;
 }) {
+  const trading = useTrades(trades, onTraded);
   const [received, setReceived] = useState<Gift[]>([]);
   useEffect(() => {
     if (!gifts) return;
@@ -134,7 +149,14 @@ export function Fellowship({
 
   return (
     // Its buttons swap in place (Remove, “Make a new code”): a double tap presses once (#1456).
-    <div style={{ display: 'contents' }} onClickCapture={guardButtons}>
+    <div
+      style={{ display: 'contents' }}
+      onKeyDownCapture={trading.guard.list.onKeyDownCapture}
+      onClickCapture={(e) => {
+        trading.guard.list.onClickCapture(e);
+        if (!e.defaultPrevented) guardButtons(e);
+      }}
+    >
       <Panel title="Fellowship" className="fellowship">
         {state === 'loading' && (
           <p className="fellowship__note fellowship__loading">Reading the guest book…</p>
@@ -155,6 +177,7 @@ export function Fellowship({
         )}
         {typeof state === 'object' && (
           <>
+            <TradeLists trading={trading} look={look} />
             <Requests
               requests={state.requests}
               onAnswer={(r, yes) =>
@@ -183,6 +206,10 @@ export function Fellowship({
             )}
             <Friends
               friends={state.cards.filter((c) => !c.me)}
+              // Nothing is sent to a sample (#1216), so nothing is traded with one.
+              trade={(f) =>
+                !isSample(f.id) && <TradeFriend friend={f} trading={trading} look={look} />
+              }
               onRemove={(f) =>
                 act(() => source.remove(f.id), `${f.name} has left your Fellowship.`)
               }
@@ -253,8 +280,10 @@ function Requests({
 function Friends({
   friends,
   onRemove,
+  trade,
 }: {
   friends: FriendCard[];
+  trade: (f: FriendCard) => ReactNode;
   onRemove: (f: FriendCard) => Promise<boolean>;
 }) {
   const [removing, setRemoving] = useState<string | null>(null);
@@ -327,6 +356,7 @@ function Friends({
               </Button>
             )}
           </div>
+          {trade(f)}
         </li>
       ))}
     </ul>

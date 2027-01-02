@@ -113,6 +113,8 @@ Your friends are here, with what they’ve been up to.
 
 - **Friend code:** Add a friend by typing their friend code, and you’re friends once they accept.
 - **Invite a friend:** If Settings shows Invite a friend, its link lets someone make their own account and be your friend at once.
+- **Trades:** Offer a trade under a friend swaps one of your things for one of theirs, if they say yes. You can make three offers a day, each open for a week, and take an open one back.
+- **What can’t be traded:** Streak shields, things earned by a milestone, and whatever is worn or set out in a house stay put. A thing that came by trade adds nothing to a room’s coziness.
 - **Visits:** Up to 8 friends stand in the square (4 on a phone held sideways, or in a small window wider than it is tall), and tapping one visits their house: their room as they arranged it. The letterbox in Your House lists all your friends.
 
 ### The Arena

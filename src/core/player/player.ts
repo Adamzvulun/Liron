@@ -203,7 +203,11 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
       // Something newer was shown while this read: its stall and wardrobe stand, so read again.
       if (!newerPurse(ticket, wallet.gold)) return reread();
       const next: Partial<PlayerState> = { market, wallet, today };
-      if (state.profile) next.profile = { ...state.profile, owned: profile.owned };
+      // `traded` too: coziness leaves those out, and a trade is read again through here.
+      if (state.profile) {
+        const { owned, traded = [] } = profile;
+        next.profile = { ...state.profile, owned, traded };
+      }
       set(next);
       return { shields: today.shields, owned: profile.owned };
     } catch (e) {

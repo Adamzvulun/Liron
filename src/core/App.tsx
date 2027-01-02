@@ -86,6 +86,7 @@ import { supabaseFellowship, type FriendCard } from './fellowship/fellowship.ts'
 import { lazySampleStore, samplesFor, watchSamples } from './fellowship/samples.ts';
 import { supabaseChallenges } from './fellowship/challenges.ts';
 import { giftProblem, supabaseTogether } from './fellowship/together.ts';
+import { supabaseTrades, waitingForYou } from './fellowship/trades.ts';
 import { laterLive, laterWire } from './fellowship/liveLinks.ts';
 import type { Giving } from './fellowship/GiftOffer.tsx';
 import type { Layout, RoomId } from './home/layout.ts';
@@ -200,6 +201,8 @@ const mine = store ? lazySampleStore(store, samples.on) : null;
 const player: Player | null = mine ? createPlayer(mine) : null;
 /** Friends (task 3.1): through the database's Fellowship functions only. */
 const fellowship = supabase ? samples.fellowship(supabaseFellowship(supabase)) : null;
+/** Trading with friends (#1948): a yes reads what you own again. */
+const trades = supabase && player ? supabaseTrades(supabase, () => player.reread()) : undefined;
 /** Settings' sharing switch (task 3.3). */
 /** Challenges between friends (task 3.4): scores come from saved sessions only. */
 const challenges =
@@ -526,6 +529,20 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
       live = false;
     };
   }, [path]);
+  // Counts your answers to trades, so the letterbox in your room is looked in again.
+  const [traded, setTraded] = useState(0);
+  const readOffers = useMemo(
+    () =>
+      trades &&
+      (() =>
+        trades.list().then(waitingForYou, (error: unknown) => {
+          // A database without trades leaves the letterbox as it was.
+          console.warn('trades: not read for the letterbox', error);
+          return false;
+        })),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `traded` only asks for a new read
+    [traded],
+  );
   // A new reader when the samples are switched, so a room left open is read again (#1249).
   const sampled = !!state.profile?.sample;
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `sampled` only asks for a new read
@@ -931,6 +948,9 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
         source={fellowship}
         gifts={readGifts}
         today={today}
+        trades={trades}
+        look={profile.avatar}
+        onTraded={() => setTraded((n) => n + 1)}
         named={profile.displayName.trim() !== ''}
       />
     ),
@@ -978,6 +998,7 @@ function Lobby({ player, userId }: { player: Player; userId: string }) {
                 traded={state.profile.traded}
                 onHeld={readHeld}
                 onNotes={readNotes}
+                onOffers={readOffers}
                 onTrophies={player.loadAchievements}
                 trophies={state.achievements?.achievements.some((a) => a.earnedAt !== null)}
               />

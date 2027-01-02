@@ -187,6 +187,7 @@ export function CornerRoom({
   traded,
   onHeld,
   onNotes,
+  onOffers,
   onTrophies,
   trophies = false,
   friends = NOBODY,
@@ -236,6 +237,8 @@ export function CornerRoom({
   onHeld?: () => Promise<string[]>;
   /** Friends' notes: any one puts mail in the letterbox. */
   onNotes?: () => Promise<readonly unknown[]>;
+  /** Is a friend's offer of a trade waiting (#1948)? It puts mail there too. */
+  onOffers?: (() => Promise<boolean>) | undefined;
   /** Reads the achievements, so `trophies` can say whether any is earned. */
   onTrophies?: () => Promise<unknown>;
   trophies?: boolean;
@@ -293,8 +296,9 @@ export function CornerRoom({
     extras ? undefined : onNotes,
     extras ? undefined : onTrophies,
     traded,
+    extras ? undefined : onOffers,
   );
-  const { held, mail, saved } = extras ?? own;
+  const { held, mail, offer: offered, saved } = extras ?? own;
   const [cozier, setCozier] = useState('');
 
   const title = useRef<HTMLHeadingElement>(null);
@@ -1379,6 +1383,9 @@ export function CornerRoom({
                         }}
                       >
                         {named(def)}
+                        {offered && def.does === 'fellowship' && (
+                          <span className="visually-hidden">. A trade is waiting for you.</span>
+                        )}
                       </Button>
                     </li>
                   ))}
