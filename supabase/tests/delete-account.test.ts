@@ -109,6 +109,20 @@ describe('delete_my_account (#500)', () => {
     expect(await count('select 1 from bets where user_id = $1', [C])).toBe(1);
   });
 
+  it('removes a player’s dice throws, and no one else’s (#1963)', async () => {
+    await expect(
+      db.query(
+        `insert into dice_throws (user_id, key, day, bet, stake, die1, die2, paid)
+         select id, gen_random_uuid(), current_date, 'under', 5, 1, 2, 10
+         from auth.users where id in ($1, $2)`,
+        [B, C],
+      ),
+    ).resolves.toMatchObject({ affectedRows: 2 });
+    await as(B, 'select delete_my_account()');
+    expect(await count('select 1 from dice_throws where user_id = $1', [B])).toBe(0);
+    expect(await count('select 1 from dice_throws where user_id = $1', [C])).toBe(1);
+  });
+
   it('removes a player’s songbook and claims; their fixes and songs stay, anonymized', async () => {
     const v = 'AAAAAAAAAAA';
     await db.query(`insert into songs (video_id, title, created_by) values ($1, 'x', $2)`, [v, B]);
