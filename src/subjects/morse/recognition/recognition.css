@@ -130,6 +130,19 @@
   visibility: hidden;
 }
 
+/* The held line would push the keys down: a low screen takes that back from the empty space. */
+@media (max-height: 900px) {
+  .ir__round {
+    gap: 8px;
+  }
+
+  .ir__stage .ir__feedback,
+  .ir__stage .combo-mark,
+  .ir__stage > div:empty::after {
+    margin-block: 0;
+  }
+}
+
 @media (max-width: 760px) {
   .ir__lamp {
     width: 120px;
@@ -165,10 +178,6 @@
     }
 
     .ir__stage .combo-mark {
-      margin: 0;
-    }
-
-    .ir__stage > div:empty::after {
       margin: 0;
     }
   }

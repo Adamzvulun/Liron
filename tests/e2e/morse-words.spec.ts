@@ -192,4 +192,67 @@ test.describe('the Codebook with every letter, on the smallest phone', () => {
       expect(await hiddenKeys(page, ['.words__flash', '.words__send'])).toEqual([]);
     });
   });
+
+  test('the rush’s keys stay put under any result line, at any text size (#1413)', async ({
+    page,
+  }) => {
+    const met = [...'KMURESNAPTLWI.JZ=FOY,VG5/Q92H38B?47C1D60X'];
+    await signedIn(page, [], [], { unlocked: met.length, met, trials: [1, 2, 3, 4, 5] });
+    const pad = page.locator('.lesson__pad');
+    const padTop = () => pad.evaluate((el) => el.getBoundingClientRect().top + scrollY);
+    const key = pad.getByRole('button', { name: 'K', exact: true });
+    const answerOnce = async () => {
+      await expect(key).toBeEnabled({ timeout: 10_000 });
+      await key.click();
+      await page.getByRole('button', { name: 'Answer' }).click();
+      await expect(page.locator('.words__flash')).toBeVisible();
+      await expect(key).toBeEnabled({ timeout: 10_000 });
+    };
+    const start = async () => {
+      await page.goto('/signal-tower?open=words');
+      await page.getByRole('button', { name: 'Start the rush' }).click();
+      await expect(key).toBeEnabled({ timeout: 10_000 });
+    };
+    // How far the keys move when the result shows this line, with or without the combo mark.
+    const moved = (line: string, mark: boolean) =>
+      page.evaluate(
+        ([line, mark]) => {
+          const top = () =>
+            (document.querySelector('.lesson__pad') as Element).getBoundingClientRect().top;
+          const flash = document.querySelector('.words__flash') as Element;
+          const live = document.querySelector('.words__row [aria-live]') as Element;
+          const said = flash.textContent;
+          const before = top();
+          flash.textContent = line;
+          if (mark) live.innerHTML = '<p class="combo-mark">Combo ×9</p>';
+          const by = top() - before;
+          flash.textContent = said;
+          live.innerHTML = '';
+          return by;
+        },
+        [line, mark] as const,
+      );
+
+    await start();
+    await answerOnce();
+    // The widest call there is (two letters, a digit, three letters), copied wrong. A taller
+    // phone: at 568 px the card gives up its own space and hides the extra line.
+    for (const width of [320, 360, 390]) {
+      await page.setViewportSize({ width, height: 740 });
+      expect.soft(await moved('WW0WWW: you copied WW0WWM · slower', false), `at ${width}`).toBe(0);
+    }
+    // Large text: the mark comes on a line of its own (five right in a row, put there by hand).
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.addStyleTag({ content: ':root { font-size: 150% !important }' });
+    await page.evaluate(() => document.fonts.ready);
+    expect.soft(await moved('WW0WWW ✓ faster', true), 'under the mark').toBe(0);
+
+    // And the first result line of a rush, at 200% text (root 225%).
+    await start();
+    await page.addStyleTag({ content: ':root { font-size: 225% !important }' });
+    await page.evaluate(() => document.fonts.ready);
+    const before = await padTop();
+    await answerOnce();
+    expect(await padTop()).toBe(before);
+  });
 });

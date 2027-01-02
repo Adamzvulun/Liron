@@ -161,7 +161,7 @@
   container-type: inline-size;
 }
 
-/* A long result line stands unseen under the row, so the keys don’t move when the first comes (#1413).
+/* The widest result line a real call gives stands unseen under the row, so the keys don’t move when the first comes (#1413).
    shortcut: a call typed longer than any real one can still add a line; cap the box if that is seen. */
 .words__last > *,
 .words__last::before {
@@ -169,7 +169,7 @@
 }
 
 .words__last::before {
-  content: 'KM5ABC: you copied KM5ABC · slower';
+  content: 'WW0WWW: you copied WW0WWW · slower';
   margin-top: 8px;
   font-size: var(--text-lg);
   font-weight: 800;
@@ -194,7 +194,8 @@
   margin-inline-start: var(--space-2);
 }
 
-/* Large text, too narrow for both: the mark has its own line, and the held room has it too. */
+/* Large text, too narrow for both: the mark has its own line. The long line held above is a line
+   taller than “✓ faster”, so only the mark’s own space is short. */
 @container (width < 13.5rem) {
   .words__row {
     flex-direction: column;
@@ -206,9 +207,7 @@
   }
 
   .words__last::before {
-    content: 'KM5ABC: you copied KM5ABC · slower\A Combo ×1';
     padding-bottom: 8px;
-    white-space: pre-line;
   }
 }
 

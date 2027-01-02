@@ -73,6 +73,25 @@ test.describe('Instant Recognition in the Signal Tower (#32)', () => {
     await expect(page.getByRole('heading', { name: 'Hear K and M' })).toBeVisible();
   });
 
+  test('360x705 with 16 letters: the held combo line hides no key (#1413)', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 705 });
+    const met = [...'KMURESNAPTLWI.JZ'];
+    await signedIn(page, [], [], { unlocked: met.length, met });
+    await page.goto('/signal-tower');
+    await page.getByRole('button', { name: /Instant Recognition/ }).click();
+    await page.getByRole('button', { name: 'Start round' }).click();
+    await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
+    // Where each key ends on the unscrolled page.
+    const below = await page
+      .locator('.lesson__pad .lesson__key')
+      .evaluateAll((keys) =>
+        keys
+          .filter((k) => k.getBoundingClientRect().bottom + scrollY > innerHeight)
+          .map((k) => k.textContent),
+      );
+    expect(below).toEqual([]);
+  });
+
   test.describe('with every letter, on a phone', () => {
     test.use({ hasTouch: true, isMobile: true });
     test('320x568: keys and time in view; at 200% text “missed” stays in its card (#1374, #1413)', async ({
