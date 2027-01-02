@@ -2,12 +2,12 @@ import { useEffect, useRef, useState } from 'react';
 import { useRound } from '../../../core/ui/leaveRound.ts';
 import { useMedia } from '../../../core/useMedia.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
-import { lettersUpTo, LESSONS, type Letter } from '../letters.ts';
+import { lettersUpTo, LESSONS, LETTERS, type Letter } from '../letters.ts';
 import { metIds, parseProgress, type ArabicProgress } from '../progress.ts';
 import { seeded } from '../lesson/questions.ts';
 import { isSecondTap } from '../doubleTap.ts';
-import { dilate, FREE_PASS, gridFrom, scoreTrace, TRACE_PASS, type TraceScore } from './trace.ts';
-import { drawGlyph, FONT, GRID, glyphGrid, PAD } from './glyph.ts';
+import { gridFrom, judgeInk, missText, type Verdict } from './trace.ts';
+import { drawGlyph, FONT, GRID, glyphGrid, PAD, prepareShapes, rivalsOf } from './glyph.ts';
 import { ComboMark } from '../../../core/progress/ComboMark.tsx';
 import { comboBonus } from '../../../core/progress/combo.ts';
 import { NextStep } from '../../../core/road/NextStep.tsx';
@@ -21,6 +21,8 @@ import { NotSaved } from '../../../core/ui/NotSaved.tsx';
 /** Letters in a slate session; each is traced, then written from memory. */
 export const SLATE_LETTERS = 5;
 const INK = 22;
+/** What the ink could be taken for: every single letter but ء, a small shape like many heads. */
+const SHAPES = LETTERS.map((l) => l.letter).filter((l) => l.length === 1 && l !== 'ء');
 /** How far (CSS px) a second tap’s finger can wobble before it is a stroke. */
 const WOBBLE = 10;
 
@@ -28,7 +30,7 @@ type Step = 'trace' | 'free';
 interface Attempt {
   letter: Letter;
   step: Step;
-  score: TraceScore;
+  score: Verdict;
 }
 
 /** The letters you've met, the newest lesson's first, in a shuffled order. */
@@ -49,7 +51,8 @@ function slateLetters(p: ArabicProgress, seed: number): Letter[] {
 
 /**
  * The slate (#41): trace a letter you know over a faint guide, then write it from memory.
- * A rough shape check, not handwriting recognition: no stroke order, a margin for a shaky hand.
+ * A rough shape check, not handwriting recognition: no stroke order, room for a shaky hand, and
+ * from memory any place and size (#1848).
  */
 
 /** Writing is slow: 4 XP per good shape keeps the slate near 10 XP a minute (2026-11-04 review). */
@@ -64,11 +67,13 @@ export function Slate({ api }: { api: SubjectApi }) {
   const [index, setIndex] = useState(0);
   const [step, setStep] = useState<Step>('trace');
   const [attempts, setAttempts] = useState<Attempt[]>([]);
-  const [score, setScore] = useState<TraceScore | null>(null);
+  const [score, setScore] = useState<Verdict | null>(null);
   const [started] = useState(() => lessonNow());
   const [saved, setSaved] = useState<'no' | 'yes' | 'failed'>('no');
   /** Once every letter is met, the slate asks which practice; null until it's chosen. */
   const [practice, setPractice] = useState<'trace' | 'spell' | null>(null);
+
+  useEffect(() => prepareShapes(SHAPES), []);
 
   useEffect(() => {
     let live = true;
@@ -190,22 +195,23 @@ export function Slate({ api }: { api: SubjectApi }) {
             onCheck={(ink) => {
               const shape = glyphGrid(letter.letter);
               if (!shape) return;
-              setScore(
-                scoreTrace(shape, dilate(shape, 4), ink, step === 'trace' ? TRACE_PASS : FREE_PASS),
-              );
+              const rivals = rivalsOf(letter.letter, SHAPES);
+              setScore(judgeInk(shape, ink, step === 'trace' ? 'trace' : 'free', rivals));
             }}
             onClear={() => setScore(null)}
           />
           {score && (
             <div className="arabic__feedback" aria-live="polite">
               <p className={score.passed ? 'arabic__good' : 'arabic__bad'}>
-                {score.passed
-                  ? 'Good shape!'
-                  : score.dots < 1
-                    ? 'Don’t forget the dots.'
-                    : score.coverage < (step === 'trace' ? TRACE_PASS : FREE_PASS).coverage
-                      ? 'Some of the letter is missing.'
-                      : 'Too much ink outside the letter.'}
+                {score.passed ? (
+                  'Good shape!'
+                ) : score.miss === 'other' ? (
+                  <>
+                    This looks like another letter: <bdi lang="ar">{score.like}</bdi>.
+                  </>
+                ) : (
+                  missText(score, letter.letter)
+                )}
               </p>
               {score.passed && <ComboMark before={attempts.map(passed)} />}
               <Button onClick={next} autoFocus>
@@ -240,7 +246,7 @@ export function Pad({
 }: {
   letter: string;
   guide: boolean;
-  score: TraceScore | null;
+  score: Verdict | null;
   onCheck: (ink: ReturnType<typeof gridFrom>) => void;
   onClear: () => void;
 }) {

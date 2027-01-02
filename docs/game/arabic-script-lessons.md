@@ -119,10 +119,14 @@ Code: `src/subjects/arabic/`. Each step below is the design above, made real.
     - It has 127 words that start with two consonants, which textbook Arabic never does: لْسان lsān for lisān.
 - **Writing at the slate** (#41, `write/Slate.tsx`, `write/trace.ts`):
   - **The session:** 5 letters you've met, newest lesson first. You trace each one over a faint guide, then write it from memory, with a finger or the mouse.
-  - **The check is a rough shape check, not handwriting recognition:**
-    - Both the font's letter and your ink are read onto a 64×64 grid.
-    - It passes if you covered enough of the letter (75% tracing, 55% from memory), kept your ink near it (at most 25% or 40% outside, with a margin for a shaky hand), **and gave every dot ink of its own**. The letter's separate small parts (its dots, or ك's inner stroke) each need ink within 2 cells (tracing) or 4 cells (from memory) of the 64-cell grid, off the body. Otherwise it says "Don't forget the dots." Without this, a body alone covered about 89% of ب and passed (full review, concern 4).
-    - There's no stroke order. That's honest about what a rough check can tell, and it keeps us free of handwriting AI.
+  - **The check is a rough shape check, not handwriting recognition** (redone in #1848):
+    - The font’s letter and your ink are read onto a 64×64 grid and thinned to the lines down their middle, so the pen’s width and the font’s bold don’t count. Distances are compared both ways: how much of the letter has ink near it, and how much ink lies off it.
+    - **From memory** the ink is first moved, resized (about 45% to 165%) and slanted (a little) onto the letter, so where and how big you write doesn’t matter. **Tracing** allows only a little of that, since the guide shows the place.
+    - **Dots** count by where they stand to the body. A letter without its dots fails.
+    - The other letters are tried the same way (ء aside), and one that fits clearly better fails the ink: “This looks like another letter”. The finale’s names are compared with each other.
+    - The message after a miss says what is wrong: dots missing, too many or misplaced; part missing; ink off the letter; too small; traced in the wrong place; another letter.
+    - **Where it is weak:** ر and د, and ز and ذ, are close enough by hand that a right one is sometimes taken for the other, and now and then the other way round. A small ث can be taken for ت. A ه drawn as a large or tall circle reads as و. A zigzag inside a compact shape (ا ه) can pass as it.
+    - There’s no stroke order. That’s honest about what a rough check can tell, and it keeps us free of handwriting AI.
   - **Saved:** a **write** rating per letter (a pass from memory counts more than a traced one), 4 XP per good shape (2 before 2026-11-04) plus [combos](economy.md), and practice minutes. Like the fountain and the storyteller, it's practice: it never passes a lesson.
 - **Hebrew choices fade to recordings** (`LATIN_AFTER` in `lesson/questions.ts`; changed 2026-11-04, review decision 4):
   - **When:** once every letter of a word was taught at least 2 lessons ago, its Read question asks **"Which recording says it?"**. Four play buttons hold the word's recording and three other readable words of about the same length. You play them, then press "This one". After a wrong pick, the right recording plays, and the buttons keep playing after you answer.
