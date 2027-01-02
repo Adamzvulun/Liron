@@ -236,6 +236,24 @@ test('a load that failed says so, and Try again loads it', async ({ page }) => {
     await expect(oneAgain).toHaveCount(1);
     await keyboardInTheRoom();
   });
+
+  await test.step('the last read fails under the keyboard: its place stays in the room', async () => {
+    await nothingLoaded();
+    let fail = () => {};
+    const held = new Promise<void>((done) => (fail = done));
+    await rpc(page, 'admin_progress', async (route) => {
+      await held;
+      await route.fulfill({ status: 500, json: { message: 'boom' } });
+    });
+    await pastDoubleTap(page);
+    await oneAgain.press('Enter');
+    // Five have said so, each for itself; one of their buttons has the keyboard.
+    await expect(oneAgain).toHaveCount(5);
+    await oneAgain.first().focus();
+    fail();
+    await expect(alerts).toHaveCount(1);
+    await keyboardInTheRoom();
+  });
 });
 
 const boardWith = (page: Page, json: unknown) =>

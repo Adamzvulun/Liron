@@ -323,7 +323,7 @@
   outline-offset: 2px;
 }
 
-/* The four sections (#913): a bar at the bottom on a phone, a rail at the side from 900 px. */
+/* The five sections (#913): a bar at the bottom on a phone, a rail at the side from 900 px. */
 .admin {
   display: flex;
   flex-direction: column;

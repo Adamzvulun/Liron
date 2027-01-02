@@ -314,6 +314,8 @@ test('a step of the other subject, found by search: Put me here writes that subj
   await search(page, stepOf('pass:2').number);
   const sent = page.waitForRequest('**/rest/v1/rpc/save_subject_state');
   await page.getByRole('button', { name: `Put me here: ${stepOf('pass:2').title}` }).click();
+  // At the list's end the answer can show where “Put me here” was: a second tap there is guarded.
+  await pastDoubleTap(page);
   await page.getByRole('button', { name: 'Yes, do it' }).click();
   expect((await sent).postDataJSON().p_subject).toBe('arabic');
 });
