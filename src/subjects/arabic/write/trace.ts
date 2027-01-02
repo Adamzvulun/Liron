@@ -138,7 +138,7 @@ const NAME_STRAY = 0.33;
 const GONE = 0.05;
 /**
  * A name with a letter missing takes the ink where its lines lie this many times nearer to the ink
- * than the whole name's do. The lowest that refused no right name on four scripted hands, so some
+ * than the whole name's do. The lowest that refused no right name on scripted hands, so some
  * names with a letter missing pass: a right name refused is worse (#1930).
  */
 const SHORT_NEARER = 1.45;
@@ -644,13 +644,12 @@ function split(ink: Ink, tapsOnly: boolean, stubs = false): { body: Grid; dots: 
 }
 
 /**
- * A name with one letter left out, each way. Only letters without dots: ink missing a dotted one
- * is short of dots, and fails on them.
+ * A name with one letter left out, each way: dotted letters too, since a long dot counts as more
+ * than one and the count can still fit.
  */
 export function shortened(name: string) {
   const chars = [...name];
-  const without = (i: number) => chars.filter((_, j) => j !== i).join('');
-  return chars.flatMap((c, i) => (DOTS[c] ? [] : [without(i)]));
+  return chars.map((_, i) => chars.filter((_, j) => j !== i).join(''));
 }
 
 /** A name's rivals: the other names, and itself with a letter left out (#1930). */

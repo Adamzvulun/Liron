@@ -243,6 +243,27 @@ describe('writing by hand (#41, #1848)', () => {
     expect(missed).toEqual([]);
   });
 
+  // One long dot counts as one or two, a dash as two or three: a dotted letter can be left out and
+  // the count still fit.
+  it('fails a finale name without a dotted letter, its dots drawn long enough to count (#1930)', () => {
+    // The word as the font has it, its last `dots` taps drawn as one line `width` px long.
+    const dabbed = (cut: string, dots: number, width: number): Ink => {
+      const all = draw(cut).strokes;
+      const tail = all.slice(-dots).flat();
+      const x = tail.reduce((n, p) => n + p[0], 0) / tail.length;
+      const y = tail.reduce((n, p) => n + p[1], 0) / tail.length;
+      const s = [...all.slice(0, -dots), stroke(x - width / 2, y, x + width / 2, y)];
+      return { ...ink(s.flat()), strokes: s };
+    };
+    const cases = [
+      ['مازن', 'مان', 1, 20],
+      ['مازن', 'ماز', 1, 20],
+      ['لينا', 'ليا', 2, 50],
+    ] as const;
+    const passed = cases.filter(([n, cut, d, w]) => judged(n, dabbed(cut, d, w)).passed);
+    expect(passed.map(([n, cut]) => `${n} as ${cut}`)).toEqual([]);
+  });
+
   // Squashed or drawn out, slanted and shaken, these lie a little nearer to a shortened writing
   // (1.13 and 1.18 times): no reason to refuse them.
   it('passes a right name drawn squashed and slanted (#1930)', () => {
@@ -256,7 +277,8 @@ describe('writing by hand (#41, #1848)', () => {
     expect(judged('مازن', squashed('مازن', 0.8, 125056)).passed).toBe(true);
   });
 
-  // A stretch with no ink near it asks for more of the rest: no whole letter, so no rival has it.
+  // A stretch with no ink near it asks for more of the rest (GONE). Judged with no rivals, which
+  // could refuse such ink by themselves.
   it('fails a finale name with a stretch of it missing', () => {
     const cut = (name: string, from: number, width: number) => {
       const { x0, w } = boxOf(name);
@@ -267,9 +289,10 @@ describe('writing by hand (#41, #1848)', () => {
           .filter(([x]) => x < a || x > b),
       );
     };
-    expect(judged('لينا', cut('لينا', 0, 0.2)).passed).toBe(false);
-    expect(judged('سامي', cut('سامي', 0.3, 0.15)).passed).toBe(false);
-    expect(judged('نور', cut('نور', 0.4, 0.3)).passed).toBe(false);
+    const alone = (name: string, drawn: Ink) => judgeInk(letter(name), drawn, 'free');
+    expect(alone('لينا', cut('لينا', 0, 0.2)).passed).toBe(false);
+    expect(alone('سامي', cut('سامي', 0.3, 0.15)).passed).toBe(false);
+    expect(alone('نور', cut('نور', 0.4, 0.3)).passed).toBe(false);
   });
 
   it('passes ة ء ى by hand, and none of them as its neighbor', () => {
