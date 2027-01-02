@@ -116,6 +116,21 @@ One of your things for one of a friend's ([#1947](https://github.com/Adamzvulun/
 - **Three offers** in 24 hours, as gifts are counted. An offer is open for seven days. Taking it back doesn't give the try back.
 - **Coziness:** a thing that came by trade adds nothing to a room, so one thing passed round can't make several houses cozier. What a room has held stays held, and the same thing bought later counts.
 
+## The merchant
+At the Market he takes one of your things for one of his of the same price, and a small fee ([#1949](https://github.com/Adamzvulun/Liron/issues/1949), [ADR 0079](../decisions/0079-spending-safely-and-chests-to-buy.md)).
+
+| His thing | Fee |
+|---|---|
+| 60 gold | 10 |
+| 180 gold | 30 |
+| 450 gold | 75 |
+
+- **Three things a day,** the same for everyone, one of each price: gear, dyes, furniture, wallpapers and floors. Never what the Market sells that day, a rare thing, a streak shield, or anything with a milestone.
+- **You give** a thing a friend could be given in a trade, but no rare thing, of the same price as his. What you own of his is marked and can't be had.
+- **One swap a day,** by your own day. The same swap sent again takes nothing.
+- He never gives gold, gems or chests, so what you own is worth the same after a swap and you have the fee less.
+- **Coziness:** what came from him adds nothing, as with a friend’s trade.
+
 ## A bet on yourself
 You put down **50 gold** that you'll reach your daily goal **seven days running**. If you do, **75** comes back ([ADR 0079](../decisions/0079-spending-safely-and-chests-to-buy.md), #1911).
 
