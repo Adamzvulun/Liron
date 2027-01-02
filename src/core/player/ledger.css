@@ -79,7 +79,7 @@
     flex-wrap: wrap;
   }
 
-  /* Wider than the whole line, it wraps there, and a unit stays with its number. */
+  /* Wider than the whole line, it wraps there, in lines of even length. */
   .ledger__row dd {
     margin-left: auto;
     white-space: normal;

@@ -56,5 +56,14 @@ test.describe('the ledger in Your House (#314)', () => {
       }),
     );
     expect(past).toEqual([]);
+    // Where that figure wraps, its number keeps its unit.
+    const unitLines = await tower.locator('dd', { hasText: 'Top rung' }).evaluate((dd) => {
+      const words = document.createRange();
+      const text = dd.firstChild as Text;
+      words.setStart(text, text.data.indexOf('35 wpm'));
+      words.setEnd(text, text.length);
+      return words.getClientRects().length;
+    });
+    expect(unitLines, '“35 wpm” on one line').toBe(1);
   });
 });

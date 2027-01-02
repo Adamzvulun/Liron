@@ -138,7 +138,8 @@
 }
 
 /* Large text on a phone: the letters close up and the plate thins, so half a code still fits. */
-.fellowship__mine {
+.fellowship__mine,
+.fellowship__add {
   container-type: inline-size;
 }
 
@@ -157,17 +158,19 @@
   text-transform: uppercase;
 }
 
-/* The same for a typed code: it fits whole, and never slides under the caret. The widest letters
-   (WWWW-MMMM) need smaller ones too, never under their size at normal text (22px). */
-.fellowship__add {
-  container-type: inline-size;
-}
-
+/* The same for a typed code: it fits whole, and never slides under the caret. In a box narrower
+   still, the widest letters (WWWW-MMMM) take a step down too: only large text gets there, where
+   that step is still bigger than the code at normal text. */
 @container (max-width: 11em) {
   .fellowship__input {
     padding-inline: 2px;
-    font-size: max(22px, min(var(--text-xl), 13cqi));
     letter-spacing: 0;
+  }
+}
+
+@container (max-width: 9em) {
+  .fellowship__input {
+    font-size: var(--text-md);
   }
 }
 
