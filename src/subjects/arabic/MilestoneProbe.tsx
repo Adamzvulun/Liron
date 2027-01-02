@@ -5,7 +5,7 @@ import { Button } from '../../core/ui/Button.tsx';
 import { PlaceWait } from '../../core/ui/PlaceWait.tsx';
 import { moveFocus } from '../../core/ui/screenFocus.ts';
 import type { SubjectApi } from '../../core/subject.ts';
-import { coreWordsFrom, wordQuestions, type WordQuestion } from './core/coreWords.ts';
+import { coreWordsFrom, sameChapter, wordQuestions, type WordQuestion } from './core/coreWords.ts';
 import { probeWords } from './milestone.ts';
 import { parseProgress } from './progress.ts';
 import { DECK } from './words.ts';
@@ -37,7 +37,8 @@ export function MilestoneProbe({
         if (!live) return;
         const chapters = coreWordsFrom(deck.items);
         const words = probeWords(chapters, parseProgress(state), Math.random);
-        const qs = wordQuestions(words, chapters.flat(), Math.random, ['read']);
+        // Wrong answers by chapter alone, not by kind, so that months stay comparable (#1855).
+        const qs = wordQuestions(words, chapters.flat(), Math.random, ['read'], sameChapter);
         if (qs.length === 0) onDone(null);
         else setQuestions(qs);
       },
