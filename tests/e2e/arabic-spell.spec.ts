@@ -81,10 +81,21 @@ test.describe('Spell it (#519)', () => {
 
     // Word 2: wrong twice shows it in full.
     const second = arabicOf(await meaning());
+    // Enter, held: it repeats with no release between (#1412).
+    const holdEnter = async () => {
+      for (let i = 0; i < 4; i++) await page.keyboard.down('Enter');
+      await page.keyboard.up('Enter');
+    };
     await box.fill('ككك');
-    await page.getByRole('button', { name: 'Check' }).click();
-    await box.fill('ككك');
-    await page.getByRole('button', { name: 'Check' }).click();
+    await box.focus();
+    await holdEnter();
+    // One try is spent, not two, and what it says stays to be read.
+    await expect(
+      page.getByText('Not quite. Here is the spelling, letter by letter.'),
+    ).toBeVisible();
+    await expect(page.getByText('Spell it · word 2 of 8')).toBeVisible();
+    // A press of its own is the second try.
+    await page.keyboard.press('Enter');
     await expect(page.getByText('Not this time. Here it is.')).toBeVisible();
     await expect(page.locator('.arabic__spell-full')).toHaveText(second);
     await page.screenshot({
@@ -95,8 +106,17 @@ test.describe('Spell it (#519)', () => {
     });
     await page.getByRole('button', { name: 'Next' }).click();
 
-    // The other six, right first time, on a keyboard of their own: a vowel mark doesn't matter.
-    for (let i = 0; i < 6; i++) {
+    // Word 3, right, by a held Enter: “Next” is not pressed too, until a press of its own.
+    await expect(page.getByText('Spell it · word 3 of 8')).toBeVisible();
+    await box.fill(arabicOf(await meaning()));
+    await box.focus();
+    await holdEnter();
+    await expect(page.getByText('Right!')).toBeVisible();
+    await expect(page.getByText('Spell it · word 3 of 8')).toBeVisible();
+    await page.keyboard.press('Enter');
+
+    // The other five, right first time, on a keyboard of their own: a vowel mark doesn't matter.
+    for (let i = 1; i < 6; i++) {
       await expect(page.getByText(`Spell it · word ${i + 3} of 8`)).toBeVisible();
       await box.fill(`${arabicOf(await meaning())}ٌ`);
       await page.getByRole('button', { name: 'Check' }).click();
