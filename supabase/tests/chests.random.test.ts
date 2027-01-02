@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { caseTimeout } from '../../tests/random.ts';
 import { preparedDatabase } from './database.ts';
 
 // What a bought chest gives back (#1897, ADR 0079), to a player who owns everything and holds 2
@@ -40,6 +41,17 @@ const sums = () =>
 
 describe('a bought chest gives back less than it costs (#1897)', () => {
   it('by the exact sum, also by way of gems into jeweled chests', async () => {
+    // What the sum is about, read so that a table without prices answers too.
+    expect(
+      await rows(`
+        select kind, (p->>'price_gold')::int as gold, (p->>'price_gems')::int as gems
+        from (select kind, to_jsonb(d) as p from chest_drops d) x
+        where coalesce(p->>'price_gold', p->>'price_gems') is not null order by kind`),
+    ).toEqual([
+      { kind: 'brass', gold: 180, gems: null },
+      { kind: 'jeweled', gold: null, gems: 5 },
+      { kind: 'wooden', gold: 60, gems: null },
+    ]);
     const all = await sums();
     expect(all.map((s) => s.kind)).toEqual(['brass', 'jeweled', 'wooden']);
     const forGold = all.filter((s) => s.priceGems === null);
@@ -112,8 +124,7 @@ describe('a bought chest gives back less than it costs (#1897)', () => {
         expect(Math.abs(seen.gems - sum.gems), `${sum.kind} gems`).toBeLessThan(near(seen.gemsSd));
         if (sum.priceGold) expect(seen.gold).toBeLessThan(sum.priceGold);
       }
-      if (env.PRINT_CHESTS) console.log(all, got);
     },
-    30_000 * Number(env.RANDOM_RUNS || 1),
+    caseTimeout,
   );
 });
