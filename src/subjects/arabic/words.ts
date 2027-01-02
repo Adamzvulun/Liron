@@ -148,6 +148,7 @@ export function spokenHebrew(word: Pick<Word, 'sound'>): string {
   return /[a-z]/i.test(word.sound) ? latinToHebrew(word.sound) : '';
 }
 
-/** A dictionary's longest word may break, where a card is narrower than it. */
+/** “Congratulations” is wider than its box at large text on a small phone (#1217). Its own soft
+ * hyphen, because not every browser can hyphenate by itself. */
 export const softHyphens = (text: string) =>
   text.replace('Congratulations', 'Congratu\u00adlations');

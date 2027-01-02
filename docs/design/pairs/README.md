@@ -117,4 +117,4 @@ The same table in the Caravanserai, with its own dark red. Pictures: [beside the
 - `Pair.sign` and `Pair.meaning` become `ReactNode`; the names a screen reader says stay strings. `.pairs__face` gets `data-lang={pair.lang}`.
 - `written`: `<span class="pairs__said">` with `<span><FitWord>latin</FitWord></span>` and `<span lang="he" dir="rtl"><FitWord>hebrew</FitWord></span>`.
 - **A word's meaning on the card:** split at ";", drop repeats, keep the first, and add more while all of it has at most 20 characters. A first one over 20 loses its bracketed note. `onCard` in `arabic.tsx` does it. Dictionary meanings run to 150 characters, which no card holds. Put `softHyphens` on it.
-- **A letter's meaning:** `<ArabicText>` of "bāʾ, as in باب (door)", with a no-break space in "as in" and the word's first meaning only. `deal.ts` has the romanization there today.
+- **A letter's meaning:** `<ArabicText>` of "bāʾ, as in باب (door)", with a no-break space in "as in" and the word's first meaning only.

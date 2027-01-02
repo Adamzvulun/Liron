@@ -706,9 +706,6 @@ function Words({ answers }: { answers: readonly WordAnswer[] }) {
   );
 }
 
-/** “Congratulations” is wider than its box at large text on a small phone (#1217). Its own soft
- * hyphen, because not every browser can hyphenate by itself. */
-
 /** A grammar card (#162): the rule in a few lines, then deck sentences that show it. */
 export function GrammarCardView({
   card,
