@@ -3,6 +3,7 @@ import type { Db } from '../auth/db.ts';
 import type {
   Award,
   Chest,
+  ChestContents,
   Contract,
   DayResult,
   MarketStall,
@@ -93,6 +94,32 @@ const toAward = (r: AwardRow): Award => ({
   today: toDayResult(r.today),
 });
 
+interface ChestRow {
+  kind: string;
+  gold: number;
+  gems: number;
+  item: string | null;
+  item_gold: number;
+  shield: boolean;
+  shield_gold: number;
+  wallet?: { gold: number; gems: number; streak_shields: number };
+}
+
+const toChest = (r: ChestRow): ChestContents => ({
+  kind: r.kind,
+  gold: r.gold,
+  gems: r.gems,
+  item: r.item,
+  itemGold: r.item_gold,
+  shield: r.shield,
+  shieldGold: r.shield_gold,
+  wallet: r.wallet && {
+    gold: r.wallet.gold,
+    gems: r.wallet.gems,
+    shields: r.wallet.streak_shields,
+  },
+});
+
 /**
  * Progress kept in Supabase. Writes go through the database functions (ADR 0019, 0020, 0021),
  * which update the subject, today, the wallet and the streak in one transaction. Reads rely on
@@ -157,30 +184,21 @@ export function supabaseStore(client: Pick<Db, 'auth' | 'from' | 'rpc'>): Progre
       }));
     },
     async openChest(id) {
-      const r = await call<{
-        kind: string;
-        gold: number;
-        gems: number;
-        item: string | null;
-        item_gold: number;
-        shield: boolean;
-        shield_gold: number;
-        wallet?: { gold: number; gems: number; streak_shields: number };
-      }>('open_chest', { p_chest: id }, 'open the chest');
-      return {
-        kind: r.kind,
-        gold: r.gold,
-        gems: r.gems,
-        item: r.item,
-        itemGold: r.item_gold,
-        shield: r.shield,
-        shieldGold: r.shield_gold,
-        wallet: r.wallet && {
-          gold: r.wallet.gold,
-          gems: r.wallet.gems,
-          shields: r.wallet.streak_shields,
-        },
-      };
+      return toChest(await call<ChestRow>('open_chest', { p_chest: id }, 'open the chest'));
+    },
+    async buyChest(kind, key) {
+      // Two calls, one try (ADR 0079): the purchase answers nothing, so that what was rolled
+      // can’t be made to fail it, and then the chest is read.
+      await call('buy_chest', { p_kind: kind, p_key: key }, 'buy the chest');
+      let r: (ChestRow & { id: string; left: number }) | null;
+      try {
+        r = await call('bought_chest', { p_key: key }, 'read the chest you bought');
+      } catch (e) {
+        // The chest is paid: even a no here isn’t the purchase refused, so the try stays open.
+        throw e instanceof Refused ? new Error(e.message) : e;
+      }
+      if (!r) throw new Error("Couldn't read the chest you bought: nothing came back");
+      return { ...toChest(r), id: r.id, left: r.left };
     },
     async market() {
       return call<MarketStall>('market_today', {}, 'open the Market');

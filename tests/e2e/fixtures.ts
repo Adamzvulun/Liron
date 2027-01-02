@@ -279,3 +279,12 @@ export async function doubleTapOnto(page: Page, first: Locator, second: string) 
   await page.mouse.click(at.clientX, at.clientY);
   await page.waitForFunction(() => (window as unknown as { secondTap?: boolean }).secondTap);
 }
+
+/** A tap on a building of the square. */
+export async function enter(page: Page, place: 'Your House' | 'Market') {
+  // An upright view hides a sign that isn't wholly in it (#1011): bring it in first.
+  await page
+    .locator('.city__plaque', { hasText: place })
+    .evaluate((el) => el.scrollIntoView({ block: 'nearest', inline: 'center' }));
+  await page.getByRole('link', { name: new RegExp(`^${place}: `) }).click();
+}
