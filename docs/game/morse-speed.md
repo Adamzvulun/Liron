@@ -21,7 +21,7 @@
    - passing a rung raises your automatic speed to it, and gives a title at 25 (**Ghost**, from the road's own legend of the operator who becomes only a rhythm) and gear at 30.
 3. **Head copy, then copy behind.** A new Codebook drill, **The Long Copy**:
    - it plays a QSO-like line of 6 to 12 words at your speed (callsign, name, town, weather, rig, all from the Radio Room's operators);
-   - then it asks 3 questions about it ("Where is he?", "His name?"), with 4 choices each;
+   - then it asks 3 questions about it ("Where is he?", "His name?"), with 4 choices each (the wrong names, towns and callsigns are other open operators’ first; [wrong-answers.md](wrong-answers.md));
    - from 28 wpm the line plays once only, and you type it as you go, one word behind: that's *copy behind*;
    - Head copy is graded on the answers, copy behind on the words.
 4. **The operators follow.** The Radio Room's operators, as ADR 0009 says, answer near your sending speed. Every listening turn, and the reading speed of your keyed turns, now play at your character speed, not the fixed 20.
