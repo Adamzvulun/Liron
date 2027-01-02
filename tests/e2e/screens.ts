@@ -18,6 +18,8 @@ import pack from '../../content/arabic/core-words.json' with { type: 'json' };
 import guide from '../../content/core/guide.json' with { type: 'json' };
 import { ACHIEVEMENTS } from '../../src/core/achievements/achievements.ts';
 import { ROOF_STARTER, STARTER } from '../../src/core/home/layout.ts';
+import { WORD_CHAPTERS } from '../../src/subjects/arabic/core/coreWords.ts';
+import { LETTERS } from '../../src/subjects/arabic/letters.ts';
 import { SLATE_IDS } from '../../src/subjects/arabic/ranks.ts';
 
 // Every screen and state the full check looks at (#979, sweep.spec.ts): one line each in the
@@ -55,6 +57,12 @@ export const ECHO_ROWS = ['حسك', 'حشك', 'حسن', 'حكم', 'حشم', 'ه�
   }),
 );
 export const GUEST = { lesson: 8, done: true, guest: true, ranks: ['guest'] };
+/** Enough words met for a game of Pairs in words (#1914). */
+export const PAIRS_WORDS = {
+  ...GUEST,
+  met: LETTERS.map((l) => l.id),
+  words: { met: (WORD_CHAPTERS[0]?.words ?? []).map((w) => w.deck) },
+};
 const MET5 = ['letter:alef', 'letter:beh', 'letter:teh', 'letter:noon', 'letter:yeh'];
 export const VIEWS = [
   { view: 'lesson', state: { sessions: 1 }, rows: LESSON_ROWS, ready: /^Meet a letter · 1 of 8$/ },
@@ -82,6 +90,7 @@ export const VIEWS = [
     ready: 'Who will you sit with?',
   },
   { view: 'echo', state: { lesson: 2 }, rows: ECHO_ROWS, ready: 'ḥ or h' },
+  { view: 'pairs', state: PAIRS_WORDS, rows: WORD_ROWS, ready: 'Deal the cards' },
   {
     view: 'gate',
     state: { ...GUEST, ranks: ['guest', 'storyteller'] },
@@ -655,6 +664,12 @@ const table: [name: string, open: Open][] = [
     'arabic-echo-listen',
     arabic('echo', /Which sound/, { state: { lesson: 2 }, rows: ECHO_ROWS }, 'Listen'),
   ],
+  ['pairs-arabic', arabic('pairs', 'Deal the cards', { state: PAIRS_WORDS, rows: WORD_ROWS })],
+  [
+    'pairs-arabic-table',
+    arabic('pairs', /^Pairs$/, { state: PAIRS_WORDS, rows: WORD_ROWS }, 'Deal the cards'),
+  ],
+  ['pairs-arabic-locked', arabic('pairs', /Pairs needs 4/, { state: null, rows: LESSON_ROWS })],
   [
     'arabic-song',
     arabic('song', 'Your songbook', {

@@ -85,7 +85,7 @@ The same table in the Caravanserai, with its own dark red. Pictures: [beside the
 | Station point `pairs` | 1317, 770 | 400, 1181 |
 | Station point `well`, its sign moved right, off its middle | 1650, 769 (was 1590, 769) | 655, 1090, as it is |
 | Cards (`floor.svg`), center and width | none: `--cut: 0`, any point | 502, 1138; 116 |
-| Phone's tap box | | 430, 1106, 546, 1170 |
+| Phone's tap box, lower than its cards so its name tag clears your figure at 375x553 | | 430, 1106, 546, 1210 |
 
 - Last in order, after the echo well, and beside it in both pictures. Icon, cards and locked look are Morse's. Of the other signs only the echo well's moves, 40 px at 1280x720, still on its well.
 - On a computer no cards lie on the floor: the fountain's sign would cover them, and the sign is what is pressed. On a phone they are.

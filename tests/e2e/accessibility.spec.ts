@@ -3,7 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test, fadesDone, pastDoubleTap } from './fixtures.ts';
 import { ground, ratio } from './contrast.ts';
 import { emailLinkFragment, fakeSupabase, friendCard, signedIn } from './fake-supabase.ts';
-import { BASMA, MORSE, SCREENS, VIEWS } from './screens.ts';
+import { BASMA, MORSE, PAIRS_WORDS, SCREENS, VIEWS, WORD_ROWS } from './screens.ts';
 import { ROOF_STARTER, STARTER } from '../../src/core/home/layout.ts';
 
 // Every screen (the Caravanserai's views each with their own content, below) against WCAG 2.2 A and AA (2.2 since #691), with axe-core (ADR 0051). Adam, 2026-11-19: "not
@@ -240,37 +240,44 @@ test.describe('accessibility (ADR 0051)', () => {
     });
   }
 
-  test('Pairs: the open table, with cards up, and the result (#1913)', async ({ page }) => {
-    await signedIn(page, [], [], { unlocked: 4, met: [...'KMUR'] });
-    await page.goto('/signal-tower?open=pairs');
-    await page.getByRole('switch', { name: 'Show the sounds in writing' }).click();
-    await pastDoubleTap(page);
-    await page.getByRole('button', { name: 'Deal the cards' }).click();
-    await expect(page.getByRole('group', { name: 'Cards' })).toBeVisible();
-    expect(await problems(page)).toEqual([]);
-    const card = (n: number) => page.getByRole('button', { name: new RegExp(`^Card ${n},`) });
-    const name = async (n: number) => (await card(n).getAttribute('aria-label')) ?? '';
-    const done = page.getByRole('heading', { name: 'All pairs found' });
-    const places = Array.from({ length: 8 }, (_, i) => i + 1);
-    let scanned = false;
-    await pastDoubleTap(page);
-    for (const a of places)
-      for (const b of places.filter((n) => n > a)) {
-        if ((await done.count()) > 0) break;
-        if (/found/.test(await name(a)) || /found/.test(await name(b))) continue;
-        await card(a).click();
-        await card(b).click();
-        await expect(card(b)).toHaveAccessibleName(/closed|found/);
-        // A found pair among closed cards: every kind of face but a lone open one.
-        if (!scanned && /found/.test(await name(b))) {
-          scanned = true;
-          await card(places.find((n) => n !== a && n !== b) ?? 1).click();
-          expect(await problems(page)).toEqual([]);
+  for (const [door, state, rows, dealt] of [
+    ['/signal-tower?open=pairs', { unlocked: 4, met: [...'KMUR'] }, [], 8],
+    ['/caravanserai?open=pairs', PAIRS_WORDS, WORD_ROWS, 12],
+  ] as const) {
+    test(`${door}: Pairs’ open table, with cards up, and the result`, async ({ page }) => {
+      // Twelve cards tried two by two, each read for its name.
+      test.setTimeout(90_000);
+      await signedIn(page, [], [], state, [...rows]);
+      await page.goto(door);
+      await page.getByRole('switch', { name: 'Show the sounds in writing' }).click();
+      await pastDoubleTap(page);
+      await page.getByRole('button', { name: 'Deal the cards' }).click();
+      await expect(page.getByRole('group', { name: 'Cards' })).toBeVisible();
+      expect(await problems(page)).toEqual([]);
+      const card = (n: number) => page.getByRole('button', { name: new RegExp(`^Card ${n},`) });
+      const name = (n: number) => card(n).ariaSnapshot();
+      const done = page.getByRole('heading', { name: 'All pairs found' });
+      const places = Array.from({ length: dealt }, (_, i) => i + 1);
+      let scanned = false;
+      await pastDoubleTap(page);
+      for (const a of places)
+        for (const b of places.filter((n) => n > a)) {
+          if ((await done.count()) > 0) break;
+          if (/found/.test(await name(a)) || /found/.test(await name(b))) continue;
+          await card(a).click();
+          await card(b).click();
+          await expect(card(b)).toHaveAccessibleName(/closed|found/);
+          // A found pair among closed cards: every kind of face but a lone open one.
+          if (!scanned && /found/.test(await name(b))) {
+            scanned = true;
+            await card(places.find((n) => n !== a && n !== b) ?? 1).click();
+            expect(await problems(page)).toEqual([]);
+          }
         }
-      }
-    await expect(done).toBeVisible();
-    expect(await problems(page)).toEqual([]);
-  });
+      await expect(done).toBeVisible();
+      expect(await problems(page)).toEqual([]);
+    });
+  }
 
   for (const path of SCREENS) {
     test(`${path}`, async ({ page }) => {

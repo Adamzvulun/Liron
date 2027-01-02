@@ -2,13 +2,11 @@
 import { newRecording } from '../../../core/audio.ts';
 import type { Pair } from '../../../core/pairs/rules.ts';
 import type { SubjectApi } from '../../../core/subject.ts';
-import { FitWord } from '../ArabicText.tsx';
+import { ArabicText, FitWord } from '../ArabicText.tsx';
 import { linkCache } from '../lesson/useAudio.ts';
 import { softHyphens } from '../words.ts';
-import type { Game, GamePair } from './deal.ts';
-
-/** `meaningName` is the meaning as a screen reader says it, without the card's soft hyphens. */
-export type ArabicPair = Pair & { meaningName: string };
+import { latinToHebrew } from '../phrases/hebrew.ts';
+import { FEWEST, type Game, type GamePair } from './deal.ts';
 
 /** The most letters of a meaning a card holds (docs/design/pairs/, "In the code"). */
 const MEANING_MOST = 20;
@@ -59,10 +57,52 @@ const written = ({ latin, hebrew }: GamePair) => (
   </span>
 );
 
+type Kind = 'words' | 'letters';
+
+/** What a pair’s cards show and say; its sound is the caller’s. */
+function cards(kind: Kind, p: GamePair): Omit<Pair, 'play'> {
+  // A letter’s meaning is already the short line; a word’s is the dictionary’s.
+  const meaning = kind === 'words' ? shortMeaning(p.meaning) : p.meaning;
+  return {
+    id: p.id,
+    // A word is fitted to its card; a letter alone isn’t, and that is how the style knows it.
+    sign: kind === 'words' ? <FitWord>{p.arabic}</FitWord> : p.arabic,
+    lang: 'ar',
+    dir: 'rtl',
+    written: written(p),
+    signName: p.arabic,
+    writtenName: `${p.latin}, ${p.hebrew}`,
+    meaning:
+      kind === 'words' ? <FitWord>{softHyphens(meaning)}</FitWord> : <ArabicText text={meaning} />,
+    // The card’s no-break space is for its lines; a name has none.
+    meaningName: meaning.replaceAll('\u00a0', ' '),
+    say: (name) => <ArabicText text={name} />,
+  };
+}
+
+/** The two cards on the start card. Never pressed, so never heard. */
+export function samplePair(kind: Kind): Pair {
+  const [arabic, latin] = kind === 'words' ? ['بَلَد', 'balad'] : ['ب', 'bāb'];
+  const p = { id: 'sample', audio: '', arabic, latin, hebrew: latinToHebrew(latin), meaning: '' };
+  return { ...cards(kind, p), play: () => Promise.resolve() };
+}
+
+/** Why there’s no game yet, on the sign and the start card. */
+export const fewLine = ({ missing, of }: Extract<Game, { missing: number }>) =>
+  `Pairs needs ${FEWEST} ${of}. Learn ${missing} more first.`;
+
+/** The courtyard’s sign. `game` is null until the deck is here, or without one: then it is open. */
+export function pairsSign(game: Game | null): { note: string; locked: boolean } {
+  if (game && 'missing' in game) return { note: fewLine(game), locked: true };
+  const note =
+    game?.kind === 'letters' ? 'Match words to their first letters' : 'Match words to their sounds';
+  return { note, locked: false };
+}
+
 export function arabicPairs(
   game: Extract<Game, { kind: string }>,
   api: Pick<SubjectApi, 'mediaUrl' | 'mediaUrls'>,
-): ArabicPair[] {
+): Pair[] {
   const links = linkCache(
     (path) => api.mediaUrl(path),
     undefined,
@@ -70,28 +110,16 @@ export function arabicPairs(
   );
   // Signed at the deal: a press then waits on no request of its own.
   links.prepare(game.pairs.map((p) => p.audio));
-  return game.pairs.map((p) => {
-    // A letter's meaning is already the short line; a word's is the dictionary's.
-    const meaning = game.kind === 'words' ? shortMeaning(p.meaning) : p.meaning;
-    return {
-      id: p.id,
-      async play(stop) {
-        try {
-          await sound(links(p.audio), stop);
-        } catch (e) {
-          // The next press asks for a new link.
-          links.forget(p.audio);
-          throw e;
-        }
-      },
-      sign: p.arabic,
-      lang: 'ar',
-      dir: 'rtl',
-      written: written(p),
-      signName: p.arabic,
-      writtenName: `${p.latin}, ${p.hebrew}`,
-      meaning: softHyphens(meaning),
-      meaningName: meaning,
-    };
-  });
+  return game.pairs.map((p) => ({
+    ...cards(game.kind, p),
+    async play(stop) {
+      try {
+        await sound(links(p.audio), stop);
+      } catch (e) {
+        // The next press asks for a new link.
+        links.forget(p.audio);
+        throw e;
+      }
+    },
+  }));
 }

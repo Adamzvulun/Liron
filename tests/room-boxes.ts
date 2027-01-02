@@ -1,4 +1,4 @@
-import { clearArea, onScreen, shapes, stageWidth } from '../src/core/hall/layout.ts';
+import { clearArea, shapes, stageWidth } from '../src/core/hall/layout.ts';
 import type { PlaceId } from '../src/core/places/pictures.ts';
 
 // What a room's layout test measures on a screen (inn-rooms.test.ts, places-tower.test.ts).
@@ -27,12 +27,11 @@ export const outside = (boxes: Box[], width: number, height: number) => {
     .map((b) => b.name);
 };
 
-/** A thing's `[left, top, right, bottom]` in the picture a screen gets, moved as its point is. */
+/** A thing's `[left, top, right, bottom]` in the picture a screen gets, drawn from the middle. */
 export function boxOnScreen(
   place: PlaceId,
   name: string,
   box: number[],
-  point: number[],
   width: number,
   height: number,
 ): Box {
@@ -40,12 +39,10 @@ export function boxOnScreen(
   const picture = height >= width ? tall : wide;
   const scale = stageWidth(picture.width / picture.height, width, height) / picture.width;
   const [left = NaN, top = NaN, right = NaN, bottom = NaN] = box;
-  const [x = NaN, y = NaN] = point;
-  const at = onScreen(place, name, width, height);
   return {
     name,
-    x: at.x + (left - x) * scale,
-    y: at.y + (top - y) * scale,
+    x: width / 2 + (left - picture.width / 2) * scale,
+    y: height / 2 + (top - picture.height / 2) * scale,
     width: (right - left) * scale,
     height: (bottom - top) * scale,
   };

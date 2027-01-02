@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createTable, STALL_MS } from '../../../core/pairs/table.ts';
+import { ArabicText, FitWord } from '../ArabicText.tsx';
 import { WORD_CHAPTERS } from '../core/coreWords.ts';
-import { arabicPairs, shortMeaning } from './cards.tsx';
+import { arabicPairs, fewLine, samplePair, shortMeaning } from './cards.tsx';
 import type { GamePair } from './deal.ts';
 
 const word: GamePair = {
@@ -127,12 +128,13 @@ describe('an Arabic card’s sound (#1914)', () => {
 describe('an Arabic card’s words (#1914)', () => {
   it('names the sign and writing, and shortens a word’s meaning for the card and aloud', () => {
     expect(pairOf()).toMatchObject({
-      sign: 'بَاب',
+      // Fitted to the card, both.
+      sign: { type: FitWord, props: { children: 'بَاب' } },
       signName: 'بَاب',
       writtenName: 'bāb, בַּאבּ',
       lang: 'ar',
       dir: 'rtl',
-      meaning: 'door; gate; entrance',
+      meaning: { type: FitWord, props: { children: 'door; gate; entrance' } },
       meaningName: 'door; gate; entrance',
     });
   });
@@ -142,14 +144,33 @@ describe('an Arabic card’s words (#1914)', () => {
       { kind: 'words', pairs: [{ ...word, meaning: 'Congratulations' }] },
       api(),
     );
-    expect(pair?.meaning).toBe('Congratu\u00adlations');
+    expect(pair?.meaning).toMatchObject({ props: { children: 'Congratu\u00adlations' } });
     expect(pair?.meaningName).toBe('Congratulations');
   });
 
   it('leaves a letter’s line whole', () => {
     const line = 'bāʾ, as\u00a0in بَاب (door)';
     const [pair] = arabicPairs({ kind: 'letters', pairs: [{ ...word, meaning: line }] }, api());
-    expect(pair?.meaningName).toBe(line);
+    expect(pair?.meaningName).toBe('bāʾ, as in بَاب (door)');
+    // Its Arabic is marked on the card, and the letter alone isn’t fitted.
+    expect(pair?.meaning).toMatchObject({ type: ArabicText, props: { text: line } });
+    expect(pair?.sign).toBe(word.arabic);
+    expect(pair?.say?.('Found ب.')).toMatchObject({
+      type: ArabicText,
+      props: { text: 'Found ب.' },
+    });
+  });
+
+  it('shows a sample of each game on the start card', () => {
+    expect(samplePair('words')).toMatchObject({ signName: 'بَلَد', writtenName: 'balad, בַּלַד' });
+    expect(samplePair('letters')).toMatchObject({ sign: 'ب', writtenName: 'bāb, בַּאבּ' });
+  });
+
+  it('says how many more a game needs', () => {
+    expect(fewLine({ missing: 2, of: 'letters' })).toBe(
+      'Pairs needs 4 letters. Learn 2 more first.',
+    );
+    expect(fewLine({ missing: 1, of: 'words' })).toBe('Pairs needs 4 words. Learn 1 more first.');
   });
 
   it('signs the game’s recordings at the deal', () => {

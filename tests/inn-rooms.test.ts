@@ -19,7 +19,7 @@ const LESSONS = questline.items[0]?.data.lessons ?? 0;
 const MILESTONES = Array.from({ length: LESSONS }, (_, i) => `milestone${i + 1}`);
 // `gate` and `trial` are where a trial's or the finale's sign hangs, only while one waits.
 const ROOMS = {
-  court: ['slate', 'fountain', 'scribe', 'well', 'gate'],
+  court: ['slate', 'fountain', 'scribe', 'well', 'pairs', 'gate'],
   common: ['innkeeper', 'singer', 'coffee', 'storyteller', 'trial'],
 } satisfies Partial<Record<PlaceId, string[]>>;
 
@@ -50,15 +50,14 @@ const signs = (place: keyof typeof ROOMS, width: number, height: number): Box[] 
 
 type RoomId = keyof typeof ROOMS;
 
-/** What each thing in a room covers on a screen: its box in the picture, moved as its point is. */
+/** What each thing in a room covers on a screen: its box in the picture. */
 function things(place: RoomId, width: number, height: number): Box[] {
   const { wide, tall } = shapes(place);
   const picture = height >= width ? tall : wide;
   const entry = places[place].pictures.find((p) => p.width === picture.width);
   if (!entry) throw new Error('no picture');
-  const stations: Record<string, number[]> = entry.stations;
   return Object.entries<number[]>(entry.boxes).map(([name, box]) =>
-    boxOnScreen(place, name, box, stations[name] ?? [], width, height),
+    boxOnScreen(place, name, box, width, height),
   );
 }
 

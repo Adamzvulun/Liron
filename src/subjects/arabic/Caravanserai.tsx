@@ -23,6 +23,7 @@ import { Slate } from './write/Slate.tsx';
 import { CoffeeCorner } from './phrases/CoffeeCorner.tsx';
 import { WordLessons } from './core/WordLessons.tsx';
 import { EchoWell } from './echo/EchoWell.tsx';
+import { ArabicPairs } from './pairs/ArabicPairs.tsx';
 import { InnChat } from './chat/InnChat.tsx';
 import { SingersCorner } from './song/SingersCorner.tsx';
 import { StrangerAtTheGate } from './finale/StrangerAtTheGate.tsx';
@@ -64,6 +65,7 @@ const DOORS: readonly CourtyardDoor[] = [
   'skipped',
   'regular',
   'echo',
+  'pairs',
   'chat',
   'song',
   'gate',
@@ -76,7 +78,7 @@ const VIEWS: readonly View[] = ['hall', ...DOORS];
  * lesson, the fountain's listening, the storyteller's reading (#38–#41) and the Painted Sign
  * (#43), the slate's writing (#41), the coffee corner's phrases (#45) and the innkeeper's word
  * lessons (#160) with the regulars' trials (#161) and chats (E17). ?open=lesson (or listen, read, write, phrases,
- * words, trial, entrance (#1551), regular, echo, chat, gate, or skipped: the first trial a placed player was put
+ * words, trial, entrance (#1551), regular, echo, pairs, chat, gate, or skipped: the first trial a placed player was put
  * past) in the address goes straight there (for tests). For an
  * admin, &level=<n> adds the lesson, word chapter, regular's chapter or echo pair to open at;
  * anyone else's is ignored.
@@ -196,6 +198,8 @@ function Court({ api }: { api: SubjectApi }) {
               <CoffeeCorner api={api} />
             ) : view === 'echo' ? (
               <EchoWell api={levelApi} shadowFirst={over && visited === 'in-hassans-voice'} />
+            ) : view === 'pairs' ? (
+              <ArabicPairs api={api} />
             ) : view === 'chat' ? (
               <InnChat api={api} />
             ) : view === 'song' ? (

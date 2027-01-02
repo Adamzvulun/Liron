@@ -73,6 +73,8 @@ function Play({ pick, finish, writing }: Pick<Props, 'pick' | 'finish'> & { writ
   // A card that took its button away hands the focus on, and a double tap takes nothing there.
   useEffect(() => {
     guardTap();
+    // The table and the result start at the top: on a short screen the start card left it scrolled.
+    window.scrollTo(0, 0);
     if (isLost(document.activeElement)) moveFocus(document.querySelector('section.lesson h2'));
   }, [done]);
   return (
@@ -91,12 +93,14 @@ function Play({ pick, finish, writing }: Pick<Props, 'pick' | 'finish'> & { writ
             {game.cards.map(({ pair, sound }, i) => {
               const state = cardState(game, i);
               const unheard = sound && mute.has(pair.id);
+              const name = cardName(game, i, writing, unheard);
               return (
                 <Button
                   key={i}
                   kind="quiet"
                   className={`pairs__card is-${state}`}
-                  aria-label={cardName(game, i, writing, unheard)}
+                  // Where a name has words in another language, it is text: a label can’t mark them.
+                  aria-label={pair.say ? undefined : name}
                   // A found letter has nothing left to do; a found sound still plays.
                   aria-disabled={(state === 'found' && !sound) || undefined}
                   onClick={() => press(i)}
@@ -109,6 +113,7 @@ function Play({ pick, finish, writing }: Pick<Props, 'pick' | 'finish'> & { writ
                     writing={writing}
                     unheard={unheard}
                   />
+                  {pair.say && <span className="visually-hidden">{pair.say(name)}</span>}
                 </Button>
               );
             })}
@@ -117,7 +122,7 @@ function Play({ pick, finish, writing }: Pick<Props, 'pick' | 'finish'> & { writ
       )}
       {/* There from the deal, so that what comes into it is read out. */}
       <p className="visually-hidden" role="status">
-        {!done && said}
+        {!done && said && (game.cards[0]?.pair.say?.(said) ?? said)}
       </p>
     </>
   );
@@ -158,7 +163,7 @@ export function Face({ pair, sound, state, playing, writing, unheard }: FaceProp
   const under = pair.under ?? (found ? pair.meaning : undefined);
   return (
     <>
-      <span ref={face} className="pairs__face" aria-hidden="true">
+      <span ref={face} className="pairs__face" data-lang={pair.lang} aria-hidden="true">
         {!up ? (
           <svg className="pairs__diamond" viewBox="0 0 32 40">
             <path d="M16 3 29 20 16 37 3 20Z" />

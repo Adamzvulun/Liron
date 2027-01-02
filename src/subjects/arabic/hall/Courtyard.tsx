@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import { MovedOnError } from '../../../core/subject.ts';
 import { Cutout } from '../../../core/hall/Cutout.tsx';
 import { HallFrame, type HallRoom } from '../../../core/hall/HallFrame.tsx';
@@ -33,6 +33,12 @@ import { FailedCard } from '../../../core/ui/FailedCard.tsx';
 import { FINALE_STORY, finaleOpen } from '../finale/stranger.ts';
 import { HOME, roomOf, type RoomId } from './rooms.ts';
 import { arabicStory } from './storyId.ts';
+import { pairsSign } from '../pairs/cards.tsx';
+import { dealGame } from '../pairs/deal.ts';
+import type { Item } from '../../../core/content/schema.ts';
+import { DECK } from '../words.ts';
+import { seeded } from '../lesson/questions.ts';
+import pairsCards from '../../../core/pairs/floor.svg';
 import { StartOver } from '../../../core/hall/StartOver.tsx';
 import './khan.css';
 
@@ -53,6 +59,7 @@ export type CourtyardDoor =
   | 'skipped'
   | 'regular'
   | 'echo'
+  | 'pairs'
   | 'chat'
   | 'song'
   | 'gate'
@@ -80,6 +87,7 @@ const ICONS: Record<string, ReactNode> = {
   fountain: icon(<path d="M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z" />),
   well: icon(<path d="M3 9c3-3 6 3 9 0s6 3 9 0M3 16c3-3 6 3 9 0s6 3 9 0" />),
   gate: icon(<path d="M5 21V10a7 7 0 0 1 14 0v11M12 3v18" />),
+  pairs: icon(<path d="M2.5 6h8v13h-8zM13.5 6h8v13h-8zM6.5 12.5h.01M17.5 11v3" />),
   coffee: CUP,
   storyteller: BOOK,
   innkeeper: icon(<path d="M4 5h16v11H10l-6 4z" />),
@@ -88,6 +96,24 @@ const ICONS: Record<string, ReactNode> = {
   ),
   trial: icon(<path d="M5 21V3l13 4.5L5 12" />),
 };
+
+/** Pairs’ cards on the floor of the phone’s courtyard (#1914): none in the wide picture. */
+const PairsCards = () => (
+  <span className="hall-cut">
+    <img
+      className="hall-spot"
+      src={pairsCards}
+      alt=""
+      style={
+        {
+          ...spotStyle('court', 'pairsCards'),
+          '--cut': 0,
+          '--tcut': 116 / 780,
+        } as CSSProperties
+      }
+    />
+  </span>
+);
 
 /** An Arabic run of text inside English. */
 const Ar = ({ children }: { children: string }) => (
@@ -118,6 +144,7 @@ export function Courtyard({
   const [failed, setFailed] = useState(false);
   const [ratings, setRatings] = useState<ReadonlyMap<string, SkillRating>>(new Map());
   const facts = useRoadFacts();
+  const [deck, setDeck] = useState<Item[]>([]);
   const [startFailed, setStartFailed] = useState(false);
   useEffect(() => {
     let live = true;
@@ -130,10 +157,20 @@ export function Courtyard({
       (r) => live && setRatings(r),
       () => undefined,
     );
+    // For Pairs’ sign: until it is here, or without it, the sign is open and its screen says why.
+    api.privateContent(DECK).then(
+      (pack) => live && setDeck(pack.items),
+      (e: unknown) => console.warn('the courtyard: no deck for Pairs’ sign', e),
+    );
     return () => {
       live = false;
     };
   }, [api]);
+  // Which game Pairs would deal: the same words or letters whatever the shuffle.
+  const pairs = useMemo(
+    () => pairsSign(progress && deck.length ? dealGame(progress, deck, seeded(0)) : null),
+    [progress, deck],
+  );
   if (failed) return <FailedCard>The inn’s ledger couldn’t be read.</FailedCard>;
   if (!progress) return <p className="arabic__loading">Lighting the lamps…</p>;
   const here = arabicStanding(progress);
@@ -234,6 +271,7 @@ export function Courtyard({
           `Hear the difference · ${echoPair ? echoPair.title : 'every pair'}`,
           'echo',
         ),
+        sign('pairs', 'Pairs', pairs.note, !pairs.locked && 'pairs'),
       ],
       laid: (
         <>
@@ -242,6 +280,7 @@ export function Courtyard({
           {stones.map((n) => (
             <Cutout key={n} place="court" name="milestone" at={`milestone${n}`} />
           ))}
+          <PairsCards />
         </>
       ),
       children: (

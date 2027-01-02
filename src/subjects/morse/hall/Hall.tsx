@@ -24,7 +24,7 @@ import { questStatus } from '../questline.ts';
 import { wordsOpen } from '../words/drill.ts';
 import { charLabel, MORSE_CHARS } from '../code.ts';
 import { fewLine, missingChars } from '../pairs.tsx';
-import pairsCards from './pairs-floor.svg';
+import pairsCards from '../../../core/pairs/floor.svg';
 import { spotStyle } from '../../../core/hall/layout.ts';
 import { lampOpen, lampPassed } from '../send/lampSignal.ts';
 import { watchOpen, watchPassed } from '../words/nightWatch.ts';

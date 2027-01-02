@@ -18,6 +18,7 @@ export const DOOR_NAMES = {
   skipped: 'A skipped trial',
   regular: 'A regular’s trial',
   echo: 'The echo well',
+  pairs: 'Pairs',
   chat: 'Sit and talk',
   song: 'The singer’s corner',
   gate: 'The Stranger at the Gate',
@@ -30,6 +31,7 @@ export const HOME: Partial<Record<string, string>> = {
   write: 'slate',
   listen: 'fountain',
   echo: 'well',
+  pairs: 'pairs',
   trial: 'gate',
   skipped: 'gate',
   gate: 'gate',
@@ -44,7 +46,7 @@ export const HOME: Partial<Record<string, string>> = {
 export const roomOf = (door: string): RoomId | undefined => {
   const at = HOME[door];
   if (!at) return undefined;
-  return ['scribe', 'slate', 'fountain', 'well', 'gate'].includes(at) ? 'court' : 'common';
+  return ['scribe', 'slate', 'fountain', 'well', 'pairs', 'gate'].includes(at) ? 'court' : 'common';
 };
 
 /** At the innkeeper's table, seen up close. */

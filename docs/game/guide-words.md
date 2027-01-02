@@ -36,7 +36,7 @@ Button: Got it
 Here you learn Morse code by ear, one letter at a time. Each lamp up the stair is a letter: light them all.
 
 - **Lessons:** Letters play at full speed, with time between them; tap what you hear on the pad. Two runs in a row at 90% bring in the next letter.
-- **Pairs:** Turn over two cards: a letter’s sound and the same letter stay open. The day’s first game pays 10 gold.
+- **Pairs:** Turn over two cards. A letter’s sound and that letter stay open. The day’s first game pays 10 gold.
 - **Instant Recognition:** Name each letter before its lamp fades. The quicker you know a sound, the less you count dots and dashes.
 - **Sending:** Key letters with the straight key: a short press is a dot, a long one a dash. The tower times your keying and shows your speed.
 - **The Codebook:** Copy whole words as they’re sent, ten at a time. Your best score shows on its sign.
@@ -51,7 +51,7 @@ Spoken Palestinian Arabic is learned here, the letters first and then the words.
 - **The innkeeper’s table:** Everyday words, a chapter at a time. Then the regulars who use them sit down to talk.
 - **The fountain:** Hear a sound and pick the letter that makes it. Your ears learn the letters as your eyes do.
 - **The echo well:** Tell two easy-to-mix-up sounds apart, or try Hear it: whole sentences with no text, once you have passed a chapter.
-- **Pairs:** Turn over two cards: a word’s sound stays open with that word, or, for a beginner, with its first letter. The day’s first game pays 10 gold.
+- **Pairs:** Turn over two cards. A word’s sound and that word stay open. For a beginner, it’s a word’s sound and its first letter. The day’s first game pays 10 gold.
 - **The storyteller:** Read short words made of the letters you know.
 - **Coffee corner:** Everyday phrases, a few at a time, for greeting people and getting by.
 

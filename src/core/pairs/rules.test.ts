@@ -64,4 +64,17 @@ describe('the rules of Pairs (#1913)', () => {
     expect(cardName(turn(g, 1), 1, false, false)).toBe('Card 2, open: S0');
     expect(cardName(turn(sound, 1), 0, false, false)).toBe('Card 1, found: S0');
   });
+
+  it('adds a meaning to a found card’s name, where the pair carries one', () => {
+    const open = (meaningName?: string) =>
+      deal(
+        somePairs(1).map((p) => ({ ...p, meaningName })),
+        () => 0.999999,
+      );
+    const found = (g: Game) => [0, 1].map((i) => cardName(turn(turn(g, 0), 1), i, false, false));
+    expect(found(open('door'))).toEqual(['Card 1, found: S0, door', 'Card 2, found: S0, door']);
+    expect(found(open())).toEqual(['Card 1, found: S0', 'Card 2, found: S0']);
+    // Not before it is found.
+    expect(cardName(turn(open('door'), 1), 1, false, false)).toBe('Card 2, open: S0');
+  });
 });

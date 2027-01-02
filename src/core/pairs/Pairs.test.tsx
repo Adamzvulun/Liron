@@ -28,4 +28,11 @@ describe('what the cards of Pairs show (#1913)', () => {
     expect(face(false)).not.toContain(pair.written);
     expect(face(true)).toContain(pair.written);
   });
+
+  it('names the sign’s language on the face, for its own styles', () => {
+    const html = renderToStaticMarkup(
+      <Face pair={pair} sound={false} state="open" writing={false} />,
+    );
+    expect(html).toContain('data-lang="en"');
+  });
 });

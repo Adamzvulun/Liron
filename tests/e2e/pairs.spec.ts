@@ -438,6 +438,32 @@ test.describe('Pairs in the Signal Tower (#1913)', () => {
   });
 
   test(
+    'on a phone held sideways, the table and the result stand at the top of the page',
+    { tag: '@phone' },
+    async ({ page }) => {
+      test.skip(test.info().project.name !== 'phone', 'sets its own phone size; one run is enough');
+      test.setTimeout(90_000);
+      await page.setViewportSize({ width: 568, height: 320 });
+      await signedIn(page, [], [], SIX);
+      await page.clock.install();
+      await listenForMorse(page);
+      await page.goto('/signal-tower?open=pairs');
+      await pastDoubleTap(page);
+      // The start card is taller than the screen: the way to deal is a scroll down.
+      await deal(page).scrollIntoViewIfNeeded();
+      expect(await page.evaluate(() => scrollY)).toBeGreaterThan(0);
+      await deal(page).click();
+      await expect(cards(page)).toHaveCount(12);
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+      await expect(wayBack(page)).toBeInViewport({ ratio: 1 });
+      await pastDoubleTap(page);
+      await play(page, { inWriting: false });
+      await expect(done(page)).toBeVisible();
+      await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
+    },
+  );
+
+  test(
     'on a 320 px phone, and at 200% text, twelve cards fit',
     { tag: '@phone' },
     async ({ page }) => {

@@ -7,7 +7,7 @@ export interface Pair {
   /** Sounds it: resolves when the sound has ended, or was stopped by `stop`; rejects if it can’t. */
   play(stop: AbortSignal): Promise<void>;
   /** What the sign card shows, with its language and direction. */
-  sign: string;
+  sign: ReactNode;
   lang: string;
   dir: 'ltr' | 'rtl';
   /** The sound in writing, shown when asked for, or when it can’t play. */
@@ -18,7 +18,11 @@ export interface Pair {
   signName: string;
   writtenName: string;
   /** A line shown once the pair is found. */
-  meaning?: string;
+  meaning?: ReactNode;
+  /** The meaning as a screen reader says it, where a found card’s name carries it. */
+  meaningName?: string;
+  /** Marks up a name for a screen reader (which parts are in another language). */
+  say?: (name: string) => ReactNode;
 }
 
 export interface Card {
@@ -87,7 +91,11 @@ export function cardName(game: Game, i: number, writing: boolean, mute: boolean)
   const { pair, sound } = game.cards[i] as Card;
   const place = `Card ${i + 1}, ${state}`;
   if (state === 'closed') return place;
-  if (state === 'found' || !sound) return `${place}: ${pair.signName}`;
+  if (state === 'found') {
+    const meaning = pair.meaningName ? `, ${pair.meaningName}` : '';
+    return `${place}: ${pair.signName}${meaning}`;
+  }
+  if (!sound) return `${place}: ${pair.signName}`;
   const what = mute ? 'a sound that couldn’t play' : 'a sound';
   return `${place}: ${what}${writing || mute ? `, ${pair.writtenName}` : ''}`;
 }

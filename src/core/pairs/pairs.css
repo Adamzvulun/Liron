@@ -131,13 +131,6 @@
   font-size: min(3rem, 50cqi, 38cqb);
 }
 
-/* Arabic (#1914): a long word gets smaller to fit, as FitWord does. */
-.pairs__letter:lang(ar) {
-  font-family: var(--font-arabic);
-  font-size: min(3rem, 40cqi, 36cqb);
-  line-height: 1.5;
-}
-
 .pairs__speaker {
   flex: none;
   width: min(3.4rem, 46cqi, 36cqb);
@@ -272,8 +265,121 @@
   text-align: left;
 }
 
+/* The Arabic cards (#1914, docs/design/pairs/). */
+
+/* One column in the middle, as at the tower's desk (lesson.css). True for both subjects. */
+.pairs {
+  width: min(100%, 760px);
+  margin-inline: auto;
+}
+
+@media (forced-colors: none) {
+  /* The text may come up to the card's inner line: 6px of room, the picture's edge still 9. */
+  .pairs__face[data-lang='ar'] {
+    border-width: 6px;
+  }
+
+  /* The Caravanserai's open cards, in its own dark red (--guild-arabic-ink), not the red of a wrong
+     answer. */
+  .is-open > .pairs__face[data-lang='ar'] {
+    border-image-source: url('../art/card-open-arabic.svg');
+  }
+}
+
+/* Found: everything stands under the tick, so that no mark touches it. */
+.is-found > .pairs__face[data-lang='ar'] {
+  gap: min(6px, 1.5cqb);
+  padding-top: min(1.1rem, 17cqb);
+}
+
+/* A word or letter. A word is fitted to its card (FitWord), so it needs the card's whole width.
+   1.5: the marks stand outside the letters' own line. */
+.pairs__letter:lang(ar) {
+  width: 100%;
+  font-family: var(--font-arabic);
+  font-size: min(3.4rem, 46cqi, 38cqb);
+  line-height: 1.5;
+  text-align: center;
+}
+
+/* One letter alone is larger. (A word is in a FitWord.) */
+.pairs__letter:lang(ar):not(:has(.arabic__fit)) {
+  font-size: min(4.5rem, 62cqi, 50cqb);
+}
+
+.pairs__letter:lang(ar):not(:last-child) {
+  font-size: min(2.6rem, 38cqi, 24cqb);
+  line-height: 1.25;
+}
+
+/* The sound in writing: Latin letters, then Hebrew ones, each line fitted too. */
+.pairs__said {
+  display: grid;
+  width: 100%;
+  font-size: max(12px, min(1.25rem, 18cqi, 14cqb));
+  font-weight: 800;
+  line-height: 1.1;
+  text-align: center;
+}
+
+.pairs__said > :lang(he) {
+  font-size: 1em;
+}
+
+.is-found .pairs__said {
+  font-size: max(12px, min(1.2rem, 17cqi, 12.5cqb));
+  line-height: 1.05;
+}
+
+/* The writing needs its room, for a word said in two ways. */
+.pairs__speaker:has(+ .pairs__said) {
+  width: min(3.4rem, 40cqi, 28cqb);
+}
+
+/* Found, with the writing shown: the speaker stands in the corner, level with the tick. */
+.is-found .pairs__speaker:has(+ .pairs__said) {
+  position: absolute;
+  top: 5px;
+  left: 7px;
+  width: min(24px, 27cqi);
+  translate: none;
+}
+
+/* The meaning: a long word gets smaller, to 12px, and then breaks with a hyphen. */
+[data-lang='ar'] > .pairs__under {
+  width: 100%;
+  font-size: max(12px, min(var(--text-lg), 9cqi + 5px, 12.5cqb));
+  line-height: 1.05;
+  hyphenate-limit-chars: 12 4 4;
+}
+
+.pairs__under > .arabic__fit {
+  font-size: clamp(12px, 100cqi / var(--em, 1), 1em);
+}
+
+/* Arabic in a letter's line, "bāʾ, as in باب (door)". */
+.pairs__under :lang(ar) {
+  font-size: 1.15em;
+  line-height: 1;
+}
+
+/* Smaller on the smallest cards, and nearer the corner. */
+[data-lang='ar'] + .pairs__tick {
+  top: 4px;
+  right: 4px;
+  width: min(22px, 22cqi);
+  height: min(22px, 22cqi);
+}
+
+/* The start card's two cards: large enough to read the writing. */
+.pairs__sample > span:has([data-lang='ar']) {
+  width: 76px;
+  height: 95px;
+}
+
 /* The result */
-.lesson__card .pairs__turns {
+/* Over a subject's own line for its cards' paragraphs (arabic.css). */
+.pairs .lesson__card p.pairs__turns {
   margin-bottom: var(--space-2);
   font-size: var(--text-xl);
   font-weight: 800;
@@ -290,7 +396,7 @@
   margin-bottom: var(--space-3);
 }
 
-.lesson__card .pairs__gold p {
+.pairs .lesson__card .pairs__gold p {
   margin: 0;
 }
 

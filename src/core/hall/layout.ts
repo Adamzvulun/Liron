@@ -106,6 +106,23 @@ const BY_HAND: Partial<
       fountain: [575, 561, 777, 784],
       gate: [289, 418, 491, 660],
       slate: [70, 579, 206, 774],
+      // Lower than its cards, so that its name tag clears your feet on a short phone.
+      pairs: [430, 1106, 546, 1210],
+    },
+    // Pairs' cards are laid in code (#1914), and the well's sign makes room for Pairs' own.
+    points: {
+      well: [
+        [1650, 769],
+        [655, 1090],
+      ],
+      pairs: [
+        [1317, 770],
+        [400, 1181],
+      ],
+      pairsCards: [
+        [1317, 728],
+        [502, 1138],
+      ],
     },
   },
   common: { you: [398, 1112] },

@@ -65,7 +65,7 @@ test.describe('the way in', () => {
     async ({ page }) => {
       await hall(page, null, [...LESSON_ROWS, ...GREETINGS]);
       await inRoom(page, COURT);
-      await expect(signs(page)).toHaveCount(4);
+      await expect(signs(page)).toHaveCount(5);
       await expect(sign(page, 'The scribe’s table')).toHaveAccessibleName(
         /Lesson 1\s.*your next step/,
       );
@@ -73,8 +73,8 @@ test.describe('the way in', () => {
       await expect(sign(page, 'The fountain')).toContainText('Listen: which letter?');
       await expect(sign(page, 'The echo well')).toContainText('Hear the difference · ḥ or h');
       await expect(page.getByText(/\b0 of 8 milestones\b/i)).toBeVisible();
-      // No lamp lit and the gate shut.
-      await expect(cutouts(page)).toHaveCount(0);
+      // No lamp lit and the gate shut: only Pairs’ cards lie on the floor.
+      await expect(cutouts(page)).toHaveCount(1);
       await expect(
         page.getByText('Sit at the scribe’s table for your first letters.'),
       ).toBeVisible();
@@ -141,11 +141,11 @@ test.describe('a trial or the finale waits', () => {
   }) => {
     await hall(page, atStep('trial:1'));
     await inRoom(page, COURT);
-    await expect(signs(page)).toHaveCount(5);
+    await expect(signs(page)).toHaveCount(6);
     await expect(sign(page, GATE_TRIAL)).toContainText('Trial · Chapter 1 · at the gate');
     await expect(page.getByText(/\b8 of 8 milestones\b/i)).toBeVisible();
     // Eight lamps and the open gate.
-    await expect(cutouts(page)).toHaveCount(9);
+    await expect(cutouts(page)).toHaveCount(10);
     await tab(page, COMMON).click();
     await expect(signs(page)).toHaveCount(4);
     await expect(sign(page, GATE_TRIAL)).toHaveCount(0);
@@ -286,7 +286,7 @@ test('at 360×640 every station and control is seen whole and can be pressed', a
   await page.setViewportSize({ width: 360, height: 640 });
   await hall(page, atStep('trial:1'), WORD_ROWS);
   for (const [room, count] of [
-    [COURT, 5],
+    [COURT, 6],
     [COMMON, 4],
   ] as const) {
     await tab(page, room).click();

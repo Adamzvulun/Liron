@@ -70,6 +70,7 @@ describe('the colors of the look', () => {
       ['button-off', ['plank-off', 'board-line', 'plank-off-edge']],
       ['card-open', ['teal', 'board-line', 'cream-pale']],
       ['card-found', ['board-deep', 'board-line', 'board-edge']],
+      ['card-open-arabic', ['guild-arabic-ink', 'board-line', 'cream-pale']],
     ];
     expect(art).not.toEqual([]);
     for (const [file, tokens] of art) {

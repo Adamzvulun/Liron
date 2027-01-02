@@ -64,7 +64,7 @@ function things(place: RoomId, names: string[], width: number, height: number): 
     const box = entry?.boxes?.[name] ?? [];
     const point = entry?.stations[name] ?? [];
     expect(box.length + point.length, `${name} has a box and a point`).toBe(6);
-    return boxOnScreen(place, name, box, point, width, height);
+    return boxOnScreen(place, name, box, width, height);
   });
 }
 
