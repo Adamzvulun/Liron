@@ -20,10 +20,10 @@ p.not-saved.not-saved--done {
 }
 
 /* After everything there is to press (a result, and a room’s turn or card), so it moves none of
-   it. Until the page is scrolled to its place it waits at the bottom edge with only its border and
-   first line showing: less than a button is tall, so it hides none (#1887). */
+   it. Until the page is scrolled to its place it waits at the bottom edge with only its top 36px
+   showing, at every text size: a button is 46px or more, so it hides none whole (#1887). */
 .not-saved.not-saved--late {
-  --strip: 2.25rem;
+  --strip: 36px;
   position: sticky;
   bottom: calc(var(--strip) - var(--tall, var(--strip)));
   margin-bottom: 0;
@@ -36,5 +36,5 @@ p.not-saved.not-saved--done {
 
 /* The keyboard's focus scrolls clear of it (WCAG 2.4.11). */
 html:has(.not-saved--late) {
-  scroll-padding-bottom: 2.25rem;
+  scroll-padding-bottom: 36px;
 }

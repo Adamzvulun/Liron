@@ -5,6 +5,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type FocusEvent,
 } from 'react';
 import type { SaveStatus, SubjectApi } from '../subject.ts';
 import { guardTap, holdTaps } from '../player/useDialogFocus.ts';
@@ -22,6 +23,15 @@ const LINES = {
   sending: 'Not saved yet. It’s kept on this device, and Waymark is still sending it.',
   'sending-open': 'Not saved yet. Keep this page open: Waymark is still sending it.',
 };
+
+/** The keyboard on a stuck box’s button: scrolled to the box’s own place, as the browser may not. */
+function showAll(e: FocusEvent<HTMLButtonElement>) {
+  const box = e.currentTarget.parentElement;
+  if (!box || !e.currentTarget.matches(':focus-visible')) return;
+  box.style.position = 'static';
+  box.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+  box.style.position = '';
+}
 
 /**
  * What a screen says when a round didn't get through (#1698), or has had no answer for a while
@@ -146,6 +156,7 @@ export function NotSaved({
               kind="plain"
               ref={button}
               busy={trying}
+              onFocus={late ? showAll : undefined}
               onClick={() => {
                 setTrying(true);
                 void api.saveNow().finally(() => setTrying(false));

@@ -311,35 +311,38 @@ test('a slow save says nothing, a failed one says it once, and a hung one that f
   });
 });
 
-for (const text of ['100%', '200%'])
-  test(`the stuck box shows its first line only, and “Save now” by keyboard brings all of it: text ${text} (#1887)`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 1280, height: 800 });
-    const server = lateServer();
-    server.setState(ADAM, 'morse', { unlocked: 2, met: ['K', 'M'] });
-    await page.clock.install();
-    await signedIn(page);
-    await server.use(page);
-    server.refuseSaves = true;
-    await page.goto('/signal-tower?open=recognition&run=short');
-    await page.addStyleTag({ content: `html { font-size: ${text} }` });
-    await page.getByRole('button', { name: 'Start round' }).click();
-    await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
-    await page.getByLabel('Letter keys').getByRole('button', { name: 'K', exact: true }).click();
-    await roundOver(page);
-    await expect(alarm(page)).toHaveText(KEPT);
-    await fadesDone(page);
-    await onlyStrip(page);
+test('at 200% text the stuck box shows a strip, and “Save now” by keyboard brings all of it (#1887)', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const server = lateServer();
+  server.setState(ADAM, 'morse', { unlocked: 2, met: ['K', 'M'] });
+  await page.clock.install();
+  await signedIn(page);
+  await server.use(page);
+  server.refuseSaves = true;
+  await page.goto('/signal-tower?open=recognition&run=short');
+  // The app’s own root is 112.5%.
+  await page.addStyleTag({ content: ':root { font-size: 225% }' });
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).fontSize)).toBe(
+    '36px',
+  );
+  await page.getByRole('button', { name: 'Start round' }).click();
+  await expect(page.getByText('Which letter?')).toBeVisible({ timeout: 8000 });
+  await page.getByLabel('Letter keys').getByRole('button', { name: 'K', exact: true }).click();
+  await roundOver(page);
+  await expect(alarm(page)).toHaveText(KEPT);
+  await fadesDone(page);
+  await onlyStrip(page);
 
-    await saveNow(page).evaluate((el) => {
-      const all = [...document.querySelectorAll<HTMLElement>('main button')];
-      all[all.indexOf(el as HTMLElement) - 1]?.focus({ preventScroll: true });
-    });
-    await page.keyboard.press('Tab');
-    await expect(saveNow(page)).toBeFocused();
-    await expect(page.locator('.not-saved--late:not(p)')).toBeInViewport({ ratio: 1 });
+  await saveNow(page).evaluate((el) => {
+    const all = [...document.querySelectorAll<HTMLElement>('main button')];
+    all[all.indexOf(el as HTMLElement) - 1]?.focus({ preventScroll: true });
   });
+  await page.keyboard.press('Tab');
+  await expect(saveNow(page)).toBeFocused();
+  await expect(page.locator('.not-saved--late:not(p)')).toBeInViewport({ ratio: 1 });
+});
 
 test('in the Radio Room, the lobby and a copy turn move no button for a save that waits (#1887)', async ({
   page,

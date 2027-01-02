@@ -16,7 +16,6 @@ export async function onlyStrip(page: Page) {
         el.style.position = 'static';
         const own = el.getBoundingClientRect();
         el.style.position = '';
-        const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
         const covered = [...document.querySelectorAll('main button')]
           .filter((b) => !el.contains(b))
           .filter((b) => {
@@ -26,7 +25,7 @@ export async function onlyStrip(page: Page) {
           .map((b) => b.textContent);
         // In its own place, even partly past the edge, nothing is stuck.
         const tall = Math.abs(own.top - box.top) <= 1 ? 0 : innerHeight - box.top;
-        return { shows: tall <= 2.25 * rem + 1 ? 'a strip' : `${tall}px`, covered };
+        return { shows: tall <= 37 ? 'a strip' : `${tall}px`, covered };
       }),
     )
     .toEqual({ shows: 'a strip', covered: [] });

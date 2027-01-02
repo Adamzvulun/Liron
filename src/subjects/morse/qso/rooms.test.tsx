@@ -24,5 +24,8 @@ it.each([
   ['the Radio Room', RadioRoom],
   ['the Far Station', FarStation],
 ])('%s watches the saves before any has failed', (_, Room) => {
-  expect(renderToStaticMarkup(<Room api={{} as SubjectApi} />)).toContain('watching the saves');
+  // After the card, so that what it says moves nothing.
+  expect(renderToStaticMarkup(<Room api={{} as SubjectApi} />)).toMatch(
+    /<\/div><i>watching the saves<\/i><\/section>$/,
+  );
 });
