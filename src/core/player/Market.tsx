@@ -104,7 +104,7 @@ function useLineOver(
   move: () => void,
 ) {
   const lineWas = useRef('');
-  const pressedAgain = useRef(false);
+  const pressedAgainRef = useRef(false);
   const wasAbout = useRef(about);
   // Before the next press is heard (a layout effect), so also at a press that changes them.
   useLayoutEffect(() => {
@@ -117,24 +117,24 @@ function useLineOver(
     // Still there: the focus stays on its button.
     if (says) return;
     // The keyboard was on the line's button: it goes to that ware.
-    if (pressedAgain.current && document.activeElement === document.body)
+    if (pressedAgainRef.current && document.activeElement === document.body)
       list.current
         ?.querySelector<HTMLElement>(`[data-price="${wasAbout.current}"]`)
         ?.focus({ preventScroll: true });
-    pressedAgain.current = false;
+    pressedAgainRef.current = false;
   }, [says, about, list, move]);
-  return pressedAgain;
+  return pressedAgainRef;
 }
 
 /** The line and its “Try again”. In the page before it has words, so they are said as they come. */
 function PictureLine({
   says,
   onRedraw,
-  pressedAgain,
+  pressedAgainRef,
 }: {
   says: string;
   onRedraw: () => void;
-  pressedAgain: RefObject<boolean>;
+  pressedAgainRef: RefObject<boolean>;
 }) {
   return (
     <p className="market__lost" role="status">
@@ -145,10 +145,10 @@ function PictureLine({
             kind="plain"
             onClick={onRedraw}
             // Reached but not pressed, it can still go under the keyboard: a late answer.
-            onFocus={() => (pressedAgain.current = true)}
+            onFocus={() => (pressedAgainRef.current = true)}
             // Left for elsewhere, a blank spot too; a tab switch keeps it.
             onBlur={(e) => {
-              if (document.activeElement !== e.currentTarget) pressedAgain.current = false;
+              if (document.activeElement !== e.currentTarget) pressedAgainRef.current = false;
             }}
           >
             Try again
@@ -333,16 +333,16 @@ export function Market({
   const rareSays = rare.length && (rareLost || !waresAtHome) ? ofHome(rareLost) : '';
   // The first ware a line is about: where the keyboard goes when the line does.
   const about = undrawn[0] ?? stall?.wares.find(forHome)?.id;
-  const pressedAgain = useLineOver(says, about, wares, move);
-  const rarePressedAgain = useLineOver(rareSays, rare[0]?.id, rareList, move);
+  const pressedAgainRef = useLineOver(says, about, wares, move);
+  const rarePressedAgainRef = useLineOver(rareSays, rare[0]?.id, rareList, move);
   const redraw = () => {
-    pressedAgain.current = true;
+    pressedAgainRef.current = true;
     setLost(false);
     setDrawn((n) => n + 1);
     reread();
   };
   const rareRedraw = () => {
-    rarePressedAgain.current = true;
+    rarePressedAgainRef.current = true;
     setRareLost(false);
     setRareDrawn((n) => n + 1);
     reread();
@@ -598,7 +598,7 @@ export function Market({
             </>
           )}
         </p>
-        <PictureLine says={says} onRedraw={redraw} pressedAgain={pressedAgain} />
+        <PictureLine says={says} onRedraw={redraw} pressedAgainRef={pressedAgainRef} />
         <ul className="market__wares" ref={wares} onFocus={listFocus} {...guard.list}>
           {stall.wares.map((w) => item(w, drawn, () => setLost(true)))}
         </ul>
@@ -629,7 +629,11 @@ export function Market({
       {rare.length > 0 && (
         <Panel title="Rare things" className="market rare" aside={purse}>
           <p className="panel__note">Always here. Save up for the one you want.</p>
-          <PictureLine says={rareSays} onRedraw={rareRedraw} pressedAgain={rarePressedAgain} />
+          <PictureLine
+            says={rareSays}
+            onRedraw={rareRedraw}
+            pressedAgainRef={rarePressedAgainRef}
+          />
           <ul
             className="market__wares rare__things"
             ref={rareList}

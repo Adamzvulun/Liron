@@ -414,7 +414,7 @@ export function createPlayer(store: ProgressStore, timeZone: () => string = brow
     /** For a gift that got no answer (#1305): shows what the database now says. */
     reread,
     /**
-     * Buys one of today's wares: the database takes the gold and gives the item. The purse,
+     * Buys a ware or a rare thing: the database takes the gold and gives the item. The purse,
      * shields and wardrobe follow. Returns null, or why it couldn't be bought. With no answer it
      * reads again, and returns null if the ware turns out to be yours.
      */
